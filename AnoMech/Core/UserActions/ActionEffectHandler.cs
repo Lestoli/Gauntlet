@@ -34,7 +34,10 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
         // run the host hears of the action and makes the offer.
         if (Plugin.Game is { } raiseGame && Gauntlet.GauntletCore.Training.Armed && Plugin.Multiplayer is not { GauntletIsPeer: true }
             && raiseGame.World.Party.Player is { } raiser)
+        {
             Gauntlet.Sim.PartyHealth.PlayerRaise(raiseGame.World, raiser, actionId, target);
+            Gauntlet.Sim.PartyHealth.Rescue(raiseGame.World, raiser, actionId, target);
+        }
         // Gauntlet: against the training boss the action also carries its damage.
         var hit = Gauntlet.GauntletCore.Training.Roll(actionId, target);
         var entries = new System.Collections.Generic.List<ActionEffectEntry>(2);

@@ -74,6 +74,8 @@ public sealed partial class MultiplayerManager
                 // Their raise is an offer to whoever it was cast on, like a bot healer's.
                 if (HostObjectOf(acted.Target) is { } raised)
                     Gauntlet.Sim.PartyHealth.PlayerRaise(Plugin.Game.World, kitUser, acted.ActionId, (ulong)raised);
+                if (HostObjectOf(acted.Target) is { } rescued)
+                    Gauntlet.Sim.PartyHealth.Rescue(Plugin.Game.World, kitUser, acted.ActionId, (ulong)rescued);
             }
             catch (Exception e) { DiagnosticLog.Warn($"[Multiplayer] {Session.NameOf(acted.PeerId)}'s action {acted.ActionId}: its heals and cooldowns could not be applied: {e}"); }
         }

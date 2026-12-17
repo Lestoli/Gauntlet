@@ -449,6 +449,24 @@ public static unsafe class PartyHealth
         weakUntil[seat] = clock + WeaknessSeconds;
     }
 
+    // Rescue: the party member it was cast on is pulled to its caster, as a forced move (which
+    // their own client plays when a person sits in that seat).
+    public const uint RescueAction = 7571;
+
+    public static void Rescue(SimWorld world, SimCharacter caster, uint actionId, ulong targetObjectId)
+    {
+        if (actionId != RescueAction) return;
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member || (ulong)member.GameObjectId != targetObjectId || member == caster || !member.IsAlive()) continue;
+            var to = caster.Position - member.Position;
+            var distance = MathF.Sqrt(to.X * to.X + to.Z * to.Z);
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] Rescue: seat {i} pulled {distance:0.0}y.");
+            if (distance > 1.5f) member.Push(MathF.Atan2(to.X, to.Z), distance - 1f, 0.6f);
+            return;
+        }
+    }
+
     // What Weakness or Brink of Death leaves of someone's damage.
     public static double WeaknessFactor(SimCharacter member)
         => member.HasStatus(BrinkOfDeath) ? 0.5 : member.HasStatus(Weakness) ? 0.75 : 1.0;

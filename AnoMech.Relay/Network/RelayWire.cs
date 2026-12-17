@@ -174,6 +174,8 @@ public static class RelayWire
         "hello", "claim", "release", "pose", "pong", "startCheckResponse", "startAbort", "entered", "sessionEnded",
         "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost", "acted",
         "peerDispelled",
+        // Gauntlet: a player's damage to the training boss, and their answer to a raise.
+        "gauntletBossDamage", "gauntletRaiseAnswer",
     };
 
     // Before typed deserialization. A host message only needs its type here: the host already
@@ -190,7 +192,7 @@ public static class RelayWire
             throw new InvalidDataException("Missing message type.");
         var type = reader.GetString()!;
         if (fromHost) return type;
-        if (!PeerMessageTypes.Contains(type)) throw new InvalidDataException("Host message sent by a peer.");
+        if (!PeerMessageTypes.Contains(type)) throw new InvalidDataException($"Host message sent by a peer ({type}).");
 
         var names = new List<string>(8) { "t" };
         Guid? claimed = null;

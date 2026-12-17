@@ -169,12 +169,14 @@ public static unsafe class PartyHealth
 
     public static void OnPeerAnswer(int seat, bool accept)
     {
+        AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] raise answer from seat {seat}: {(accept ? "accept" : "decline")} (offer open: {seat is >= 0 and < 8 && acceptIn[seat] >= 0f}).");
         if (seat is >= 0 and < 8 && acceptIn[seat] >= 0f) answers[seat] = accept;
     }
 
     // On the offered player's own client: the host says a raise is waiting (or no longer is).
     public static void OnHostOffer(string by, string with, float seconds)
     {
+        AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] raise offer from the host: by '{by}' with '{with}', {seconds:0}s.");
         if (by.Length == 0 || seconds <= 0f) { EndOffer(); return; }
         playerAnswer = null;
         RaiseOfferedBy = by;

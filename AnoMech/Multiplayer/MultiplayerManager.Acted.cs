@@ -36,20 +36,31 @@ public sealed partial class MultiplayerManager
     // Its own seat only, a player's action only.
     private void OnPeerActed(ActedMessage acted)
     {
-        if (Session.RoleOf(acted.PeerId) is not { } seat || !running || !hostScenarioStarted) return;
+        if (Session.RoleOf(acted.PeerId) is not { } seat || !running || !hostScenarioStarted)
+        {
+            DiagnosticLog.Debug($"[Multiplayer] action {acted.ActionId} from {acted.PeerId} not shown: seated {Session.RoleOf(acted.PeerId) != null}, running {running}, started {hostScenarioStarted}.");
+            return;
+        }
         if (!Enum.IsDefined(acted.Step) || acted.ActionType != ActionType.Action || !SimAssets.AllowAction(acted.ActionId, "a player's action")) return;
         // Gauntlet: the party's health, barriers and mitigation live on the host, so another
         // player's heal or cooldown is applied here, from their seat, and shown with their action.
         System.Collections.Generic.List<(SimCharacter Member, uint Amount)>? healed = null;
         if (acted.Step == PlayerActionStep.Resolved && Gauntlet.GauntletCore.Training.Armed && Plugin.Game.World.Party.Get(seat) is { } kitUser)
         {
-            Gauntlet.Sim.PartyHealth.Acted(kitUser);
-            healed = Gauntlet.Sim.PlayerKit.OnAction(Plugin.Game.World, Gauntlet.GauntletCore.TrainingBossEnemy(Plugin.Game.World), acted.ActionId,
-                (ulong)(HostObjectOf(acted.Target) ?? kitUser.GameObjectId), kitUser);
-            // Their raise is an offer to whoever it was cast on, like a bot healer's.
-            if (HostObjectOf(acted.Target) is { } raised)
-                Gauntlet.Sim.PartyHealth.PlayerRaise(Plugin.Game.World, kitUser, acted.ActionId, (ulong)raised);
+            // Whatever goes wrong in here, the action itself is still shown below.
+            try
+            {
+                Gauntlet.Sim.PartyHealth.Acted(kitUser);
+                healed = Gauntlet.Sim.PlayerKit.OnAction(Plugin.Game.World, Gauntlet.GauntletCore.TrainingBossEnemy(Plugin.Game.World), acted.ActionId,
+                    (ulong)(HostObjectOf(acted.Target) ?? kitUser.GameObjectId), kitUser);
+                // Their raise is an offer to whoever it was cast on, like a bot healer's.
+                if (HostObjectOf(acted.Target) is { } raised)
+                    Gauntlet.Sim.PartyHealth.PlayerRaise(Plugin.Game.World, kitUser, acted.ActionId, (ulong)raised);
+            }
+            catch (Exception e) { DiagnosticLog.Warn($"[Multiplayer] {Session.NameOf(acted.PeerId)}'s action {acted.ActionId}: its heals and cooldowns could not be applied: {e}"); }
         }
+        if (acted.Step == PlayerActionStep.Resolved)
+            DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(acted.PeerId)} ({seat}) used {acted.ActionId} on actor {acted.Target:X}; healed {healed?.Count ?? 0}.");
         ShowAction(seat, acted.Step, acted.ActionId, HostObjectOf(acted.Target), NetGuard.Clamp(acted.CastSeconds, 0f, NetGuard.MaxPlayerCastSeconds), healed);
         // The party has one gauge, the host's, which every client shows: a peer's own client only
         // emptied its copy.

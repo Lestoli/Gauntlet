@@ -117,9 +117,20 @@ public abstract class FightScriptBase(ScriptContext context) : IFightScript
     protected static MechanicDef Rect(string name, float length, float halfWidth, float percent)
         => new() { Name = name, MechanicType = 3, Shape = 1, Length = length, Width = halfWidth, DamagePercent = percent, Attack = 1 };
 
-    protected void Telegraph(MechanicDef shape, Vector3 at, float rotation, float seconds)
+    // action: the game's own telegraph for that action is drawn if it has one (a tower looks like
+    // a tower), in place of the plain shape.
+    protected void Telegraph(MechanicDef shape, Vector3 at, float rotation, float seconds, int action = 0)
     {
-        if (R.OmenOf(shape) is { } omen) H.Omen(omen.Path, at, rotation, omen.Scale, seconds, null);
+        if (R.OmenOf(shape) is not { } omen) return;
+        var path = omen.Path;
+        if (action > 0)
+            try
+            {
+                var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault((uint)action);
+                if (row is { } known && known.Omen.RowId != 0 && R.OmenPath(known.Omen.RowId) is { Length: > 0 } real) path = real;
+            }
+            catch (Exception) { }
+        H.Omen(path, at, rotation, omen.Scale, seconds, null);
     }
 
     // The bots treat it as a hit due at that time and keep out of it.

@@ -103,7 +103,7 @@ public sealed class P9SScript : FightScriptBase
             for (var i = 0; i < 4; i++)
             {
                 var bearing = dir + 90f * i;
-                Telegraph(slab, Pt(bearing, Radius), Shapes.GroundRotation(bearing + 180f), 11f);
+                Telegraph(slab, Pt(bearing, Radius), Shapes.GroundRotation(bearing + 180f), 11f, 33118);
                 Warn(slab, Pt(bearing, Radius), Shapes.GroundRotation(bearing + 180f), start + 11f);
             }
             Log($"walls rising on the {(dir == 0f ? "cardinals" : "intercardinals")}");
@@ -222,7 +222,7 @@ public sealed class P9SScript : FightScriptBase
         foreach (var end in ends)
             Telegraph(Rect("crack", Flat(end, Middle), 0.35f, 0f), Middle, Shapes.Toward(Middle, end), MathF.Max(0.5f, burst - Now));
         At(burst - 3.4f, () => { foreach (var end in ends) Warn(blast, end, 0f, burst); });
-        At(burst - 1.5f, () => { foreach (var end in ends) Telegraph(blast, end, 0f, 1.5f); });
+        At(burst - 1.5f, () => { foreach (var end in ends) Telegraph(blast, end, 0f, 1.5f, 33121); });
         At(burst, () => { foreach (var end in ends) Blast(blast, 33121, end, 0f); });
     }
 
@@ -373,7 +373,7 @@ public sealed class P9SScript : FightScriptBase
         if (orb is { IsActive: true }) H.NextSource = orb;
         Blast(Circle("Shock", 6f, 160f), 33151, spot, 0f);
         After(1f, () => { if (orb is { IsActive: true }) orb.Despawn(); });
-        Telegraph(Circle("Shock tower", 3f, 0f), spot, 0f, 3.3f);
+        Telegraph(Circle("Shock tower", 3f, 0f), spot, 0f, 3.3f, 33153);
     }
 
     // The boss lands on the next numbered player.
@@ -454,7 +454,7 @@ public sealed class P9SScript : FightScriptBase
             for (var i = 0; i < 4; i++)
             {
                 var spot = Pt(tornado + 90f * i, TornadoOut);
-                Telegraph(zone, spot, 0f, 4f);
+                Telegraph(zone, spot, 0f, 4f, 33137);
                 Warn(zone, spot, 0f, charybdis + 4f);
                 At(charybdis + 4f, () =>
                 {
@@ -642,7 +642,7 @@ public sealed class P9SScript : FightScriptBase
     {
         rock.Bursting = true;
         var blast = Circle("Burst", 10f, 150f);
-        At(start, () => Telegraph(blast, rock.At, 0f, 6f));
+        At(start, () => Telegraph(blast, rock.At, 0f, 6f, 33140));
         At(start + 2.6f, () => Warn(blast, rock.At, 0f, start + 6f));
         At(start + 6f, () =>
         {
@@ -728,7 +728,7 @@ public sealed class P9SScript : FightScriptBase
             var rotation = front ? facing : facing + MathF.PI;
             var kick = Cone("Swinging Kick", 40f, 90f, 160f);
             H.BossCast((uint)(front ? 34709 : 34710), 3f);
-            Telegraph(kick, at, rotation, 3f);
+            Telegraph(kick, at, rotation, 3f, front ? 34709 : 34710);
             Warn(kick, at, rotation, 459.7f);
             // The tank gets out from in front of it.
             if (front && tank != null) Go(tank.Slot, Inside(landing - outward * 8f), 6.5f);

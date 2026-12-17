@@ -16,6 +16,7 @@ public sealed partial class MultiplayerManager
     internal void GauntletAnswerRaise(bool accept)
     {
         if (IsHost || !running) return;
+        AnoMech.Core.DiagnosticLog.Info($"[Multiplayer] answering the raise offer: {(accept ? "accept" : "decline")}.");
         _ = Send(new GauntletRaiseAnswerMessage(MyPeerId, accept));
     }
 

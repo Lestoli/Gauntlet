@@ -183,7 +183,11 @@ public static unsafe class PlayerKit
             if (chara == null || chara->Health == 0) continue;
             if (kit.Cure > 0)
             {
-                var amount = (uint)(chara->MaxHealth * HealPerPotency * kit.Cure);
+                var cure = (double)kit.Cure;
+                // Essential Dignity: 400 rising to 900 as the target falls to 30% health.
+                if (kit.Name == "Essential Dignity" && chara->MaxHealth > 0)
+                    cure = 400 + 500 * Math.Clamp((1.0 - (double)chara->Health / chara->MaxHealth) / 0.7, 0.0, 1.0);
+                var amount = (uint)(chara->MaxHealth * HealPerPotency * cure);
                 chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
                 healed.Add((member, amount));
                 if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, amount * (double)kit.ShieldOfHeal, kit.ShieldSeconds);

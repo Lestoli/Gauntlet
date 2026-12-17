@@ -102,6 +102,7 @@ public sealed unsafe class TrainingBoss
                 BattleCharaProxy.ForSlot(slot).ReceiveEffectResult(sequence, index, Math.Min(after, Hp));
         }
         buffClock += deltaSeconds;
+        Snapshot(deltaSeconds);
         TickDots(deltaSeconds);
         TickPets();
         if (!host) return;
@@ -123,6 +124,7 @@ public sealed unsafe class TrainingBoss
         NoteBuffs(actionId, true);
         if (PetHits.TryGetValue(Natives.Data.ActionName(actionId), out var pet))
             foreach (var (at, p) in pet) petQueue.Add((Elapsed + at, p));
+        else pet = null;
         // Aimed at the boss, or an attack around the player (or at the ground) that reaches it.
         if (boss.GameObjectId != targetObjectId && !Reaches(actionId, boss))
         {
@@ -141,14 +143,6 @@ public sealed unsafe class TrainingBoss
         }
         // A positional met (or True North up) swaps in the better number, alone or in its combo.
         // "Opo-opo's Fury Potency: 460" and its like: the better number while holding that status.
-        if (!furies.TryGetValue(actionId, out var fury))
-        {
-            var named = FuryText.Match(Tooltip(actionId));
-            furies[actionId] = fury = named.Success && int.TryParse(named.Groups[2].Value.Replace(",", ""), out var worth) ? (named.Groups[1].Value, worth) : ("", 0);
-        }
-        if (fury.Potency > potency && Plugin.Game?.World.Party.Player is { } holder
-            && holder.ActiveStatuses.Any(s => Natives.Data.StatusName(s.StatusId).Equals(fury.Status, StringComparison.OrdinalIgnoreCase)))
-            potency = fury.Potency;
         lastPositionalMet = null;
         if (positionals.TryGetValue(actionId, out var positional)) lastPositionalMet = PositionalMet(boss, positional.Rear);
         if (lastPositionalMet == true)
@@ -157,6 +151,25 @@ public sealed unsafe class TrainingBoss
             var better = inCombo ? positional.Combo : positional.Base;
             if (better > potency) potency = better;
         }
+        // "Requiescat Potency: 920", "Enhanced Gibbet Potency: 460", "Flank Enhanced Potency: 520":
+        // the better number while holding the status the line names (and, where it says so, from
+        // the right side). Read as things stood before this action, which spends some of them.
+        if (potency > 0)
+            foreach (var (status, worth, sided) in ConditionsOf(actionId))
+                if (worth > potency && Held(status) > 0 && (!sided || lastPositionalMet == true)) potency = worth;
+        var actionName = Natives.Data.ActionName(actionId);
+        var weaponskill = Natives.Data.Action(actionId) is { ActionCategory: 3 };
+        // What a gauge or a stack count adds, by the tooltip's own rule.
+        if (actionName.Equals("Six-sided Star", StringComparison.OrdinalIgnoreCase)) potency += 80 * before.Chakra;
+        else if (actionName.Equals("Apex Arrow", StringComparison.OrdinalIgnoreCase)) potency = Math.Max(potency, 500 * Math.Clamp(before.SoulVoice, 20, 100) / 100);
+        else if (actionName.Equals("Plentiful Harvest", StringComparison.OrdinalIgnoreCase)) potency = Math.Min(1000, potency + 40 * Math.Max(0, Held("Immortal Sacrifice") - 1));
+        else if (actionName.Equals("Scathe", StringComparison.OrdinalIgnoreCase) && rolls.NextDouble() < 0.2) potency *= 2;
+        // Ninja's shadow strikes with each weaponskill while Bunshin has stacks left.
+        if (weaponskill && potency > 0 && Held("Bunshin") > 0) potency += 160;
+        // Machinist's turret hits harder the more Battery it was set up with (the table is for 75).
+        if (pet != null && actionName.Contains("Automaton Queen", StringComparison.OrdinalIgnoreCase) && before.Battery >= 50)
+            for (var i = petQueue.Count - pet.Length; i < petQueue.Count; i++)
+                if (i >= 0) petQueue[i] = (petQueue[i].At, petQueue[i].Potency * before.Battery / 75);
         if (potency <= 0 && dotPotency <= 0)
         {
             NoDamageFound.Add($"{Natives.Data.ActionName(actionId)} ({actionId})");
@@ -166,32 +179,34 @@ public sealed unsafe class TrainingBoss
                 AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] no damage for {Natives.Data.ActionName(actionId)} ({actionId}): no potency read from \"{tooltip.Replace('\n', ' ')}\"");
             }
         }
-        // Black mage: the tooltip is the spell without Astral Fire, which it is always cast under
-        // (Fire III is what puts it up). APPROXIMATE: the full three stacks, 1.8x.
-        if (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 25 && Tooltip(actionId).Contains("Deals fire damage", StringComparison.OrdinalIgnoreCase)
-            && !Natives.Data.ActionName(actionId).StartsWith("Fire III", StringComparison.OrdinalIgnoreCase))
-            potency = (int)(potency * 1.8f);
+        // Black mage: Astral Fire strengthens fire and weakens ice, Umbral Ice weakens fire, by
+        // the stacks held when the spell went off.
+        if (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 25 && before.Element != 0)
+        {
+            var tip = Tooltip(actionId);
+            var stacks = Math.Clamp(Math.Abs(before.Element), 1, 3);
+            if (tip.Contains("Deals fire damage", StringComparison.OrdinalIgnoreCase))
+                potency = (int)(potency * (before.Element > 0 ? 1.2f + 0.2f * stacks : 1f - 0.1f * stacks));
+            else if (tip.Contains("Deals ice damage", StringComparison.OrdinalIgnoreCase) && before.Element > 0)
+                potency = (int)(potency * (1f - 0.1f * stacks));
+        }
         // Inner Release, Reassemble, Life Surge: the next weaponskills are sure to be critical (and direct).
         var sure = (Crit: false, Direct: false);
-        if (guaranteed.Stacks > 0 && guaranteed.Until > buffClock && potency > 0 && Natives.Data.Action(actionId) is { ActionCategory: 3 })
+        if (guaranteed.Stacks > 0 && guaranteed.Until > buffClock && potency > 0 && weaponskill)
         {
             sure = (true, guaranteed.Direct);
             guaranteed.Stacks--;
         }
-        if (Guarantees.TryGetValue(Natives.Data.ActionName(actionId), out var grant))
+        if (Guarantees.TryGetValue(actionName, out var grant))
             guaranteed = (grant.Stacks, buffClock + grant.Seconds, grant.Direct);
         var hit = RollPotency(potency, FormGuaranteesCrit(actionId) || sure.Crit, sure.Direct);
         // Monk: a critical weaponskill opens a chakra (Deep Meditation). The simulator's own job
         // table only knows the Meditation button, since it has no hit to be critical.
-        if (hit.Crit && Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 20 && Natives.Data.Action(actionId) is { ActionCategory: 3 }
-            && !Natives.Data.ActionName(actionId).Equals("Six-sided Star", StringComparison.OrdinalIgnoreCase))
+        // Under Brotherhood, each of its own weaponskills and spells has a further 20% chance of one.
+        if (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 20 && !actionName.Equals("Six-sided Star", StringComparison.OrdinalIgnoreCase))
         {
-            var gauges = FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager.Instance();
-            if (gauges != null)
-            {
-                var most = Plugin.ObjectTable.LocalPlayer is { } monk && monk.StatusList.Any(st => st.StatusId == 1182) ? 10 : 5;
-                if (gauges->Monk.Chakra < most) gauges->Monk.Chakra++;
-            }
+            if (hit.Crit && weaponskill) OpenChakra();
+            if (potency > 0 && Held("Meditative Brotherhood") > 0 && Natives.Data.Action(actionId) is { ActionCategory: 2 or 3 } && rolls.NextDouble() < 0.2) OpenChakra();
         }
         if (hit.Amount > 0 && lastPositionalMet == true) greens[hit.Amount] = Elapsed + 3f;
         return hit;
@@ -399,6 +414,74 @@ public sealed unsafe class TrainingBoss
 
     public float PartyDamageFactor => host ? Product(partyBuffs) : hostPartyFactor;
     public float DamageFactor => Product(ownBuffs) * PartyDamageFactor;
+
+    // ---- The player's statuses and gauges as they stood a frame ago: an action's own
+    // bookkeeping (spending the stack, emptying the gauge) runs before its damage is rolled.
+    private readonly System.Collections.Generic.Dictionary<string, int> heldBefore = new(StringComparer.OrdinalIgnoreCase);
+    private (int Chakra, int SoulVoice, int Battery, int Element) before;
+    private float brotherhoodIn;
+
+    private int Held(string status) => heldBefore.TryGetValue(status, out var stacks) ? stacks : 0;
+
+    private void Snapshot(float deltaSeconds)
+    {
+        heldBefore.Clear();
+        if (Plugin.Game?.World.Party.Player is { } me)
+            foreach (var s in me.ActiveStatuses)
+            {
+                var name = Natives.Data.StatusName(s.StatusId);
+                if (name.Length > 0) heldBefore[name] = Math.Max(1, s.Stacks);
+            }
+        var gauges = FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager.Instance();
+        if (gauges == null) return;
+        var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        before = (job == 20 ? gauges->Monk.Chakra : 0, job == 23 ? gauges->Bard.SoulVoice : 0, job == 31 ? gauges->Machinist.Battery : 0,
+            job == 25 ? gauges->BlackMage.ElementStance : 0);
+        // Brotherhood: the same 20% for every weaponskill or spell the rest of the party lands,
+        // which is each of the other seven about once a global cooldown.
+        if (job == 20 && Held("Meditative Brotherhood") > 0)
+        {
+            if ((brotherhoodIn -= deltaSeconds) > 0f) return;
+            brotherhoodIn = 2.5f;
+            var others = 0;
+            if (Plugin.Game?.World.Party is { } party)
+                for (var i = 0; i < 8; i++)
+                    if (party.Get(i) is { } member && member != party.Player && !member.Dead) others++;
+            for (var i = 0; i < others; i++)
+                if (rolls.NextDouble() < 0.2) OpenChakra();
+        }
+        else brotherhoodIn = 2.5f;
+    }
+
+    private void OpenChakra()
+    {
+        var gauges = FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager.Instance();
+        if (gauges == null) return;
+        var most = Held("Meditative Brotherhood") > 0 ? 10 : 5;
+        if (gauges->Monk.Chakra < most) gauges->Monk.Chakra++;
+    }
+
+    private static readonly Regex ConditionText = new(@"(?:^|[\r\n]|\.\s)\s*([A-Z][A-Za-z' -]{2,40}?) Potency:\s*([\d,]+)", RegexOptions.Compiled);
+    private static readonly System.Collections.Generic.Dictionary<uint, System.Collections.Generic.List<(string Status, int Potency, bool Sided)>> conditions = new();
+
+    private static System.Collections.Generic.List<(string Status, int Potency, bool Sided)> ConditionsOf(uint actionId)
+    {
+        if (conditions.TryGetValue(actionId, out var known)) return known;
+        var found = new System.Collections.Generic.List<(string, int, bool)>();
+        var name = Natives.Data.ActionName(actionId);
+        foreach (Match m in ConditionText.Matches(Tooltip(actionId)))
+        {
+            var label = m.Groups[1].Value.Trim();
+            if (!int.TryParse(m.Groups[2].Value.Replace(",", ""), out var worth) || label.EndsWith("Cure", StringComparison.Ordinal)
+                || label is "Combo" or "Rear Positional" or "Flank Positional" or "Rear Combo" or "Flank Combo") continue;
+            var sided = false;
+            foreach (var side in new[] { "Flank ", "Rear " })
+                if (label.StartsWith(side, StringComparison.Ordinal)) { sided = true; label = label[side.Length..]; }
+            if (label == "Enhanced") label = "Enhanced " + name;
+            found.Add((label, worth, sided));
+        }
+        return conditions[actionId] = found;
+    }
 
     // The host's number in someone else's run, so everyone's damage is on one scale.
     private float hostPerPotency;

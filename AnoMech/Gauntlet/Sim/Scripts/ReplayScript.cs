@@ -271,6 +271,9 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, Vector3> flexTaken = new();
     // Spots a bot goes straight to (its part in a mechanic), not weighed against anything else.
     private readonly HashSet<string> hard = [];
+    // A spot held for something that lands at a set moment (the tank's cleave): what lands after that is
+    // dodged once it has gone off, not before.
+    private readonly Dictionary<string, float> heldFor = new();
     // A written fight's place for a seat until a time (an arrow box corner, a pair's spot by an arrow).
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private float lastPlanLog;
@@ -358,7 +361,7 @@ public sealed class ReplayScript : IFightScript
                     After(0.6f, () => { try { Run(shown); } catch (Exception) { } });
                     continue;
                 }
-                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark")
+                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark" or "walk")
                     try { Run(e); }
                     catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
                 continue;
@@ -1320,6 +1323,11 @@ public sealed class ReplayScript : IFightScript
                 if (e.a != null && objects.TryGetValue(e.a, out var lit) && lit.Handle != 0 && e.p is { Length: >= 4 } q)
                     H.ObjectControl(lit.Handle, (uint)e.c, (uint)q[0], (uint)q[1], (uint)q[2], (uint)q[3]);
                 break;
+            case "walk":
+                // The boss walking somewhere (in from its spawn to the middle at the pull).
+                if ((e.a == null ? ctx.Boss() : Enemy(e.a) ?? ctx.Boss()) is { IsActive: true } walker)
+                    walker.MoveTo(Local(e.x, e.z), e.s > 0f ? e.s : 6f, Rot(e.f));
+                break;
             case "mark":
                 // Where a player stands as their debuff runs out: what it leaves goes there, wherever they go next.
                 if (e.a != null && e.who != null && Seat(e.who) is { } markedSeat) marks[e.a] = markedSeat.Position with { Y = Middle.Y };
@@ -1787,7 +1795,8 @@ public sealed class ReplayScript : IFightScript
             }
             // Its part. If something about to land covers the spot (a stack spot on the edge of the ice), it
             // stands just clear of it, on the nearest safe side, instead.
-            if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, threats, dropAt, arena) is { } safeSpot)
+            var firstThreats = heldFor.TryGetValue(bot.Slot, out var holdingFor) ? threats.Where(t => t.Due <= holdingFor + 0.3f).ToList() : threats;
+            if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
             {
                 dropAt = Around(bot.Position, safeSpot, floor);
                 if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < 0.6f) continue;
@@ -1948,6 +1957,7 @@ public sealed class ReplayScript : IFightScript
         var drops = new Dictionary<string, Vector3>();
         baitAt = null;
         hard.Clear();
+        heldFor.Clear();
         if (file?.Strat is not { } plan || now == null) return (false, drops);
         var sides = false;
         var puddlers = new List<string>();
@@ -2126,6 +2136,7 @@ public sealed class ReplayScript : IFightScript
                 cleaveSeen = true;
                 drops[tank.Slot] = bossAt + Shapes.Direction(Rot(held)) * (reach + 1.5f);
                 hard.Add(tank.Slot);
+                heldFor[tank.Slot] = MathF.Max(0f, due);
                 // The other tank (carrying the last hit's vulnerability, or waiting to swap) stays out of it, to the side.
                 if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != tank.Slot) is { IsLocal: false, Alive: true } other)
                 {

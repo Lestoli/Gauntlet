@@ -368,6 +368,6 @@
   }
  ],
  "BossX": 0.0,
- "BossZ": 0.0,
- "BossFacing": 0.0
+ "BossZ": -10.0,
+ "BossFacing": 180.0
 }

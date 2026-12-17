@@ -194,7 +194,9 @@ class Pull:
         for spot in POOLS:
             for i in range(4): self.E(0.0, "spawn", a=P(spot, i), x=spot[0], z=spot[1], f=180.0, tg=False, hid=True)
         self.anim(11.06, FX(100.0, 100.0), 1, 2)
-        self.E(0.0, "spawn", a=BOSS, x=C, z=C, f=0.0, tg=True, hid=False, boss=True)
+        # Kefka starts ten yalms north facing the party, and walks into the middle as he is pulled.
+        self.E(0.0, "spawn", a=BOSS, x=C, z=C - 10.0, f=180.0, tg=True, hid=False, boss=True)
+        self.E(1.4, "walk", a=BOSS, x=C, z=C, f=0.0, s=6.0)
 
         # Revolting Ruin III: a cone on the main tank, then one on the off tank.
         self.boss_cast(11.1, 50179, 4.7, on="MT")

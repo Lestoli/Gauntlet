@@ -153,7 +153,7 @@
  },
  "Puddles": {
   "2015266": {
-   "Radius": 2.0,
+   "Radius": 4.0,
    "Action": 47791,
    "Total": 200,
    "Merge": 2.5,

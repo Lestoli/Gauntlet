@@ -343,11 +343,15 @@ class Pull:
                 self.E(153.62, "status", who=seat, id=s10, d=10.0, par=0, n="Tele-portent")
                 ways[seat] = (d7, d10)
         rot = {0: 65535, 1: 32767, 2: 49151, 3: 16383}
-        for wave, (t_hit, t_arrow) in enumerate(((160.79, 161.61), (163.75, 164.5))):
+        # Each arrow goes where its player stood as the debuff ran out (7s, then 10s, after 153.62), however
+        # they move after.
+        for wave, (t_lock, t_hit, t_arrow) in enumerate(((160.62, 160.79, 161.61), (163.62, 163.75, 164.5))):
             for i, seat in enumerate(ALL):
-                self.put_on(t_hit - 0.15, H(1 + i), seat)
+                key = f"0.0:A{wave}{seat}"
+                self.E(t_lock, "mark", a=key, who=seat)
+                self.E(t_hit - 0.15, "put", a=H(1 + i), x=C, z=C, f=180.0, at=f"mark:{key}")
                 self.E(t_hit, "act", a=H(1 + i), id=47802, x=C, z=C, f=180.0, on=seat, hits=[seat])
-                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[ways[seat][wave]], at=seat)
+                self.E(t_arrow, "obj", a=key, id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[ways[seat][wave]], at=f"mark:{key}")
         self.arrow_box(long_half, short_half, ways)
         self.boss_cast(162.04, 48370, 2.7)
         self.boss_act(165.03, 48370, on=BOSS)

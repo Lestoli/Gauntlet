@@ -351,7 +351,14 @@ public sealed class ReplayScript : IFightScript
                     catch (Exception x) { Log($"{e.t:0.00} status (before the start) threw: {x.Message}"); }
                     continue;
                 }
-                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state")
+                // Scenery's animation states (the statues showing), once the object is there to take them.
+                if (e.k == "octl")
+                {
+                    var shown = e;
+                    After(0.6f, () => { try { Run(shown); } catch (Exception) { } });
+                    continue;
+                }
+                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark")
                     try { Run(e); }
                     catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
                 continue;
@@ -421,6 +428,7 @@ public sealed class ReplayScript : IFightScript
         aims.Clear(); aimUsed.Clear();
         planned.Clear();
         braced.Clear();
+        marks.Clear();
         stretchBoss = null;
         picked.Clear();
         pickedFor.Clear();
@@ -1003,6 +1011,7 @@ public sealed class ReplayScript : IFightScript
     private (float X, float Z) Follow(Event e, float x, float z)
     {
         if (e.a != null && LeftSpot(e) is { } left) return (left.X, left.Z);
+        if (Marked(e.at) is { } locked) return (locked.X, locked.Z);
         if (e.at != null && Seat(e.at) is { } onSeat)
         {
             if (e.a != null) follows[e.a] = onSeat.Slot;
@@ -1248,7 +1257,8 @@ public sealed class ReplayScript : IFightScript
                     var at = World3(e.x, e.z);
                     // Left by an attack on a player who stands somewhere else this run: it goes where that attack landed.
                     var placed = false;
-                    if (e.at != null && Seat(e.at) is { } under) { at = under.Position; at.Y = Middle.Y; placed = true; }
+                    if (Marked(e.at) is { } locked) { at = locked; placed = true; }
+                    else if (e.at != null && Seat(e.at) is { } under) { at = under.Position; at.Y = Middle.Y; placed = true; }
                     // With the party stacked in the recording several attacks landed close together: each thing
                     // left goes with the attack that landed nearest it, and each attack leaves one of a kind.
                     var nearest = placed ? default : aims.Where(x => Now - x.At < 3f && !aimUsed.Contains((x.At, x.Recorded, e.id)))
@@ -1309,6 +1319,10 @@ public sealed class ReplayScript : IFightScript
                     && (spent.Contains(e.a) || e.c == 409 || e.p is { Length: >= 1 } pp && pp[0] == 4)) break;
                 if (e.a != null && objects.TryGetValue(e.a, out var lit) && lit.Handle != 0 && e.p is { Length: >= 4 } q)
                     H.ObjectControl(lit.Handle, (uint)e.c, (uint)q[0], (uint)q[1], (uint)q[2], (uint)q[3]);
+                break;
+            case "mark":
+                // Where a player stands as their debuff runs out: what it leaves goes there, wherever they go next.
+                if (e.a != null && e.who != null && Seat(e.who) is { } markedSeat) marks[e.a] = markedSeat.Position with { Y = Middle.Y };
                 break;
             case "spot":
                 if (e.who != null) spots[Part(e.who)] = (World3(e.x, e.z), Now + MathF.Max(0.1f, e.d));
@@ -1553,10 +1567,11 @@ public sealed class ReplayScript : IFightScript
             World.Announce($"{Name(e.id)} was not soaked.");
         }
         // Landing on something it sets off (a puddle under a rock): the whole party goes.
-        if (file.Detonate.TryGetValue(e.id.ToString(), out var sets) && objects.Values.Any(o => sets.Contains(o.Id) && Inside(Grown(area) with { Radius = area.Radius + 0.5f }, o.At)))
+        float Edge(uint id) => file.Puddles.TryGetValue(id.ToString(), out var pd) ? pd.Radius : 0.5f;
+        if (file.Detonate.TryGetValue(e.id.ToString(), out var sets) && objects.Values.Any(o => sets.Contains(o.Id) && Inside(Grown(area) with { Radius = area.Radius + Edge(o.Id) }, o.At)))
         {
             World.Announce($"{Name(e.id)} set off a puddle.");
-            var hitPuddles = objects.Where(o => sets.Contains(o.Value.Id) && !spent.Contains(o.Key) && Inside(Grown(area) with { Radius = area.Radius + 0.5f }, o.Value.At)).Select(o => o.Key).ToList();
+            var hitPuddles = objects.Where(o => sets.Contains(o.Value.Id) && !spent.Contains(o.Key) && Inside(Grown(area) with { Radius = area.Radius + Edge(o.Value.Id) }, o.Value.At)).Select(o => o.Key).ToList();
             After(HitLands, () => { foreach (var k in hitPuddles) forcedPop.Add(k); });
         }
         // Thrown back (a statue's tether, a shared knockback): from the caster, or from its target for everyone else.
@@ -1663,6 +1678,9 @@ public sealed class ReplayScript : IFightScript
     private readonly record struct Knock(float Due, Vector3 From, float Distance, string? Only, bool All, Area? Area);
 
     private readonly Dictionary<string, float> braced = new();
+    private readonly Dictionary<string, Vector3> marks = new();
+
+    private Vector3? Marked(string? at) => at != null && at.StartsWith("mark:") && marks.TryGetValue(at[5..], out var m) ? m : null;
 
     private void Plan(float delta)
     {

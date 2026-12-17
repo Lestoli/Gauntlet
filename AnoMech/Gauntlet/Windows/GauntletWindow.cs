@@ -177,8 +177,6 @@ public sealed class GauntletWindow : Window, IDisposable
         if (ImGui.InputFloat("Start the fight this many seconds in, after a countdown (0 = from the pull; DMU: 75 puddles/rocks, 144 arrows, 226 Forsaken)##gauntletstartat", ref startAt, 5f, 30f, "%.0f"))
         { Store.ReplayStartAt = Math.Max(0f, startAt); changed = true; }
         if (Store.ReplayStartAt > 0f) { ImGui.SameLine(); ImGui.TextDisabled($"({(int)Store.ReplayStartAt / 60}:{(int)Store.ReplayStartAt % 60:00})"); }
-        var mute = Store.MuteBotVoices;
-        if (ImGui.Checkbox("Mute the bots' voices and hit sounds during a fight (turns other players' sound effects down; put back after)##gauntletmute", ref mute)) { Store.MuteBotVoices = mute; changed = true; }
         var unsynced = Store.Unsynced;
         if (ImGui.Checkbox("Stay at my own level (no level sync to the duty)##gauntletunsync", ref unsynced)) { Store.Unsynced = unsynced; changed = true; }
         if (unsynced)

@@ -62,7 +62,7 @@ public sealed class GauntletStore
     // Fights played back from a recording: hit the seats the recording has hit, wherever anyone stands.
     public bool ReplayHitsAsRecorded;
     // Other players' sounds (the bots' battle voices and hurt yells) off while a fight runs.
-    public bool MuteBotVoices = true;
+    public bool MuteBotVoices;
     // Fights played back from a recording: who plays whose part is redrawn within each role every phase.
     public bool ReplayShuffleSeats = true;
     // Recorded fights start this many seconds into the pull (0 = from the pull).

@@ -1,0 +1,6991 @@
+{
+ "Name": "P9S - Kokytos",
+ "TerritoryId": 1148,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "BotsDodge": true,
+ "Phases": [
+  {
+   "Name": "Kokytos",
+   "BossBaseId": 16087,
+   "BossNameId": 12369,
+   "BossName": "Kokytos",
+   "HpMillions": 66.0,
+   "TankSeat": "T1",
+   "BossX": 0.0,
+   "BossZ": 0.0,
+   "BossFacing": 0.0,
+   "AutoAttackId": 33099,
+   "AutoAttackInterval": 3.0,
+   "AutoAttackDamagePercent": 6.0
+  }
+ ],
+ "Script": "p9s",
+ "StatusNames": {
+  "990001": "Fire Resistance Down II",
+  "990002": "Wind Resistance Down II",
+  "990003": "Physical Vulnerability Up"
+ },
+ "DamageTakenByStatus": {
+  "990003": 10.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 7.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33100,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 1 hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 12.2,
+   "Attack": 33101,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (mage)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 21.3,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33048,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (mage)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 32.0,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality of Death 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 42.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33105,
+   "StartCastDuration": 5.0,
+   "Announce": "Tankbusters: tanks apart, then swap"
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality fire 1.1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 47.3,
+   "Attack": 33106,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990001
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990001,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality wind 1.1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 47.3,
+   "Attack": 33107,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990002
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990002,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "OT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality fire 1.2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 49.6,
+   "Attack": 33106,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990001
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990001,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality wind 1.2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 49.6,
+   "Attack": 33107,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990002
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990002,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "OT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality markers 1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 41.9,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [
+    "T1",
+    "T2"
+   ],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "LockonId": 468
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 55.4,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33108,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 1 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 60.4,
+   "Group": "Dualspell 1",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 1 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 1 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 1 ice pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 6.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33110,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 1 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 60.4,
+   "Group": "Dualspell 1",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 1 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 1 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33058,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 1 other pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 12.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33112,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 68.4,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33109,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 2 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 73.4,
+   "Group": "Dualspell 2",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 2 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small lines"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 2 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 2 ice lines",
+     "MechanicType": 2,
+     "Shape": 1,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "Length": 40.0,
+     "Width": 4.0,
+     "FacePlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+     ],
+     "FaceRealtimePosition": true,
+     "Attack": 33115,
+     "DamagePercent": 75.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 2 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 73.4,
+   "Group": "Dualspell 2",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 2 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide lines"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 2 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33116,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 2 other lines",
+     "MechanicType": 2,
+     "Shape": 1,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "Length": 40.0,
+     "Width": 8.0,
+     "FacePlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+     ],
+     "FaceRealtimePosition": true,
+     "Attack": 33114,
+     "DamagePercent": 75.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 3",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 81.4,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33108,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 3 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 86.4,
+   "Group": "Dualspell 3",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 3 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 3 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 3 ice pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 6.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33110,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 3 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 86.4,
+   "Group": "Dualspell 3",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 3 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 3 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33058,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 3 other pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 12.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33112,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Disgorge at 101.8",
+   "MechanicType": 2,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 101.8,
+   "Attack": 33060,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "FromBoss": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (martialist)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 110.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33049,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (martialist)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 120.9,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Ascendant Fist 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 129.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33135,
+   "StartCastDuration": 5.0,
+   "Announce": "Tankbuster"
+  },
+  {
+   "Enabled": true,
+   "Name": "Ascendant Fist marker 1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 129.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "LockonId": 218
+  },
+  {
+   "Enabled": true,
+   "Name": "Ascendant Fist hit 1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 134.0,
+   "Attack": 33135,
+   "Consequences": [
+    {
+     "StatusConsequence": 990003,
+     "StatusConsequenceDuration": 10.0,
+     "Delay": 0.3
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 0.01,
+   "FromBoss": true,
+   "DamagePercent": 250.0,
+   "TankDamagePercent": 65.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 141.4,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33119,
+   "StartCastDuration": 5.0,
+   "Announce": "Knockback: line up with a wall"
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 1 middle",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 141.4,
+   "Attack": 33119,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 6.0,
+   "AutoOmen": true,
+   "OmenDuration": 5.0,
+   "AttackDelay": 5.0,
+   "DamagePercent": 160.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 1 pairs supports",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 147.3,
+   "Attack": 33122,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true
+    }
+   ],
+   "PlayerNames": [
+    "T1",
+    "T2",
+    "H1",
+    "H2"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 2.0,
+   "MinPlayersInAttack": 2,
+   "MaxPlayersInAttack": 2,
+   "DamagePercent": 120.0,
+   "SplitDamage": true,
+   "Group": "Rockbreaker 1 pairs"
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 1 pairs dps",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 147.3,
+   "Attack": 33122,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true
+    }
+   ],
+   "PlayerNames": [
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 2.0,
+   "MinPlayersInAttack": 2,
+   "MaxPlayersInAttack": 2,
+   "DamagePercent": 120.0,
+   "SplitDamage": true,
+   "Group": "Rockbreaker 1 pairs"
+  },
+  {
+   "Enabled": true,
+   "Name": "Combination 1 front out-in",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 149.5,
+   "Group": "Combination 1",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in cast",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 0.0,
+     "StartCastId": 33127,
+     "StartCastDuration": 6.0,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": [],
+     "Announce": "Out, then behind, then in"
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in first",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.8,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 12.0,
+     "Attack": 33336
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in kick",
+     "MechanicType": 2,
+     "Shape": 2,
+     "Phase": 0,
+     "GlobalDelay": 6.199999999999999,
+     "AttackDelay": 3.0,
+     "Length": 40.0,
+     "Width": 90.0,
+     "Rotation": 0.0,
+     "Attack": 33314,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in second",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 9.9,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 20.0,
+     "Donut": 8.0,
+     "Attack": 33337
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in roundhouse 1",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 6.1,
+     "AoeSize": 0.01,
+     "Attack": 33125,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in kick swing",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 8.5,
+     "AoeSize": 0.01,
+     "Attack": 33131,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front out-in roundhouse 2",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 12.200000000000001,
+     "AoeSize": 0.01,
+     "Attack": 33126,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Combination 1 front in-out",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 149.5,
+   "Group": "Combination 1",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out cast",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 0.0,
+     "StartCastId": 33128,
+     "StartCastDuration": 6.0,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": [],
+     "Announce": "In, then behind, then out"
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out first",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.8,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 20.0,
+     "Donut": 8.0,
+     "Attack": 33337
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out kick",
+     "MechanicType": 2,
+     "Shape": 2,
+     "Phase": 0,
+     "GlobalDelay": 6.199999999999999,
+     "AttackDelay": 3.0,
+     "Length": 40.0,
+     "Width": 90.0,
+     "Rotation": 0.0,
+     "Attack": 33314,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out second",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 9.9,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 12.0,
+     "Attack": 33336
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out roundhouse 1",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 6.1,
+     "AoeSize": 0.01,
+     "Attack": 33126,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out kick swing",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 8.5,
+     "AoeSize": 0.01,
+     "Attack": 33131,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 front in-out roundhouse 2",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 12.200000000000001,
+     "AoeSize": 0.01,
+     "Attack": 33125,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Combination 1 rear out-in",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 149.5,
+   "Group": "Combination 1",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in cast",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 0.0,
+     "StartCastId": 33129,
+     "StartCastDuration": 6.0,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": [],
+     "Announce": "Out, then in front, then in"
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in first",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.8,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 12.0,
+     "Attack": 33336
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in kick",
+     "MechanicType": 2,
+     "Shape": 2,
+     "Phase": 0,
+     "GlobalDelay": 6.199999999999999,
+     "AttackDelay": 3.0,
+     "Length": 40.0,
+     "Width": 90.0,
+     "Rotation": 180.0,
+     "Attack": 33315,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in second",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 9.9,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 20.0,
+     "Donut": 8.0,
+     "Attack": 33337
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in roundhouse 1",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 6.1,
+     "AoeSize": 0.01,
+     "Attack": 33125,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in kick swing",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 8.5,
+     "AoeSize": 0.01,
+     "Attack": 33132,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear out-in roundhouse 2",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 12.200000000000001,
+     "AoeSize": 0.01,
+     "Attack": 33126,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Combination 1 rear in-out",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 149.5,
+   "Group": "Combination 1",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out cast",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 0.0,
+     "StartCastId": 33130,
+     "StartCastDuration": 6.0,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": [],
+     "Announce": "In, then in front, then out"
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out first",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.8,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 20.0,
+     "Donut": 8.0,
+     "Attack": 33337
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out kick",
+     "MechanicType": 2,
+     "Shape": 2,
+     "Phase": 0,
+     "GlobalDelay": 6.199999999999999,
+     "AttackDelay": 3.0,
+     "Length": 40.0,
+     "Width": 90.0,
+     "Rotation": 180.0,
+     "Attack": 33315,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out second",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 9.9,
+     "AttackDelay": 3.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "DamagePercent": 160.0,
+     "AoeSize": 12.0,
+     "Attack": 33336
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out roundhouse 1",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 6.1,
+     "AoeSize": 0.01,
+     "Attack": 33126,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out kick swing",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 8.5,
+     "AoeSize": 0.01,
+     "Attack": 33132,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Combination 1 rear in-out roundhouse 2",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 12.200000000000001,
+     "AoeSize": 0.01,
+     "Attack": 33125,
+     "FromBoss": true,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Archaic Demolish 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 164.7,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33133,
+   "StartCastDuration": 4.0,
+   "Announce": "Two stacks, on the healers"
+  },
+  {
+   "Enabled": true,
+   "Name": "Demolish stacks 1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 164.7,
+   "Attack": 33134,
+   "Consequences": [],
+   "PlayerNames": [
+    "H1",
+    "H2"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 4.0,
+   "DamagePercent": 240.0,
+   "SplitDamage": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 170.8,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33100,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 2 hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 175.8,
+   "Attack": 33101,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Ascendant Fist 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 182.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33135,
+   "StartCastDuration": 5.0,
+   "Announce": "Tankbuster"
+  },
+  {
+   "Enabled": true,
+   "Name": "Ascendant Fist marker 2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 182.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "LockonId": 218
+  },
+  {
+   "Enabled": true,
+   "Name": "Ascendant Fist hit 2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 187.1,
+   "Attack": 33135,
+   "Consequences": [
+    {
+     "StatusConsequence": 990003,
+     "StatusConsequenceDuration": 10.0,
+     "Delay": 0.3
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 0.01,
+   "FromBoss": true,
+   "DamagePercent": 250.0,
+   "TankDamagePercent": 65.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Disgorge at 194.5",
+   "MechanicType": 2,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 194.5,
+   "Attack": 33061,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "FromBoss": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (chimera)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 204.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33147,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (chimera)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 214.9,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Levinstrike Summoning",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 217.4,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33148,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Scrambled Succession",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 223.5,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33149,
+   "StartCastDuration": 10.0,
+   "Announce": "Limit cut: 6 8 2 4 soak the towers in that order"
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 4",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 258.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33156,
+   "StartCastDuration": 7.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 4 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 258.5,
+   "Group": "Dualspell 4",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 4 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 4 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 4 ice pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 6.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33110,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 4 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 258.5,
+   "Group": "Dualspell 4",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 4 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 4 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33058,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 4 other pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 12.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33112,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 3",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 267.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33100,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 3 hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 272.2,
+   "Attack": 33101,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Disgorge at 276.3",
+   "MechanicType": 2,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 276.3,
+   "Attack": 33334,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "FromBoss": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (beast)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 286.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33050,
+   "StartCastDuration": 3.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (beast)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 297.0,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Charybdis",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 299.6,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33136,
+   "StartCastDuration": 3.0,
+   "Announce": "Tornadoes, then comets between them: middle"
+  },
+  {
+   "Enabled": true,
+   "Name": "Comet",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 304.7,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33138,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Beastly Bile",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 313.7,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33143,
+   "StartCastDuration": 5.0,
+   "Announce": "Cones on the four nearest, stack on the furthest at a cracked comet"
+  },
+  {
+   "Enabled": true,
+   "Name": "Thunderbolt 1",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 320.8,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33145,
+   "StartCastDuration": 3.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Thunderbolt 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 326.9,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33145,
+   "StartCastDuration": 3.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Ecliptic Meteor",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 334.3,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33141,
+   "StartCastDuration": 7.0,
+   "Announce": "Hide behind a comet from the marked one"
+  },
+  {
+   "Enabled": true,
+   "Name": "Beastly Fury",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 350.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33158,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Beastly Fury hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 355.0,
+   "Attack": 33159,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Disgorge at 357.2",
+   "MechanicType": 2,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 357.2,
+   "Attack": 33062,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "FromBoss": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (chimera) 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 370.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33147,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (chimera) 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 380.9,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality of Death 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 388.7,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33105,
+   "StartCastDuration": 5.0,
+   "Announce": "Tankbusters: tanks apart, then swap"
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality fire 2.1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 394.0,
+   "Attack": 33106,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990001
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990001,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality wind 2.1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 394.0,
+   "Attack": 33107,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990002
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990002,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "OT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality fire 2.2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 395.8,
+   "Attack": 33106,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990001
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990001,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality wind 2.2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 395.8,
+   "Attack": 33107,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990002
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990002,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "OT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality markers 2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 388.6,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [
+    "T1",
+    "T2"
+   ],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "LockonId": 468
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 397.9,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33119,
+   "StartCastDuration": 5.0,
+   "Announce": "Knockback: line up with a wall"
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 2 middle",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 397.9,
+   "Attack": 33119,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 6.0,
+   "AutoOmen": true,
+   "OmenDuration": 5.0,
+   "AttackDelay": 5.0,
+   "DamagePercent": 160.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 2 pairs supports",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 403.8,
+   "Attack": 33122,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true
+    }
+   ],
+   "PlayerNames": [
+    "T1",
+    "T2",
+    "H1",
+    "H2"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 2.0,
+   "MinPlayersInAttack": 2,
+   "MaxPlayersInAttack": 2,
+   "DamagePercent": 120.0,
+   "SplitDamage": true,
+   "Group": "Rockbreaker 2 pairs"
+  },
+  {
+   "Enabled": true,
+   "Name": "Rockbreaker 2 pairs dps",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 403.8,
+   "Attack": 33122,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true
+    }
+   ],
+   "PlayerNames": [
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 2.0,
+   "MinPlayersInAttack": 2,
+   "MaxPlayersInAttack": 2,
+   "DamagePercent": 120.0,
+   "SplitDamage": true,
+   "Group": "Rockbreaker 2 pairs"
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 5",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 408.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33108,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 5 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 413.2,
+   "Group": "Dualspell 5",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 5 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 5 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 5 ice pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 6.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33110,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 5 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 413.2,
+   "Group": "Dualspell 5",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 5 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 5 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33058,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 5 other pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 12.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33112,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 4",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 421.2,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33100,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 4 hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 426.2,
+   "Attack": 33101,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Chimeric Succession",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 433.6,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33211,
+   "StartCastDuration": 5.0,
+   "Announce": "Numbered ice in order, then stack and dodge the kick"
+  },
+  {
+   "Enabled": true,
+   "Name": "Firestrikes front",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 446.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 34702,
+   "StartCastDuration": 8.0,
+   "Group": "Chimeric finish",
+   "Announce": "Stack, then behind"
+  },
+  {
+   "Enabled": true,
+   "Name": "Firestrikes rear",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 446.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 34703,
+   "StartCastDuration": 8.0,
+   "Group": "Chimeric finish",
+   "Announce": "Stack, then in front"
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 6",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 463.3,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33157,
+   "StartCastDuration": 7.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 6 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 463.7,
+   "Group": "Dualspell 6",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 6 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small lines"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 6 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 6 ice lines",
+     "MechanicType": 2,
+     "Shape": 1,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "Length": 40.0,
+     "Width": 4.0,
+     "FacePlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+     ],
+     "FaceRealtimePosition": true,
+     "Attack": 33115,
+     "DamagePercent": 75.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 6 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 463.7,
+   "Group": "Dualspell 6",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 6 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide lines"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 6 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33116,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 6 other lines",
+     "MechanicType": 2,
+     "Shape": 1,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "Length": 40.0,
+     "Width": 8.0,
+     "FacePlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+     ],
+     "FaceRealtimePosition": true,
+     "Attack": 33114,
+     "DamagePercent": 75.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Disgorge at 472.4",
+   "MechanicType": 2,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 472.4,
+   "Attack": 33334,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "FromBoss": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (mage) 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 482.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33048,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (mage) 2",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 492.8,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 7",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 495.3,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33108,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 7 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 500.3,
+   "Group": "Dualspell 7",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 7 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 7 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 7 ice pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 6.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33110,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 7 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 500.3,
+   "Group": "Dualspell 7",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 7 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 7 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33058,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 7 other pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 12.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33112,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 5",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 508.5,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33100,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 5 hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 513.5,
+   "Attack": 33101,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 8",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 515.6,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33109,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 8 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 520.6,
+   "Group": "Dualspell 8",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 8 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small lines"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 8 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 8 ice lines",
+     "MechanicType": 2,
+     "Shape": 1,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "Length": 40.0,
+     "Width": 4.0,
+     "FacePlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+     ],
+     "FaceRealtimePosition": true,
+     "Attack": 33115,
+     "DamagePercent": 75.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 8 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 520.6,
+   "Group": "Dualspell 8",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 8 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide lines"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 8 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33116,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 8 other lines",
+     "MechanicType": 2,
+     "Shape": 1,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "Length": 40.0,
+     "Width": 8.0,
+     "FacePlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2",
+      "D1",
+      "D2",
+      "D3",
+      "D4"
+     ],
+     "FaceRealtimePosition": true,
+     "Attack": 33114,
+     "DamagePercent": 75.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": []
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality of Death 3",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 529.8,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33105,
+   "StartCastDuration": 5.0,
+   "Announce": "Tankbusters: tanks apart, then swap"
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality fire 3.1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 535.1,
+   "Attack": 33106,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990001
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990001,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality wind 3.1",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 535.1,
+   "Attack": 33107,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990002
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990002,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "OT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality fire 3.2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 537.4,
+   "Attack": 33106,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990001
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990001,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "MT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality wind 3.2",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 537.4,
+   "Attack": 33107,
+   "Consequences": [
+    {
+     "StatusConsequence": 0,
+     "Kill": true,
+     "ConsequenceFilter": [
+      {
+       "YesAnd": false,
+       "NoAnd": false,
+       "Yes": [
+        {
+         "refActorRequireBuff": true,
+         "refActorBuffId": [
+          990002
+         ]
+        }
+       ],
+       "No": []
+      }
+     ]
+    },
+    {
+     "StatusConsequence": 990002,
+     "StatusConsequenceDuration": 6.0,
+     "Delay": 0.2
+    }
+   ],
+   "PlayerNames": [
+    "OT"
+   ],
+   "Positions": [],
+   "RealtimePosition": true,
+   "AoeSize": 6.0,
+   "AttackDelay": 0.6,
+   "DamagePercent": 180.0,
+   "TankDamagePercent": 50.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Duality markers 3",
+   "MechanicType": 1,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 529.7,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [
+    "T1",
+    "T2"
+   ],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "LockonId": 468
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 9",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 539.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33108,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 9 ice",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 544.0,
+   "Group": "Dualspell 9",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 9 ice ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 8.0,
+     "Attack": 33113,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "In, small pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 9 ice flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33059,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 9 ice pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 6.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33110,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Dualspell 9 other",
+   "MechanicType": -1,
+   "Phase": 0,
+   "MechanicDelay": 544.0,
+   "Group": "Dualspell 9",
+   "Combo": [
+    {
+     "Enabled": true,
+     "Name": "Dualspell 9 other ring",
+     "MechanicType": 2,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "AoeSize": 40.0,
+     "Donut": 14.0,
+     "Attack": 33111,
+     "DamagePercent": 160.0,
+     "Consequences": [],
+     "PlayerNames": [],
+     "Positions": [],
+     "Announce": "Out, wide pairs"
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 9 other flash",
+     "MechanicType": 3,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AoeSize": 0.01,
+     "Attack": 33058,
+     "Positions": [
+      {
+       "X": 100.0,
+       "Y": 0.0,
+       "Z": 100.0
+      }
+     ],
+     "Consequences": [],
+     "PlayerNames": []
+    },
+    {
+     "Enabled": true,
+     "Name": "Dualspell 9 other pairs",
+     "MechanicType": 1,
+     "Shape": 0,
+     "Phase": 0,
+     "GlobalDelay": 3.3,
+     "AttackDelay": 4.4,
+     "PlayerNames": [
+      "T1",
+      "T2",
+      "H1",
+      "H2"
+     ],
+     "RealtimePosition": true,
+     "AoeSize": 12.0,
+     "MinPlayersInAttack": 2,
+     "MaxPlayersInAttack": 2,
+     "Attack": 33112,
+     "DamagePercent": 120.0,
+     "SplitDamage": true,
+     "Positions": [],
+     "Consequences": [
+      {
+       "StatusConsequence": 0,
+       "Kill": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 6",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 552.1,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33100,
+   "StartCastDuration": 5.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Gluttony's Augur 6 hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 557.1,
+   "Attack": 33101,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 35.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Disgorge at 564.7",
+   "MechanicType": 2,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 564.7,
+   "Attack": 33060,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [],
+   "AoeSize": 0.01,
+   "FromBoss": true
+  },
+  {
+   "Enabled": true,
+   "Name": "Ravening (final)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 574.5,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33147,
+   "StartCastDuration": 4.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Soul Surge after Ravening (final)",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 585.2,
+   "Attack": 33051,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "DamagePercent": 30.0
+  },
+  {
+   "Enabled": true,
+   "Name": "Disintegration",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 587.7,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "StartCastId": 33162,
+   "StartCastDuration": 10.0,
+   "Announce": "Enrage"
+  },
+  {
+   "Enabled": true,
+   "Name": "Disintegration hit",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 597.7,
+   "Attack": 33163,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "AoeSize": 60.0,
+   "Kill": true
+  }
+ ],
+ "BotPlan": [
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 0,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 0,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 42.5,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 42.5,
+   "Seats": [
+    "OT"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 42.5,
+   "Seats": [
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 93.98,
+     "Y": 0.0,
+     "Z": 108.6
+    }
+   ]
+  },
+  {
+   "Note": "Swap between the hits",
+   "Phase": 0,
+   "Time": 48.4,
+   "Seats": [
+    "T1",
+    "T2"
+   ],
+   "NoStatus": 990001,
+   "TakeAggro": true
+  },
+  {
+   "Note": "Tanks stay where they are",
+   "Phase": 0,
+   "Time": 48.45,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks stay where they are",
+   "Phase": 0,
+   "Time": 48.45,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 51.0,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 51.0,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 1 ice ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 64.0,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 1 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 68.6,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 68.6,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 93.3
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 106.7,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 93.3,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 106.7
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.26,
+     "Y": 0.0,
+     "Z": 104.74
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.74,
+     "Y": 0.0,
+     "Z": 104.74
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.26,
+     "Y": 0.0,
+     "Z": 95.26
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.74,
+     "Y": 0.0,
+     "Z": 95.26
+    }
+   ],
+   "IfMechanic": "Dualspell 2 ice ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 87.3
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 112.7,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 87.3,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 112.7
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.02,
+     "Y": 0.0,
+     "Z": 108.98
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.98,
+     "Y": 0.0,
+     "Z": 108.98
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.02,
+     "Y": 0.0,
+     "Z": 91.02
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 77.0,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.98,
+     "Y": 0.0,
+     "Z": 91.02
+    }
+   ],
+   "IfMechanic": "Dualspell 2 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 81.6,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 81.6,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 3 ice ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 90.0,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 3 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 94.6,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 94.6,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Other tank takes the boss",
+   "Phase": 0,
+   "Time": 134.3,
+   "Seats": [
+    "OT"
+   ],
+   "TakeAggro": true
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 163.1,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 163.1,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Light party west",
+   "Phase": 0,
+   "Time": 164.9,
+   "Seats": [
+    "T1",
+    "H1",
+    "D1",
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 89.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Light party east",
+   "Phase": 0,
+   "Time": 164.9,
+   "Seats": [
+    "T2",
+    "H2",
+    "D2",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 169.3,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 169.3,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Other tank takes the boss",
+   "Phase": 0,
+   "Time": 187.4,
+   "Seats": [
+    "OT"
+   ],
+   "TakeAggro": true
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 258.6,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 258.6,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 4 ice ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 262.1,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 4 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 266.7,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 266.7,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 350.1,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 350.1,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 389.2,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 389.2,
+   "Seats": [
+    "OT"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 389.2,
+   "Seats": [
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 93.98,
+     "Y": 0.0,
+     "Z": 108.6
+    }
+   ]
+  },
+  {
+   "Note": "Swap between the hits",
+   "Phase": 0,
+   "Time": 395.1,
+   "Seats": [
+    "T1",
+    "T2"
+   ],
+   "NoStatus": 990001,
+   "TakeAggro": true
+  },
+  {
+   "Note": "Tanks stay where they are",
+   "Phase": 0,
+   "Time": 395.15,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks stay where they are",
+   "Phase": 0,
+   "Time": 395.15,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 397.7,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 397.7,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 421.4,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 421.4,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 462.6,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 462.6,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 93.3
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 106.7,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 93.3,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 106.7
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.26,
+     "Y": 0.0,
+     "Z": 104.74
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.74,
+     "Y": 0.0,
+     "Z": 104.74
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.26,
+     "Y": 0.0,
+     "Z": 95.26
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.74,
+     "Y": 0.0,
+     "Z": 95.26
+    }
+   ],
+   "IfMechanic": "Dualspell 6 ice ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 87.3
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 112.7,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 87.3,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 112.7
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.02,
+     "Y": 0.0,
+     "Z": 108.98
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.98,
+     "Y": 0.0,
+     "Z": 108.98
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.02,
+     "Y": 0.0,
+     "Z": 91.02
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 467.3,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.98,
+     "Y": 0.0,
+     "Z": 91.02
+    }
+   ],
+   "IfMechanic": "Dualspell 6 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 471.9,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 471.9,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 7 ice ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 503.9,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 7 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 508.5,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 508.5,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 93.3
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 106.7,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 93.3,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 106.7
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.26,
+     "Y": 0.0,
+     "Z": 104.74
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.74,
+     "Y": 0.0,
+     "Z": 104.74
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.26,
+     "Y": 0.0,
+     "Z": 95.26
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "In, small lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.74,
+     "Y": 0.0,
+     "Z": 95.26
+    }
+   ],
+   "IfMechanic": "Dualspell 8 ice ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 87.3
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 112.7,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 87.3,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 112.7
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.02,
+     "Y": 0.0,
+     "Z": 108.98
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.98,
+     "Y": 0.0,
+     "Z": 108.98
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.02,
+     "Y": 0.0,
+     "Z": 91.02
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Out, wide lines",
+   "Phase": 0,
+   "Time": 524.2,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.98,
+     "Y": 0.0,
+     "Z": 91.02
+    }
+   ],
+   "IfMechanic": "Dualspell 8 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 528.8,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 528.8,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 530.3,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 530.3,
+   "Seats": [
+    "OT"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tanks apart, party away",
+   "Phase": 0,
+   "Time": 530.3,
+   "Seats": [
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 93.98,
+     "Y": 0.0,
+     "Z": 108.6
+    }
+   ]
+  },
+  {
+   "Note": "Swap between the hits",
+   "Phase": 0,
+   "Time": 536.2,
+   "Seats": [
+    "T1",
+    "T2"
+   ],
+   "NoStatus": 990001,
+   "TakeAggro": true
+  },
+  {
+   "Note": "Tanks stay where they are",
+   "Phase": 0,
+   "Time": 536.25,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Tanks stay where they are",
+   "Phase": 0,
+   "Time": 536.25,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 110.5,
+     "Y": 0.0,
+     "Z": 100.0
+    }
+   ]
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 538.8,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 538.8,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 104.6
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 95.4,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "In, small pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 104.6,
+     "Y": 0.0,
+     "Z": 95.4
+    }
+   ],
+   "IfMechanic": "Dualspell 9 ice ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "T1"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "T2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "H1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "H2"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D1"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D2"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 108.84
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D3"
+   ],
+   "Spots": [
+    {
+     "X": 91.16,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Out, wide pairs",
+   "Phase": 0,
+   "Time": 547.6,
+   "Seats": [
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 108.84,
+     "Y": 0.0,
+     "Z": 91.16
+    }
+   ],
+   "IfMechanic": "Dualspell 9 other ring"
+  },
+  {
+   "Note": "Tank north",
+   "Phase": 0,
+   "Time": 552.2,
+   "Seats": [
+    "MT"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 89.5
+    }
+   ]
+  },
+  {
+   "Note": "Party behind",
+   "Phase": 0,
+   "Time": 552.2,
+   "Seats": [
+    "OT",
+    "H1",
+    "H2",
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ],
+   "Spots": [
+    {
+     "X": 100.0,
+     "Y": 0.0,
+     "Z": 110.5
+    }
+   ]
+  }
+ ],
+ "PositionLists": []
+}

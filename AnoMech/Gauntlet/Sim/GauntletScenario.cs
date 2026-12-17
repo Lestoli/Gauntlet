@@ -1,0 +1,376 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using AnoMech;
+using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Ai;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.Scenarios;
+using AnoMech.Core.SimObjects;
+using Gauntlet.Engine;
+using Gauntlet.Model;
+using Gauntlet.Vfx;
+
+namespace Gauntlet.Sim;
+
+// The one scenario Gauntlet adds to the simulator's list. It loads the chosen arena and plays the
+// selected fight: its phases (each a boss with its own health, the next starting when that boss
+// dies), its mechanics on the engine, and its bot plan for every seat no person holds.
+public sealed class GauntletScenario : IScenario
+{
+    public string Name => "Custom fight / training boss";
+    public IPhase Phase => CustomZone.Phase;
+    public bool SupportsSolo => true;
+    public bool SupportsMultiplayer => true;
+    public IReadOnlyList<IScenarioAi> AiStrats { get; } = [new GauntletAi()];
+    public object SettingsOverrides => GauntletCore.Store.Settings;
+
+    private SimWorld world = null!;
+    private SimEnemy? boss;
+    private MechanicRunner? runner;
+    private BotDirector? bots;
+    private FightDef? fight;
+    private List<PhaseDef> phases = [];
+    private int phase;
+    private float phaseSeconds;
+    private float sinceAuto;
+    private float nextPhaseIn = -1f;
+    private bool over;
+    private int aggroSeat = -1;
+    private Scripts.IFightScript? script;
+    // Set by a fight script while it moves the boss itself: no turning to the tank, no swings.
+    private float bossHeld;
+
+    public MechanicRunner? Runner => runner;
+    public string PhaseName => phase < phases.Count ? phases[phase].Name : "";
+
+    public void DrawSettings() => GauntletCore.Window.DrawRunSettings();
+
+    public void Run(SimWorld worldParam, int? selectedAi)
+    {
+        world = worldParam;
+        boss = null;
+        runner = null;
+        bots = null;
+        over = false;
+        standingOn.Clear();
+        aggroSeat = -1;
+        aimedAt = null;
+        following = false;
+        nextPhaseIn = -1f;
+        var settings = GauntletCore.Store.Settings;
+        fight = GauntletCore.Store.Selected;
+
+        // A fight without phases of its own gets one from the run settings' boss, if that is on.
+        phases = fight?.Phases.Count > 0 ? fight.Phases
+            : settings.Boss ? [new PhaseDef { Name = "", BossBaseId = settings.BossBaseId, BossNameId = settings.BossNameId, HpMillions = settings.BossHpMillions }]
+            : [];
+        GauntletCore.Training.Killed -= OnBossKilled;
+        GauntletCore.Training.Killed += OnBossKilled;
+
+        if (fight != null)
+        {
+            var host = new SimHost(world, fight.Center.ToVector3(), () => boss, () => aggroSeat >= 0 ? Slots[aggroSeat] : null);
+            host.clock = () => runSeconds;
+            simHost = host;
+            runner = new MechanicRunner(fight, host) { OmenPath = VfxService.OmenPath };
+            if (selectedAi.HasValue) bots = new BotDirector(world, fight, runner, () => boss, () => aggroSeat >= 0 ? Slots[aggroSeat] : null, ProvokeBy, host.TravellingChasers);
+            PartyHealth.DamageByStatus = fight.DamageTakenByStatus;
+            script = Scripts.FightScripts.Create(fight.Script, new Scripts.ScriptContext
+            {
+                World = world, Host = host, Runner = runner, Bots = bots, Boss = () => boss, Fight = fight,
+                Aggro = () => aggroSeat >= 0 ? Slots[aggroSeat] : null, HoldBoss = seconds => bossHeld = seconds,
+            });
+        }
+        else script = null;
+        bossHeld = 0f;
+        socialIn = 1.5f;
+        StartPhase(0);
+        GauntletCore.Stats.HostRun(fight?.Name ?? "", 1);
+    }
+
+    private void StartPhase(int index)
+    {
+        phase = index;
+        phaseSeconds = 0f;
+        madeTargetable = false;
+        sinceAuto = 0f;
+        if (index == 0)
+        {
+            runner?.Markers.Clear();
+            BotRotation.Reset();
+            PartyHealth.Reset();
+        }
+        if (index < phases.Count && phases[index].SameBoss && index > 0 && boss is { IsActive: true })
+        {
+            if (phases[index].Name.Length > 0) world.Announce(phases[index].Name);
+        }
+        else if (index < phases.Count)
+        {
+            var def = phases[index];
+            boss = world.SpawnEnemy(new EnemySpawnConfig(
+                BNpcBaseId: def.BossBaseId,
+                NameId: NameIdOf(def),
+                LayoutId: def.BossLayoutId,
+                Level: 100,
+                Targetable: def.TargetableAfter <= 0f,
+                EnemyList: EnemyListMode.Always,
+                Placement: new Placement(new Vector3(def.BossX, 0f, def.BossZ), Shapes.GroundRotation(def.BossFacing))));
+            if (boss == null) world.Announce($"Boss {def.BossBaseId} could not be spawned; check its base id.");
+            var hp = def.HpMillions * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
+            GauntletCore.Training.Arm((uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), asHost: true, def.BossBaseId);
+            if (def.Name.Length > 0 && phases.Count > 1) world.Announce(def.Name);
+        }
+        else GauntletCore.Training.Disarm();
+        if (index < phases.Count && phases[index].DropObjectId != 0 && boss is { IsActive: true } dropper && fight != null)
+        {
+            var dropAt = !phases[index].SameBoss && fallenAt is { } fell ? fell : dropper.Position;
+            world.SpawnEventObject(new EventObjectSpawnConfig { EObjId = phases[index].DropObjectId, Placement = new Placement(dropAt, 0f) });
+            if (phases[index].DropMarker.Length > 0 && runner != null)
+            {
+                if (!runner.Markers.TryGetValue(phases[index].DropMarker, out var marks)) runner.Markers[phases[index].DropMarker] = marks = [];
+                marks.Add(dropAt + fight.Center.ToVector3());
+            }
+        }
+        runner?.Start(index);
+    }
+
+    // A phase can give the boss's name instead of its name id; the game's own sheet has the number.
+    private static uint NameIdOf(PhaseDef def)
+    {
+        if (def.BossName.Length == 0) return def.BossNameId;
+        try
+        {
+            var found = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.BNpcName>()
+                .Where(r => r.Singular.ExtractText().Equals(def.BossName, StringComparison.OrdinalIgnoreCase)).Select(r => r.RowId).ToList();
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] boss name '{def.BossName}': " + (found.Count == 0 ? "not found" : string.Join(", ", found)));
+            if (found.Count > 0) return found[0];
+        }
+        catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] boss name lookup failed: {e.Message}"); }
+        return def.BossNameId;
+    }
+
+    private void OnBossKilled()
+    {
+        if (over || phase >= phases.Count) return;
+        var training = GauntletCore.Training;
+        var seconds = MathF.Max(1f, training.Elapsed);
+        world.Announce($"{(phases[phase].Name.Length > 0 ? phases[phase].Name : "Boss")} down in {(int)seconds / 60}:{(int)seconds % 60:00} - party {training.MaxHp / seconds:N0} dps.");
+        // Where it fell is where the next phase's drop (a last neurolink) goes.
+        if (boss is { IsActive: true }) fallenAt = boss.Position;
+        boss?.Defeat(2f);
+        runner?.Stop();
+        if (phase + 1 < phases.Count) nextPhaseIn = 3f;
+        else Finish(cleared: true);
+    }
+
+    private void Finish(bool cleared)
+    {
+        if (over) return;
+        over = true;
+        runner?.Stop();
+        GauntletCore.Stats.HostRun(fight?.Name ?? "", cleared ? 2 : 0);
+        if (cleared) world.Announce("Cleared.");
+    }
+
+    public void Tick(float delta, float elapsed)
+    {
+        if (over) return;
+        if (!world.Party.IsAlive)
+        {
+            Finish(cleared: false);
+            return;
+        }
+        if (nextPhaseIn > 0f)
+        {
+            if ((nextPhaseIn -= delta) <= 0f) StartPhase(phase + 1);
+            return;
+        }
+        phaseSeconds += delta;
+        try { PartySort.Tick(world); } catch (Exception) { }
+        try { PartySort.KeepSocial(world, delta); } catch (Exception) { }
+        // A moment into the run, once the party is all there.
+        if (socialIn > 0f && (socialIn -= delta) <= 0f)
+            try { PartySort.ApplySocial(world); } catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] social party list failed: {e.Message}"); }
+        PartyHealth.Regenerate(world, delta);
+        PartyHealth.BotCare(world, delta);
+        TickMarkerStatuses();
+        runner?.Tick(delta);
+        try { script?.Tick(delta); }
+        catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] fight script threw: {e}"); }
+        bots?.Tick(delta);
+
+        if (phase < phases.Count)
+        {
+            var def = phases[phase];
+            TickBoss(def, delta);
+            var training = GauntletCore.Training;
+            if (def.EndsAtHpPercent > 0f && phase + 1 < phases.Count && training.MaxHp > 0
+                && training.Hp * 100.0 / training.MaxHp <= def.EndsAtHpPercent)
+            {
+                runner?.Stop();
+                StartPhase(phase + 1);
+                return;
+            }
+            if (def.EnrageBossSeconds > 0f && GauntletCore.Training.Elapsed >= def.EnrageBossSeconds && !GauntletCore.Training.Defeated)
+            {
+                world.Announce($"Enrage: {def.Name} was not killed in {def.EnrageBossSeconds:0}s.");
+                world.Party.WipeAllPlayers(SimCharacterDeathExtensions.Environment, "Enrage");
+                return;
+            }
+            if (def.EnrageSeconds > 0f && phaseSeconds >= def.EnrageSeconds && !GauntletCore.Training.Defeated)
+            {
+                world.Announce($"Enrage: {def.Name} was not killed in {def.EnrageSeconds:0}s.");
+                world.Party.WipeAllPlayers(SimCharacterDeathExtensions.Environment, "Enrage");
+                return;
+            }
+        }
+        else if (runner is { Finished: true })
+        {
+            // No boss to kill: surviving the timeline is the clear.
+            if (GauntletCore.Store.LoopMechanics) runner.Start(0);
+            else Finish(cleared: true);
+        }
+        if (phase < phases.Count && runner is { Finished: true } && GauntletCore.Store.LoopMechanics && !GauntletCore.Training.Defeated)
+            runner.Start(phase);
+    }
+
+    private readonly Dictionary<(string Marker, int Seat), bool> standingOn = new();
+
+    // Standing in a dropped object (a neurolink) gives its status; stepping out takes it away.
+    private void TickMarkerStatuses()
+    {
+        if (runner == null || fight == null) return;
+        foreach (var def in phases.Take(phase + 1))
+        {
+            if (def.DropStatusId == 0 || def.DropMarker.Length == 0 || !runner.Markers.TryGetValue(def.DropMarker, out var spots)) continue;
+            for (var seat = 0; seat < 8; seat++)
+            {
+                if (world.Party.Get(seat) is not { } member) continue;
+                var at = member.Position + fight.Center.ToVector3();
+                var inside = member.IsAlive() && spots.Any(s => Vector3.DistanceSquared(s, at) <= 9f);
+                var was = standingOn.GetValueOrDefault((def.DropMarker, seat));
+                if (inside == was) continue;
+                standingOn[(def.DropMarker, seat)] = inside;
+                if (inside) member.AddStatus((ushort)def.DropStatusId);
+                else member.RemoveStatus((ushort)def.DropStatusId);
+            }
+        }
+    }
+
+    private static readonly string[] Slots = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"];
+    private SimCharacter? aimedAt;
+    private Vector3? fallenAt;
+    private Vector3? bossHeading;
+    private float socialIn;
+    private SimHost? simHost;
+    private float runSeconds;
+    private float facedAt;
+    private bool madeTargetable;
+    private bool following;
+
+    // A bot tank's Provoke: the boss turns to it at once, and the two tanks trade places.
+    private void ProvokeBy(int seat)
+    {
+        if (seat == aggroSeat || world.Party.Get(seat) is not SimPartyNpc taker || !taker.IsAlive() || boss is not { IsActive: true }) return;
+        taker.Face(boss.Position);
+        taker.PlayAction(7533);
+        if (aggroSeat >= 0) bots?.TakeOver(aggroSeat, seat);
+        aggroSeat = seat;
+    }
+
+    // The boss faces its tank and swings at it, and every living bot chips at the boss.
+    private void TickBoss(PhaseDef def, float delta)
+    {
+        if (boss is not { IsActive: true }) return;
+        if (def.TargetableAfter > 0f && !madeTargetable)
+        {
+            // Not there to be hit yet: no target, no swings, nothing from the party.
+            if (phaseSeconds < def.TargetableAfter) return;
+            madeTargetable = true;
+            boss.SetTargetable(true);
+        }
+        // Aggro as in the game: the boss stays on whoever it is hitting until they die, then turns
+        // to the other tank, then to anyone left. Someone raised comes back with none.
+        if (aggroSeat < 0 || !world.Party.Get(aggroSeat).IsAlive())
+        {
+            var first = Array.FindIndex(Slots, s => s.Equals(def.TankSeat, StringComparison.OrdinalIgnoreCase));
+            int[] order = aggroSeat < 0 && first >= 0 ? [first, 0, 1, 4, 5, 6, 7, 2, 3] : [0, 1, 4, 5, 6, 7, 2, 3];
+            var next = order.FirstOrDefault(i => world.Party.Get(i).IsAlive(), -1);
+            if (next >= 0 && aggroSeat >= 0) bots?.TakeOver(aggroSeat, next);
+            aggroSeat = next;
+        }
+        // A player's Provoke turns the boss by itself (it is provokable); follow where it went.
+        if (boss.Target != null && boss.Target != aimedAt && boss.Target.IsAlive())
+            for (var i = 0; i < 8; i++)
+                if (world.Party.Get(i) == boss.Target && i != aggroSeat)
+                {
+                    if (aggroSeat >= 0) bots?.TakeOver(aggroSeat, i);
+                    aggroSeat = i;
+                }
+        var tank = aggroSeat >= 0 ? world.Party.Get(aggroSeat) : null;
+        if (tank != null && (boss.Target != tank || following != def.BossFollowsTank))
+        {
+            boss.SetProvokable(true);
+            boss.SetTarget(tank, follow: false);
+            following = def.BossFollowsTank;
+        }
+        // Walks after its tank only once they are well out of reach and stops a little short, and
+        // never mid-cast: chasing every step made it twitch between walking and attacking.
+        if (def.BossFollowsTank && GauntletCore.Store.BossFollowsTank && tank != null && !boss.IsCasting)
+        {
+            var gap = Vector3.Distance(boss.Position, tank.Position);
+            if (gap > 6.5f && (bossHeading is not { } heading || Vector3.DistanceSquared(heading, tank.Position) > 1f))
+            {
+                bossHeading = tank.Position;
+                boss.MoveTo(tank.Position + Vector3.Normalize(boss.Position - tank.Position) * 4.5f, 6f);
+            }
+            else if (gap <= 6.5f) bossHeading = null;
+        }
+        aimedAt = boss.Target;
+        if (bossHeld > 0f)
+        {
+            bossHeld -= delta;
+            runSeconds += delta;
+            sinceAuto = 0f;
+            BotRotation.Tick(world, boss, phaseSeconds);
+            return;
+        }
+        // Back round to its tank a moment after turning away to aim at the ground, and otherwise
+        // only now and then: turning it every frame fights with whatever it is animating.
+        runSeconds += delta;
+        if (GauntletCore.Store.BossFollowsTank && !def.BossKeepsFacing && tank != null && !boss.IsCasting && simHost != null && runSeconds - simHost.TurnedAwayAt > 1.1f && runSeconds - facedAt > 1.5f
+            && Vector3.DistanceSquared(boss.Position, tank.Position) > 1f)
+        {
+            facedAt = runSeconds;
+            var want = MathF.Atan2(tank.Position.X - boss.Position.X, tank.Position.Z - boss.Position.Z);
+            var off = MathF.Abs(MathF.IEEERemainder(want - boss.Rotation, 2 * MathF.PI));
+            if (off > 0.35f) boss.Face(tank.Position);
+        }
+        sinceAuto += delta;
+        // Coming out of a cast the boss takes a moment before it swings again: the gap a tank swap happens in.
+        if (boss.IsCasting) sinceAuto = MathF.Min(sinceAuto, MathF.Max(1f, def.AutoAttackInterval) - 1.5f);
+        // Nor does it swing on top of another attack of its own: cutting one animation short with the next is what made it jerk.
+        if (simHost != null && runSeconds - simHost.BossActedAt < 1.8f) sinceAuto = MathF.Min(sinceAuto, MathF.Max(1f, def.AutoAttackInterval) - 0.9f);
+        if (GauntletCore.Store.BossAutoAttacks && def.AutoAttackId != 0 && tank != null && sinceAuto >= MathF.Max(1f, def.AutoAttackInterval) && !boss.IsCasting
+            && Natives.Data.Action(def.AutoAttackId) != null)
+        {
+            sinceAuto = 0f;
+            if (def.AutoAttackDamagePercent > 0f)
+            {
+                var amount = PartyHealth.Amount(tank, def.AutoAttackDamagePercent, magic: false);
+                var left = PartyHealth.Lose(tank, amount);
+                var sequence = boss.Casting.NativeActionEffect(def.AutoAttackId, 0.3f, (ushort)def.AutoAttackId, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
+                    animationTargetId: tank.GameObjectId, targets: [new ActionEffectTarget(tank.GameObjectId, [ActionEffectEntry.Damage(amount, 1, 0)])]);
+                if (sequence != 0) tank.Proxy?.ReceiveEffectResult(sequence, 0, left);
+                if (left == 0) tank.Die(def.AutoAttackId, "auto-attacks");
+            }
+            else boss.Cast(new EnemyAction(def.AutoAttackId) { Cast = new CastSpec { CastSecondsOverride = 0f, AnimationLock = 0.3f } }, tank);
+        }
+        BotRotation.Tick(world, boss, phaseSeconds);
+
+    }
+}

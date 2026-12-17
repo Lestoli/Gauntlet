@@ -1,0 +1,16 @@
+{
+    "Author": "kiyo",
+    "Name": "Gauntlet",
+    "MinimumDalamudVersion": "15.0.3.5",
+    "Punchline": "Custom mechanics on top of real fights, and an inn-room simulator with a party and a boss you can hit.",
+    "Description": "Build mechanics as data (Mythic-format JSON imports and exports) and play them on top of a real duty or inside an inn-room copy of an arena, solo, with bots or with a party over a relay, against bosses with health bars for rotation practice.",
+    "RepoUrl": "https://github.com/Lestoli/Gauntlet",
+    "Tags": [
+        "mechanics",
+        "practice",
+        "simulator",
+        "raid",
+        "custom"
+    ],
+    "IconUrl": "https://raw.githubusercontent.com/Lestoli/Gauntlet/main/images/icon.png"
+}

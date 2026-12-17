@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+
+  <PropertyGroup>
+    <Authors>kiyo</Authors>
+    <Version>0.2.0.0</Version>
+    <Description>Custom mechanics on real fights and an inn-room simulator, built on AnoMech</Description>
+    <RootNamespace>AnoMech</RootNamespace>
+    <PackageProjectUrl>https://github.com/Lestoli/Gauntlet</PackageProjectUrl>
+    <AssemblyName>Gauntlet</AssemblyName>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../AnoMech.Relay/AnoMech.Relay.csproj" />
+    <AdditionalFiles Include="BannedSymbols.txt" />
+    <EmbeddedResource Include="Gauntlet\Fights\*.json" LogicalName="GauntletFights.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+</Project>

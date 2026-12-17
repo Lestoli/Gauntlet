@@ -1,0 +1,417 @@
+using System;
+using System.Linq;
+using System.Text.RegularExpressions;
+using AnoMech;
+using AnoMech.Core.Native.Implementations;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Multiplayer;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.Types;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using Lumina.Excel.Sheets;
+
+namespace Gauntlet.Sim;
+
+// Gives the simulated boss a health bar that the party's own actions take down, so a rotation can be
+// practised against the fight's timeline. The simulator already plays every job's gauges, combos
+// and procs client-side; this adds the damage: each action's tooltip potency turned into a number,
+// shown as flytext and taken off the boss. In multiplayer the host keeps the one true total and
+// every client reports what it dealt.
+public sealed unsafe class TrainingBoss
+{
+    private static readonly Regex PotencyText = new(@"potency of ([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DotText = new(@"over time[\s\S]{0,60}?Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex ComboText = new(@"Combo Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // "340 when executed from a target's rear." and "Rear Combo Potency: 440", as the tooltips word positionals.
+    private static readonly Regex PositionalText = new(@"([\d,]+)\s+when executed from a target's (rear|flank)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex PositionalComboText = new(@"(Rear|Flank)(?: Positional)? Combo Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex PositionalLabelText = new(@"(Rear|Flank) Positional Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private readonly System.Collections.Generic.Dictionary<uint, (int Base, int Combo, int Dot, int DotSeconds)> potencies = new();
+    // Where an action wants the player to stand, and what it is worth from there, alone and in its combo.
+    private readonly System.Collections.Generic.Dictionary<uint, (bool Rear, int Base, int Combo)> positionals = new();
+    private const ushort TrueNorth = 1250;
+    private const float ConfirmDelay = 0.6f;
+    private readonly System.Collections.Generic.Queue<(float At, uint Sequence, uint After)> confirmations = new();
+    private readonly System.Collections.Generic.HashSet<uint> explained = new();
+    // The local player's damage over time on the boss, by the action that applied it. The server
+    // ticks every 3 seconds; so does this.
+    private readonly System.Collections.Generic.Dictionary<uint, (float PerTick, float Remaining)> dots = new();
+    private float sinceDotTick;
+    private double botCarry;
+    private readonly Random rolls = new();
+
+    public bool Armed { get; private set; }
+    public uint Hp { get; private set; }
+    public uint MaxHp { get; private set; }
+    // Seconds since the first hit landed; the clock stops when the boss dies.
+    public float Elapsed { get; private set; }
+    public ulong MyDamage { get; private set; }
+    public ulong PartyDamage => MaxHp - Hp;
+    public bool Defeated => Armed && MaxHp > 0 && Hp == 0;
+    public event System.Action? Killed;
+
+    private bool host;
+    private bool started;
+    private float sinceBroadcast;
+    private uint lastBroadcastHp;
+
+    public uint BossBaseId { get; private set; }
+
+    public void Arm(uint maxHp, bool asHost, uint bossBaseId)
+    {
+        Armed = true;
+        BossBaseId = bossBaseId;
+        dots.Clear();
+        confirmations.Clear();
+        botCarry = 0;
+        host = asHost;
+        MaxHp = Hp = Math.Max(1u, maxHp);
+        Elapsed = 0f;
+        MyDamage = 0;
+        started = false;
+        lastBroadcastHp = 0;
+    }
+
+    public void Disarm() => Armed = false;
+
+    private IGameObject? Boss()
+    {
+        var baseId = BossBaseId;
+        return Plugin.ObjectTable.FirstOrDefault(o => o.ObjectKind == ObjectKind.BattleNpc && o.BaseId == baseId && o.IsTargetable);
+    }
+
+    public void Tick(float deltaSeconds)
+    {
+        if (!Armed || !GauntletCore.InSim) return;
+        if (started && Hp > 0) Elapsed += deltaSeconds;
+        if (Boss() is { } boss)
+        {
+            var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)boss.Address;
+            if (chara->MaxHealth != MaxHp) chara->MaxHealth = MaxHp;
+            if (chara->Health != Hp) chara->Health = Hp;
+        }
+        while (confirmations.Count > 0 && confirmations.Peek().At <= Elapsed)
+        {
+            var (_, sequence, after) = confirmations.Dequeue();
+            if (Boss() is { } confirmed && SlotOf(confirmed.Address) is >= 0 and var slot)
+                BattleCharaProxy.ForSlot(slot).ReceiveEffectResult(sequence, 0, Math.Min(after, Hp));
+        }
+        TickDots(deltaSeconds);
+        if (!host) return;
+        sinceBroadcast += deltaSeconds;
+        // Also every couple of seconds unchanged, so a peer that joined the run late still arms.
+        if (sinceBroadcast >= 0.25f && Hp != lastBroadcastHp || sinceBroadcast >= 2f)
+        {
+            sinceBroadcast = 0f;
+            lastBroadcastHp = Hp;
+            Plugin.Multiplayer?.GauntletBroadcast(new GauntletBossHpMessage(Hp, MaxHp, Elapsed, BossBaseId));
+        }
+    }
+
+    // What this action deals to the boss right now, or nothing when it isn't aimed at it. Read
+    // before the client advances its combo, so a combo step sees the step it follows.
+    public (uint Amount, bool Crit, bool Direct) Roll(uint actionId, ulong targetObjectId)
+    {
+        if (!Armed || Hp == 0 || Boss() is not { } boss) return default;
+        // Aimed at the boss, or an attack around the player (or at the ground) that reaches it.
+        if (boss.GameObjectId != targetObjectId && !Reaches(actionId, boss))
+        {
+            if (explained.Add(actionId)) AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] no damage for {Natives.Data.ActionName(actionId)} ({actionId}): not aimed at the boss (target {targetObjectId:X}).");
+            return default;
+        }
+        var (basePotency, comboPotency, dotPotency, dotSeconds) = PotencyOf(actionId);
+        if (dotPotency > 0 && dotSeconds > 0)
+            dots[actionId] = (dotPotency * GauntletCore.Store.DamagePerPotency * 1.12f, dotSeconds);
+        var potency = basePotency;
+        if (comboPotency > 0 && Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(actionId) is { } row
+            && row.ActionCombo.RowId != 0)
+        {
+            var am = ActionManager.Instance();
+            if (am != null && am->Combo.Action == row.ActionCombo.RowId && am->Combo.Timer > 0f) potency = comboPotency;
+        }
+        // A positional met (or True North up) swaps in the better number, alone or in its combo.
+        // "Opo-opo's Fury Potency: 460" and its like: the better number while holding that status.
+        if (!furies.TryGetValue(actionId, out var fury))
+        {
+            var named = FuryText.Match(Tooltip(actionId));
+            furies[actionId] = fury = named.Success && int.TryParse(named.Groups[2].Value.Replace(",", ""), out var worth) ? (named.Groups[1].Value, worth) : ("", 0);
+        }
+        if (fury.Potency > potency && Plugin.Game?.World.Party.Player is { } holder
+            && holder.ActiveStatuses.Any(s => Natives.Data.StatusName(s.StatusId).Equals(fury.Status, StringComparison.OrdinalIgnoreCase)))
+            potency = fury.Potency;
+        lastPositionalMet = null;
+        if (positionals.TryGetValue(actionId, out var positional)) lastPositionalMet = PositionalMet(boss, positional.Rear);
+        if (lastPositionalMet == true)
+        {
+            var inCombo = comboPotency > 0 && potency == comboPotency;
+            var better = inCombo ? positional.Combo : positional.Base;
+            if (better > potency) potency = better;
+        }
+        if (potency <= 0 && dotPotency <= 0)
+        {
+            NoDamageFound.Add($"{Natives.Data.ActionName(actionId)} ({actionId})");
+            if (explained.Add(actionId))
+            {
+                var tooltip = Tooltip(actionId);
+                AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] no damage for {Natives.Data.ActionName(actionId)} ({actionId}): no potency read from \"{tooltip.Replace('\n', ' ')}\"");
+            }
+        }
+        var hit = RollPotency(potency, FormGuaranteesCrit(actionId));
+        if (hit.Amount > 0 && lastPositionalMet == true) greens[hit.Amount] = Elapsed + 3f;
+        return hit;
+    }
+
+    // Whether the last action rolled had a positional, and whether it was met.
+    private bool? lastPositionalMet;
+    private static readonly Regex FuryText = new(@"([A-Za-z-]+'s Fury) Potency:\s*([\d,]+)", RegexOptions.Compiled);
+    private readonly System.Collections.Generic.Dictionary<uint, (string Status, int Potency)> furies = new();
+    // Damage numbers about to pop that came from a positional that was met, by amount, each with when to forget it.
+    private readonly System.Collections.Generic.Dictionary<uint, float> greens = new();
+    private static readonly Regex FormCritText = new(@"Form Bonus:[^\r\n]{0,40}critical", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex FormNameText = new(@"(Opo-opo|Raptor|Coeurl) Form Bonus", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private readonly System.Collections.Generic.Dictionary<uint, ushort> formCrits = new();
+
+    // A tooltip saying its form bonus is a guaranteed critical hit: the hit crits when used from
+    // that form, or from anything that stands in for every form.
+    private bool FormGuaranteesCrit(uint actionId)
+    {
+        if (!formCrits.TryGetValue(actionId, out var form))
+        {
+            var text = Tooltip(actionId);
+            form = 0;
+            if (FormCritText.IsMatch(text) && FormNameText.Match(text) is { Success: true } named)
+                form = named.Groups[1].Value.ToLowerInvariant() switch { "opo-opo" => (ushort)107, "raptor" => (ushort)108, _ => (ushort)109 };
+            formCrits[actionId] = form;
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] {Natives.Data.ActionName(actionId)} ({actionId}) form crit: {(form == 0 ? "none read" : form.ToString())} from \"{text.Replace('\n', ' ')}\"");
+        }
+        if (form == 0 || Plugin.Game?.World.Party.Player is not { } me) return false;
+        // The form itself, Perfect Balance, or Formless Fist.
+        return me.ActiveStatuses.Any(s => s.StatusId == form || s.StatusId is 110 or 2513);
+    }
+
+    // A positional that was met shows its number in green; missed, it is the ordinary colour.
+    public void HookFlyText() => Plugin.FlyText.FlyTextCreated += OnFlyText;
+    public void UnhookFlyText() => Plugin.FlyText.FlyTextCreated -= OnFlyText;
+
+    private void OnFlyText(ref Dalamud.Game.Gui.FlyText.FlyTextKind kind, ref int val1, ref int val2, ref Dalamud.Game.Text.SeStringHandling.SeString text1,
+        ref Dalamud.Game.Text.SeStringHandling.SeString text2, ref uint color, ref uint icon, ref uint damageTypeIcon, ref float yOffset, ref bool handled)
+    {
+        if (!Armed || greens.Count == 0 || val1 <= 0) return;
+        foreach (var stale in greens.Where(g => g.Value < Elapsed).Select(g => g.Key).ToList()) greens.Remove(stale);
+        if (!greens.Remove((uint)val1)) return;
+        color = 0xFF40E060;
+    }
+
+    // An action's tooltip as the game shows it. The numbers in it are not plain text: most are
+    // written as "this much at this level, that much above it", which only comes out once the
+    // text is evaluated for the player; read raw, the potency is simply missing.
+    public static string Tooltip(uint actionId)
+    {
+        if (Plugin.DataManager.GetExcelSheet<ActionTransient>(Dalamud.Game.ClientLanguage.English)?.GetRowOrDefault(actionId) is not { } row) return "";
+        try { return Plugin.SeStringEvaluator.Evaluate(row.Description, default, Dalamud.Game.ClientLanguage.English).ExtractText(); }
+        catch (Exception) { return row.Description.ExtractText(); }
+    }
+
+    public ulong BossObjectId => Armed && Boss() is { } boss ? boss.GameObjectId : 0;
+
+    // An attack with no target of its own (a circle around the player, a cone ahead of them)
+    // still hits a boss standing inside its reach.
+    private static bool Reaches(uint actionId, IGameObject boss)
+    {
+        if (Natives.Data.Action(actionId) is not { EffectRange: > 0 } row || Plugin.ObjectTable.LocalPlayer is not { } me) return false;
+        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(actionId);
+        if (sheet is not { CanTargetHostile: false }) return false;
+        var dx = boss.Position.X - me.Position.X;
+        var dz = boss.Position.Z - me.Position.Z;
+        var reach = row.EffectRange + boss.HitboxRadius;
+        return dx * dx + dz * dz <= reach * reach;
+    }
+
+    // Behind is the quarter of the circle at the boss's back, flank the quarter on either side.
+    private static bool PositionalMet(IGameObject boss, bool rear)
+    {
+        if (Plugin.ObjectTable.LocalPlayer is not { } me) return false;
+        if (Plugin.Game?.World.Party.Player is { } sim && sim.ActiveStatuses.Any(s => s.StatusId == TrueNorth)) return true;
+        var angle = MathF.Atan2(me.Position.X - boss.Position.X, me.Position.Z - boss.Position.Z) - boss.Rotation;
+        while (angle > MathF.PI) angle -= 2 * MathF.PI;
+        while (angle < -MathF.PI) angle += 2 * MathF.PI;
+        var off = MathF.Abs(angle);
+        return rear ? off >= 0.75f * MathF.PI : off is >= 0.25f * MathF.PI and < 0.75f * MathF.PI;
+    }
+
+    // How a player's hit is typed for its number: physical or magical, never the "unique" mark a
+    // typeless hit gets. The sheet says for most actions; the job decides for the rest and for autos.
+    public static (byte AttackType, byte Aspect) DamageTypeOf(uint actionId)
+    {
+        var type = Natives.Data.Action(actionId)?.AttackType ?? 0;
+        if (type is >= 1 and <= 5) return ((byte)type, 7);
+        var job = Plugin.PlayerState.ClassJob.RowId;
+        var magic = job is 6 or 7 or 24 or 25 or 26 or 27 or 28 or 33 or 35 or 36 or 40 or 42;
+        var spell = Natives.Data.Action(actionId)?.ActionCategory == 2;
+        return ((byte)(magic || spell ? 5 : job is 2 or 20 ? 3 : job is 5 or 23 or 31 or 38 or 4 or 22 ? 2 : 1), 7);
+    }
+
+    // Actions used on the boss whose tooltip gave no potency to work from, for the window: either
+    // they really deal none, or the wording is one the reader doesn't know yet.
+    public System.Collections.Generic.SortedSet<string> NoDamageFound { get; } = new();
+
+    // An auto-attack swing at the boss; the simulator runs the weapon timer.
+    // Attack is 90 potency and Shot 80 on a 3-second weapon; a faster or slower one scales each swing to match.
+    public (uint Amount, bool Crit, bool Direct) RollAuto(ulong targetObjectId, bool ranged, float weaponDelay = 3f)
+    {
+        if (!Armed || Hp == 0 || Boss() is not { } boss || boss.GameObjectId != targetObjectId) return default;
+        return RollPotency((int)MathF.Round((ranged ? 80 : 90) * Math.Clamp(weaponDelay, 1f, 5f) / 3f));
+    }
+
+    private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false)
+    {
+        if (potency <= 0) return default;
+        // Damage Down on the player (a failed mechanic's mark) halves what they deal.
+        var weakened = Plugin.Game?.World.Party.Player is { } me && me.ActiveStatuses.Any(s => Natives.Data.StatusName(s.StatusId) == "Damage Down");
+        var crit = forcedCrit || rolls.NextDouble() < 0.22;
+        var direct = rolls.NextDouble() < 0.25;
+        var amount = potency * GauntletCore.Store.DamagePerPotency * (0.95 + rolls.NextDouble() * 0.10);
+        if (weakened) amount *= 0.5;
+        if (Plugin.Game?.World.Party.Player is { } self) amount *= PartyHealth.WeaknessFactor(self);
+        if (crit) amount *= 1.58;
+        if (direct) amount *= 1.25;
+        return ((uint)Math.Clamp(amount, 1, 9_999_999), crit, direct);
+    }
+
+    // The hit just went out in the player's own ActionEffect: confirm it on the boss, as the
+    // server's EffectResult would, which is what makes the number pop and the bar move.
+    public void Landed(uint globalSequence, uint amount)
+    {
+        if (!Armed || Boss() is not { } boss) return;
+        started = true;
+        MyDamage += amount;
+        var after = Hp > amount ? Hp - amount : 0;
+        // The boss's place in the character manager's own list, which is not its object-table index.
+        // Confirmed a beat later, as the server's result arrives after the action and not with
+        // it: confirming in the same frame made the boss react to every hit twice over.
+        confirmations.Enqueue((Elapsed + ConfirmDelay, globalSequence, after));
+        if (host) Take(amount);
+        else
+        {
+            Hp = after;
+            Plugin.Multiplayer?.GauntletReport(amount);
+        }
+    }
+
+    // Ticks have no flytext of their own here; they come off the bar and count toward the totals.
+    private void TickDots(float deltaSeconds)
+    {
+        if (dots.Count == 0 || Hp == 0) return;
+        sinceDotTick += deltaSeconds;
+        foreach (var id in dots.Keys.ToList())
+        {
+            var dot = dots[id];
+            dot.Remaining -= deltaSeconds;
+            if (dot.Remaining <= 0f) dots.Remove(id); else dots[id] = dot;
+        }
+        if (sinceDotTick < 3f) return;
+        sinceDotTick = 0f;
+        var total = (uint)dots.Values.Sum(d => d.PerTick);
+        if (total == 0) return;
+        // Each one as the game's own damage-over-time tick on the boss, credited to the player:
+        // the number shows, and a meter reading ticks counts it.
+        if (Boss() is { } ticked && SlotOf(ticked.Address) is >= 0 and var tickSlot && Plugin.ObjectTable.LocalPlayer is { } me)
+            foreach (var dot in dots.Values)
+                if ((uint)dot.PerTick > 0) BattleCharaProxy.ForSlot(tickSlot).ActorControl(23, 0, 3, (uint)dot.PerTick, me.EntityId);
+        MyDamage += total;
+        started = true;
+        if (host) Take(total);
+        else
+        {
+            Hp = Hp > total ? Hp - total : 0;
+            Plugin.Multiplayer?.GauntletReport(total);
+        }
+    }
+
+    // A bot's hit went out in its own ActionEffect: confirm it on the boss and take it off.
+    public void BotLanded(uint globalSequence, uint amount)
+    {
+        if (!Armed || !host || Hp == 0 || Boss() is not { } boss) return;
+        started = true;
+        var after = Hp > amount ? Hp - amount : 0;
+        // No confirmation for a bot's hit: the client resolves it on its own, and each one sent
+        // made the boss flinch.
+        Take(amount);
+    }
+
+    // What the bots in the party dealt this frame, host only.
+    public void BotDamage(double amount)
+    {
+        if (!Armed || !host || Hp == 0) return;
+        started = true;
+        botCarry += amount;
+        if (botCarry < 1) return;
+        var whole = (uint)botCarry;
+        botCarry -= whole;
+        Take(whole);
+    }
+
+    private static int SlotOf(nint address)
+    {
+        var manager = FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterManager.Instance();
+        if (manager == null) return -1;
+        var list = manager->BattleCharas;
+        for (var i = 0; i < list.Length; i++)
+            if ((nint)(FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)list[i] == address) return i;
+        return -1;
+    }
+
+    internal void OnPeerDamage(uint amount)
+    {
+        if (!Armed || !host) return;
+        started = true;
+        Take(Math.Min(amount, 2_000_000));
+    }
+
+    internal void OnHostHp(uint hp, uint maxHp, float elapsed, uint bossBaseId)
+    {
+        if (host && Armed) return;
+        if (!Armed || BossBaseId != bossBaseId) Arm(maxHp, asHost: false, bossBaseId);
+        MaxHp = Math.Clamp(maxHp, 1u, 4_000_000_000u);
+        Hp = Math.Min(hp, MaxHp);
+        Elapsed = Math.Clamp(elapsed, 0f, 36000f);
+        started = Hp < MaxHp;
+    }
+
+    private void Take(uint amount)
+    {
+        if (Hp == 0) return;
+        Hp = Hp > amount ? Hp - amount : 0;
+        if (Hp == 0) Killed?.Invoke();
+    }
+
+    private (int Base, int Combo, int Dot, int DotSeconds) PotencyOf(uint actionId)
+    {
+        if (potencies.TryGetValue(actionId, out var known)) return known;
+        var text = Tooltip(actionId);
+        var dot = DotText.Match(text);
+        var result = (Parse(PotencyText.Match(text)), Parse(ComboText.Match(text)), Parse(dot),
+            dot.Success && int.TryParse(dot.Groups[2].Value, out var seconds) ? seconds : 0);
+        // Heals and shields also say "potency of": only actions that can hit an enemy count.
+        var action = Natives.Data.Action(actionId);
+        if (action is null || text.Contains("Restores", StringComparison.OrdinalIgnoreCase) && !text.Contains("Delivers", StringComparison.OrdinalIgnoreCase)
+            && !text.Contains("Deals", StringComparison.OrdinalIgnoreCase))
+            result = (0, 0, 0, 0);
+        potencies[actionId] = result;
+        if (result.Item1 > 0)
+        {
+            var alone = PositionalText.Match(text);
+            var labelled = PositionalLabelText.Match(text);
+            var combo = PositionalComboText.Match(text);
+            var rear = alone.Success ? alone.Groups[2].Value : labelled.Success ? labelled.Groups[1].Value : combo.Success ? combo.Groups[1].Value : null;
+            if (rear != null)
+                positionals[actionId] = (rear.Equals("rear", StringComparison.OrdinalIgnoreCase),
+                    alone.Success ? Parse(alone) : labelled.Success && int.TryParse(labelled.Groups[2].Value.Replace(",", ""), out var l) ? l : 0,
+                    combo.Success && int.TryParse(combo.Groups[2].Value.Replace(",", ""), out var c) ? c : 0);
+        }
+        return result;
+    }
+
+    private static int Parse(Match match)
+        => match.Success && int.TryParse(match.Groups[1].Value.Replace(",", ""), out var value) ? value : 0;
+}

@@ -1,0 +1,439 @@
+using System;
+using AnoMech;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.SimObjects;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
+
+namespace Gauntlet.Sim;
+
+// Health for the simulated party, which the base simulator doesn't keep (there a hit is either
+// survivable or it isn't). Hits take a share of maximum health, it comes back steadily while a
+// healer is alive, and reaching zero is a death. The numbers live in the client's own health
+// fields, so the party list and nameplates show them.
+public static unsafe class PartyHealth
+{
+    private static Character* Of(SimCharacter member)
+    {
+        var obj = Plugin.ObjectTable.SearchById((ulong)member.GameObjectId);
+        return obj == null ? null : (Character*)obj.Address;
+    }
+
+    public static (uint Health, uint Max) Read(SimCharacter member)
+    {
+        var chara = Of(member);
+        return chara == null ? (0u, 0u) : (chara->Health, chara->MaxHealth);
+    }
+
+    // What the hit takes, and the health left; the caller shows the number and handles a death.
+    public static (uint Amount, uint Left) Take(SimCharacter member, float percentOfMax)
+    {
+        var amount = Amount(member, percentOfMax);
+        return (amount, Lose(member, amount));
+    }
+
+    // Takes a worked-out amount off, when the hit is seen to land.
+    public static uint Lose(SimCharacter member, uint amount)
+    {
+        var chara = Of(member);
+        if (chara == null) return 0;
+        amount = PlayerKit.Absorb(member, amount);
+        var left = chara->Health > amount ? chara->Health - amount : 0;
+        chara->Health = left;
+        return left;
+    }
+
+    // What a hit for this share of maximum health comes to on this member right now. magic: true or
+    // false for a hit of that kind, null for one of neither (which only an all-damage reduction touches).
+    public static uint Amount(SimCharacter member, float percentOfMax, bool? magic = null)
+    {
+        var chara = Of(member);
+        if (chara == null || chara->MaxHealth == 0 || member.HasStatus(Transcendent)) return 0;
+        var scale = Math.Clamp(GauntletCore.Store.DamageTakenPercent, 0f, 1000f) / 100f;
+        foreach (var (statusId, times) in DamageByStatus)
+            if (statusId <= ushort.MaxValue && member.HasStatus((ushort)statusId)) scale *= MathF.Max(0f, times);
+        // The simulator's own table of tank mitigation, for whatever Gauntlet isn't already
+        // counting from the action that gave it (so nothing counts twice).
+        foreach (var status in member.ActiveStatuses)
+            if (AnoMech.Core.UserActions.Mitigation.ByStatusId.TryGetValue(status.StatusId, out var worth)
+                && !PlayerKit.Counts(member, AnoMech.Core.Native.Interfaces.GameDataExtensions.StatusName(AnoMech.Core.Native.Interfaces.Natives.Data, status.StatusId)))
+                scale *= 1f - Math.Clamp(worth.Damage + (magic == true ? worth.Magic : magic == false ? worth.Physical : MathF.Min(worth.Magic, worth.Physical)), 0f, 1f);
+        scale *= PlayerKit.Scale(member, magic);
+        return (uint)Math.Clamp(chara->MaxHealth * (double)percentOfMax / 100.0 * scale, 0, uint.MaxValue);
+    }
+
+    private static readonly float[] healIn = new float[8];
+    private static readonly float[] deadFor = new float[8];
+
+    public static void Reset()
+    {
+        PlayerKit.Reset();
+        Array.Clear(healIn);
+        Array.Clear(deadFor);
+        Array.Clear(weakUntil);
+        Array.Clear(castLeft);
+        Array.Clear(swiftAt);
+        Array.Fill(raising, -1);
+        Array.Fill(acceptIn, -1f);
+        Array.Clear(answers);
+        Array.Clear(sentHealth);
+        sinceVitals = sinceVitalsSent = 0f;
+        clock = 0f;
+        EndOffer();
+    }
+
+    // Healer bots: every 2.5s each one tops up whoever is lowest, with its job's plain heal for show.
+    // And the fallen get back up after a while, as long as the party hasn't wiped.
+    public static void BotCare(SimWorld world, float deltaSeconds)
+    {
+        PlayerKit.Tick(world, deltaSeconds);
+        var store = GauntletCore.Store;
+        foreach (var seat in new[] { (int)PartyRole.RegenHealer, (int)PartyRole.ShieldHealer })
+        {
+            if (world.Party.Get(seat) is not SimPartyNpc healer || !healer.IsAlive() || raising[seat] >= 0) continue;
+            if ((healIn[seat] -= deltaSeconds) > 0f) continue;
+            healIn[seat] = 2.5f;
+            SimCharacter? lowest = null;
+            var lowestShare = 0.85;
+            for (var i = 0; i < 8; i++)
+            {
+                if (world.Party.Get(i) is not { } member || !member.IsAlive()) continue;
+                var (health, max) = Read(member);
+                if (max == 0 || health == 0) continue;
+                var share = (double)health / max;
+                if (share < lowestShare) { lowestShare = share; lowest = member; }
+            }
+            if (lowest == null || Of(lowest) is var chara && chara == null) continue;
+            var target = Of(lowest);
+            target->Health = (uint)Math.Min(target->MaxHealth, target->Health + target->MaxHealth * (double)store.BotHealPercent / 100.0);
+            healer.Face(lowest.Position);
+            healer.PlayAction(healer.ClassJob switch { 24 => 135u, 28 => 185u, 33 => 3610u, 40 => 24284u, _ => 135u });
+        }
+
+        Raises(world, deltaSeconds);
+        SyncVitals(world, deltaSeconds);
+    }
+
+    // ---- online: the host's health and barriers, to every other client
+
+    private static readonly uint[] sentHealth = new uint[8];
+    private static readonly byte[] sentShield = new byte[8];
+    private static float sinceVitals, sinceVitalsSent;
+
+    // Four times a second while anything changed, and every two seconds regardless.
+    private static void SyncVitals(SimWorld world, float deltaSeconds)
+    {
+        if (Plugin.Multiplayer is not { IsHost: true } session) return;
+        sinceVitalsSent += deltaSeconds;
+        if ((sinceVitals += deltaSeconds) < 0.25f) return;
+        sinceVitals = 0f;
+        var health = new uint[8];
+        var max = new uint[8];
+        var shield = new byte[8];
+        var changed = sinceVitalsSent >= 2f;
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member || !member.IsAlive() || Of(member) is var chara && chara == null) continue;
+            health[i] = chara->Health;
+            max[i] = chara->MaxHealth;
+            shield[i] = chara->ShieldValue;
+            changed |= health[i] != sentHealth[i] || shield[i] != sentShield[i];
+        }
+        if (!changed) return;
+        sinceVitalsSent = 0f;
+        health.CopyTo(sentHealth, 0);
+        shield.CopyTo(sentShield, 0);
+        session.GauntletBroadcast(new AnoMech.Multiplayer.GauntletVitalsMessage(health, max, shield));
+    }
+
+    // On another player's client: each seat's health and barrier set to the host's, scaled to
+    // this client's own maximum for that seat. The dead are left to the packets that kill and raise.
+    public static void OnHostVitals(SimWorld world, uint[]? health, uint[]? max, byte[]? shield)
+    {
+        if (health is not { Length: 8 } || max is not { Length: 8 } || shield is not { Length: 8 }) return;
+        for (var i = 0; i < 8; i++)
+        {
+            if (max[i] == 0 || health[i] == 0 || world.Party.Get(i) is not { } member) continue;
+            var chara = Of(member);
+            if (chara == null || chara->MaxHealth == 0 || chara->Health == 0) continue;
+            var scaled = (uint)Math.Clamp((ulong)Math.Min(health[i], max[i]) * chara->MaxHealth / max[i], 1UL, chara->MaxHealth);
+            if (chara->Health != scaled) chara->Health = scaled;
+            var barrier = Math.Min(shield[i], (byte)100);
+            if (chara->ShieldValue != barrier) chara->ShieldValue = barrier;
+        }
+    }
+
+    // ---- online: raises offered to, and cast by, the other players
+
+    // Per seat held by another player: their answer to the raise they were offered, once it arrives.
+    private static readonly bool?[] answers = new bool?[8];
+
+    public static void OnPeerAnswer(int seat, bool accept)
+    {
+        if (seat is >= 0 and < 8 && acceptIn[seat] >= 0f) answers[seat] = accept;
+    }
+
+    // On the offered player's own client: the host says a raise is waiting (or no longer is).
+    public static void OnHostOffer(string by, string with, float seconds)
+    {
+        if (by.Length == 0 || seconds <= 0f) { EndOffer(); return; }
+        playerAnswer = null;
+        RaiseOfferedBy = by;
+        RaiseOfferedWith = with.Length > 0 ? with : "Raise";
+        RaiseOfferLeft = seconds;
+        NativePromptSeen = false;
+    }
+
+    // On another player's client nothing else counts the offer down.
+    public static void PeerTick(float deltaSeconds)
+    {
+        if (RaiseOfferedBy == null || Plugin.Multiplayer is not { GauntletIsPeer: true }) return;
+        if ((RaiseOfferLeft -= deltaSeconds) <= 0f) EndOffer();
+    }
+
+    private static readonly System.Collections.Generic.HashSet<uint> RaiseActions = [125, 173, 3603, 24287, 7523];
+
+    // A player (this one, or on the host another one) cast a raise on a fallen member.
+    public static bool PlayerRaise(SimWorld world, SimCharacter caster, uint actionId, ulong targetObjectId)
+    {
+        if (!RaiseActions.Contains(actionId) || !caster.IsAlive()) return false;
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { Dead: true } fallen || (ulong)fallen.GameObjectId != targetObjectId || acceptIn[i] >= 0f) continue;
+            Offer(caster, fallen, i, actionId, show: false);
+            return true;
+        }
+        return false;
+    }
+
+    private static string NameOf(SimCharacter member)
+        => member is SimPartyNpc npc ? npc.DisplayName : Plugin.ObjectTable.SearchById((ulong)member.GameObjectId)?.Name.TextValue ?? "A party member";
+
+    private static void EndOfferFor(SimWorld world, int seat)
+    {
+        answers[seat] = null;
+        if (world.Party.Get(seat) == world.Party.Player) EndOffer();
+        else Plugin.Multiplayer?.GauntletBroadcast(new AnoMech.Multiplayer.GauntletRaiseOfferMessage(seat, "", "", 0f));
+    }
+
+    // The running fight's vulnerabilities: status id to how many times the damage.
+    public static System.Collections.Generic.Dictionary<uint, float> DamageByStatus = new();
+
+    public const ushort Transcendent = 418, Weakness = 43, BrinkOfDeath = 44, RaiseOffered = 148;
+    private const float RaiseCast = 8f, SwiftcastRecast = 60f, WeaknessSeconds = 100f, AcceptAfter = 1.5f;
+    private static float clock;
+    private static readonly float[] weakUntil = new float[8];
+    // Per raiser: who they are raising and how long the cast has left; when Swiftcast is back.
+    private static readonly int[] raising = [-1, -1, -1, -1, -1, -1, -1, -1];
+    private static readonly float[] castLeft = new float[8];
+    private static readonly float[] swiftAt = new float[8];
+    // Per fallen member: seconds until they take the raise they have been given, or -1.
+    private static readonly float[] acceptIn = [-1, -1, -1, -1, -1, -1, -1, -1];
+
+    // Set while the local player has a raise waiting on their answer: who cast it.
+    public static string? RaiseOfferedBy { get; private set; }
+    public static string RaiseOfferedWith { get; private set; } = "";
+    public static float RaiseOfferLeft { get; private set; }
+    private static bool? playerAnswer;
+    private static readonly System.Numerics.Vector3?[] raisedAt = new System.Numerics.Vector3?[8];
+    // Whether the game's own yes/no window came up for the offer; the plugin's stand-in only shows if it didn't.
+    public static bool NativePromptSeen { get; private set; }
+
+    public static void HookPrompt()
+    {
+        Plugin.AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PostSetup, "SelectYesno", OnPrompt);
+        Plugin.AddonLifecycle.RegisterListener(Dalamud.Game.Addon.Lifecycle.AddonEvent.PostReceiveEvent, "SelectYesno", OnPrompt);
+    }
+
+    public static void UnhookPrompt() => Plugin.AddonLifecycle.UnregisterListener(OnPrompt);
+
+    // The server would hear the answer; here nobody does, so the click itself is the answer.
+    private static void OnPrompt(Dalamud.Game.Addon.Lifecycle.AddonEvent type, Dalamud.Game.Addon.Lifecycle.AddonArgTypes.AddonArgs args)
+    {
+        if (RaiseOfferedBy == null) return;
+        if (type == Dalamud.Game.Addon.Lifecycle.AddonEvent.PostSetup) { NativePromptSeen = true; return; }
+        if (args is not Dalamud.Game.Addon.Lifecycle.AddonArgTypes.AddonReceiveEventArgs click || (int)click.AtkEventType != 25) return;
+        if (click.EventParam == 0) AnswerRaise(true);
+        else if (click.EventParam == 1) AnswerRaise(false);
+    }
+    public static void AnswerRaise(bool accept)
+    {
+        // On someone else's run the answer goes to the host, who does the raising.
+        if (Plugin.Multiplayer is { GauntletIsPeer: true } session)
+        {
+            session.GauntletAnswerRaise(accept);
+            EndOffer();
+            return;
+        }
+        playerAnswer = accept;
+    }
+    private static void EndOffer() { RaiseOfferedBy = null; playerAnswer = null; }
+
+    private static uint RaiseAction(byte job) => job switch { 24 => 125u, 28 => 173u, 27 => 173u, 33 => 3603u, 40 => 24287u, 35 => 7523u, _ => 0u };
+
+    // Raising as the game does it: a healer (or a summoner or red mage) spends Swiftcast on it when
+    // it is up and otherwise stands through the 8s cast; the fallen gets the offer, takes it, and
+    // is back where they fell on low health, untouchable for 5s and with Weakness for 100s, or
+    // Brink of Death if they were still weak when they died.
+    private static void Raises(SimWorld world, float deltaSeconds)
+    {
+        var store = GauntletCore.Store;
+        if (store.RaiseAfterSeconds <= 0f) return;
+        clock += deltaSeconds;
+        var notice = MathF.Min(store.RaiseAfterSeconds, 2f);
+
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { Dead: true } fallen) { deadFor[i] = 0f; acceptIn[i] = -1f; continue; }
+            deadFor[i] += deltaSeconds;
+            if (acceptIn[i] < 0f) continue;
+            if (fallen is not SimPartyNpc)
+            {
+                // A person answers for themselves, this client's by its own prompt and anyone
+                // else's by a message from theirs; the offer lapses with its status.
+                var local = fallen == world.Party.Player;
+                var answer = local ? playerAnswer : answers[i];
+                acceptIn[i] -= deltaSeconds;
+                if (local) RaiseOfferLeft = acceptIn[i];
+                if (answer == true) { acceptIn[i] = -1f; EndOfferFor(world, i); GetUp(fallen, i); }
+                else if (answer == false || acceptIn[i] <= 0f)
+                {
+                    acceptIn[i] = -1f;
+                    deadFor[i] = 0f;
+                    Strip(fallen, RaiseOffered);
+                    EndOfferFor(world, i);
+                }
+                continue;
+            }
+            if ((acceptIn[i] -= deltaSeconds) > 0f) continue;
+            acceptIn[i] = -1f;
+            GetUp(fallen, i);
+        }
+
+        var anyRaiser = false;
+        for (var seat = 0; seat < 8; seat++)
+        {
+            var raiser = world.Party.Get(seat) as SimPartyNpc;
+            var action = raiser != null && raiser.IsAlive() ? RaiseAction(raiser.ClassJob) : 0u;
+            if (raiser == null || action == 0)
+            {
+                raising[seat] = -1;
+                continue;
+            }
+            anyRaiser = true;
+            if (raising[seat] >= 0)
+            {
+                var target = world.Party.Get(raising[seat]);
+                if (target is not { Dead: true } || acceptIn[raising[seat]] >= 0f)
+                {
+                    raiser.Casting.Cancel(AnoMech.Core.Game.CastCancelReason.Interrupted);
+                    raising[seat] = -1;
+                    continue;
+                }
+                if ((castLeft[seat] -= deltaSeconds) > 0f) continue;
+                Offer(raiser, target, raising[seat], action);
+                raising[seat] = -1;
+                continue;
+            }
+            // Someone down long enough to have been noticed, whom nobody is already on.
+            var pick = -1;
+            for (var i = 0; i < 8 && pick < 0; i++)
+                if (world.Party.Get(i) is { Dead: true } && deadFor[i] >= notice && acceptIn[i] < 0f && Array.IndexOf(raising, i) < 0) pick = i;
+            if (pick < 0 || world.Party.Get(pick) is not { } chosen) continue;
+            raiser.Face(chosen.Position);
+            if (clock >= swiftAt[seat])
+            {
+                swiftAt[seat] = clock + SwiftcastRecast;
+                raiser.PlayAction(7561);
+                Offer(raiser, chosen, pick, action);
+                continue;
+            }
+            raising[seat] = pick;
+            castLeft[seat] = RaiseCast;
+            healIn[seat] = RaiseCast + 0.5f;
+            raiser.Casting.NativeCast(action, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0f, RaiseCast, true, targetId: chosen.GameObjectId);
+        }
+
+        // Nobody left who can raise: so a practice run doesn't just end there, the fallen get up
+        // on their own after a long wait.
+        if (!anyRaiser)
+            for (var i = 0; i < 8; i++)
+                if (world.Party.Get(i) is { Dead: true } stuck && deadFor[i] >= 20f) GetUp(stuck, i);
+    }
+
+    // show: play the raise from the raiser (a bot's; a player's own action has already been shown).
+    private static void Offer(SimCharacter raiser, SimCharacter target, int targetSeat, uint action, bool show = true)
+    {
+        if (show && raiser is SimPartyNpc bot)
+            bot.Casting.NativeActionEffect(action, 0.6f, (ushort)action, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
+                animationTargetId: target.GameObjectId, targets: [new AnoMech.Core.Native.Interfaces.ActionEffectTarget(target.GameObjectId)]);
+        // Sourced from the raiser: that is what the client's own revive prompt reads to name them.
+        target.AddStatus(RaiseOffered, 60f, null, raiser.GameObjectId);
+        acceptIn[targetSeat] = AcceptAfter;
+        raisedAt[targetSeat] = raiser.Position;
+        if (target is not SimPartyNpc)
+        {
+            acceptIn[targetSeat] = 60f;
+            answers[targetSeat] = null;
+            var with = AnoMech.Core.Native.Interfaces.Natives.Data.Action(action)?.Name ?? "Raise";
+            if (Plugin.Game?.World.Party.Player == target)
+            {
+                playerAnswer = null;
+                RaiseOfferedBy = NameOf(raiser);
+                RaiseOfferedWith = with;
+                RaiseOfferLeft = 60f;
+                NativePromptSeen = false;
+            }
+            // Another player's: their own client puts the question to them.
+            else Plugin.Multiplayer?.GauntletBroadcast(new AnoMech.Multiplayer.GauntletRaiseOfferMessage(targetSeat, NameOf(raiser), with, 60f));
+        }
+    }
+
+    // Takes a status off whoever put it on: the simulator looks a status up by its source too,
+    // so one given with a caster is not found (and stays) when asked for without it.
+    public static void Strip(SimCharacter member, ushort statusId)
+    {
+        foreach (var held in System.Linq.Enumerable.ToList(System.Linq.Enumerable.Where(member.ActiveStatuses, s => s.StatusId == statusId)))
+            member.RemoveStatus(statusId, null, held.SourceObject);
+    }
+
+    // Transcendent ends the moment its holder acts, as in the game.
+    public static void Acted(SimCharacter member)
+    {
+        if (member.HasStatus(Transcendent)) Strip(member, Transcendent);
+    }
+
+    private static void GetUp(SimCharacter fallen, int seat)
+    {
+        Strip(fallen, RaiseOffered);
+        // You come back beside whoever raised you, where they stood when they did it.
+        if (raisedAt[seat] is { } beside) fallen.TeleportTo(new AnoMech.Core.Game.Placement(beside, fallen.Rotation));
+        raisedAt[seat] = null;
+        fallen.RaiseUp();
+        // Again once they are up: taken off the dead, the client can be left still showing it.
+        Strip(fallen, RaiseOffered);
+        deadFor[seat] = 0f;
+        var chara = Of(fallen);
+        if (chara != null && chara->MaxHealth > 0) chara->Health = Math.Max(1u, chara->MaxHealth / 4);
+        fallen.AddStatus(Transcendent, 5f);
+        fallen.AddStatus(clock < weakUntil[seat] ? BrinkOfDeath : Weakness, WeaknessSeconds);
+        weakUntil[seat] = clock + WeaknessSeconds;
+    }
+
+    // What Weakness or Brink of Death leaves of someone's damage.
+    public static double WeaknessFactor(SimCharacter member)
+        => member.HasStatus(BrinkOfDeath) ? 0.5 : member.HasStatus(Weakness) ? 0.75 : 1.0;
+
+    public static void Regenerate(SimWorld world, float deltaSeconds)
+    {
+        var healerAlive = world.Party.Get(PartyRole.RegenHealer).IsAlive() || world.Party.Get(PartyRole.ShieldHealer).IsAlive();
+        if (!healerAlive) return;
+        var share = Math.Clamp(GauntletCore.Store.RegenPercentPerSecond, 0f, 100f) / 100f * deltaSeconds;
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member || !member.IsAlive()) continue;
+            var chara = Of(member);
+            if (chara == null || chara->Health == 0 || chara->Health >= chara->MaxHealth) continue;
+            chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + Math.Max(1.0, chara->MaxHealth * (double)share));
+        }
+    }
+}

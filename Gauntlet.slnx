@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="AnoMech/Gauntlet.csproj" />
+  <Project Path="AnoMech.Relay/AnoMech.Relay.csproj" />
+  <Project Path="AnoMech.Relay.Host/AnoMech.Relay.Host.csproj" />
+</Solution>

@@ -327,7 +327,7 @@ public sealed class P9SScript : FightScriptBase
             var k = round;
             var fire = FireAt[k];
             var shock = fire - 2.3f;
-            At(shock - 0.8f, () => Kick(k));
+            At(shock - 1.6f, () => Kick(k));
             At(shock - 1.2f, () => { if (k < orbBearing.Length) Warn(Circle("Shock", 6f, 160f), Pt(orbBearing[k] + 180f, TowerOut), 0f, shock); });
             At(shock, () => Shock(k));
             At(shock + 0.2f, () => { if (k < orbBearing.Length && Soaker(k) is { } s) Go(s, Pt(orbBearing[k] + 180f, TowerOut)); });
@@ -375,8 +375,9 @@ public sealed class P9SScript : FightScriptBase
         After(0.45f, () => H.Strike(33150, Pt(bearing, Radius - 1f), facing, true, [], "Kick"));
         var orb = k < orbs.Length ? orbs[k] : null;
         // One push the length of the arena, as a knockback moves an actor: the client slides it across.
-        // It flies the length of the arena: walked there at speed, as the boss's own dashes are.
-        After(0.5f, () =>
+        // It leaves when the foot reaches it, most of a second into the kick, and flies the length
+        // of the arena: walked there at speed, as the boss's own dashes are.
+        After(1.2f, () =>
         {
             Log($"orb {k}: kicked, present {orb != null}, active {orb?.IsActive}");
             orb?.MoveTo(Pt(bearing + 180f, TowerOut) - Middle, 90f);
@@ -392,7 +393,8 @@ public sealed class P9SScript : FightScriptBase
         // The burst is the orb's own action, where it ended up; it is gone a moment after.
         if (orb is { IsActive: true }) H.NextSource = orb;
         Blast(Circle("Shock", 6f, 160f), 33151, spot, 0f);
-        After(0.6f, () =>
+        // It stays for its burst to play out before it goes.
+        After(1.6f, () =>
         {
             Log($"orb {k}: burst, removing (present {orb != null}, active {orb?.IsActive})");
             try { orb?.Despawn(); } catch (Exception e) { Log($"orb {k}: could not be removed: {e.Message}"); }

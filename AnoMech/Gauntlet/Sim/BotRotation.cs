@@ -512,7 +512,7 @@ public static class BotRotation
         if (Lumps.TryGetValue(name, out var lump)) potency += lump;
         var atBoss = (ulong)target == (ulong)boss.GameObjectId && boss.Targetable && training.Hp > 0;
         var role = seat >= 0 ? (PartyRole)seat : PartyRole.RegenHealer;
-        var scale = GauntletCore.Store.DamagePerPotency * Math.Clamp(GauntletCore.Store.BotDamagePercent, 0f, 1000f) / 100.0 * (role.IsTank() ? 0.8 : 1.0)
+        var scale = GauntletCore.Store.DamagePerPotency * Math.Clamp(GauntletCore.Store.BotDamagePercent, 0f, 1000f) / 100.0 * TrainingBoss.JobFactor(bot.ClassJob)
             * training.PartyDamageFactor * PartyHealth.WeaknessFactor(bot);
         foreach (var (factor, until) in s.Buffs.Values) if (until > now) scale *= factor;
         var (dot, dotSeconds) = training.DotOf(action);

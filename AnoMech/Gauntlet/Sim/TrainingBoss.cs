@@ -551,7 +551,43 @@ public sealed unsafe class TrainingBoss
 
     // The host's number in someone else's run, so everyone's damage is on one scale.
     private float hostPerPotency;
-    private float PerPotency => !host && hostPerPotency > 0f ? hostPerPotency : GauntletCore.Store.DamagePerPotency;
+    private float PerPotency => (!host && hostPerPotency > 0f ? hostPerPotency : GauntletCore.Store.DamagePerPotency)
+        * JobFactor((byte)(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
+
+    // What a point of potency is worth by job, against a melee damage dealer's: the damage traits
+    // tooltips leave out (casters and healers 30%, physical ranged 20%) and each role's own stats.
+    // Measured in one top Lindwurm II kill: Dragoon and Reaper 81.5 a potency, Dark Knight 72.4,
+    // Bard 98.6, Pictomancer 117, Astrologian 109, Scholar 111.
+    public static float JobFactor(byte job) => job switch
+    {
+        19 or 21 or 32 or 37 => 0.89f,
+        24 or 28 or 33 or 40 => 1.35f,
+        23 or 31 or 38 => 1.21f,
+        25 or 27 or 35 or 36 or 42 => 1.43f,
+        _ => 1f,
+    };
+
+    // A stat tincture pressed in the simulation: the Medicated status for 30 seconds and what it is
+    // worth to the player's own damage (about 7% in best-in-slot gear). Nothing reaches the server,
+    // so no real one is used up.
+    private float potionAt = -10f;
+    public bool NotePotion(uint itemId)
+    {
+        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Item>();
+        if (!sheet.TryGetRow(itemId % 1_000_000 % 500_000, out var item)) return false;
+        // Medicine that raises a stat: a tincture by name, or anything on their long timer that is
+        // not an elixir or ether. Healing potions sit on a short one.
+        var named = item.Name.ExtractText();
+        bool Has(string word) => named.Contains(word, StringComparison.OrdinalIgnoreCase);
+        var stat = Has("Tincture") || Has("draught") || Has("Infusion") || item.Cooldowns >= 240 && !Has("Elixir") && !Has("Ether");
+        if (item.ItemUICategory.RowId != 44 || !stat) return false;
+        if (buffClock - potionAt < 1f) return true;
+        potionAt = buffClock;
+        Plugin.Game?.Player?.AddStatus(49, 30f);
+        ownBuffs["Medicated"] = (1.07f, buffClock + 30f);
+        AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] potion {item.Name.ExtractText()} ({itemId}): Medicated for 30s, damage x1.07");
+        return true;
+    }
 
     // A tick on the boss credited to whoever dealt it: the number shows and a meter counts it.
     public void ShowTick(uint amount, uint sourceEntityId)

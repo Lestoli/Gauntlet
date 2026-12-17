@@ -93,7 +93,7 @@ public static unsafe class PlayerKit
             if (t.Party ? Vector3.Distance(member.Position, on.Position) > 20.5f : member != on) continue;
             var chara = Of(member);
             if (chara == null || chara->Health == 0) continue;
-            var amount = chara->MaxHealth * HealPerPotency * t.Potency * HealScale(t.Healer ?? on, member);
+            var amount = HealBase(chara) * HealPerPotency * t.Potency * HealScale(t.Healer ?? on, member);
             chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
         }
     }
@@ -132,6 +132,10 @@ public static unsafe class PlayerKit
 
     // Share of maximum health one point of cure potency gives back; an 800-potency heal is ~16%.
     // The host's setting: every heal lands on the host's copy of the party.
+    // Healing is worth the same health on anyone, so it is measured against one pool: the party's
+    // middle maximum health (a damage dealer's), not each member's own.
+    private static double middleMax;
+    private static double HealBase(FFXIVClientStructs.FFXIV.Client.Game.Character.Character* chara) => middleMax > 0 ? middleMax : chara->MaxHealth;
     private static double HealPerPotency => Math.Clamp(GauntletCore.Store.HealPercentPer100Potency, 0f, 100f) / 10000.0;
 
     private static readonly Regex Cure = new(@"Cure Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -315,14 +319,14 @@ public static unsafe class PlayerKit
                 // Essential Dignity: 400 rising to 900 as the target falls to 30% health.
                 if (kit.Name == "Essential Dignity" && chara->MaxHealth > 0)
                     cure = 400 + 500 * Math.Clamp((1.0 - (double)chara->Health / chara->MaxHealth) / 0.7, 0.0, 1.0);
-                var amount = (uint)(chara->MaxHealth * HealPerPotency * cure * HealScale(me, member));
+                var amount = (uint)(HealBase(chara) * HealPerPotency * cure * HealScale(me, member));
                 chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
                 healed.Add((member, amount));
                 if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, amount * (double)kit.ShieldOfHeal, kit.ShieldSeconds);
             }
-            if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { PerTick = chara->MaxHealth * HealPerPotency * kit.HotCure * HealScale(me, member), Until = clock + kit.HotSeconds });
+            if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { PerTick = HealBase(chara) * HealPerPotency * kit.HotCure * HealScale(me, member), Until = clock + kit.HotSeconds });
             if (kit.ShieldOfMaxHp > 0f) AddShield(member, kit.Name, chara->MaxHealth * (double)kit.ShieldOfMaxHp, kit.ShieldSeconds);
-            if (kit.ShieldPotency > 0) AddShield(member, kit.Name, chara->MaxHealth * HealPerPotency * kit.ShieldPotency, kit.ShieldSeconds);
+            if (kit.ShieldPotency > 0) AddShield(member, kit.Name, HealBase(chara) * HealPerPotency * kit.ShieldPotency, kit.ShieldSeconds);
         }
 
         if (kit.HealDone > 0f)
@@ -428,6 +432,12 @@ public static unsafe class PlayerKit
             var shown = chara->MaxHealth == 0 || !member.IsAlive() ? (byte)0 : (byte)Math.Clamp(held * 100.0 / chara->MaxHealth, 0, 100);
             if (chara->ShieldValue != shown) chara->ShieldValue = shown;
         }
+
+        var pools = new List<uint>(8);
+        for (var i = 0; i < 8; i++)
+            if (world.Party.Get(i) is { } seated && Of(seated) is var body && body != null && body->MaxHealth > 0) pools.Add(body->MaxHealth);
+        pools.Sort();
+        middleMax = pools.Count == 0 ? 0 : pools[(pools.Count - 1) / 2];
 
         sinceTick += deltaSeconds;
         if (sinceTick < 3f) return;

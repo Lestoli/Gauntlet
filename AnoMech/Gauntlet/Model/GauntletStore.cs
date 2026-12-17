@@ -17,10 +17,18 @@ public sealed class GauntletStore
     public GauntletSettings Settings = new();
     // Master switch for running armed fights on top of real duties.
     public bool LiveEnabled;
-    // Average damage one point of potency deals on the training boss, before crits.
-    public float DamagePerPotency = 28f;
-    // What 100 potency of healing gives back, as a share of the healed member's maximum health.
-    public float HealPercentPer100Potency = 2f;
+    // What one point of potency deals on the training boss before crits and buffs, for a melee
+    // damage dealer; other roles scale from it (TrainingBoss.JobFactor). The default is best-in-slot
+    // gear in AAC Heavyweight (Savage): a top Lindwurm II kill has a Dragoon at 81.5 per potency.
+    public float DamagePerPotency = DefaultDamagePerPotency;
+    // What 100 potency of healing gives back, as a share of a damage dealer's maximum health (the
+    // party's middle maximum, so a tank's larger pool is not healed faster). Same kill: healers
+    // restore about 84 health per potency against 227,500 maximum.
+    public float HealPercentPer100Potency = DefaultHealPercentPer100Potency;
+    public const float DefaultDamagePerPotency = 81.5f, DefaultHealPercentPer100Potency = 3.7f;
+    // Raised when the defaults above change, so settings saved under older defaults move to the new ones once.
+    public int DefaultsVersion;
+    public const int CurrentDefaults = 2;
     public bool LoopMechanics;
     // Inn runs keep everyone at their own level instead of syncing to the duty's.
     public bool Unsynced = true;
@@ -70,10 +78,21 @@ public sealed class GauntletStore
         try
         {
             if (File.Exists(FilePath))
-                return JsonConvert.DeserializeObject<GauntletStore>(File.ReadAllText(FilePath), Json) ?? new GauntletStore();
+            {
+                var store = JsonConvert.DeserializeObject<GauntletStore>(File.ReadAllText(FilePath), Json) ?? new GauntletStore();
+                if (store.DefaultsVersion < CurrentDefaults)
+                {
+                    store.DamagePerPotency = DefaultDamagePerPotency;
+                    store.HealPercentPer100Potency = DefaultHealPercentPer100Potency;
+                    store.DamageTakenPercent = 100f;
+                    store.DefaultsVersion = CurrentDefaults;
+                    store.Save();
+                }
+                return store;
+            }
         }
         catch (Exception e) { Plugin.Log.Warning($"[Gauntlet] Could not read {FilePath}: {e.Message}"); }
-        return new GauntletStore();
+        return new GauntletStore { DefaultsVersion = CurrentDefaults };
     }
 
     public void Save()

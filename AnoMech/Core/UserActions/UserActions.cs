@@ -127,6 +127,12 @@ public sealed unsafe class UserActions : IUserActions
         if (!SimActive) return;
         var am = ActionManager.Instance();
         if (am == null) return;
+        // Gauntlet: a tincture pressed in the simulation gives its buff and goes on its timer.
+        if (actionType == ActionType.Item && Gauntlet.GauntletCore.Training.NotePotion(actionId))
+        {
+            if (!am->IsRecastTimerActive(ActionType.Item, actionId)) am->StartCooldown(ActionType.Item, actionId);
+            return;
+        }
         var seq = am->LastUsedActionSequence;
         if (seq == processedSeq) return; // queued press / re-entrant fire — already handled
         processedSeq = seq;

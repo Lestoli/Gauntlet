@@ -119,7 +119,7 @@ public sealed class GauntletWindow : Window, IDisposable
             if (ImGui.InputFloat("Health, millions##gauntlethp", ref hp)) { settings.BossHpMillions = Math.Clamp(hp, 0.01f, 4000f); changed = true; }
             var perPotency = Store.DamagePerPotency;
             ImGui.SetNextItemWidth(120);
-            if (ImGui.InputFloat("Damage per potency (the host's is used for everyone online)##gauntletdpp", ref perPotency)) { Store.DamagePerPotency = Math.Clamp(perPotency, 1f, 500f); changed = true; }
+            if (ImGui.InputFloat("Damage per potency for a melee DPS; other roles scale from it (the host's is used online)##gauntletdpp", ref perPotency)) { Store.DamagePerPotency = Math.Clamp(perPotency, 1f, 500f); changed = true; }
 
             var training = GauntletCore.Training;
             if (training.Armed && GauntletCore.InSim)
@@ -141,11 +141,11 @@ public sealed class GauntletWindow : Window, IDisposable
         if (ImGui.InputFloat("Boss health, % of the fight's own (higher = tighter damage check)##gauntletscale", ref scale)) { Store.HpScalePercent = Math.Clamp(scale, 1f, 1000f); changed = true; }
         var botShare = Store.BotDamagePercent;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Bot damage, % of what their rotations are worth (tanks deal 80% of it)##gauntletbotdps", ref botShare)) { Store.BotDamagePercent = Math.Clamp(botShare, 0f, 1000f); changed = true; }
+        if (ImGui.InputFloat("Bot damage, % of what their rotations are worth##gauntletbotdps", ref botShare)) { Store.BotDamagePercent = Math.Clamp(botShare, 0f, 1000f); changed = true; }
         ImGui.TextDisabled("Everyone regains 1% of their health every three seconds; all other healing is cast.");
         var healPer = Store.HealPercentPer100Potency;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Healing per 100 potency, % of the member's max health (the host's is used online)##gauntlethpp", ref healPer)) { Store.HealPercentPer100Potency = Math.Clamp(healPer, 0f, 100f); changed = true; }
+        if (ImGui.InputFloat("Healing per 100 potency, % of a damage dealer's max health (the host's is used online)##gauntlethpp", ref healPer)) { Store.HealPercentPer100Potency = Math.Clamp(healPer, 0f, 100f); changed = true; }
         if (ImGui.Button("Write the action audit##gauntletaudit")) auditNote = Gauntlet.Sim.ActionAudit.Write();
         if (auditNote.Length > 0) { ImGui.SameLine(); ImGui.TextUnformatted(auditNote); }
         var raise = Store.RaiseAfterSeconds;

@@ -11,6 +11,8 @@ namespace Gauntlet.Engine;
 // every client of a multiplayer run (or every plugin user in a real party) on the same picks.
 public sealed class MechanicRunner
 {
+    private const float TankShare = 0.42f, LethalPercent = 400f;
+
     private readonly FightDef fight;
     private readonly IMechanicHost host;
     private readonly List<(float At, int Order, Action Run)> queue = [];
@@ -382,8 +384,11 @@ public sealed class MechanicRunner
             return;
         }
         var percent = !first && m.RepeatDamagePercent >= 0f ? m.RepeatDamagePercent : m.DamagePercent;
+        // A tank takes less of the same hit, as a share of a larger pool: in top Lindwurm kills a
+        // raidwide worth 162% of a damage dealer's health is 67% of a tank's. Hits written to kill stay whole.
         var caught = inside.Select(a => (a, m.SplitDamage ? percent / inside.Count
-            : a.Slot is "T1" or "T2" && m.TankDamagePercent > 0f && first ? m.TankDamagePercent : percent)).ToList();
+            : a.Slot is "T1" or "T2" && m.TankDamagePercent > 0f && first ? m.TankDamagePercent
+            : a.Slot is "T1" or "T2" && !m.Kill && percent < LethalPercent ? percent * TankShare : percent)).ToList();
         if (action != 7 || caught.Any(c => c.Item2 > 0f)) host.Strike(action, origin, rotation, m.FromBoss, caught, m.Name);
         if (m.HitStatus != 0)
             foreach (var struck in inside)

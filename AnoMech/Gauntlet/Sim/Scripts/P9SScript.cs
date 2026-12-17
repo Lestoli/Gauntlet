@@ -206,7 +206,7 @@ public sealed class P9SScript : FightScriptBase
     private void Shockwave()
     {
         var all = Alive();
-        H.Strike(33120, Middle, 0f, false, all.Select(a => (a, 10f)).ToList(), "Shockwave");
+        H.Strike(33120, Middle, 0f, false, all.Select(a => (a, 40f)).ToList(), "Shockwave");
         foreach (var actor in all)
         {
             var out_ = Flat(actor.Position, Middle);
@@ -419,7 +419,7 @@ public sealed class P9SScript : FightScriptBase
         if (k >= fireOrder.Count || Seat(fireOrder[k]) is not { Alive: true } target) return;
         var facing = Shapes.Toward(BossAt, target.Position);
         DashBoss(target.Position, facing, 0.25f);
-        foreach (var caught in Blast(Circle("Firemeld", 6f, 60f), 33152, target.Position, facing, fromBoss: true))
+        foreach (var caught in Blast(Circle("Firemeld", 6f, 85f), 33152, target.Position, facing, fromBoss: true))
             Mark(caught, magicVuln, 6f, "Firemeld");
     }
 
@@ -453,7 +453,7 @@ public sealed class P9SScript : FightScriptBase
         if (k < order.Count && Seat(order[k]) is { Alive: true } target)
         {
             if (echo is { IsActive: true }) H.NextSource = echo;
-            foreach (var caught in Blast(Circle("Icemeld", 20f, 45f), IceAction[Math.Min(k, 3)], target.Position, 0f))
+            foreach (var caught in Blast(Circle("Icemeld", 20f, 70f), IceAction[Math.Min(k, 3)], target.Position, 0f))
                 Mark(caught, magicVuln, 6f, "Icemeld");
             After(1.6f, () => { if (echo is { IsActive: true }) echo.SetPosition(new Placement(EchoRest - Middle, 0f)); });
         }
@@ -469,7 +469,7 @@ public sealed class P9SScript : FightScriptBase
             Blast(Circle("Shock (tower left empty)", 60f, 95f), 33154, spot, 0f);
             return;
         }
-        foreach (var caught in Blast(Circle("Shock tower", 3f, 20f), 33153, spot, 0f))
+        foreach (var caught in Blast(Circle("Shock tower", 3f, 45f), 33153, spot, 0f))
             Mark(caught, magicVuln, 6f, "Shock tower");
     }
 
@@ -665,7 +665,7 @@ public sealed class P9SScript : FightScriptBase
     private void Thunderbolt()
     {
         var from = boltFrom;
-        var cone = Cone("Thunderbolt", 40f, 22.5f, 70f);
+        var cone = Cone("Thunderbolt", 40f, 22.5f, 85f);
         foreach (var rotation in boltAims.ToList())
         {
             foreach (var caught in Blast(cone, 33146, from, rotation))

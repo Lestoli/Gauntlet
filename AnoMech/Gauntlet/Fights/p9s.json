@@ -14,14 +14,14 @@
    "BossBaseId": 16087,
    "BossNameId": 12369,
    "BossName": "Kokytos",
-   "HpMillions": 36.66,
+   "HpMillions": 106.7,
    "TankSeat": "T1",
    "BossX": 0.0,
    "BossZ": 0.0,
    "BossFacing": 0.0,
    "AutoAttackId": 33099,
    "AutoAttackInterval": 3.0,
-   "AutoAttackDamagePercent": 6.0
+   "AutoAttackDamagePercent": 12.0
   }
  ],
  "Script": "p9s",
@@ -71,7 +71,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -111,7 +111,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -175,8 +175,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -219,8 +219,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -263,8 +263,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -307,8 +307,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -366,7 +366,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -410,7 +410,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -443,7 +443,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -487,7 +487,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -520,7 +520,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -564,7 +564,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -597,7 +597,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -641,7 +641,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -694,7 +694,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -741,7 +741,7 @@
      ],
      "FaceRealtimePosition": true,
      "Attack": 33115,
-     "DamagePercent": 75.0,
+     "DamagePercent": 85.0,
      "HitStatus": 2941,
      "HitStatusSeconds": 2.0,
      "Consequences": [],
@@ -769,7 +769,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -816,7 +816,7 @@
      ],
      "FaceRealtimePosition": true,
      "Attack": 33114,
-     "DamagePercent": 75.0,
+     "DamagePercent": 85.0,
      "HitStatus": 2941,
      "HitStatusSeconds": 2.0,
      "Consequences": [],
@@ -864,7 +864,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -908,7 +908,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -941,7 +941,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -985,7 +985,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -1018,7 +1018,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -1062,7 +1062,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -1095,7 +1095,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -1139,7 +1139,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -1205,7 +1205,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -1268,8 +1268,8 @@
    "RealtimePosition": true,
    "AoeSize": 0.01,
    "FromBoss": true,
-   "DamagePercent": 250.0,
-   "TankDamagePercent": 65.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 160.0
   },
   {
    "Enabled": true,
@@ -1313,7 +1313,7 @@
    "AutoOmen": true,
    "OmenDuration": 5.0,
    "AttackDelay": 5.0,
-   "DamagePercent": 160.0
+   "DamagePercent": 400.0
   },
   {
    "Enabled": true,
@@ -1341,7 +1341,7 @@
    "AttackDelay": 2.0,
    "MinPlayersInAttack": 2,
    "MaxPlayersInAttack": 2,
-   "DamagePercent": 120.0,
+   "DamagePercent": 170.0,
    "SplitDamage": true,
    "Group": "Rockbreaker 1 pairs",
    "HitStatus": 2941,
@@ -1373,7 +1373,7 @@
    "AttackDelay": 2.0,
    "MinPlayersInAttack": 2,
    "MaxPlayersInAttack": 2,
-   "DamagePercent": 120.0,
+   "DamagePercent": 170.0,
    "SplitDamage": true,
    "Group": "Rockbreaker 1 pairs",
    "HitStatus": 2941,
@@ -1418,7 +1418,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 12.0,
      "Attack": 33336,
      "AutoOmen": true,
@@ -1437,7 +1437,7 @@
      "Width": 90.0,
      "Rotation": 0.0,
      "Attack": 33314,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -1453,7 +1453,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 20.0,
      "Donut": 8.0,
      "Attack": 33337
@@ -1541,7 +1541,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 20.0,
      "Donut": 8.0,
      "Attack": 33337,
@@ -1561,7 +1561,7 @@
      "Width": 90.0,
      "Rotation": 0.0,
      "Attack": 33314,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -1577,7 +1577,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 12.0,
      "Attack": 33336
     },
@@ -1664,7 +1664,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 12.0,
      "Attack": 33336,
      "AutoOmen": true,
@@ -1683,7 +1683,7 @@
      "Width": 90.0,
      "Rotation": 180.0,
      "Attack": 33315,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -1699,7 +1699,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 20.0,
      "Donut": 8.0,
      "Attack": 33337
@@ -1787,7 +1787,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 20.0,
      "Donut": 8.0,
      "Attack": 33337,
@@ -1807,7 +1807,7 @@
      "Width": 90.0,
      "Rotation": 180.0,
      "Attack": 33315,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -1823,7 +1823,7 @@
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "AoeSize": 12.0,
      "Attack": 33336
     },
@@ -1909,7 +1909,7 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 4.0,
-   "DamagePercent": 240.0,
+   "DamagePercent": 340.0,
    "SplitDamage": true
   },
   {
@@ -1950,7 +1950,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -2013,8 +2013,8 @@
    "RealtimePosition": true,
    "AoeSize": 0.01,
    "FromBoss": true,
-   "DamagePercent": 250.0,
-   "TankDamagePercent": 65.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 160.0
   },
   {
    "Enabled": true,
@@ -2068,7 +2068,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -2150,7 +2150,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -2194,7 +2194,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -2227,7 +2227,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -2271,7 +2271,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -2304,7 +2304,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -2348,7 +2348,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -2381,7 +2381,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -2425,7 +2425,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -2477,7 +2477,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -2531,7 +2531,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -2694,7 +2694,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -2748,7 +2748,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -2812,8 +2812,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -2856,8 +2856,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -2900,8 +2900,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -2944,8 +2944,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -3006,7 +3006,7 @@
    "AutoOmen": true,
    "OmenDuration": 5.0,
    "AttackDelay": 5.0,
-   "DamagePercent": 160.0
+   "DamagePercent": 400.0
   },
   {
    "Enabled": true,
@@ -3034,7 +3034,7 @@
    "AttackDelay": 2.0,
    "MinPlayersInAttack": 2,
    "MaxPlayersInAttack": 2,
-   "DamagePercent": 120.0,
+   "DamagePercent": 170.0,
    "SplitDamage": true,
    "Group": "Rockbreaker 2 pairs",
    "HitStatus": 2941,
@@ -3066,7 +3066,7 @@
    "AttackDelay": 2.0,
    "MinPlayersInAttack": 2,
    "MaxPlayersInAttack": 2,
-   "DamagePercent": 120.0,
+   "DamagePercent": 170.0,
    "SplitDamage": true,
    "Group": "Rockbreaker 2 pairs",
    "HitStatus": 2941,
@@ -3111,7 +3111,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3155,7 +3155,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3188,7 +3188,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3232,7 +3232,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3265,7 +3265,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3309,7 +3309,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3342,7 +3342,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3386,7 +3386,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3438,7 +3438,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -3544,7 +3544,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3591,7 +3591,7 @@
      ],
      "FaceRealtimePosition": true,
      "Attack": 33115,
-     "DamagePercent": 75.0,
+     "DamagePercent": 85.0,
      "HitStatus": 2941,
      "HitStatusSeconds": 2.0,
      "Consequences": [],
@@ -3619,7 +3619,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3666,7 +3666,7 @@
      ],
      "FaceRealtimePosition": true,
      "Attack": 33114,
-     "DamagePercent": 75.0,
+     "DamagePercent": 85.0,
      "HitStatus": 2941,
      "HitStatusSeconds": 2.0,
      "Consequences": [],
@@ -3727,7 +3727,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -3768,7 +3768,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3812,7 +3812,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3845,7 +3845,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3889,7 +3889,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3922,7 +3922,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -3966,7 +3966,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -3999,7 +3999,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4043,7 +4043,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -4095,7 +4095,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -4136,7 +4136,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4183,7 +4183,7 @@
      ],
      "FaceRealtimePosition": true,
      "Attack": 33115,
-     "DamagePercent": 75.0,
+     "DamagePercent": 85.0,
      "HitStatus": 2941,
      "HitStatusSeconds": 2.0,
      "Consequences": [],
@@ -4211,7 +4211,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4258,7 +4258,7 @@
      ],
      "FaceRealtimePosition": true,
      "Attack": 33114,
-     "DamagePercent": 75.0,
+     "DamagePercent": 85.0,
      "HitStatus": 2941,
      "HitStatusSeconds": 2.0,
      "Consequences": [],
@@ -4329,8 +4329,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -4373,8 +4373,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -4417,8 +4417,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -4461,8 +4461,8 @@
    "RealtimePosition": true,
    "AoeSize": 6.0,
    "AttackDelay": 0.6,
-   "DamagePercent": 180.0,
-   "TankDamagePercent": 50.0
+   "DamagePercent": 400.0,
+   "TankDamagePercent": 85.0
   },
   {
    "Enabled": true,
@@ -4520,7 +4520,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4564,7 +4564,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -4597,7 +4597,7 @@
      "AoeSize": 40.0,
      "Donut": 8.0,
      "Attack": 33113,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4641,7 +4641,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33110,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -4674,7 +4674,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4718,7 +4718,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -4751,7 +4751,7 @@
      "AoeSize": 40.0,
      "Donut": 14.0,
      "Attack": 33111,
-     "DamagePercent": 160.0,
+     "DamagePercent": 400.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": [],
@@ -4795,7 +4795,7 @@
      "MinPlayersInAttack": 2,
      "MaxPlayersInAttack": 2,
      "Attack": 33112,
-     "DamagePercent": 120.0,
+     "DamagePercent": 170.0,
      "SplitDamage": true,
      "Positions": [],
      "HitStatus": 2941,
@@ -4847,7 +4847,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 35.0
+   "DamagePercent": 140.0
   },
   {
    "Enabled": true,
@@ -4901,7 +4901,7 @@
     }
    ],
    "AoeSize": 60.0,
-   "DamagePercent": 30.0
+   "DamagePercent": 85.0
   },
   {
    "Enabled": true,

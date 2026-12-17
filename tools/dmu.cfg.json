@@ -70,7 +70,8 @@
    "Max": 2,
    "Unsoaked": 300,
    "SameGroup": false,
-   "InOrder": false
+   "InOrder": false,
+   "Fail": 47807
   }
  },
  "KnockOff": [

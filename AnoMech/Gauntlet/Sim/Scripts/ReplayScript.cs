@@ -201,7 +201,7 @@ public sealed class ReplayScript : IFightScript
     // A: the cast that brings ACast's hit, one on a single player that the party shares (a stack).
     // B: the cast that brings one hit per group (one per role), each on someone in that group.
     public sealed class CoinInfo { public uint A, AHit, B, BHit; public string[][] Groups = []; }
-    public sealed class SoakInfo { public int Count = 1; public int Max; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; }
+    public sealed class SoakInfo { public int Count = 1; public int Max; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; public uint Fail; }
     // A line the party forms for an attack (beams): seats west to east at these x offsets from the
     // middle, z from the middle. Formed once Before (a stack) has gone off; with a Spread due first,
     // all but Stay step Step yalms north or south, whichever is clear.
@@ -285,6 +285,8 @@ public sealed class ReplayScript : IFightScript
     // A written fight's place for a seat until a time (an arrow box corner, a pair's spot by an arrow).
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private readonly Dictionary<string, float> trusted = new();
+    // When a held spot must be reached by: the bot stays where it is until it has just time to get there.
+    private readonly Dictionary<string, float> spotBy = new();
     private float lastPlanLog;
     // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
     private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
@@ -803,6 +805,7 @@ public sealed class ReplayScript : IFightScript
     {
         spots.Clear();
         trusted.Clear();
+        spotBy.Clear();
         given.Clear();
         holderOf.Clear();
         objectSpawned.Clear();
@@ -1390,6 +1393,8 @@ public sealed class ReplayScript : IFightScript
                     // Worked out ahead to be safe from what comes (the tower sets): held exactly, not nudged.
                     if (e.rel == 1) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
                     else trusted.Remove(Part(e.who));
+                    if (e.s > 0f) spotBy[Part(e.who)] = Now + e.s;
+                    else spotBy.Remove(Part(e.who));
                 }
                 break;
             case "face":
@@ -1642,9 +1647,20 @@ public sealed class ReplayScript : IFightScript
         var forced = 0f;
         if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && (caught.Count < soak.Count || soak.Max > 0 && caught.Count > soak.Max))
         {
-            caught = alive;
-            forced = soak.Unsoaked;
-            World.Announce($"{Name(e.id)} was not soaked.");
+            Log($"{Name(e.id)} at ({area.At.X - Middle.X:0.#},{area.At.Z - Middle.Z:0.#}) took {caught.Count}: it goes off on everyone");
+            // Its own blast on the whole room (the River of Light), or the tower's hit on everyone.
+            if (soak.Fail != 0)
+            {
+                var everyone = alive.ToList();
+                var towerAt = area.At;
+                After(0.3f, () => H.Strike((int)soak.Fail, towerAt, 0f, false, everyone.Where(p => p.Alive).Select(p => (p, soak.Unsoaked)).ToList(), Name(soak.Fail)));
+            }
+            else
+            {
+                caught = alive;
+                forced = soak.Unsoaked;
+            }
+            World.Announce(caught.Count < soak.Count ? $"{Name(e.id)} was not soaked." : $"{Name(e.id)} took too many.");
         }
         // Landing on something it sets off (a puddle under a rock): the whole party goes.
         // A rock touching a puddle at all sets it off.
@@ -1886,6 +1902,9 @@ public sealed class ReplayScript : IFightScript
             if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
             if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
             {
+                // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
+                if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by
+                    && Now < by - Vector2.Distance(Flat(bot.Position), Flat(safeSpot)) / BotRun - 1.0f) continue;
                 dropAt = Around(bot.Position, safeSpot, floor);
                 if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < 0.6f) continue;
                 var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));

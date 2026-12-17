@@ -149,8 +149,9 @@ class Pull:
         self.boss_act(lands, 47764, on=BOSS)
         return lands
 
-    def spot(self, t, seat, x, z, until, hold=False):
-        self.E(t, "spot", who=seat, x=round(C + x, 2), z=round(C + z, 2), d=round(until - t, 2), rel=1 if hold else None)
+    def spot(self, t, seat, x, z, until, hold=False, by=None):
+        self.E(t, "spot", who=seat, x=round(C + x, 2), z=round(C + z, 2), d=round(until - t, 2), rel=1 if hold else None,
+               s=round(by - t, 2) if by is not None else None)
 
     def arrow_box(self, mixed, double, ways):
         """The arrow box: a square 24 yalms across, five arrows a side, every arrow sending you on to the
@@ -499,10 +500,10 @@ class Pull2(Pull):
                 ct = fe + 12.7
                 bait, _ = P2.bait((tl, tr), ends[fe])
                 for seat in ALL:
-                    self.spot(free_from, seat, bait[seat][0], bait[seat][1], ct + 0.4, hold=True)
+                    self.spot(free_from, seat, bait[seat][0], bait[seat][1], ct + 0.4, hold=True, by=ct - 0.3)
                 tower_from = ct + 0.4
             for seat in ALL:
-                self.spot(tower_from, seat, pos[seat][0], pos[seat][1], t + 0.7, hold=True)
+                self.spot(tower_from, seat, pos[seat][0], pos[seat][1], t + 0.7, hold=True, by=t - 0.5)
             self.worst = max(getattr(self, "worst", 0.0), bad)
             jumped = jumps_now if jumps_now is not None else jumped
             # The soakers' shapes go off; each gets a new one.
@@ -537,7 +538,7 @@ class Pull2(Pull):
         # Spell's Trouble and a shape (a stack and three of one shape for the supports, a stack and three of
         # the other for the damage dealers).
         for i, seat in enumerate(ALL):
-            self.spot(29.0, seat, -10.5 + 3.0 * i, 0.0, 36.6, hold=True)
+            self.spot(29.0, seat, -10.5 + 3.0 * i, 0.0, 36.6, hold=True, by=35.0)
         self.E(28.9, "map", i=17, val=524292)
         self.boss_cast(28.9, 47804, 6.7)
         self.boss_act(36.0, 47804, hits=list(ALL))

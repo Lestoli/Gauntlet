@@ -601,7 +601,7 @@ def main():
               "Gates": cfg.get("Gates", {}), "HpScale": cfg.get("HpScale", 1.0), "Auras": cfg.get("Auras", {}),
               "Picks": cfg.get("Picks", {}), "Soaks": cfg.get("Soaks", {}), "KnockOff": cfg.get("KnockOff", []), "Detonate": cfg.get("Detonate", {}),
               "Knockbacks": cfg.get("Knockbacks", {}), "Holders": cfg.get("Holders", {}), "Puddles": cfg.get("Puddles", {}),
-              "Teleporters": cfg.get("Teleporters", {}), "Grab": cfg.get("Grab", []), "Markers": cfg.get("Markers")}
+              "Teleporters": cfg.get("Teleporters", {}), "Grab": cfg.get("Grab", []), "Markers": cfg.get("Markers"), "Deadly": cfg.get("Deadly", {})}
     json.dump(replay, open(cfg["ReplayOut"], "w"), separators=(",", ":"))
 
     b = first["Actors"][first["Boss"]]

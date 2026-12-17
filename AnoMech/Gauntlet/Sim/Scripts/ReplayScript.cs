@@ -114,6 +114,8 @@ public sealed class ReplayScript : IFightScript
         // Tether ids anyone can take by walking through the tether.
         public List<uint> Grab = [];
         public MarkerInfo? Markers;
+        // Enemy base id (hex) -> how close it can be walked before it kills (a black hole).
+        public Dictionary<string, float> Deadly = new();
     }
 
     public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
@@ -583,6 +585,18 @@ public sealed class ReplayScript : IFightScript
     private const uint HeadwindStatus = 1602;
     private const uint TailwindStatus = 1603;
 
+    // The game holds 40 arena objects at most: the oldest a mechanic left (not the arena's own) make way.
+    private void MakeRoom()
+    {
+        while (objects.Count >= 36)
+        {
+            var oldest = objects.Where(o => objectSpawned.GetValueOrDefault(o.Key) > baseAt + 1f || spent.Contains(o.Key))
+                .OrderBy(o => spent.Contains(o.Key) ? 0 : 1).ThenBy(o => objectSpawned.GetValueOrDefault(o.Key)).Select(o => o.Key).FirstOrDefault();
+            if (oldest == null) return;
+            if (objects.Remove(oldest, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
+        }
+    }
+
     private void ClearRules()
     {
         given.Clear();
@@ -659,6 +673,16 @@ public sealed class ReplayScript : IFightScript
                 confused[slot] = (until, nearest.Slot);
             }
         }
+
+        // Walking into something deadly (a black hole) kills.
+        if (file.Deadly.Count > 0)
+            foreach (var (key, enemy) in live)
+            {
+                if (!enemy.IsActive || !file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var reachOf)) continue;
+                var at = enemy.Position + Middle;
+                foreach (var p in party)
+                    if (p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < reachOf) H.Kill(p, $"walked into {Info(key)?.Name ?? "it"}");
+            }
 
         // Arrows: stepping on one carries you the way it points, and it is used up.
         foreach (var (key, (handle, id, at)) in objects.ToList())
@@ -947,15 +971,38 @@ public sealed class ReplayScript : IFightScript
                 {
                     var at = World3(e.x, e.z);
                     // Left by an attack on a player who stands somewhere else this run: it goes where that attack landed.
+                    var placed = false;
                     foreach (var (when, recorded, landed) in aims)
-                        if (Now - when < 3f && Vector2.Distance(new(recorded.X, recorded.Z), new(at.X, at.Z)) < 3f) { at = landed + (at - recorded); break; }
+                        if (Now - when < 3f && Vector2.Distance(new(recorded.X, recorded.Z), new(at.X, at.Z)) < 3f) { at = landed + (at - recorded); placed = true; break; }
+                    // Dropped where a recorded player stood (an arrow as a debuff ends): under the player playing that part.
+                    if (!placed && Now - baseAt > 1f)
+                        foreach (var seat in Seats)
+                            if (RecordedSpot(seat, e.t) is { } spot && Vector2.Distance(Flat(spot), Flat(at)) < 1f && Seat(seat) is { } dropper)
+                            {
+                                at = dropper.Position + (at - spot);
+                                at.Y = Middle.Y;
+                                break;
+                            }
                     if (e.y is { } height) at.Y += height;
+                    MakeRoom();
                     var handle = e.lay != 0 || e.tl != 0
                         ? H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt)
                         : H.SpawnObject(e.id, at, 0f);
                     objects[e.a] = (handle, e.id, at);
                     objectSpawned[e.a] = Now;
                     objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
+                    // Arrows dropped on top of each other cancel out: all of them go.
+                    if (file!.Teleporters.ContainsKey(e.id.ToString()))
+                    {
+                        var stacked = objects.Where(o => o.Key != e.a && o.Value.Id == e.id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < 1.5f)
+                            .Select(o => o.Key).ToList();
+                        if (stacked.Count > 0)
+                            foreach (var k in stacked.Append(e.a))
+                            {
+                                spent.Add(k);
+                                if (objects[k].Handle is var h and not 0) After(0.3f, () => H.RemoveObject(h));
+                            }
+                    }
                 }
                 break;
             case "octl":
@@ -1303,6 +1350,8 @@ public sealed class ReplayScript : IFightScript
             if (file.Teleporters.ContainsKey(o.Id.ToString())) floor.Add((o.At, 1.3f, o.Id));
             else if (file.Puddles.TryGetValue(o.Id.ToString(), out var pd)) floor.Add((o.At, pd.Radius + 0.8f, o.Id));
         }
+        foreach (var enemy in live.Values)
+            if (enemy.IsActive && file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var deadly)) floor.Add((enemy.Position + Middle, deadly + 1f, 0u));
         foreach (var bot in party)
         {
             if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;

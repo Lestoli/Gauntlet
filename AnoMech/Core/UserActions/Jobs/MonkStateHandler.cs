@@ -56,7 +56,19 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         }
     }
 
-    public void OnScenarioStart() => blitzBuildGcdsLeft = 0;
+    // A run starts with an empty Beast Chakra gauge: chakra left over from the last run would keep
+    // Perfect Balance unusable (it cannot be executed while any Beast Chakra is open).
+    public void OnScenarioStart()
+    {
+        blitzBuildGcdsLeft = 0;
+        if (PlayerJob.Current != JobId.Monk) return;
+        using var edit = JobGaugeEdit.Begin();
+        var jgm = edit.Gauge;
+        if (jgm == null) return;
+        var g = &jgm->Monk;
+        g->BeastChakra1 = g->BeastChakra2 = g->BeastChakra3 = BeastChakraType.None;
+        g->BlitzTimeRemaining = 0;
+    }
 
     // The window also closes on its own timer; tick it so the gauge countdown stays honest and stops
     // generation if the player is slow. Built chakra is kept (Masterful Blitz has no separate gate).
@@ -70,7 +82,14 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         if (g->BlitzTimeRemaining == 0) return;
 
         var ms = g->BlitzTimeRemaining - deltaSeconds * 1000f;
-        if (ms <= 0f) { g->BlitzTimeRemaining = 0; blitzBuildGcdsLeft = 0; }
+        if (ms <= 0f)
+        {
+            g->BlitzTimeRemaining = 0;
+            blitzBuildGcdsLeft = 0;
+            // The window ran out before three chakra were built: what was built goes with it, or
+            // Perfect Balance would stay greyed out with no Masterful Blitz to spend the chakra on.
+            if (g->BeastChakra3 == BeastChakraType.None) g->BeastChakra1 = g->BeastChakra2 = BeastChakraType.None;
+        }
         else g->BlitzTimeRemaining = (ushort)ms;
     }
 

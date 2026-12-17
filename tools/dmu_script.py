@@ -304,6 +304,10 @@ class Pull:
         for m in held: self.E(119.88, "status", who=m, id=5078, d=49.0, par=0)
 
         # Gravity III: every puddle still lying goes off where it lies.
+        # The puddles light up before they go, as in the game.
+        for seat in ALL:
+            for n in ("P1", "P2"):
+                self.E(119.15, "octl", a=f"0.0:{n}{seat}", c=413, p=[16, 32, 0, 0])
         self.E(122.2, "pop", id=2015266)
 
         # Light of Judgment and Hyperdrive again, now in the second weather.
@@ -582,6 +586,7 @@ def main():
         second.append({"Source": f"written/kefka-2/{n}", "Boss": B2, "End": 180.5, "Length": 180.5, "BossLost": 0.0,
                        "Killed": True, "Whole": True, "Actors": actors2(), "Events": p.ev})
     d["Segments"][1]["Variants"] = second
+    d["Written"] = True
     json.dump(d, open(path, "w"), separators=(",", ":"))
     print(f"Kefka phases 1 and 2: {len(variants)} + {len(second)} written pulls")
 

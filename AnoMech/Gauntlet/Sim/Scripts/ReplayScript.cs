@@ -92,6 +92,8 @@ public sealed class ReplayScript : IFightScript
     public sealed class File
     {
         public string Key = "";
+        // A fight written as a script (no recorded hits to replay).
+        public bool Written;
         public float[] Center = [100f, 100f];
         public float End;
         public List<Segment> Segments = [];
@@ -710,6 +712,18 @@ public sealed class ReplayScript : IFightScript
 
     // The game holds 40 arena objects at most: the oldest a mechanic left (not the arena's own) make way.
     // Every puddle of this kind still lying goes off where it lies (Gravity III): it hits whoever is near.
+    // A puddle going off, as the game plays it: lit, then burst, then gone.
+    private void Burst(int handle)
+    {
+        H.ObjectControl(handle, 413, 16, 32, 0, 0);
+        After(0.15f, () =>
+        {
+            H.ObjectControl(handle, 413, 4, 8, 0, 0);
+            H.ObjectControl(handle, 409, 4, 0x80050570, 0, 0);
+        });
+        After(2.2f, () => H.RemoveObject(handle));
+    }
+
     private void PopAll(uint objectId)
     {
         if (file == null || !file.Puddles.TryGetValue(objectId.ToString(), out var puddle)) return;
@@ -723,10 +737,7 @@ public sealed class ReplayScript : IFightScript
             var hit = party.Where(p => Vector2.Distance(Flat(p.Position), Flat(o.At)) < radius).ToList();
             if (hit.Count > 0) H.Strike((int)puddle.Action, o.At, 0f, false, hit.Select(p => (p, info.Percent > 0f ? info.Percent : 30f)).ToList(), Name(puddle.Action));
             if (o.Handle == 0) continue;
-            H.ObjectControl(o.Handle, 413, 4, 8, 0, 0);
-            H.ObjectControl(o.Handle, 409, 4, 0x80050570, 0, 0);
-            var gone = o.Handle;
-            After(2f, () => H.RemoveObject(gone));
+            Burst(o.Handle);
         }
     }
 
@@ -880,10 +891,7 @@ public sealed class ReplayScript : IFightScript
             {
                 spent.Add(gk);
                 if (g.Handle == 0) continue;
-                H.ObjectControl(g.Handle, 413, 4, 8, 0, 0);
-                H.ObjectControl(g.Handle, 409, 4, 0x80050570, 0, 0);
-                var gone = g.Handle;
-                After(2f, () => H.RemoveObject(gone));
+                Burst(g.Handle);
             }
         }
 
@@ -1506,13 +1514,19 @@ public sealed class ReplayScript : IFightScript
         if (area.Kind is "cone" or "rect" or "rect2" or "cross") caster.SetRotation(area.Rotation);
         var alive = H.Party().Where(p => p.Alive).ToList();
         List<Actor> caught;
-        if (GauntletCore.Store.ReplayHitsAsRecorded) caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true || info.Auto && p.Slot == main?.Slot).ToList();
+        if (GauntletCore.Store.ReplayHitsAsRecorded && !file.Written) caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true || info.Auto && p.Slot == main?.Slot).ToList();
         else if (area.Kind == "none") caught = [];
         // Aimed at whoever the game marked (a doom, a tether): those it marked are the ones it hits.
         else if (area.Kind == "listed") caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true).ToList();
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
+        if (area.Kind is not "none")
+        {
+            var local = alive.FirstOrDefault(p => p.IsLocal);
+            Log($"hit {e.id} {area.Kind} at ({area.At.X - Middle.X:0.#},{area.At.Z - Middle.Z:0.#}) rot {area.Rotation:0.##} r {area.Radius:0.#} len {area.Length:0.#} on {main?.Slot ?? "-"}: [{string.Join(",", caught.Select(c => c.Slot))}]"
+                + (local != null ? $" me {local.Slot}@({local.Position.X - Middle.X:0.#},{local.Position.Z - Middle.Z:0.#})" : ""));
+        }
         if (file.LeavesOn.TryGetValue(e.id.ToString(), out var leaves) && main is { Alive: true })
             { leftAt.Add((Now, leaves, main.Position, main.Slot)); leftBy.Add((Now, main.Slot)); }
         if (file.Markers is { } towers && e.id == towers.Tower) Towered(caught);
@@ -1736,7 +1750,7 @@ public sealed class ReplayScript : IFightScript
             // stands just clear of it, on the nearest safe side, instead.
             if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, threats, dropAt, arena) is { } safeSpot)
             {
-                dropAt = safeSpot;
+                dropAt = Around(bot.Position, safeSpot, floor);
                 if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < 0.6f) continue;
                 var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
                 if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < 0.5f) continue;
@@ -1753,13 +1767,49 @@ public sealed class ReplayScript : IFightScript
             var intoPuddle = threats.Any(t => t.Wanted.Contains(bot.Slot) && file.Puddles.Values.Any(pd => t.Area.Kind == "circle" && floor.Any(f => f.Id != 0 && Vector2.Distance(Flat(f.At), Flat(t.Area.At)) < 3f)));
             var baiter = file.Strat?.Baiters.Contains(bot.Slot) == true && baitAt != null;
             var avoid = floor.Where(f => !(intoPuddle && file.Puddles.ContainsKey(f.Id.ToString())) && !(baiter && f.At == baitAt)).Select(f => (f.At, f.Radius)).ToList();
-            var spot = Choose(bot, party, mine, home, arena, bossAt, reach, avoid, myKnocks, side, assigned);
+            var spot = Around(bot.Position, Choose(bot, party, mine, home, arena, bossAt, reach, avoid, myKnocks, side, assigned), floor);
             var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
             if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
             planned[bot.Slot] = spot;
             var soonest = mine.Where(t => !Fine(t, bot, party, spot)).Select(t => t.Due).DefaultIfEmpty(9f).Min();
             ctx.Bots.Order(bot.Slot, spot, soonest < 4f ? 7f : 6f);
         }
+    }
+
+    // The way to a spot that walks over no arrow (stepping on one sends you off): straight there when
+    // nothing is in the way, else first round the side of the nearest arrow across the path.
+    private Vector3 Around(Vector3 from, Vector3 to, List<(Vector3 At, float Radius, uint Id)> floor)
+    {
+        if (file == null) return to;
+        const float clear = 2.1f;
+        var a = Flat(from);
+        var b = Flat(to);
+        var path = b - a;
+        var length = path.Length();
+        if (length < 0.5f) return to;
+        var along = path / length;
+        var arrows = floor.Where(f => file.Teleporters.ContainsKey(f.Id.ToString())).Select(f => Flat(f.At)).ToList();
+        Vector2? first = null;
+        var firstT = float.MaxValue;
+        foreach (var arrow in arrows)
+        {
+            if (Vector2.Distance(arrow, a) < clear * 0.75f || Vector2.Distance(arrow, b) < clear * 0.75f) continue;
+            var t = Vector2.Dot(arrow - a, along);
+            if (t <= 0f || t >= length) continue;
+            var off = arrow - (a + along * t);
+            if (off.Length() >= clear || t >= firstT) continue;
+            first = arrow;
+            firstT = t;
+        }
+        if (first is not { } block) return to;
+        var across = new Vector2(-along.Y, along.X);
+        var lean = Vector2.Dot(a + along * firstT - block, across) >= 0f ? 1f : -1f;
+        foreach (var sign in new[] { lean, -lean })
+        {
+            var way = block + across * sign * (clear + 0.6f);
+            if (arrows.All(o => Vector2.Distance(o, way) >= clear)) return new Vector3(way.X, to.Y, way.Y);
+        }
+        return new Vector3(block.X + across.X * lean * (clear + 0.6f), to.Y, block.Y + across.Y * lean * (clear + 0.6f));
     }
 
     // Where a seat stands when nothing is coming: tanks in front, melee at the flanks, the rest a few

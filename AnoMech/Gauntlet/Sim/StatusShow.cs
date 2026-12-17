@@ -87,6 +87,29 @@ public static class StatusShow
         return cache[actionId] = found;
     }
 
+    // The barrier statuses an action of this name puts on (Galvanize, Catalyze...): they come off
+    // when its barrier is used up.
+    private static readonly Dictionary<string, List<ushort>> barriers = new();
+    public static List<ushort> Barriers(string actionName)
+    {
+        if (barriers.TryGetValue(actionName, out var known)) return known;
+        var found = new List<ushort>();
+        try
+        {
+            var action = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()
+                .FirstOrDefault(r => r.IsPlayerAction && r.Name.ExtractText() == actionName);
+            var statuses = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>();
+            if (action.RowId != 0)
+                foreach (var given in Of(action.RowId))
+                {
+                    var text = statuses.GetRow(given.Id).Description.ExtractText();
+                    if (text.Contains("barrier", StringComparison.OrdinalIgnoreCase) || text.Contains("absorb", StringComparison.OrdinalIgnoreCase)) found.Add(given.Id);
+                }
+        }
+        catch (Exception) { }
+        return barriers[actionName] = found;
+    }
+
     // A status the user wears whose party gets another of the same name (Temperance: the wings on the
     // white mage, "damage taken is reduced" on everyone else).
     private static readonly Dictionary<ushort, ushort?> partyVariant = new();

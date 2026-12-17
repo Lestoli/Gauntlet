@@ -439,6 +439,15 @@ public static unsafe class PlayerKit
             left -= taken;
             if (left <= 0) break;
         }
+        // A barrier used up goes off the status list too, as the game takes it off when it breaks.
+        foreach (var broken in list.Where(s => s.Hp <= 0.5).Select(s => s.Name).Distinct().ToList())
+        {
+            if (list.Any(s => s.Hp > 0.5 && s.Name == broken)) continue;
+            var shown = StatusNamed(ShownAs(broken));
+            if (shown != 0 && !list.Any(s => s.Hp > 0.5 && StatusNamed(ShownAs(s.Name)) == shown) && member.HasStatus(shown)) member.RemoveStatus(shown);
+            foreach (var given in StatusShow.Barriers(broken))
+                if (given != shown && member.HasStatus(given)) member.RemoveStatus(given);
+        }
         list.RemoveAll(s => s.Hp <= 0.5);
         return (uint)left;
     }

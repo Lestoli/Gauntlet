@@ -175,7 +175,7 @@ public class ConfigWindow : Window, IDisposable
         }
         ImGui.Indent();
         ImGui.SetNextItemWidth(240f * ImGuiHelpers.GlobalScale);
-        if (ImGui.InputTextWithHint("##relayUrl", "relay.example.com:7890", ref customRelayUrl, 256))
+        if (ImGui.InputTextWithHint("##relayUrl", "relay.example.com:49004", ref customRelayUrl, 256))
         {
             configuration.RelayServerUrl = customRelayUrl;
             configuration.Save();

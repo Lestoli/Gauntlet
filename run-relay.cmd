@@ -3,7 +3,7 @@ rem Gauntlet's relay server on this PC: the small program online sessions talk t
 rem Keep this window open while people are playing; closing it stops the server.
 setlocal
 cd /d "%~dp0"
-set PORT=7890
+set PORT=49004
 
 echo Building the relay (first run takes a moment)...
 dotnet build AnoMech.Relay.Host\AnoMech.Relay.Host.csproj -c Release -v q --nologo

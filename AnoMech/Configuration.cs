@@ -42,7 +42,8 @@ public class Configuration : IPluginConfiguration
     public string RelayAccessToken { get; set; } = "";
     public string RelayTokenOrigin { get; set; } = "";
 
-    public int EmbeddedRelayPort { get; set; } = 7890;
+    // Gauntlet: 49004, not the relay's usual 7890 (a saved 7890 is moved over where the port is read).
+    public int EmbeddedRelayPort { get; set; } = 49004;
 
     public string TokenForRelay(string url)
     {

@@ -59,6 +59,16 @@ internal sealed class MultiplayerUi
 
         if (ShowEmbeddedServer)
         {
+            // The port this fork's relay runs on; the original default is moved over once.
+            if (Plugin.Config.EmbeddedRelayPort == 7890) { Plugin.Config.EmbeddedRelayPort = 49004; Plugin.Config.Save(); }
+            var relayPort = Plugin.Config.EmbeddedRelayPort;
+            ImGui.SetNextItemWidth(90);
+            if (ImGui.InputInt("Port##embeddedport", ref relayPort, 0) && relayPort is > 1023 and < 65536)
+            {
+                Plugin.Config.EmbeddedRelayPort = relayPort;
+                Plugin.Config.Save();
+            }
+            ImGui.SameLine();
             if (ImGui.Button("Run embedded server"))
             {
                 UseCharacterName();

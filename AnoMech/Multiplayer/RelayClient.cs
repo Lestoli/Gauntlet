@@ -116,7 +116,7 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
         return
         [
             BuildUri($"wss://{host}:{explicitPort ?? 443}", path),
-            BuildUri($"ws://{host}:{explicitPort ?? 7890}", path),
+            BuildUri($"ws://{host}:{explicitPort ?? 49004}", path),
         ];
     }
 
@@ -147,7 +147,7 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
         return
         [
             BuildUri($"https://{host}:{explicitPort ?? 443}", "info"),
-            BuildUri($"http://{host}:{explicitPort ?? 7890}", "info"),
+            BuildUri($"http://{host}:{explicitPort ?? 49004}", "info"),
         ];
     }
 

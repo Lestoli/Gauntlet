@@ -1824,6 +1824,19 @@ public sealed class ReplayScript : IFightScript
         if (threats.Count == 0 && knocks.Count == 0 && side == 0 && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
         var candidates = new List<Vector3> { from, home };
         if (assigned) for (var a = 0; a < 360; a += 45) candidates.Add(home + Shapes.Direction(a * Shapes.Deg) * 1.5f);
+        // About to be thrown: stand where the throw lands the bot on its spot (and a few steps around that).
+        if (knocks.Count > 0)
+        {
+            var before = home;
+            foreach (var k in Enumerable.Reverse(knocks))
+            {
+                var away = Flat(before) - Flat(k.From);
+                var dir = away.LengthSquared() < 0.01f ? new Vector2(0f, 1f) : Vector2.Normalize(away);
+                before = new Vector3(before.X - dir.X * k.Distance, before.Y, before.Z - dir.Y * k.Distance);
+            }
+            candidates.Add(before);
+            for (var a = 0; a < 360; a += 45) candidates.Add(before + Shapes.Direction(a * Shapes.Deg) * 1.5f);
+        }
         for (var r = 2f; r <= arena; r += 2f)
             for (var a = 0; a < 360; a += 15)
                 candidates.Add(Middle + Shapes.Direction(a * Shapes.Deg) * r);
@@ -1862,7 +1875,7 @@ public sealed class ReplayScript : IFightScript
                 else if (walk / BotRun > t.Due + 0.2f) score += 40f * weight;
             }
             if (side != 0 && MathF.Sign(p.X - Middle.X) != side) score += 30f;
-            score += (assigned ? 5f : 0.12f) * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
+            score += (assigned ? 5f : 0.12f) * Vector2.Distance(Flat(landed), Flat(home)) + 0.2f * walk;
             // Out of reach of the boss it stands idle: melee want to stay at its edge, the rest within 20y.
             var melee = bot.Slot is "T1" or "T2" or "D1" or "D2";
             // Uptime is not weighed for now: mechanics first.

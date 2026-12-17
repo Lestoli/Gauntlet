@@ -273,6 +273,9 @@ class Pull:
         held = self.one_each()
         for m in held: self.E(119.88, "status", who=m, id=5078, d=49.0, par=0)
 
+        # Gravity III: every puddle still lying goes off where it lies.
+        self.E(122.2, "pop", id=2015266)
+
         # Light of Judgment and Hyperdrive again, now in the second weather.
         self.E(128.55, "map", i=0, val=2097168)
         self.anim(128.55, FX(100.0, 100.0), 64, 128)
@@ -290,15 +293,16 @@ class Pull:
         # Directions 0 north, 1 south, 2 east, 3 west (Tele-portent 4876+ and 5079+ in that order). The long half
         # has two: a 4876+ one and the 5079+ one a quarter turn clockwise from it, one of them 7s (the first
         # arrow) and the other 10s (the second). The short half has one, given again for the second arrow.
+        # Arrows are 0 up, 1 down, 2 right, 3 left (Tele-portent 4876+ and 5079+ in that order), relative to
+        # the way the player faces as it drops. One half holds the same arrow twice; the other holds two, the
+        # second a quarter turn clockwise from the first; the 7s one drops first, the 10s one second.
         cw = {0: 2, 2: 1, 1: 3, 3: 0}
         ways = {}
         for half in (long_half, short_half):
             dirs = [0, 1, 2, 3]
             r.shuffle(dirs)
             for seat, a in zip(half, dirs):
-                # Everyone holds two: a 4876+ direction and the 5079+ one a quarter turn clockwise from it;
-                # the 7s one is the first arrow, the 10s one the second.
-                pair = [(4876 + a, a), (5079 + cw[a], cw[a])]
+                pair = [(4876 + a, a), (5079 + (cw[a] if half is long_half else a), cw[a] if half is long_half else a)]
                 r.shuffle(pair)
                 (s7, d7), (s10, d10) = pair
                 self.E(153.62, "status", who=seat, id=s7, d=7.0, par=0, n="Tele-portent")
@@ -309,7 +313,8 @@ class Pull:
             for i, seat in enumerate(ALL):
                 self.put_on(t_hit - 0.15, H(1 + i), seat)
                 self.E(t_hit, "act", a=H(1 + i), id=47802, x=C, z=C, f=180.0, on=seat, hits=[seat])
-                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[ways[seat][wave]], at=seat)
+                self.E(t_arrow - 0.15, "face", who=seat, f=270.0)
+                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=65535, at=seat, rel=ways[seat][wave])
         self.boss_cast(162.04, 48370, 2.7)
         self.boss_act(165.03, 48370, on=BOSS)
         confused = self.group()
@@ -422,12 +427,12 @@ class Pull2(Pull):
             a = (start - 1 + n * step) % 8 + 1
             b = (a + 1) % 8 + 1
             for j, i in enumerate((a, b)):
+                self.E(t - 10.15, "map", i=i, val=131073)
                 self.E(t - 7.1, "map", i=i, val=524292)
                 x, z = spot(i)
                 h = H2(1 + j + 2 * (n % 2))
                 self.put(t - 0.3, h, x, z)
                 self.E(t, "act", a=h, id=47806, x=x, z=z, f=180.0)
-                self.E(t - 0.1, "map", i=i, val=131073)
 
         # Future's End: four marked (one by Kefka, three by his copies), then All Things Ending, the four halving the
         # room the same way.

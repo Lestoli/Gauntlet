@@ -49,6 +49,9 @@ public sealed class ReplayScript : IFightScript
         public float t;
         // A written fight's "where": the seat whose spot (now) this goes on, instead of x,z.
         public string? at;
+        // An arrow dropped by a player: its way relative to the player's facing (0 ahead, 1 behind,
+        // 2 right, 3 left), snapped to the nearest cardinal as the game does.
+        public int? rel;
         public string k = "";
         public string? a, b, on, who, seat, n, sheet, text;
         public float x, z, f, s, d;
@@ -171,7 +174,7 @@ public sealed class ReplayScript : IFightScript
     public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; }
 
     // An arrow on the floor: stepping on it carries you this far the way it points.
-    public sealed class TeleInfo { public float Distance = 6f; public float Grace = 1f; }
+    public sealed class TeleInfo { public float Distance = 6f; public float Grace = 0.3f; public float Reach = 1.2f; }
 
     // Markers a tower hands out (Forsaken): each soaker's marker goes off where they stand and they
     // get a new one, from the odd or the even set's handout.
@@ -704,6 +707,27 @@ public sealed class ReplayScript : IFightScript
     private const uint TailwindStatus = 1603;
 
     // The game holds 40 arena objects at most: the oldest a mechanic left (not the arena's own) make way.
+    // Every puddle of this kind still lying goes off where it lies (Gravity III): it hits whoever is near.
+    private void PopAll(uint objectId)
+    {
+        if (file == null || !file.Puddles.TryGetValue(objectId.ToString(), out var puddle)) return;
+        var info = file.Actions.TryGetValue(puddle.Action.ToString(), out var known) ? known : new ActionInfo();
+        var radius = info.Radius > 0f ? info.Radius : 5f;
+        var party = H.Party().Where(p => p.Alive).ToList();
+        foreach (var (key, o) in objects.ToList())
+        {
+            if (o.Id != objectId || spent.Contains(key)) continue;
+            spent.Add(key);
+            var hit = party.Where(p => Vector2.Distance(Flat(p.Position), Flat(o.At)) < radius).ToList();
+            if (hit.Count > 0) H.Strike((int)puddle.Action, o.At, 0f, false, hit.Select(p => (p, info.Percent > 0f ? info.Percent : 30f)).ToList(), Name(puddle.Action));
+            if (o.Handle == 0) continue;
+            H.ObjectControl(o.Handle, 413, 4, 8, 0, 0);
+            H.ObjectControl(o.Handle, 409, 4, 0x80050570, 0, 0);
+            var gone = o.Handle;
+            After(2f, () => H.RemoveObject(gone));
+        }
+    }
+
     private void MakeRoom()
     {
         while (objects.Count >= 36)
@@ -823,7 +847,7 @@ public sealed class ReplayScript : IFightScript
             var rot = objectRotation.GetValueOrDefault(key);
             foreach (var p in party)
             {
-                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > 0.9f || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.9f)
+                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > tele.Reach || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.5f)
                 {
                     onArrow.Remove((key, p.Slot));
                     continue;
@@ -1224,6 +1248,15 @@ public sealed class ReplayScript : IFightScript
                                 break;
                             }
                     if (e.y is { } height) at.Y += height;
+                    if (e.rel is { } way && e.at != null && Seat(e.at)?.Handle is SimCharacter facer)
+                    {
+                        var quarter = MathF.PI / 2f;
+                        var turned = facer.Rotation + way switch { 1 => MathF.PI, 2 => -quarter, 3 => quarter, _ => 0f };
+                        turned = MathF.Round(turned / quarter) * quarter;
+                        var u = (turned + MathF.PI) / (2f * MathF.PI) * 65535f;
+                        e.rot = (int)(((u % 65535f) + 65535f) % 65535f);
+                        if (e.rot == 0) e.rot = 65535;
+                    }
                     MakeRoom();
                     var handle = H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt);
                     objects[e.a] = (handle, e.id, at);
@@ -1255,6 +1288,12 @@ public sealed class ReplayScript : IFightScript
                     && (spent.Contains(e.a) || e.c == 409 || e.p is { Length: >= 1 } pp && pp[0] == 4)) break;
                 if (e.a != null && objects.TryGetValue(e.a, out var lit) && lit.Handle != 0 && e.p is { Length: >= 4 } q)
                     H.ObjectControl(lit.Handle, (uint)e.c, (uint)q[0], (uint)q[1], (uint)q[2], (uint)q[3]);
+                break;
+            case "face":
+                if (Seat(e.who) is { IsLocal: false, Handle: SimCharacter turner }) turner.SetRotation(Rot(e.f));
+                break;
+            case "pop":
+                PopAll(e.id);
                 break;
             case "unobj":
                 if (e.a != null && objects.Remove(e.a, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);

@@ -56,6 +56,8 @@ public sealed class MechanicDef
     public float VfxScale = 1f;
     public uint LockonId;
     public int OmenId;
+    // Draw the telegraph the game uses for this action (a ring looks like a ring), if it has one.
+    public uint OmenAction;
     public bool AutoOmen;
     public Vec3 OmenScale = new() { X = 1f, Y = 1f, Z = 1f };
 

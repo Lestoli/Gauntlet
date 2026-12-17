@@ -76,7 +76,19 @@ public sealed class GauntletScenario : IScenario
             var host = new SimHost(world, fight.Center.ToVector3(), () => boss, () => aggroSeat >= 0 ? Slots[aggroSeat] : null);
             host.clock = () => runSeconds;
             simHost = host;
-            runner = new MechanicRunner(fight, host) { OmenPath = VfxService.OmenPath };
+            runner = new MechanicRunner(fight, host)
+            {
+                OmenPath = VfxService.OmenPath,
+                ActionOmen = action =>
+                {
+                    try
+                    {
+                        var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(action);
+                        return row is { } known && known.Omen.RowId != 0 ? VfxService.OmenPath(known.Omen.RowId) : null;
+                    }
+                    catch (Exception) { return null; }
+                },
+            };
             if (selectedAi.HasValue) bots = new BotDirector(world, fight, runner, () => boss, () => aggroSeat >= 0 ? Slots[aggroSeat] : null, ProvokeBy, host.TravellingChasers);
             PartyHealth.DamageByStatus = fight.DamageTakenByStatus;
             script = Scripts.FightScripts.Create(fight.Script, new Scripts.ScriptContext

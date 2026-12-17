@@ -130,6 +130,17 @@ public sealed class P9SScript : FightScriptBase
         risingDir = null;
     }
 
+    // The walls stand from 17.5 out and nobody walks through them: while they are up, every spot a
+    // bot is sent to is kept inside that, which also keeps every straight walk between two spots inside.
+    private const float WallFace = 17.5f;
+
+    protected override Vector3 Reachable(Vector3 spot)
+    {
+        if (wallDir == null) return spot;
+        var out_ = Flat(spot, Middle);
+        return out_ <= WallFace - 0.7f ? spot : Middle + (spot - Middle) * ((WallFace - 0.7f) / out_);
+    }
+
     private bool Walled(float bearing) => wallDir is { } w && Enumerable.Range(0, 4).Any(i => Apart(bearing, w + 90f * i) <= 22.5f);
 
     // ------------------------------------------------------------------ Archaic Rockbreaker
@@ -190,7 +201,7 @@ public sealed class P9SScript : FightScriptBase
             var out_ = Flat(actor.Position, Middle);
             if (Walled(BearingOf(actor.Position)))
             {
-                var room = MathF.Max(0f, MathF.Min(21f, Radius - 0.5f - out_));
+                var room = MathF.Max(0f, MathF.Min(21f, WallFace - 0.5f - out_));
                 if (room > 0.1f) H.Knockback(actor, Middle, room);
                 continue;
             }

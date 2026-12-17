@@ -24,6 +24,8 @@ public sealed class MechanicRunner
     public int Begun { get; private set; }
     public int Failures { get; private set; }
     public Func<uint, string?> OmenPath { get; init; } = _ => null;
+    // The telegraph the game itself draws for an action, by action id (null = it has none).
+    public Func<uint, string?> ActionOmen { get; init; } = _ => null;
 
     public MechanicRunner(FightDef fight, IMechanicHost host)
     {
@@ -532,6 +534,7 @@ public sealed class MechanicRunner
 
     private (string Path, Vector3 Scale)? OmenFor(MechanicDef m)
     {
+        if (m.OmenAction != 0 && ActionOmen(m.OmenAction) is { Length: > 0 } own) return (own, ShapeScale(m));
         if (m.OmenId > 0)
         {
             if (OmenPath((uint)Math.Max(0, m.OmenId)) is not { } named) return null;

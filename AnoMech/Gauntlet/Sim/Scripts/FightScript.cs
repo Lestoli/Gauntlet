@@ -162,7 +162,10 @@ public abstract class FightScriptBase(ScriptContext context) : IFightScript
         After(0.25f, () => { if (Seat(slot) is { Alive: true } now) H.ApplyStatus(now, status, 0, seconds, cause); });
     }
 
-    protected void Go(string slot, Vector3 spot, float speed = 6.3f) => Ctx.Bots?.Order(slot, spot, speed);
+    protected void Go(string slot, Vector3 spot, float speed = 6.3f) => Ctx.Bots?.Order(slot, Reachable(spot), speed);
+
+    // A script can pull a spot back to where a bot can actually stand (out of a wall).
+    protected virtual Vector3 Reachable(Vector3 spot) => spot;
     protected void GoAll(IEnumerable<string> slots, Vector3 spot, float speed = 6.3f)
     {
         foreach (var slot in slots) Go(slot, spot, speed);

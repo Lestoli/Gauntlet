@@ -116,6 +116,18 @@ public sealed class ReplayScript : IFightScript
         public MarkerInfo? Markers;
         // Enemy base id (hex) -> how close it can be walked before it kills (a black hole).
         public Dictionary<string, float> Deadly = new();
+        public StratInfo? Strat;
+    }
+
+    // Where the bots go for a fight's mechanics, as the party plays them.
+    public sealed class StratInfo
+    {
+        // While one of these is coming, supports keep to the west half and damage dealers to the east.
+        public List<uint> Sides = [];
+        // Puddle droppers to the wall: the first set on the cardinals, the second on the intercardinals;
+        // rocks to the wall spots the puddles don't use; everyone else to the middle.
+        public uint Puddle, Rock;
+        public float Wall = 18f;
     }
 
     public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
@@ -614,6 +626,8 @@ public sealed class ReplayScript : IFightScript
         towerSet = 0;
         towerAt = -99f;
         towerSoakers.Clear();
+        puddleSets = 0;
+        lastPuddleSet = -99f;
     }
 
     // With Tailwind you must face the source, with Headwind face away; the other way throws you much further.
@@ -1199,6 +1213,7 @@ public sealed class ReplayScript : IFightScript
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
         if (file.Markers is { } towers && e.id == towers.Tower) Towered(caught);
+        if (file.Strat is { } plan && e.id == plan.Puddle && Now - lastPuddleSet > 2f) { puddleSets++; lastPuddleSet = Now; }
         // A tower too few stood in: it goes off on everyone.
         var forced = 0f;
         if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && caught.Count < soak.Count)
@@ -1259,7 +1274,7 @@ public sealed class ReplayScript : IFightScript
         aims.RemoveAll(x => Now - x.At > 5f);
         var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-            rotation: Rot(e.f), position: shownAt, animationTargetId: shownOn, targets: targets);
+            rotation: info.AimFirst && main != null ? area.Rotation : Rot(e.f), position: shownAt, animationTargetId: shownOn, targets: targets);
 
         var cause = info.Name.Length > 0 ? info.Name : $"action {e.id}";
         if (results.Count > 0)
@@ -1285,7 +1300,11 @@ public sealed class ReplayScript : IFightScript
             {
                 foreach (var slot in slots)
                     if (H.Party().FirstOrDefault(p => p.Slot == slot) is { Alive: true } still)
-                        foreach (var (status, (seconds, param)) in kinds) H.ApplyStatus(still, status, param, seconds, cause);
+                        foreach (var (status, (seconds, param)) in kinds)
+                        {
+                            H.ApplyStatus(still, status, param, seconds, cause);
+                            if (status == ConfusedStatus) Confuse(still, seconds);
+                        }
             });
         }
     }
@@ -1308,6 +1327,9 @@ public sealed class ReplayScript : IFightScript
 
     private readonly record struct Threat(float Due, Area Area, Actor? Main, bool OnPlayer, HashSet<string> Wanted, bool Split, List<Vector3>? Hazards);
 
+    // A knockback coming: who it throws (the one it is aimed at, everyone, or whoever its area catches), from where, how far.
+    private readonly record struct Knock(float Due, Vector3 From, float Distance, string? Only, bool All, Area? Area);
+
     private void Plan(float delta)
     {
         if (ctx.Bots == null || now == null || file == null) return;
@@ -1315,6 +1337,7 @@ public sealed class ReplayScript : IFightScript
         sincePlan = 0f;
         var party = H.Party().ToList();
         var threats = new List<Threat>();
+        var knocks = new List<Knock>();
         for (var i = next; i < now.Events.Count; i++)
         {
             var e = now.Events[i];
@@ -1327,14 +1350,23 @@ public sealed class ReplayScript : IFightScript
             Area area;
             try { area = AreaOf(e, info, caster, main); }
             catch (Exception) { continue; }
+            if (file.Knockbacks.TryGetValue(e.id.ToString(), out var kb))
+            {
+                var fromMain = kb.From == "main" && main != null;
+                knocks.Add(new Knock(MathF.Max(0f, due) + kb.Delay, fromMain ? main!.Position : caster.Position + Middle, kb.Distance,
+                    area.Kind is "single" or "listed" ? main?.Slot : null, kb.All, area.Kind is "single" or "none" or "listed" ? null : area));
+            }
             if (area.Kind is "single" or "none" or "listed") continue;
             var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
+            // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
+            if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null) wanted = [main.Slot];
             var hazards = file.Detonate.TryGetValue(e.id.ToString(), out var sets) ? objects.Values.Where(o => sets.Contains(o.Id)).Select(o => o.At).ToList() : null;
             // Anything that hurts nobody it was seen to catch is only kept clear of if it does damage.
             var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;
             threats.Add(new Threat(MathF.Max(0f, due), area, main, onPlayer, wanted, info.Split, hazards));
         }
 
+        var (sides, drops) = Strategy(party);
         var boss = ctx.Boss();
         var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
         var facing = boss is { IsActive: true } ? boss.Rotation : 0f;
@@ -1357,13 +1389,17 @@ public sealed class ReplayScript : IFightScript
             if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;
             if (confused.ContainsKey(bot.Slot) || bot.Handle is SimCharacter sleeper && sleeper.HasStatus((ushort)SleepStatus)) continue;
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
+            var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
+            if (assigned) home = dropAt;
+            var side = sides ? bot.Slot is "T1" or "T2" or "H1" or "H2" ? -1 : 1 : 0;
+            var myKnocks = knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).OrderBy(k => k.Due).ToList();
             var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
             // Where it is is fine and near enough its place: it stays put and keeps attacking.
-            if (Vector2.Distance(Flat(bot.Position), Flat(home)) < 3f && mine.All(t => Fine(t, bot, party, bot.Position))
-                && floor.All(f => Vector2.Distance(Flat(f.At), Flat(bot.Position)) > f.Radius)) continue;
+            if (Vector2.Distance(Flat(bot.Position), Flat(home)) < (assigned ? 1f : 3f) && myKnocks.Count == 0 && mine.All(t => Fine(t, bot, party, bot.Position))
+                && (side == 0 || MathF.Sign(bot.Position.X - Middle.X) == side) && floor.All(f => Vector2.Distance(Flat(f.At), Flat(bot.Position)) > f.Radius)) continue;
             var intoPuddle = threats.Any(t => t.Wanted.Contains(bot.Slot) && file.Puddles.Values.Any(pd => t.Area.Kind == "circle" && floor.Any(f => f.Id != 0 && Vector2.Distance(Flat(f.At), Flat(t.Area.At)) < 3f)));
             var avoid = floor.Where(f => !(intoPuddle && file.Puddles.ContainsKey(f.Id.ToString()))).Select(f => (f.At, f.Radius)).ToList();
-            var spot = Choose(bot, party, mine, home, arena, bossAt, reach, avoid);
+            var spot = Choose(bot, party, mine, home, arena, bossAt, reach, avoid, myKnocks, side, assigned);
             var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
             if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
             planned[bot.Slot] = spot;
@@ -1432,13 +1468,56 @@ public sealed class ReplayScript : IFightScript
         return soakers.TryGetValue(e, out var mine) ? [mine] : [];
     }
 
+    // The party's plan for what is coming: whether supports and damage dealers split west and east,
+    // and the wall spots for puddle droppers and rocks.
+    private (bool Sides, Dictionary<string, Vector3> Drops) Strategy(List<Actor> party)
+    {
+        var drops = new Dictionary<string, Vector3>();
+        if (file?.Strat is not { } plan || now == null) return (false, drops);
+        var sides = false;
+        var puddlers = new List<string>();
+        var rocks = new List<string>();
+        for (var i = next; i < now.Events.Count; i++)
+        {
+            var e = now.Events[i];
+            var due = baseAt + e.t - Now;
+            if (due > 10f) break;
+            if (e.k != "act") continue;
+            if (plan.Sides.Contains(e.id) && due < 7f) sides = true;
+            if (e.id == plan.Puddle || e.id == plan.Rock)
+            {
+                var who = Aimed(e)?.Slot;
+                if (who == null) continue;
+                (e.id == plan.Puddle ? puddlers : rocks).Add(who);
+            }
+        }
+        if (puddlers.Count + rocks.Count == 0) return (sides, drops);
+        // The first set of puddles goes on the cardinals, the second on the intercardinals; rocks take the other.
+        var firstSet = puddleSets % 2 == 0;
+        float[] cardinals = [180f, 90f, 0f, 270f], intercards = [135f, 45f, 315f, 225f];
+        var puddleAngles = firstSet ? cardinals : intercards;
+        var rockAngles = firstSet ? intercards : cardinals;
+        var order = Seats.ToList();
+        var i2 = 0;
+        foreach (var slot in puddlers.Distinct().OrderBy(order.IndexOf)) drops[slot] = Middle + Shapes.Direction(puddleAngles[i2++ % 4] * Shapes.Deg) * plan.Wall;
+        i2 = 0;
+        foreach (var slot in rocks.Distinct().OrderBy(order.IndexOf)) drops[slot] = Middle + Shapes.Direction(rockAngles[i2++ % 4] * Shapes.Deg) * plan.Wall;
+        // Everyone without a puddle or a rock waits in the middle.
+        foreach (var p in party) if (!drops.ContainsKey(p.Slot)) drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f;
+        return (sides, drops);
+    }
+
+    private int puddleSets;
+    private float lastPuddleSet = -99f;
+
     private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f };
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
 
-    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena, Vector3 bossAt, float reach, List<(Vector3 At, float Radius)> avoid)
+    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena, Vector3 bossAt, float reach,
+        List<(Vector3 At, float Radius)> avoid, List<Knock> knocks, int side, bool assigned)
     {
         var from = bot.Position;
-        if (threats.Count == 0 && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
+        if (threats.Count == 0 && knocks.Count == 0 && side == 0 && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
         var candidates = new List<Vector3> { from, home };
         for (var r = 2f; r <= arena; r += 2f)
             for (var a = 0; a < 360; a += 15)
@@ -1454,13 +1533,27 @@ public sealed class ReplayScript : IFightScript
         {
             var score = 0f;
             var walk = Vector2.Distance(Flat(from), Flat(p));
+            // Where the bot will be once each knockback has thrown it: what lands after is judged there.
+            var landed = p;
+            var throws = new List<(float Due, Vector3 At)>();
+            foreach (var k in knocks)
+            {
+                var away = Flat(landed) - Flat(k.From);
+                var dir = away.LengthSquared() < 0.01f ? new Vector2(0f, 1f) : Vector2.Normalize(away);
+                landed = new Vector3(landed.X + dir.X * k.Distance, landed.Y, landed.Z + dir.Y * k.Distance);
+                throws.Add((k.Due, landed));
+                if (Vector2.Distance(Flat(landed), Flat(Middle)) > arena + 1f) score += 200f;
+            }
             foreach (var t in threats)
             {
                 var weight = 1f / (0.6f + t.Due);
-                if (!Fine(t, bot, party, p)) score += 100f * weight;
+                var at = p;
+                foreach (var (due, thrown) in throws) if (t.Due > due) at = thrown;
+                if (!Fine(t, bot, party, at)) score += 100f * weight;
                 else if (walk / BotRun > t.Due + 0.2f) score += 40f * weight;
             }
-            score += 0.12f * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
+            if (side != 0 && MathF.Sign(p.X - Middle.X) != side) score += 30f;
+            score += (assigned ? 1.5f : 0.12f) * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
             // Out of reach of the boss it stands idle: melee want to stay at its edge, the rest within 20y.
             var melee = bot.Slot is "T1" or "T2" or "D1" or "D2";
             score += 1.5f * MathF.Max(0f, Vector2.Distance(Flat(p), Flat(bossAt)) - (melee ? reach + 2.5f : 20f));

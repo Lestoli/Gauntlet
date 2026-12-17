@@ -21,6 +21,8 @@ public sealed unsafe class TrainingBoss
 {
     private static readonly Regex PotencyText = new(@"potency of ([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DotText = new(@"damage over time[\s\S]{0,60}?(?<!Cure )Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex GroundText = new(@"dealing (?:\w+ )?damage (?:with a potency of ([\d,]+) )?to any enemies who enter\.?\s*(?:Potency:\s*([\d,]+)\s*)?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex StepText = new(@"(\d) Steps?:\s*([\d,]+)", RegexOptions.Compiled);
     private static readonly Regex ComboText = new(@"Combo Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     // "340 when executed from a target's rear." and "Rear Combo Potency: 440", as the tooltips word positionals.
     private static readonly Regex PositionalText = new(@"([\d,]+)\s+when executed from a target's (rear|flank)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -191,10 +193,20 @@ public sealed unsafe class TrainingBoss
                 potency = (int)(potency * (1f - 0.1f * stacks));
         }
         // Inner Release, Reassemble, Life Surge: the next weaponskills are sure to be critical (and direct).
+        // "Potency is increased to 680 when executed after Reawaken": the better number in sequence.
+        var after = AfterText.Match(Tooltip(actionId));
+        if (after.Success && int.TryParse(after.Groups[1].Value.Replace(",", ""), out var inOrder) && inOrder > potency
+            && lastAction.Equals(after.Groups[2].Value.Trim(), StringComparison.OrdinalIgnoreCase))
+            potency = inOrder;
+        if (potency > 0 || dotPotency > 0) lastAction = actionName;
         var sure = (Crit: false, Direct: false);
+        // "Delivers a critical direct hit" (Inner Chaos, Starfall Dance), "a critical hit" (Midare Setsugekka).
+        var said = Tooltip(actionId);
+        if (said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase)) sure = (true, true);
+        else if (said.Contains("Delivers a critical hit", StringComparison.OrdinalIgnoreCase)) sure = (true, false);
         if (guaranteed.Stacks > 0 && guaranteed.Until > buffClock && potency > 0 && weaponskill)
         {
-            sure = (true, guaranteed.Direct);
+            sure = (true, sure.Direct || guaranteed.Direct);
             guaranteed.Stacks--;
         }
         if (Guarantees.TryGetValue(actionName, out var grant))
@@ -364,6 +376,7 @@ public sealed unsafe class TrainingBoss
         else if (name.EndsWith("Technical Finish", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff("Technical Finish", 1.05f, 20f, true));
         else if (name.EndsWith("Standard Finish", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff("Standard Finish", 1.05f, 60f, false));
         else if (name.Equals("Starry Muse", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff(name, 1.05f, 20f, true));
+        else if (name.Equals("Finishing Move", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff("Standard Finish", 1.05f, 60f, false));
         else if (text.Length > 0)
             foreach (var (pattern, perPercent, alwaysParty) in BuffTexts)
                 foreach (Match m in pattern.Matches(text))
@@ -462,6 +475,7 @@ public sealed unsafe class TrainingBoss
     }
 
     private static readonly Regex ConditionText = new(@"(?:^|[\r\n]|\.\s)\s*([A-Z][A-Za-z' -]{2,40}?) Potency:\s*([\d,]+)", RegexOptions.Compiled);
+    private static readonly Regex BonusText = new(@"([A-Z][A-Za-z' -]{2,40}?) Bonus:\s*Potency is increased to ([\d,]+)", RegexOptions.Compiled);
     private static readonly System.Collections.Generic.Dictionary<uint, System.Collections.Generic.List<(string Status, int Potency, bool Sided)>> conditions = new();
 
     private static System.Collections.Generic.List<(string Status, int Potency, bool Sided)> ConditionsOf(uint actionId)
@@ -477,9 +491,12 @@ public sealed unsafe class TrainingBoss
             var sided = false;
             foreach (var side in new[] { "Flank ", "Rear " })
                 if (label.StartsWith(side, StringComparison.Ordinal)) { sided = true; label = label[side.Length..]; }
-            if (label == "Enhanced") label = "Enhanced " + name;
+            if (label == "Enhanced") label = found.Find(f => f.Item1.StartsWith("Enhanced ", StringComparison.Ordinal)).Item1 ?? "Enhanced " + name;
             found.Add((label, worth, sided));
         }
+        // "Meisui Bonus: Potency is increased to 850".
+        foreach (Match m in BonusText.Matches(Tooltip(actionId)))
+            if (int.TryParse(m.Groups[2].Value.Replace(",", ""), out var worth)) found.Add((m.Groups[1].Value.Trim(), worth, false));
         return conditions[actionId] = found;
     }
 
@@ -502,12 +519,6 @@ public sealed unsafe class TrainingBoss
         ["Summon Phoenix"] = [(2.5f, 150), (5.5f, 150), (8.5f, 150), (11.5f, 150)],
         ["Summon Solar Bahamut"] = [(2.5f, 160), (5.5f, 160), (8.5f, 160), (11.5f, 160)],
         ["Earthly Star"] = [(10f, 310)],
-        ["Summon Ifrit II"] = [(2.2f, 800)],
-        ["Summon Titan II"] = [(2.2f, 800)],
-        ["Summon Garuda II"] = [(2.2f, 800)],
-        ["Summon Ifrit"] = [(2.2f, 700)],
-        ["Summon Titan"] = [(2.2f, 700)],
-        ["Summon Garuda"] = [(2.2f, 700)],
         ["Living Shadow"] = [(6.8f, 340), (9f, 340), (11.2f, 340), (13.4f, 340), (15.6f, 570)],
         ["Wildfire"] = [(10f, 1440)],
         ["Automaton Queen"] = [(5f, 180), (6.5f, 180), (8f, 180), (9.5f, 180), (11f, 180), (13f, 510), (15f, 585)],
@@ -540,6 +551,8 @@ public sealed unsafe class TrainingBoss
         ["Inner Release"] = (3, 15f, true), ["Berserk"] = (3, 15f, true), ["Reassemble"] = (1, 5f, true), ["Life Surge"] = (1, 5f, false),
     };
     private (int Stacks, float Until, bool Direct) guaranteed;
+    private string lastAction = "";
+    private static readonly Regex AfterText = new(@"Potency is increased to ([\d,]+) when executed after ([A-Z][A-Za-z' ]+?)\.", RegexOptions.Compiled);
 
     private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false, bool forcedDirect = false)
     {
@@ -690,6 +703,26 @@ public sealed unsafe class TrainingBoss
         if (action is null || text.Contains("Restores", StringComparison.OrdinalIgnoreCase) && !text.Contains("Delivers", StringComparison.OrdinalIgnoreCase)
             && !text.Contains("Deals", StringComparison.OrdinalIgnoreCase))
             result = (0, 0, 0, 0);
+        // A patch on the ground that hurts whatever stands in it (Doton, Salted Earth, Slipstream's
+        // windstorm) ticks for as long as it lasts; it is not one hit.
+        var ground = GroundText.Match(text);
+        if (ground.Success && action is not null)
+        {
+            var each = int.TryParse((ground.Groups[1].Success ? ground.Groups[1].Value : ground.Groups[2].Value).Replace(",", ""), out var g) ? g : 0;
+            if (each > 0 && int.TryParse(ground.Groups[3].Value, out var lasts))
+                result = (ground.Groups[1].Success && result.Item1 == each ? 0 : result.Item1, result.Item2, each, lasts);
+        }
+        // A dance's finish gives its potency as a table by steps: the row its name says ("Double",
+        // "Quadruple"), or the last row for the plain name.
+        if (result.Item1 == 0 && action is not null && StepText.Matches(text) is { Count: > 0 } rows)
+        {
+            var name = action.Name;
+            var steps = name.StartsWith("Single", StringComparison.OrdinalIgnoreCase) ? 1 : name.StartsWith("Double", StringComparison.OrdinalIgnoreCase) ? 2
+                : name.StartsWith("Triple", StringComparison.OrdinalIgnoreCase) ? 3 : name.StartsWith("Quadruple", StringComparison.OrdinalIgnoreCase) ? 4 : -1;
+            foreach (Match row in rows)
+                if ((steps < 0 || row.Groups[1].Value == steps.ToString()) && int.TryParse(row.Groups[2].Value.Replace(",", ""), out var worth))
+                    result = (steps < 0 ? Math.Max(result.Item1, worth) : worth, result.Item2, result.Item3, result.Item4);
+        }
         // A counter that strikes back when its user is hit (Vengeance, Damnation) is not a hit of its own.
         if (text.Contains("every time you suffer", StringComparison.OrdinalIgnoreCase)) result = (0, 0, 0, 0);
         potencies[actionId] = result;

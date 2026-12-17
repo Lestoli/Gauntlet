@@ -20,7 +20,7 @@ namespace Gauntlet.Sim;
 public sealed unsafe class TrainingBoss
 {
     private static readonly Regex PotencyText = new(@"potency of ([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex DotText = new(@"over time[\s\S]{0,60}?Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DotText = new(@"damage over time[\s\S]{0,60}?(?<!Cure )Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex ComboText = new(@"Combo Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     // "340 when executed from a target's rear." and "Rear Combo Potency: 440", as the tooltips word positionals.
     private static readonly Regex PositionalText = new(@"([\d,]+)\s+when executed from a target's (rear|flank)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -64,6 +64,10 @@ public sealed unsafe class TrainingBoss
         dots.Clear();
         confirmations.Clear();
         petQueue.Clear();
+        ownBuffs.Clear();
+        guaranteed = default;
+        partyBuffs.Clear();
+        hostPartyFactor = 1f;
         botCarry = 0;
         host = asHost;
         MaxHp = Hp = Math.Max(1u, maxHp);
@@ -97,6 +101,7 @@ public sealed unsafe class TrainingBoss
             if (Boss() is { } confirmed && SlotOf(confirmed.Address) is >= 0 and var slot)
                 BattleCharaProxy.ForSlot(slot).ReceiveEffectResult(sequence, index, Math.Min(after, Hp));
         }
+        buffClock += deltaSeconds;
         TickDots(deltaSeconds);
         TickPets();
         if (!host) return;
@@ -106,7 +111,7 @@ public sealed unsafe class TrainingBoss
         {
             sinceBroadcast = 0f;
             lastBroadcastHp = Hp;
-            Plugin.Multiplayer?.GauntletBroadcast(new GauntletBossHpMessage(Hp, MaxHp, Elapsed, BossBaseId, GauntletCore.Store.DamagePerPotency));
+            Plugin.Multiplayer?.GauntletBroadcast(new GauntletBossHpMessage(Hp, MaxHp, Elapsed, BossBaseId, GauntletCore.Store.DamagePerPotency, PartyDamageFactor));
         }
     }
 
@@ -115,6 +120,7 @@ public sealed unsafe class TrainingBoss
     public (uint Amount, bool Crit, bool Direct) Roll(uint actionId, ulong targetObjectId)
     {
         if (!Armed || Hp == 0 || Boss() is not { } boss) return default;
+        NoteBuffs(actionId, true);
         if (PetHits.TryGetValue(Natives.Data.ActionName(actionId), out var pet))
             foreach (var (at, p) in pet) petQueue.Add((Elapsed + at, p));
         // Aimed at the boss, or an attack around the player (or at the ground) that reaches it.
@@ -125,7 +131,7 @@ public sealed unsafe class TrainingBoss
         }
         var (basePotency, comboPotency, dotPotency, dotSeconds) = PotencyOf(actionId);
         if (dotPotency > 0 && dotSeconds > 0)
-            dots[actionId] = (dotPotency * PerPotency * 1.12f, dotSeconds);
+            dots[actionId] = (dotPotency * PerPotency * 1.12f * DamageFactor, dotSeconds);
         var potency = basePotency;
         if (comboPotency > 0 && Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(actionId) is { } row
             && row.ActionCombo.RowId != 0)
@@ -160,7 +166,21 @@ public sealed unsafe class TrainingBoss
                 AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] no damage for {Natives.Data.ActionName(actionId)} ({actionId}): no potency read from \"{tooltip.Replace('\n', ' ')}\"");
             }
         }
-        var hit = RollPotency(potency, FormGuaranteesCrit(actionId));
+        // Black mage: the tooltip is the spell without Astral Fire, which it is always cast under
+        // (Fire III is what puts it up). APPROXIMATE: the full three stacks, 1.8x.
+        if (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 25 && Tooltip(actionId).Contains("Deals fire damage", StringComparison.OrdinalIgnoreCase)
+            && !Natives.Data.ActionName(actionId).StartsWith("Fire III", StringComparison.OrdinalIgnoreCase))
+            potency = (int)(potency * 1.8f);
+        // Inner Release, Reassemble, Life Surge: the next weaponskills are sure to be critical (and direct).
+        var sure = (Crit: false, Direct: false);
+        if (guaranteed.Stacks > 0 && guaranteed.Until > buffClock && potency > 0 && Natives.Data.Action(actionId) is { ActionCategory: 3 })
+        {
+            sure = (true, guaranteed.Direct);
+            guaranteed.Stacks--;
+        }
+        if (Guarantees.TryGetValue(Natives.Data.ActionName(actionId), out var grant))
+            guaranteed = (grant.Stacks, buffClock + grant.Seconds, grant.Direct);
+        var hit = RollPotency(potency, FormGuaranteesCrit(actionId) || sure.Crit, sure.Direct);
         if (hit.Amount > 0 && lastPositionalMet == true) greens[hit.Amount] = Elapsed + 3f;
         return hit;
     }
@@ -287,6 +307,87 @@ public sealed unsafe class TrainingBoss
         confirmations.Enqueue((Elapsed + ConfirmDelay, sequence, Hp, index));
     }
 
+    // ---- Damage buffs: read from each action's own tooltip, like its potency.
+    // Self: only its user's damage. Party: everyone's, kept by the host and sent to all.
+    public sealed record Buff(string Key, float Factor, float Seconds, bool Party);
+
+    private static readonly System.Collections.Generic.Dictionary<uint, System.Collections.Generic.List<Buff>> buffKits = new();
+    private static readonly (Regex Pattern, float PerPercent, bool AlwaysParty)[] BuffTexts =
+    [
+        (new(@"[Ii]ncreas(?:es|ing) (?:own )?(?:magic )?damage dealt by (\d+)%", RegexOptions.Compiled), 0.01f, false),
+        (new(@"damage dealt by (?:self and )?(?:all )?(?:nearby )?party members(?: within[^.\n]{0,40}?)? by (\d+)%", RegexOptions.Compiled), 0.01f, true),
+        (new(@"damage you deal (?:the )?target by (\d+)%", RegexOptions.Compiled), 0.01f, false),
+        (new(@"[Ii]ncreas(?:es|ing) (?:target's |magic )?damage taken (?:by all nearby enemies )?by (\d+)%", RegexOptions.Compiled), 0.01f, true),
+        // A critical hit is about 58% more and a direct hit 25% more, so a rate buff is worth that share.
+        (new(@"[Ii]ncreas(?:es|ing) (?:the )?critical hit rate[^.\n]{0,80}?by (\d+)%", RegexOptions.Compiled), 0.0058f, false),
+        (new(@"rate at which target takes critical hits by (\d+)%", RegexOptions.Compiled), 0.0058f, true),
+        (new(@"direct hit rate[^.\n]{0,80}?by (\d+)%", RegexOptions.Compiled), 0.0025f, false),
+    ];
+    private static readonly Regex BuffName = new(@"(?:Grants|with) (?:a stack of |the effect of )?([A-Z][A-Za-z' -]+?)(?:,|\s{2}| to |$)", RegexOptions.Compiled);
+    private static readonly Regex BuffSeconds = new(@"Duration:\s*(\d+)s", RegexOptions.Compiled);
+
+    public static System.Collections.Generic.List<Buff> BuffsOf(uint actionId)
+    {
+        if (buffKits.TryGetValue(actionId, out var known)) return known;
+        var found = new System.Collections.Generic.List<Buff>();
+        var text = Tooltip(actionId);
+        var name = Natives.Data.ActionName(actionId);
+        // Buffs whose size the tooltip gives as a table, or that belong to the action a button turns into.
+        if (name.Equals("Radiant Finale", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff(name, 1.06f, 20f, true));
+        else if (name.EndsWith("Technical Finish", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff("Technical Finish", 1.05f, 20f, true));
+        else if (name.EndsWith("Standard Finish", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff("Standard Finish", 1.05f, 60f, false));
+        else if (name.Equals("Starry Muse", StringComparison.OrdinalIgnoreCase)) found.Add(new Buff(name, 1.05f, 20f, true));
+        else if (text.Length > 0)
+            foreach (var (pattern, perPercent, alwaysParty) in BuffTexts)
+                foreach (Match m in pattern.Matches(text))
+                {
+                    if (!int.TryParse(m.Groups[1].Value, out var percent) || percent is <= 0 or > 200) continue;
+                    var before = text[Math.Max(0, m.Index - 110)..m.Index];
+                    var party = alwaysParty || before.Contains("party members", StringComparison.OrdinalIgnoreCase)
+                        || m.Value.Contains("party members", StringComparison.OrdinalIgnoreCase);
+                    var named = BuffName.Matches(before);
+                    var key = named.Count > 0 ? named[^1].Groups[1].Value.Trim() : name;
+                    if (key.EndsWith(" Effect", StringComparison.Ordinal)) key = key[..^7];
+                    var seconds = BuffSeconds.Match(text, m.Index) is { Success: true } d ? float.Parse(d.Groups[1].Value) : 20f;
+                    found.Add(new Buff($"{key}/{perPercent}", 1f + percent * perPercent, seconds, party));
+                }
+        // "Own damage by 10% and party members' by 5%" (Embolden): its user gets the larger one only.
+        if (found.Count > 1 && found.Exists(b => b.Party) && found.Exists(b => !b.Party))
+        {
+            var shared = found.Find(b => b.Party)!;
+            found = found.ConvertAll(b => b.Party ? b : b with { Factor = b.Factor / shared.Factor });
+        }
+        if (found.Count > 0)
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] buffs of {name} ({actionId}): {string.Join(", ", found.ConvertAll(b => $"{b.Key} x{b.Factor:0.###} {b.Seconds}s {(b.Party ? "party" : "self")}"))}");
+        return buffKits[actionId] = found;
+    }
+
+    private readonly System.Collections.Generic.Dictionary<string, (float Factor, float Until)> ownBuffs = new();
+    private readonly System.Collections.Generic.Dictionary<string, (float Factor, float Until)> partyBuffs = new();
+    private float buffClock;
+    private float hostPartyFactor = 1f;
+
+    // This client's own action (mine), or another player's as the host hears of it.
+    public void NoteBuffs(uint actionId, bool mine)
+    {
+        if (!Armed) return;
+        foreach (var buff in BuffsOf(actionId))
+        {
+            if (buff.Party) { if (host) partyBuffs[buff.Key] = (buff.Factor, buffClock + buff.Seconds); }
+            else if (mine) ownBuffs[buff.Key] = (buff.Factor, buffClock + buff.Seconds);
+        }
+    }
+
+    private float Product(System.Collections.Generic.Dictionary<string, (float Factor, float Until)> buffs)
+    {
+        var product = 1f;
+        foreach (var (factor, until) in buffs.Values) if (until > buffClock) product *= factor;
+        return product;
+    }
+
+    public float PartyDamageFactor => host ? Product(partyBuffs) : hostPartyFactor;
+    public float DamageFactor => Product(ownBuffs) * PartyDamageFactor;
+
     // The host's number in someone else's run, so everyone's damage is on one scale.
     private float hostPerPotency;
     private float PerPotency => !host && hostPerPotency > 0f ? hostPerPotency : GauntletCore.Store.DamagePerPotency;
@@ -305,14 +406,16 @@ public sealed unsafe class TrainingBoss
         ["Summon Bahamut"] = [(2.5f, 150), (5.5f, 150), (8.5f, 150), (11.5f, 150)],
         ["Summon Phoenix"] = [(2.5f, 150), (5.5f, 150), (8.5f, 150), (11.5f, 150)],
         ["Summon Solar Bahamut"] = [(2.5f, 160), (5.5f, 160), (8.5f, 160), (11.5f, 160)],
+        ["Earthly Star"] = [(10f, 310)],
         ["Summon Ifrit II"] = [(2.2f, 800)],
         ["Summon Titan II"] = [(2.2f, 800)],
         ["Summon Garuda II"] = [(2.2f, 800)],
         ["Summon Ifrit"] = [(2.2f, 700)],
         ["Summon Titan"] = [(2.2f, 700)],
         ["Summon Garuda"] = [(2.2f, 700)],
-        ["Living Shadow"] = [(6.8f, 420), (9f, 420), (11.2f, 420), (13.4f, 420), (15.6f, 620), (17.8f, 420)],
-        ["Automaton Queen"] = [(5f, 240), (6.5f, 240), (8f, 240), (9.5f, 240), (11f, 240), (13f, 340), (15f, 780), (17f, 780)],
+        ["Living Shadow"] = [(6.8f, 340), (9f, 340), (11.2f, 340), (13.4f, 340), (15.6f, 570)],
+        ["Wildfire"] = [(10f, 1440)],
+        ["Automaton Queen"] = [(5f, 180), (6.5f, 180), (8f, 180), (9.5f, 180), (11f, 180), (13f, 510), (15f, 585)],
     };
     private readonly System.Collections.Generic.List<(float At, int Potency)> petQueue = new();
 
@@ -337,14 +440,20 @@ public sealed unsafe class TrainingBoss
         }
     }
 
-    private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false)
+    private static readonly System.Collections.Generic.Dictionary<string, (int Stacks, float Seconds, bool Direct)> Guarantees = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Inner Release"] = (3, 15f, true), ["Berserk"] = (3, 15f, true), ["Reassemble"] = (1, 5f, true), ["Life Surge"] = (1, 5f, false),
+    };
+    private (int Stacks, float Until, bool Direct) guaranteed;
+
+    private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false, bool forcedDirect = false)
     {
         if (potency <= 0) return default;
         // Damage Down on the player (a failed mechanic's mark) halves what they deal.
         var weakened = Plugin.Game?.World.Party.Player is { } me && me.ActiveStatuses.Any(s => Natives.Data.StatusName(s.StatusId) == "Damage Down");
         var crit = forcedCrit || rolls.NextDouble() < 0.22;
-        var direct = rolls.NextDouble() < 0.25;
-        var amount = potency * PerPotency * (0.95 + rolls.NextDouble() * 0.10);
+        var direct = forcedDirect || rolls.NextDouble() < 0.25;
+        var amount = potency * PerPotency * (0.95 + rolls.NextDouble() * 0.10) * DamageFactor;
         if (weakened) amount *= 0.5;
         if (Plugin.Game?.World.Party.Player is { } self) amount *= PartyHealth.WeaknessFactor(self);
         if (crit) amount *= 1.58;
@@ -448,9 +557,10 @@ public sealed unsafe class TrainingBoss
         Take(Math.Min(amount, 2_000_000));
     }
 
-    internal void OnHostHp(uint hp, uint maxHp, float elapsed, uint bossBaseId, float perPotency = 0f)
+    internal void OnHostHp(uint hp, uint maxHp, float elapsed, uint bossBaseId, float perPotency = 0f, float partyDamage = 1f)
     {
         if (host && Armed) return;
+        hostPartyFactor = Math.Clamp(partyDamage <= 0f ? 1f : partyDamage, 0.1f, 5f);
         hostPerPotency = Math.Clamp(perPotency, 0f, 500f);
         if (!Armed || BossBaseId != bossBaseId) Arm(maxHp, asHost: false, bossBaseId);
         MaxHp = Math.Clamp(maxHp, 1u, 4_000_000_000u);
@@ -469,7 +579,8 @@ public sealed unsafe class TrainingBoss
     public string Describe(uint actionId)
     {
         var (b, c, d, s) = PotencyOf(actionId);
-        return $"potency {b} combo {c} dot {d}x{s}s{(PetHits.ContainsKey(Natives.Data.ActionName(actionId)) ? " +pet" : "")}";
+        var buffs = string.Join(" ", BuffsOf(actionId).ConvertAll(x => $"{x.Key} x{x.Factor:0.###} {x.Seconds}s {(x.Party ? "party" : "self")}"));
+        return $"potency {b} combo {c} dot {d}x{s}s{(PetHits.ContainsKey(Natives.Data.ActionName(actionId)) ? " +pet" : "")}{(buffs.Length > 0 ? " buffs[" + buffs + "]" : "")}";
     }
 
     private (int Base, int Combo, int Dot, int DotSeconds) PotencyOf(uint actionId)
@@ -484,6 +595,8 @@ public sealed unsafe class TrainingBoss
         if (action is null || text.Contains("Restores", StringComparison.OrdinalIgnoreCase) && !text.Contains("Delivers", StringComparison.OrdinalIgnoreCase)
             && !text.Contains("Deals", StringComparison.OrdinalIgnoreCase))
             result = (0, 0, 0, 0);
+        // A counter that strikes back when its user is hit (Vengeance, Damnation) is not a hit of its own.
+        if (text.Contains("every time you suffer", StringComparison.OrdinalIgnoreCase)) result = (0, 0, 0, 0);
         potencies[actionId] = result;
         if (result.Item1 > 0)
         {

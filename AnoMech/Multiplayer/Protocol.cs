@@ -385,7 +385,8 @@ public sealed record GauntletVfxMessage(string Path, float X, float Y, float Z, 
 
 // Gauntlet: the training boss's health, which only the host totals.
 // DamagePerPotency is the host's setting, which every player's damage is worked out with.
-public sealed record GauntletBossHpMessage(uint Hp, uint MaxHp, float Elapsed, uint BossBaseId = 0, float DamagePerPotency = 0f) : MpMessage, IHostOnlyMessage;
+// PartyDamage is every party-wide damage buff now up, multiplied together.
+public sealed record GauntletBossHpMessage(uint Hp, uint MaxHp, float Elapsed, uint BossBaseId = 0, float DamagePerPotency = 0f, float PartyDamage = 1f) : MpMessage, IHostOnlyMessage;
 
 // Gauntlet: the host's waymarks, in world space; Mask bit n is slot n (A B C D 1 2 3 4).
 public sealed record GauntletWaymarksMessage(byte Mask, float[] Xyz) : MpMessage, IHostOnlyMessage;

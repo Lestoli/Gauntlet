@@ -21,7 +21,7 @@ public static unsafe class PlayerKit
 
     private sealed record Kit(string Name, int Cure, int HotCure, float HotSeconds, float All, float Physical, float Magic, float MitSeconds, Scope MitScope,
         float EnemyPhysical, float EnemyMagic, float EnemySeconds, float ShieldOfMaxHp, float ShieldOfHeal, float ShieldSeconds, float Lifesteal, float LifestealSeconds,
-        Scope HealScope, float Reach, ushort StatusId);
+        Scope HealScope, float Reach, ushort StatusId, int ShieldPotency = 0);
 
     private sealed class Effect { public string Name = ""; public float All, Physical, Magic, Until; }
     private sealed class Shield { public string Name = ""; public double Hp; public float Until; }
@@ -41,16 +41,17 @@ public static unsafe class PlayerKit
     private static double HealPerPotency => Math.Clamp(GauntletCore.Store.HealPercentPer100Potency, 0f, 100f) / 10000.0;
 
     private static readonly Regex Cure = new(@"Cure Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex HotCure = new(@"(?:over time|Regen)[\s\S]{0,90}?Cure Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex TakenAll = new(@"[Rr]educes?[^.\n]{0,80}?(?<!physical )(?<!magic )(?<!magical )damage taken[^.\n]{0,70}?by (\d+)%", RegexOptions.Compiled);
+    private static readonly Regex HotCure = new(@"(?:over time|Regen|Gradually restor\w*)[\s\S]{0,90}?Cure Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex TakenAll = new(@"[Rr]educ(?:es?|ing)[^.\n]{0,80}?(?<!physical )(?<!magic )(?<!magical )damage taken[^.\n]{0,70}?by (\d+)%", RegexOptions.Compiled);
     private static readonly Regex TakenPhysical = new(@"physical damage taken[^.\n]{0,50}?by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex TakenMagic = new(@"magic(?:al)? damage taken[^.\n]{0,50}?by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DealtAll = new(@"[Ll]owers target's damage dealt by (\d+)%", RegexOptions.Compiled);
     private static readonly Regex DealtPhysical = new(@"physical damage dealt by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DealtMagic = new(@"magic(?:al)? damage dealt by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Duration = new(@"Duration:\s*(\d+)s", RegexOptions.Compiled);
-    private static readonly Regex BarrierOfMax = new(@"barrier[^.\n]{0,140}?(\d+)% of (?:the )?(?:target's |own |their )?maximum HP", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex BarrierOfMax = new(@"barrier[^.\n]{0,140}?(\d+)% of (?:the )?(?:target's |own |their |your )?maximum HP", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex BarrierOfHeal = new(@"(?:barrier|nullif\w+)[^.\n]{0,140}?(?:(\d+)% of )?the amount of HP restored", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex BarrierOfPotency = new(@"(?:barrier|nullif\w+)[^.\n]{0,140}?heal of ([\d,]+) potency", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Steal = new(@"[Cc]onverts a portion of (?:physical )?damage dealt into HP", RegexOptions.Compiled);
 
     public static void Reset()
@@ -63,7 +64,7 @@ public static unsafe class PlayerKit
 
     public static string Describe(uint actionId)
         => KitOf(actionId) is { } k
-            ? $"heal {k.Cure}/{k.HealScope} hot {k.HotCure}x{k.HotSeconds}s mit {k.All:0.##}/{k.Physical:0.##}/{k.Magic:0.##} {k.MitSeconds}s {k.MitScope} boss {k.EnemyPhysical:0.##}/{k.EnemyMagic:0.##} {k.EnemySeconds}s shield {k.ShieldOfMaxHp:0.##}max/{k.ShieldOfHeal:0.##}heal {k.ShieldSeconds}s steal {k.Lifesteal:0.##}"
+            ? $"heal {k.Cure}/{k.HealScope} hot {k.HotCure}x{k.HotSeconds}s mit {k.All:0.##}/{k.Physical:0.##}/{k.Magic:0.##} {k.MitSeconds}s {k.MitScope} boss {k.EnemyPhysical:0.##}/{k.EnemyMagic:0.##} {k.EnemySeconds}s shield {k.ShieldOfMaxHp:0.##}max/{k.ShieldOfHeal:0.##}heal/{k.ShieldPotency}pot {k.ShieldSeconds}s steal {k.Lifesteal:0.##}"
             : "kit -";
 
     private static Kit? KitOf(uint actionId)
@@ -89,6 +90,7 @@ public static unsafe class PlayerKit
         var ofMax = BarrierOfMax.Match(text);
         var ofHeal = BarrierOfHeal.Match(text);
         var steals = Steal.IsMatch(text);
+        var ofPotency = BarrierOfPotency.Match(text);
 
         var partyWide = Regex.IsMatch(text, @"nearby party members|all party members|self and (?:all )?(?:nearby )?party", RegexOptions.IgnoreCase);
         var onAnother = row.CanTargetParty;
@@ -100,8 +102,18 @@ public static unsafe class PlayerKit
             enemyPhysical, enemyMagic, enemyPhysical + enemyMagic > 0f ? After(0, 15f) : 0f,
             ofMax.Success ? int.Parse(ofMax.Groups[1].Value) / 100f : 0f,
             ofHeal.Success ? (ofHeal.Groups[1].Success ? int.Parse(ofHeal.Groups[1].Value) / 100f : 1f) : 0f,
-            ofMax.Success || ofHeal.Success ? After(ofMax.Success ? ofMax.Index : ofHeal.Index, 30f) : 0f,
-            steals ? 0.2f : 0f, steals ? After(0, 20f) : 0f, healScope, row.EffectRange > 0 ? row.EffectRange : 30f, StatusNamed(row.Name));
+            ofMax.Success || ofHeal.Success || ofPotency.Success ? After(ofMax.Success ? ofMax.Index : ofHeal.Success ? ofHeal.Index : ofPotency.Index, 30f) : 0f,
+            steals ? 0.2f : 0f, steals ? After(0, 20f) : 0f, healScope, row.EffectRange > 0 ? row.EffectRange : 30f, StatusNamed(row.Name),
+            ofPotency.Success ? Number(ofPotency) : 0);
+        // What the wording alone gets wrong.
+        kit = row.Name switch
+        {
+            "Benediction" => kit with { Cure = 100000, HealScope = Scope.Target },      // all of the target's health
+            "Thrill of Battle" => kit with { Cure = 1000, HealScope = Scope.Self },     // +20% maximum health, restored
+            "Protraction" => kit with { Cure = 500, HealScope = Scope.Target },         // +10% maximum health, restored
+            "Plenary Indulgence" => kit with { Cure = 0 },                              // only adds to other heals
+            _ => kit,
+        };
         var does = kit.Cure + kit.HotCure > 0 || kit.MitSeconds > 0f || kit.EnemySeconds > 0f || kit.ShieldSeconds > 0f || kit.Lifesteal > 0f;
         if (does)
             AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] kit {row.Name} ({actionId}): heal {kit.Cure}/{kit.HealScope}, over time {kit.HotCure} for {kit.HotSeconds}s, taken -{kit.All:P0} all -{kit.Physical:P0} phys -{kit.Magic:P0} magic for {kit.MitSeconds}s on {kit.MitScope}, boss -{kit.EnemyPhysical:P0}/-{kit.EnemyMagic:P0} for {kit.EnemySeconds}s, barrier {kit.ShieldOfMaxHp:P0} of max / {kit.ShieldOfHeal:P0} of heal for {kit.ShieldSeconds}s, lifesteal {kit.Lifesteal:P0}");
@@ -178,6 +190,7 @@ public static unsafe class PlayerKit
             }
             if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { PerTick = chara->MaxHealth * HealPerPotency * kit.HotCure, Until = clock + kit.HotSeconds });
             if (kit.ShieldOfMaxHp > 0f) AddShield(member, kit.Name, chara->MaxHealth * (double)kit.ShieldOfMaxHp, kit.ShieldSeconds);
+            if (kit.ShieldPotency > 0) AddShield(member, kit.Name, chara->MaxHealth * HealPerPotency * kit.ShieldPotency, kit.ShieldSeconds);
         }
 
         if (kit.MitSeconds > 0f)

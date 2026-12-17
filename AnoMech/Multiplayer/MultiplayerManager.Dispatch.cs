@@ -424,7 +424,7 @@ public sealed partial class MultiplayerManager
                 Gauntlet.GauntletCore.OnPeerVfx(vfx);
                 break;
             case GauntletBossHpMessage hp when PeerInRun:
-                Gauntlet.GauntletCore.Training.OnHostHp(hp.Hp, hp.MaxHp, hp.Elapsed, hp.BossBaseId, hp.DamagePerPotency);
+                Gauntlet.GauntletCore.Training.OnHostHp(hp.Hp, hp.MaxHp, hp.Elapsed, hp.BossBaseId, hp.DamagePerPotency, hp.PartyDamage);
                 break;
             case GauntletWaymarksMessage marks when PeerInRun:
                 Gauntlet.Sim.WaymarkSync.OnHost(marks.Mask, marks.Xyz);

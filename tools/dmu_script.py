@@ -11,6 +11,9 @@ usage: dmu_script.py <dmu.json>   (replaces the Kefka stretch's pulls in place)
 import json, math, random, sys
 
 SUP = ["T1", "T2", "H1", "H2"]
+# Waymark colour partners (0 red A/1, 1 yellow B/2, 2 blue C/3, 3 purple D/4): one melee and one ranged,
+# one support and one damage dealer each. UNVERIFIED: the static's actual pairs.
+COLORS = {"T1": 0, "D3": 0, "T2": 1, "D4": 1, "H1": 2, "D1": 2, "H2": 3, "D2": 3}
 DPS = ["D1", "D2", "D3", "D4"]
 ALL = SUP + DPS
 C = 100.0  # arena middle (x and z)
@@ -144,6 +147,33 @@ class Pull:
         for icon in icons: self.E(t - 0.1, "icon", who=BOSS, id=icon)
         self.boss_act(lands, 47764, on=BOSS)
         return lands
+
+    def spot(self, t, seat, x, z, until):
+        self.E(t, "spot", who=seat, x=round(C + x, 2), z=round(C + z, 2), d=round(until - t, 2))
+
+    def arrow_box(self, mixed, double, ways):
+        """The arrow box: a square 24 yalms across, five arrows a side, every arrow sending you on to the
+        next round it clockwise (west side north, north side east, east side south, south side west).
+        Arrows are 0 up (north), 1 down (south), 2 right (east), 3 left (west), as on the map.
+        Same-arrow players stand mid-side on the side their arrow runs along, then step to their right
+        facing in. Two-arrow players take the corner where their first arrow's side ends: that arrow on
+        the spot before the corner, the other on the corner, in the order they drop."""
+        side = {0: (-12, 0, (0, 6)), 2: (0, -12, (-6, 0)), 1: (12, 0, (0, -6)), 3: (0, 12, (6, 0))}
+        corner = {0: ((-12, -6), (-12, -12)), 2: ((6, -12), (12, -12)), 1: ((12, 6), (12, 12)), 3: ((-6, 12), (-12, 12))}
+        first_until, second_until = 161.6, 164.45
+        for seat in double:
+            d = ways[seat][0]
+            x, z, (dx, dz) = side[d]
+            self.spot(153.7, seat, x, z, first_until)
+            self.spot(161.65, seat, x + dx, z + dz, second_until)
+        cw = {0: 2, 2: 1, 1: 3, 3: 0}
+        for seat in mixed:
+            d7, d10 = ways[seat]
+            a = d7 if cw[d7] == d10 else d10
+            before, at = corner[a]
+            where = {a: before, cw[a]: at}
+            self.spot(153.7, seat, *where[d7], first_until)
+            self.spot(161.65, seat, *where[d10], second_until)
 
     def autos(self, start, end):
         t = start
@@ -313,8 +343,8 @@ class Pull:
             for i, seat in enumerate(ALL):
                 self.put_on(t_hit - 0.15, H(1 + i), seat)
                 self.E(t_hit, "act", a=H(1 + i), id=47802, x=C, z=C, f=180.0, on=seat, hits=[seat])
-                self.E(t_arrow - 0.15, "face", who=seat, f=270.0)
-                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=65535, at=seat, rel=ways[seat][wave])
+                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[ways[seat][wave]], at=seat)
+        self.arrow_box(long_half, short_half, ways)
         self.boss_cast(162.04, 48370, 2.7)
         self.boss_act(165.03, 48370, on=BOSS)
         confused = self.group()
@@ -324,6 +354,27 @@ class Pull:
         self.anim(165.74, FX(95.0, 25.0), 1, 2)
         self.anim(165.74, FX(107.0, 43.0), 1, 2)
         self.boss_cast(167.08, 50516, 2.7)
+        # Third trap: supports north-west, damage dealers south-east, the marked one a little further out so
+        # the rest are thrown across. Then colour partners at their colour's cardinal arrow: melee just
+        # inside it, ranged just outside it, for the wills.
+        for grp, holder, (ux, uz) in ((SUP, held[0], (-0.7071, -0.7071)), (DPS, held[1], (0.7071, 0.7071))):
+            self.spot(164.6, holder, ux * 6.5, uz * 6.5, 168.9)
+            mates = [g for g in grp if g != holder]
+            for k, m in enumerate(mates):
+                off = (k - 1) * 1.0
+                self.spot(164.6, m, ux * 5.0 - uz * off, uz * 5.0 + ux * off, 168.9)
+        card = {0: (0, -12), 1: (12, 0), 2: (0, 12), 3: (-12, 0)}
+        for c in range(4):
+            pair = sorted([s for s, cc in COLORS.items() if cc == c], key=lambda s: 0 if s in ("T1", "T2", "D1", "D2") else 1)
+            x, z = card[c]
+            ux, uz = (x / 12.0, z / 12.0)
+            self.spot(169.3, pair[0], x - ux * 1.5, z - uz * 1.5, 174.7)
+            if len(pair) > 1:
+                # Out through the gap beside the arrow, not over it.
+                px, pz = -uz * 3.0, ux * 3.0
+                self.spot(169.3, pair[1], x - ux * 2.0 + px, z - uz * 2.0 + pz, 170.9)
+                self.spot(170.9, pair[1], x + ux * 2.0 + px, z + uz * 2.0 + pz, 172.4)
+                self.spot(172.4, pair[1], x + ux * 2.0, z + uz * 2.0, 174.7)
         for grp, on, h in ((SUP, held[0], H(11)), (DPS, held[1], H(12))):
             self.put_on(168.8, h, on)
             self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])

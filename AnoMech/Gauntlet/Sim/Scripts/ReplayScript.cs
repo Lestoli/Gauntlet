@@ -269,6 +269,8 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, Vector3> flexTaken = new();
     // Spots a bot goes straight to (its part in a mechanic), not weighed against anything else.
     private readonly HashSet<string> hard = [];
+    // A written fight's place for a seat until a time (an arrow box corner, a pair's spot by an arrow).
+    private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private float lastPlanLog;
     // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
     private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
@@ -741,6 +743,7 @@ public sealed class ReplayScript : IFightScript
 
     private void ClearRules()
     {
+        spots.Clear();
         given.Clear();
         holderOf.Clear();
         objectSpawned.Clear();
@@ -806,19 +809,18 @@ public sealed class ReplayScript : IFightScript
         if (file == null) return;
         var party = H.Party().ToList();
 
-        // Confused: walks at the nearest player, and the swing kills whoever it reaches.
+        // Confused: walks straight ahead (onto the arrow it was standing at, if one is within reach).
         foreach (var (slot, (until, chasing)) in confused.ToList())
         {
             var me = party.FirstOrDefault(p => p.Slot == slot);
             if (me is not { Alive: true } || Now >= until) { Unconfuse(slot); confused.Remove(slot); continue; }
-            var nearest = party.Where(p => p.Alive && p.Slot != slot).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(me.Position))).FirstOrDefault();
-            if (nearest == null) continue;
-            if (Vector2.Distance(Flat(nearest.Position), Flat(me.Position)) < 2f) { H.Kill(nearest, "struck by a confused ally"); continue; }
-            if (nearest.Slot != chasing && me.Handle is SimCharacter c && nearest.Handle is SimCharacter t)
-            {
-                c.ForceFollow(t);
-                confused[slot] = (until, nearest.Slot);
-            }
+            if (me.IsLocal || chasing != null || ctx.Bots == null) continue;
+            var arrow = objects.Where(o => file.Teleporters.ContainsKey(o.Value.Id.ToString()) && !spent.Contains(o.Key)
+                    && Vector2.Distance(Flat(o.Value.At), Flat(me.Position)) < 4f)
+                .OrderBy(o => Vector2.Distance(Flat(o.Value.At), Flat(me.Position))).Select(o => (Vector3?)o.Value.At).FirstOrDefault();
+            var ahead = arrow ?? me.Position + Shapes.Direction(me.Handle is SimCharacter c ? c.Rotation : 0f) * 6f;
+            ctx.Bots.Order(slot, ahead, 3f);
+            confused[slot] = (until, "walking");
         }
 
         // A bot thrown past the edge falls: it dies and drops out of sight instead of standing on air.
@@ -844,6 +846,8 @@ public sealed class ReplayScript : IFightScript
         foreach (var (key, (handle, id, at)) in objects.ToList())
         {
             if (!file.Teleporters.TryGetValue(id.ToString(), out var tele) || spent.Contains(key)) continue;
+            // Just dropped: a moment to step off it before it takes anyone.
+            if (Now - objectSpawned.GetValueOrDefault(key) < 1f) continue;
             var rot = objectRotation.GetValueOrDefault(key);
             foreach (var p in party)
             {
@@ -1288,6 +1292,9 @@ public sealed class ReplayScript : IFightScript
                     && (spent.Contains(e.a) || e.c == 409 || e.p is { Length: >= 1 } pp && pp[0] == 4)) break;
                 if (e.a != null && objects.TryGetValue(e.a, out var lit) && lit.Handle != 0 && e.p is { Length: >= 4 } q)
                     H.ObjectControl(lit.Handle, (uint)e.c, (uint)q[0], (uint)q[1], (uint)q[2], (uint)q[3]);
+                break;
+            case "spot":
+                if (e.who != null) spots[Part(e.who)] = (World3(e.x, e.z), Now + MathF.Max(0.1f, e.d));
                 break;
             case "face":
                 if (Seat(e.who) is { IsLocal: false, Handle: SimCharacter turner }) turner.SetRotation(Rot(e.f));
@@ -1926,6 +1933,12 @@ public sealed class ReplayScript : IFightScript
         // A spot picked for a spread is kept until the spread is over, so the bot does not flip between them.
         if (flex.Count == 0) flexTaken.Clear();
         Mechanics(plan, party, drops);
+        foreach (var (seat, (at, until)) in spots.ToList())
+        {
+            if (Now > until) { spots.Remove(seat); continue; }
+            drops[seat] = at;
+            hard.Add(seat);
+        }
         if (puddlers.Count + rocks.Count == 0) return (sides, drops);
         // Puddles: each dropper stacks with its colour partner on its colour's cardinal (first set) or
         // intercardinal (second set) at the wall. Once dropped, the rocks spread to their colour's other

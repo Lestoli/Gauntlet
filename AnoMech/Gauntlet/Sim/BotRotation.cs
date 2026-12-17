@@ -260,6 +260,7 @@ public static class BotRotation
     public static void Reset()
     {
         ExtraUpcoming = null;
+        TargetFor = null;
         for (var i = 0; i < 8; i++)
         {
             var s = seats[i];
@@ -344,7 +345,10 @@ public static class BotRotation
         return ids[(job, name)] = found;
     }
 
-    public static void Tick(SimWorld world, SimEnemy boss, float phaseSeconds)
+    // Which enemy a bot attacks, where a fight has more than one at once; null = the fight's boss.
+    public static Func<SimPartyNpc, SimEnemy?>? TargetFor;
+
+    public static void Tick(SimWorld world, SimEnemy mainBoss, float phaseSeconds)
     {
         var delta = Math.Clamp(phaseSeconds - lastClock, 0f, 1f);
         lastClock = phaseSeconds;
@@ -355,7 +359,8 @@ public static class BotRotation
             if (world.Party.Get(seat) is not SimPartyNpc bot || !bot.IsAlive() || PartyHealth.IsRaising(seat)) continue;
             var s = seats[seat];
             var job = bot.ClassJob;
-            var canHit = boss.Targetable && GauntletCore.Training.Hp > 0;
+            var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
+            var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot);
             // A logged rotation, where the job has one (healers heal by need instead).
             if (!Healing.ContainsKey(job) && Sequences().TryGetValue(job, out var logged) && logged.Length > 0)
             {
@@ -513,7 +518,7 @@ public static class BotRotation
         var name = Natives.Data.ActionName(action);
         var potency = training.BotPotency(action, bot.ClassJob);
         if (Lumps.TryGetValue(name, out var lump)) potency += lump;
-        var atBoss = (ulong)target == (ulong)boss.GameObjectId && boss.Targetable && training.Hp > 0;
+        var atBoss = (ulong)target == (ulong)boss.GameObjectId && boss.Targetable && training.HpOf(boss.BNpcBaseId) > 0;
         var role = seat >= 0 ? (PartyRole)seat : PartyRole.RegenHealer;
         var scale = GauntletCore.Store.DamagePerPotency * Math.Clamp(GauntletCore.Store.BotDamagePercent, 0f, 1000f) / 100.0 * TrainingBoss.JobFactor(bot.ClassJob)
             * training.PartyDamageFactor * PartyHealth.WeaknessFactor(bot);
@@ -556,7 +561,8 @@ public static class BotRotation
                 reached.Proxy?.ReceiveEffectResult(sequence, index, PartyHealth.Read(reached).Health);
         if (dealt > 0)
         {
-            if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(sequence, dealt);
+            if (boss.BNpcBaseId != training.BossBaseId) training.DamageTo(boss.BNpcBaseId, dealt);
+            else if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(sequence, dealt);
             else training.BotDamage(dealt);
         }
     }

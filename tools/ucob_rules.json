@@ -1,0 +1,254 @@
+{
+ "icon:20": {
+  "Kind": "icon",
+  "Id": 20,
+  "Seen": 80,
+  "Roles": {
+   "D": 42,
+   "H": 24,
+   "T": 14
+  }
+ },
+ "icon:39": {
+  "Kind": "icon",
+  "Id": 39,
+  "Seen": 46,
+  "Roles": {
+   "DDD": 22,
+   "DDHT": 14,
+   "DHTT": 3,
+   "DDDD": 2,
+   "HHH": 1,
+   "DDTT": 1
+  }
+ },
+ "icon:40": {
+  "Kind": "icon",
+  "Id": 40,
+  "Seen": 29,
+  "Roles": {
+   "DHH": 20,
+   "HHT": 1,
+   "HT": 1,
+   "DDT": 1,
+   "DDHT": 1,
+   "DDHH": 1
+  }
+ },
+ "icon:41": {
+  "Kind": "icon",
+  "Id": 41,
+  "Seen": 38,
+  "Roles": {
+   "D": 17,
+   "H": 12,
+   "T": 9
+  }
+ },
+ "icon:42": {
+  "Kind": "icon",
+  "Id": 42,
+  "Seen": 15,
+  "Roles": {
+   "D": 5,
+   "T": 5,
+   "H": 5
+  }
+ },
+ "icon:117": {
+  "Kind": "icon",
+  "Id": 117,
+  "Seen": 110,
+  "Roles": {
+   "D": 76,
+   "H": 31,
+   "T": 3
+  }
+ },
+ "icon:118": {
+  "Kind": "icon",
+  "Id": 118,
+  "Seen": 212,
+  "Roles": {
+   "DD": 108,
+   "D": 84,
+   "DT": 4,
+   "DHT": 4,
+   "DH": 2,
+   "DHH": 2
+  }
+ },
+ "status:210": {
+  "Kind": "status",
+  "Id": 210,
+  "Seen": 87,
+  "Roles": {
+   "DHT": 13,
+   "DDT": 12,
+   "DD": 10,
+   "DT": 10,
+   "DDH": 8,
+   "DDD": 6
+  }
+ },
+ "status:216": {
+  "Kind": "status",
+  "Id": 216,
+  "Seen": 28,
+  "Roles": {
+   "T": 19,
+   "D": 5,
+   "TT": 1,
+   "HT": 1,
+   "DT": 1,
+   "H": 1
+  }
+ },
+ "status:250": {
+  "Kind": "status",
+  "Id": 250,
+  "Seen": 23,
+  "Roles": {
+   "D": 8,
+   "T": 7,
+   "H": 7,
+   "DT": 1
+  }
+ },
+ "status:284": {
+  "Kind": "status",
+  "Id": 284,
+  "Seen": 10,
+  "Roles": {
+   "D": 5,
+   "T": 4,
+   "H": 1
+  }
+ },
+ "status:344": {
+  "Kind": "status",
+  "Id": 344,
+  "Seen": 1232,
+  "Roles": {
+   "D": 549,
+   "T": 252,
+   "H": 208,
+   "DD": 48,
+   "DT": 44,
+   "DH": 40
+  }
+ },
+ "status:464": {
+  "Kind": "status",
+  "Id": 464,
+  "Seen": 215,
+  "Roles": {
+   "D": 30,
+   "H": 30,
+   "DT": 30,
+   "DH": 26,
+   "DD": 22,
+   "DDH": 15
+  }
+ },
+ "status:465": {
+  "Kind": "status",
+  "Id": 465,
+  "Seen": 300,
+  "Roles": {
+   "D": 149,
+   "T": 92,
+   "H": 59
+  }
+ },
+ "status:466": {
+  "Kind": "status",
+  "Id": 466,
+  "Seen": 117,
+  "Roles": {
+   "DH": 35,
+   "DT": 32,
+   "DD": 26,
+   "HT": 16,
+   "TT": 5,
+   "T": 1
+  }
+ },
+ "status:642": {
+  "Kind": "status",
+  "Id": 642,
+  "Seen": 17,
+  "Roles": {
+   "D": 8,
+   "H": 6,
+   "T": 2,
+   "DD": 1
+  }
+ },
+ "status:696": {
+  "Kind": "status",
+  "Id": 696,
+  "Seen": 22,
+  "Roles": {
+   "T": 10,
+   "TT": 4,
+   "DDH": 2,
+   "H": 2,
+   "HT": 1,
+   "DDHHT": 1
+  }
+ },
+ "status:1053": {
+  "Kind": "status",
+  "Id": 1053,
+  "Seen": 27,
+  "Roles": {
+   "DHHTT": 8,
+   "DDHHT": 6,
+   "DHHT": 3,
+   "HHTT": 2,
+   "DHH": 2,
+   "DDDHHTT": 1
+  }
+ },
+ "status:1272": {
+  "Kind": "status",
+  "Id": 1272,
+  "Seen": 125,
+  "Roles": {
+   "T": 122,
+   "D": 3
+  }
+ },
+ "status:1434": {
+  "Kind": "status",
+  "Id": 1434,
+  "Seen": 232,
+  "Roles": {
+   "D": 144,
+   "DH": 42,
+   "DD": 31,
+   "H": 4,
+   "DT": 4,
+   "T": 3
+  }
+ },
+ "status:1435": {
+  "Kind": "status",
+  "Id": 1435,
+  "Seen": 28,
+  "Roles": {
+   "T": 28
+  }
+ },
+ "tether:5": {
+  "Kind": "tether",
+  "Id": 5,
+  "Seen": 117,
+  "Roles": {
+   "D": 62,
+   "H": 28,
+   "T": 27
+  }
+ }
+}

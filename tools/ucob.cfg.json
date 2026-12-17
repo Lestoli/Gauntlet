@@ -1,0 +1,107 @@
+{
+ "Key": "ucob",
+ "Name": "The Unending Coil of Bahamut (Ultimate) - to Grand Octet",
+ "TerritoryId": 733,
+ "Center": [
+  0.0,
+  0.0
+ ],
+ "ArenaRadius": 21.8,
+ "Recordings": [
+  "/home/claude/rep/logs/ucob-2026.12.15_10.00.36.log",
+  "/home/claude/rep/logs/ucob-2026.12.15_11.39.36.log",
+  "/home/claude/rep/logs/ucob-2026.12.15_13.30.44.log",
+  "/home/claude/rep/logs/ucob-2026.12.15_14.52.06.log"
+ ],
+ "Seats": "auto",
+ "Healers": [],
+ "HelperBases": [
+  6358
+ ],
+ "HpScale": 10.8,
+ "Rules": "/home/claude/rep/ucob_rules.json",
+ "Gates": {},
+ "Auras": {
+  "2001151": {
+   "Status": 344,
+   "Radius": 4.0
+  }
+ },
+ "DamageTakenByStatus": {
+  "1272": 6.0
+ },
+ "ActionSheet": "/home/claude/datamine/Action.csv",
+ "ReplayOut": "/home/claude/Gauntlet/AnoMech/Gauntlet/Replays/ucob.json",
+ "FightOut": "/home/claude/Gauntlet/AnoMech/Gauntlet/Fights/ucob.json",
+ "Segments": [
+  {
+   "Name": "Twintania",
+   "Anchor": {
+    "Time": -5.0
+   },
+   "Max": 12
+  },
+  {
+   "Name": "Nael deus Darnus",
+   "Anchor": {
+    "Tg": "1FE1"
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Bahamut Prime",
+   "Anchor": {
+    "Tg": "1FE8"
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Quickmarch Trio",
+   "Anchor": {
+    "Cast": 9954
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Blackfire Trio",
+   "Anchor": {
+    "Cast": 9955
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Fellruin Trio",
+   "Anchor": {
+    "Cast": 9956
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Heavensfall Trio",
+   "Anchor": {
+    "Cast": 9957
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Tenstrike Trio",
+   "Anchor": {
+    "Cast": 9958
+   },
+   "Max": 10
+  },
+  {
+   "Name": "Grand Octet",
+   "Anchor": {
+    "Cast": 9959
+   },
+   "Max": 3,
+   "MinLength": 20
+  }
+ ],
+ "AllowFails": true,
+ "FailStatuses": [
+  43,
+  44
+ ]
+}

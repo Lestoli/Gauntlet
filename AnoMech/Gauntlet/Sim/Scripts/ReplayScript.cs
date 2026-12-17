@@ -52,6 +52,7 @@ public sealed class ReplayScript : IFightScript
         public bool tg, hid, boss, v, list;
         public uint id, val, par, df;
         public int i, c, model;
+        public int? deal;
         public int[]? anim, p;
         public string[]? hits;
         public object[][]? gives;
@@ -64,12 +65,14 @@ public sealed class ReplayScript : IFightScript
     {
         public string Source = "";
         public string? Boss;
-        public float End;
+        public float End, Length;
         public Dictionary<string, ActorInfo> Actors = new();
         public List<Event> Events = [];
     }
 
-    public sealed class Segment { public float Start; public List<Variant> Variants = []; }
+    public sealed class Segment { public string Name = ""; public float Start; public List<Variant> Variants = []; }
+
+    public sealed class DealRule { public string Rule = ""; public string Source = ""; }
 
     public sealed class File
     {
@@ -78,7 +81,17 @@ public sealed class ReplayScript : IFightScript
         public float End;
         public List<Segment> Segments = [];
         public Dictionary<string, ActionInfo> Actions = new();
+        // "status:4192" -> handed to the N nearest to (or farthest from) an actor, "Chaos#4C34".
+        public Dictionary<string, DealRule> Rules = new();
+        // Enemy base id (hex) -> the status a player must hold to hurt it.
+        public Dictionary<string, ushort> Gates = new();
+        // Boss health is multiplied by this: a fight synced below the level the simulator plays at.
+        public float HpScale = 1f;
+        // Arena object (EObj id) -> the status anyone standing in it has (a neurolink).
+        public Dictionary<string, AuraInfo> Auras = new();
     }
+
+    public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
 
     public const string ResourcePrefix = "GauntletReplays.";
     // A hit nobody in any recorded pull was ever caught by: its damage is unknown, so it is made to hurt.
@@ -97,7 +110,12 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, uint> names = new(StringComparer.OrdinalIgnoreCase);
     private int next, segment = -1;
     private Variant? now;
-    private float last = -1f, endsAt;
+    private float last = -1f, endsAt, baseAt;
+    private readonly HashSet<int> dealt = [];
+    private readonly Dictionary<string, (int Handle, uint Id, Vector3 At)> objects = new();
+    private readonly HashSet<(string Seat, ushort Status)> inAura = [];
+    private float sinceAura;
+    private readonly List<SimEnemy> gated = [];
     private bool ended;
     // Recorded seat -> the seat playing its part this stretch (shuffled within tanks, healers and damage dealers).
     private readonly Dictionary<string, string> part = new();
@@ -134,11 +152,19 @@ public sealed class ReplayScript : IFightScript
         if (file == null || ctx.Runner.Phase != 0) return;
         if (last < 0f || Now < last) Reset();
         last = Now;
-        while (segment + 1 < file.Segments.Count && Now >= file.Segments[segment + 1].Start) Begin(segment + 1);
+        // Each stretch follows the one before when its recorded pull reached the next.
+        while (segment + 1 < file.Segments.Count && (segment < 0 || Now - baseAt >= now!.Length))
+        {
+            var start = segment < 0 ? 0f : baseAt + now!.Length;
+            Begin(segment + 1, start);
+        }
         if (now == null) return;
-        while (next < now.Events.Count && now.Events[next].t <= Now)
+        while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
             var e = now.Events[next++];
+            if (e.deal is { } handout && dealt.Add(handout))
+                try { Deal(handout); }
+                catch (Exception x) { Log($"handout {handout} threw: {x.Message}"); }
             try { Run(e); }
             catch (Exception x) { Log($"{e.t:0.00} {e.k} threw: {x.Message}"); }
         }
@@ -151,7 +177,8 @@ public sealed class ReplayScript : IFightScript
             catch (Exception x) { Log($"a delayed step threw: {x.Message}"); }
         }
         Walk();
-        if (!ended && segment == file.Segments.Count - 1 && Now >= endsAt)
+        Auras(delta);
+        if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
         {
             ended = true;
             World.Announce($"End of the recording ({(int)endsAt / 60}:{(int)endsAt % 60:00}): this is as far as any recorded pull went.");
@@ -166,25 +193,50 @@ public sealed class ReplayScript : IFightScript
         live.Clear();
         movedAt.Clear();
         later.Clear();
+        ClearObjects();
         segment = -1;
         now = null;
         next = 0;
+        baseAt = 0f;
         ended = false;
+        dealt.Clear();
+        gated.Clear();
         BotRotation.ExtraUpcoming = Upcoming;
+        BotRotation.TargetFor = TargetFor;
     }
 
-    private void Begin(int index)
+    private void Begin(int index, float start)
     {
-        // Whatever the last stretch left standing goes: a stretch brings in everything it uses.
-        foreach (var enemy in live.Values)
-            if (enemy.IsActive) try { enemy.Despawn(); } catch (Exception) { }
+        var old = live.Values.Where(e => e.IsActive).Distinct().ToList();
         live.Clear();
         movedAt.Clear();
+        dealt.Clear();
+        gated.RemoveAll(g => !g.IsActive);
         segment = index;
+        baseAt = start;
         var versions = file!.Segments[index].Variants;
         now = versions.Count == 0 ? null : versions[H.Random(versions.Count)];
         next = 0;
         endsAt = now?.End ?? 0f;
+
+        // What is on the field already stays where the next pull has the same kind of thing (the boss
+        // carries on with its health); everything else the last stretch left goes.
+        var kept = new HashSet<SimEnemy>();
+        if (now != null)
+            foreach (var e in now.Events.Where(e => e.k == "spawn" && e.t <= 0.05f && e.a != null))
+            {
+                if (Info(e.a) is not { } info) continue;
+                var at = Local(e.x, e.z);
+                var same = old.Where(o => !kept.Contains(o) && o.BNpcBaseId == info.Base).OrderBy(o => Vector3.DistanceSquared(o.Position, at)).FirstOrDefault();
+                if (same == null || info.Hidden && Vector3.Distance(same.Position, at) > 3f) continue;
+                kept.Add(same);
+                live[e.a!] = same;
+                if (Vector3.Distance(same.Position, at) > 0.5f) same.SetPosition(new Placement(at, Rot(e.f)));
+                same.SetTargetable(e.tg);
+            }
+        foreach (var enemy in old.Where(o => !kept.Contains(o)))
+            try { enemy.Despawn(); } catch (Exception) { }
+        ClearObjects();
 
         part.Clear();
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
@@ -198,6 +250,41 @@ public sealed class ReplayScript : IFightScript
                 }
             for (var i = 0; i < group.Length; i++) part[group[i]] = order[i];
         }
+        Paths();
+        if (now == null) return;
+        Log($"stretch {index} ({file.Segments[index].Name}) at {start:0.0}s: pull {now.Source}, {now.Length:0}s, parts {string.Join(" ", part.Select(kv => $"{kv.Key}>{kv.Value}"))}");
+    }
+
+    private void ClearObjects()
+    {
+        foreach (var (handle, _, _) in objects.Values)
+            if (handle != 0) try { H.RemoveObject(handle); } catch (Exception) { }
+        objects.Clear();
+    }
+
+    // Standing in a neurolink and the like: its status while inside, gone on stepping out.
+    private void Auras(float delta)
+    {
+        if (file == null || file.Auras.Count == 0 || (sinceAura += delta) < 0.25f) return;
+        sinceAura = 0f;
+        foreach (var (idText, aura) in file.Auras)
+        {
+            if (!uint.TryParse(idText, out var id) || aura.Status == 0) continue;
+            var spots = objects.Values.Where(o => o.Id == id).Select(o => o.At).ToList();
+            foreach (var member in H.Party())
+            {
+                var inside = member.Alive && spots.Any(at => Vector2.Distance(new(at.X, at.Z), new(member.Position.X, member.Position.Z)) <= aura.Radius);
+                var had = inAura.Contains((member.Slot, aura.Status));
+                if (inside == had) continue;
+                if (inside) { inAura.Add((member.Slot, aura.Status)); H.ApplyStatus(member, aura.Status, 0, 0f, "standing in it"); }
+                else { inAura.Remove((member.Slot, aura.Status)); H.RemoveStatus(member, aura.Status); }
+            }
+        }
+    }
+
+    // Where each seat walks: the path of the recorded player whose part it plays.
+    private void Paths()
+    {
         stands.Clear();
         standNext.Clear();
         if (now == null) return;
@@ -205,9 +292,86 @@ public sealed class ReplayScript : IFightScript
         {
             var seat = Part(e.seat!);
             if (!stands.TryGetValue(seat, out var list)) stands[seat] = list = [];
-            list.Add((e.t, World3(e.x, e.z)));
+            list.Add((baseAt + e.t, World3(e.x, e.z)));
         }
-        Log($"stretch {index} from {file.Segments[index].Start:0}s: pull {now.Source}, parts {string.Join(" ", part.Select(kv => $"{kv.Key}>{kv.Value}"))}");
+    }
+
+    // ---- a handout the game decides by where everyone stands (the four nearest Chaos): decided again
+    // from where everyone is now. Whoever it falls on takes over the part of the recorded player who
+    // got it, trading parts with the one who would have, so the rest of the pull carries on as recorded.
+    private void Deal(int handout)
+    {
+        if (now == null) return;
+        var items = now.Events.Where(e => e.deal == handout).GroupBy(e => (e.k, e.id)).ToList();
+        var party = H.Party().Where(p => p.Handle is SimCharacter).ToList();
+        var locked = new HashSet<string>();
+        foreach (var item in items)
+        {
+            var kind = item.Key.k;
+            if (!file!.Rules.TryGetValue($"{kind}:{item.Key.id}", out var rule)) continue;
+            var recorded = item.Select(e => kind == "tether" ? e.b : e.who).Where(s => s != null).Select(s => s!).Distinct().ToList();
+            var k = recorded.Count;
+            if (k == 0 || k >= party.Count) continue;
+            var from = SourceAt(rule.Source);
+            var ranked = party.OrderBy(p => Vector2.Distance(new(p.Position.X, p.Position.Z), new(from.X, from.Z))).Select(p => p.Slot).ToList();
+            var chosen = rule.Rule == "far" ? ranked.Skip(ranked.Count - k).ToList() : ranked.Take(k).ToList();
+            var inverse = part.ToDictionary(kv => kv.Value, kv => kv.Key);
+            foreach (var seat in chosen)
+            {
+                if (recorded.Contains(inverse.GetValueOrDefault(seat, seat))) continue;
+                // Trade with a seat outside the chosen that plays one of the recorded parts, of the same role if there is one.
+                var other = part.Values.Where(r => !chosen.Contains(r) && !locked.Contains(r) && recorded.Contains(inverse.GetValueOrDefault(r, r)))
+                    .OrderBy(r => r[0] == seat[0] ? 0 : 1).FirstOrDefault();
+                if (other == null) continue;
+                var mine = inverse.GetValueOrDefault(seat, seat);
+                var theirs = inverse.GetValueOrDefault(other, other);
+                part[mine] = other;
+                part[theirs] = seat;
+                inverse[other] = mine;
+                inverse[seat] = theirs;
+                Log($"{kind} {item.Key.id} ({rule.Rule} {rule.Source}): {seat} takes the part of {theirs} from {other}");
+            }
+            foreach (var seat in chosen) locked.Add(seat);
+        }
+        Paths();
+    }
+
+    private Vector3 SourceAt(string source)
+    {
+        if (now == null || source == "middle") return Middle;
+        var hash = source.LastIndexOf('#');
+        var name = hash > 0 ? source[..hash] : source;
+        var baseHex = hash > 0 ? source[(hash + 1)..] : "";
+        foreach (var (key, enemy) in live)
+            if (enemy.IsActive && Info(key) is { } info && info.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && $"{info.Base:X}" == baseHex)
+                return enemy.Position + Middle;
+        return Middle;
+    }
+
+    // Bosses fought side by side: each bot attacks the one its status lets it hurt.
+    private SimEnemy? TargetFor(SimPartyNpc bot)
+    {
+        if (gated.Count < 2 || file == null) return null;
+        foreach (var boss in gated)
+            if (boss.IsActive && boss.Targetable && file.Gates.TryGetValue($"{boss.BNpcBaseId:X}", out var status) && bot.HasStatus(status))
+                return boss;
+        return null;
+    }
+
+    private void Adopt(SimEnemy enemy, ActorInfo info)
+    {
+        var hp = (info.HpMillions > 0f ? info.HpMillions : 60f) * MathF.Max(0.01f, file!.HpScale);
+        if (file.Gates.TryGetValue($"{info.Base:X}", out var gate))
+        {
+            if (gated.Contains(enemy)) return;
+            gated.RemoveAll(g => !g.IsActive || !g.Targetable && g != enemy);
+            if (gated.Count == 0) { ctx.AdoptBoss?.Invoke(enemy, hp, false); GauntletCore.Training.Gate(info.Base, gate); }
+            else ctx.AddBoss?.Invoke(enemy, hp, gate);
+            gated.Add(enemy);
+            return;
+        }
+        if (ctx.Boss() == enemy) return;
+        ctx.AdoptBoss?.Invoke(enemy, hp, false);
     }
 
     private string Part(string recorded) => part.GetValueOrDefault(recorded, recorded);
@@ -273,8 +437,7 @@ public sealed class ReplayScript : IFightScript
                 if (Enemy(e.a) is { } shown)
                 {
                     shown.SetTargetable(e.v);
-                    if (e.v && Info(e.a) is { } info)
-                        ctx.AdoptBoss?.Invoke(shown, info.HpMillions > 0f ? info.HpMillions : 60f, false);
+                    if (e.v && Info(e.a) is { } info) Adopt(shown, info);
                 }
                 break;
             case "cast": Cast(e); break;
@@ -308,6 +471,13 @@ public sealed class ReplayScript : IFightScript
                 }
                 break;
             case "say": Say(e); break;
+            case "obj":
+                if (e.a != null && !objects.ContainsKey(e.a))
+                    objects[e.a] = (H.SpawnObject(e.id, World3(e.x, e.z), 0f), e.id, World3(e.x, e.z));
+                break;
+            case "unobj":
+                if (e.a != null && objects.Remove(e.a, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
+                break;
         }
     }
 
@@ -332,7 +502,7 @@ public sealed class ReplayScript : IFightScript
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
         live[e.a] = spawned;
-        if (e.tg) ctx.AdoptBoss?.Invoke(spawned, info.HpMillions > 0f ? info.HpMillions : 60f, false);
+        if (e.tg) Adopt(spawned, info);
     }
 
     private void Cast(Event e)
@@ -429,10 +599,12 @@ public sealed class ReplayScript : IFightScript
         List<Actor> caught;
         if (GauntletCore.Store.ReplayHitsAsRecorded) caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true || info.Auto && p.Slot == main?.Slot).ToList();
         else if (area.Kind == "none") caught = [];
+        // Aimed at whoever the game marked (a doom, a tether): those it marked are the ones it hits.
+        else if (area.Kind == "listed") caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true).ToList();
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
-        var isArea = area.Kind is not ("single" or "none");
+        var isArea = area.Kind is not ("single" or "none" or "listed");
         var targets = new List<ActionEffectTarget>();
         var results = new List<(SimCharacter Member, uint Amount)>();
         foreach (var actor in caught.Take(8))
@@ -517,14 +689,14 @@ public sealed class ReplayScript : IFightScript
     private IEnumerable<(float Lands, MechanicDef Hit)> Upcoming(float within)
     {
         if (file == null || now == null) yield break;
-        for (var i = next; i < now.Events.Count && now.Events[i].t <= Now + within; i++)
+        for (var i = next; i < now.Events.Count && baseAt + now.Events[i].t <= Now + within; i++)
         {
             var e = now.Events[i];
             if (e.k != "act" || e.hits == null || !file.Actions.TryGetValue(e.id.ToString(), out var info) || info.Auto) continue;
             if (e.hits.Length >= 6 && info.Percent >= 20f)
-                yield return (e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f) });
+                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f) });
             else if (e.hits.Length == 1 && e.hits[0] is "T1" or "T2" && info.TankPercent >= 40f && e.on != null)
-                yield return (e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [e.on is "MT" or "OT" ? e.on : Part(e.on)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent });
+                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [e.on is "MT" or "OT" ? e.on : Part(e.on)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent });
         }
     }
 }

@@ -55,6 +55,9 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
             var damage = ActionEffectEntry.Damage(hit.Amount, type.AttackType, type.Aspect);
             entries.Add(damage with { Param0 = (byte)((hit.Crit ? 0x20 : 0) | (hit.Direct ? 0x40 : 0)) });
         }
+        // A boss the player may not hit right now (Chaos and Exdeath each take only their own side's hits).
+        // UNVERIFIED: that entry type 7 is the client's Invulnerable.
+        if (hit.Amount == 0 && Gauntlet.GauntletCore.Training.LastInvulnerable) entries.Add(new ActionEffectEntry(7, 0, 0, 0, 0, 0, 0));
         // Every action lands so its hit plays on the target; a combo step also carries its marker.
         if (role != ComboRole.None) entries.Add(ActionEffectEntry.ActionMarker(actionId, role == ComboRole.Continuation));
         // An attack around the player keeps the player as its animation target; its number goes on the boss.

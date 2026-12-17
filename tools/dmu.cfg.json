@@ -25,28 +25,37 @@
  "ActionSheet": "/home/claude/datamine/Action.csv",
  "Segments": [
   {
+   "Name": "Kefka",
    "From": -5.0,
-   "To": 201.0,
-   "Auto": true,
+   "Anchor": {
+    "Time": -5.0
+   },
    "Max": 12
   },
   {
-   "From": 201.0,
-   "To": 381.5,
-   "Auto": true,
+   "Name": "Kefka, second form",
+   "Anchor": {
+    "Time": 201.0
+   },
    "Max": 8
   },
   {
-   "From": 381.5,
-   "To": 9999.0,
-   "Auto": true,
-   "MinEnd": 600.0,
-   "CleanTo": 600.0,
-   "Max": 6
+   "Name": "Chaos and Exdeath",
+   "Anchor": {
+    "Time": 381.5
+   },
+   "Max": 6,
+   "MinLength": 260,
+   "CleanFor": 200
   }
  ],
  "Healers": [
   "P100EAB16",
   "P100B6919"
- ]
+ ],
+ "Rules": "/home/claude/rep/dmu_rules.json",
+ "Gates": {
+  "4C34": 4192,
+  "4C35": 4194
+ }
 }

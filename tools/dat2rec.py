@@ -13,7 +13,7 @@ from collections import defaultdict, Counter
 
 DATA = "/home/claude/datamine/"
 KINDS = {842: "effect1", 872: "effect8", 700: "effect16", 804: "cast", 373: "control", 846: "controlself", 639: "controltarget",
-         962: "move", 939: "setpos", 300: "npc", 209: "npc", 805: "free", 605: "result", 157: "statuslist", 525: "hp", 294: "hpafter", 185: "yell", 334: "mapeffect"}
+         962: "move", 939: "setpos", 300: "npc", 209: "npc", 805: "free", 605: "result", 568: "object", 157: "statuslist", 525: "hp", 294: "hpafter", 185: "yell", 334: "mapeffect"}
 PETS = {"Carbuncle", "Eos", "Selene", "Seraph", "Earthly Star", "Solar Bahamut", "Emerald Garuda", "Topaz Titan", "Ruby Ifrit", "Emerald Carbuncle",
         "Topaz Carbuncle", "Ruby Carbuncle", "Demi-Phoenix", "Demi-Bahamut", "Automaton Queen", "Rook Autoturret", "Living Shadow", "Esteem", "Bunshin",
         "Liturgic Bell", "Garuda-Egi", "Titan-Egi", "Ifrit-Egi"}
@@ -49,6 +49,20 @@ def main():
     for a in sys.argv[1:]:
         if a.startswith("--shift="): off = tuple(float(x) for x in a[8:].split(","))
     actions, statuses, bnames = table("Action"), table("Status"), table("BNpcName")
+    # A player's job, from the actions they use (the recording does not always say it outright).
+    hdr = next(csv.reader(open(DATA + "Action.csv", encoding="utf-8-sig")))
+    action_job = table("Action", hdr.index("ClassJob"))
+    parent = {19: 1, 20: 2, 21: 3, 22: 4, 23: 5, 24: 6, 25: 7, 27: 26, 28: 26, 30: 29}
+    used = defaultdict(Counter)
+
+    def job_of(e):
+        c = used.get(e)
+        if not c: return 0
+        best = c.most_common(1)[0][0]
+        # A base class's action is the job's too: pick the job that shares it, if one shows up.
+        for job, base in parent.items():
+            if base == best and c.get(job): return job
+        return {v: k for k, v in parent.items()}.get(best, best) if best in parent.values() and best != 26 else best
     talk, yell = table("InstanceContentTextData"), table("NpcYell")
     if "--scan" in sys.argv:
         c = Counter((op, len(b)) for _, op, _, b in records(src))
@@ -65,12 +79,13 @@ def main():
     armed = False   # the duty has (re)started and the next hostile action opens a pull
     stood = {}
     have = {}       # (target, status, source) -> seen, so a refresh is not written twice
+    objects = {}    # entity -> (EObj id, x, z): arena objects (puddles, neurolinks)
 
     def P(x, z): return f"{x + off[0]:.2f},{z + off[1]:.2f}"
     def who(e):
         if e in (0, 0xE0000000): return "none"
-        if e in npc: return f'"{npc[e]["name"]}"#{npc[e]["base"]:X}/{e:X}'
         if e >> 24 == 0x10: return f'"P{e:X}"/{e:X}'
+        if e in npc and npc[e]["name"]: return f'"{npc[e]["name"]}"#{npc[e]["base"]:X}/{e:X}'
         return f"?/{e:X}"
     def line(t, text): out.write(f"{(t - t0) if fighting else -1:8.2f} {text}\n")
     pets = {p.lower() for p in PETS}
@@ -80,7 +95,9 @@ def main():
         fighting, t0 = True, t; pulls += 1
         stood.clear(); have.clear()
         line(t, "combat begins")
-        for e, p in pc.items(): line(t, f'present {who(e)} job {p["job"]} lv 100 hp {p["hp"]}/{p["max"]} at {P(p["x"], p["z"])}')
+        for e, p in pc.items(): line(t, f'present {who(e)} job {job_of(e) or p["job"]} lv 100 hp {p["hp"]}/{max(p["max"], p["hp"])} at {P(p["x"], p["z"])}')
+        for ent, (eobj, ox, oz) in objects.items():
+            if eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(ox, oz)}")
         for e, n in npc.items():
             if not (n["alive"] and hostile(e)): continue
             if n["targetable"] and n["max"] > 1000: line(t, f'present {who(e)} job 0 lv 100 hp {n["hp"]}/{n["max"]} at {P(n["x"], n["z"])}')
@@ -92,11 +109,12 @@ def main():
         fighting = False
         # A reset brings everything back afresh: nothing from the pull that just ended is still there.
         for n in npc.values(): n["alive"] = False
+        objects.clear()
 
     for t, op, obj, b in records(src):
         kind = KINDS.get(op)
         if kind is None: continue
-        if kind == "npc" and len(b) >= 524:
+        if kind == "npc" and len(b) >= 524 and obj >> 24 != 0x10:
             base, name = struct.unpack_from("<II", b, 64)
             hp, mx = struct.unpack_from("<II", b, 92)
             x, y, z = struct.unpack_from("<fff", b, 512)
@@ -107,15 +125,23 @@ def main():
             npc[obj]["name"] = npc[obj]["name"][:1].upper() + npc[obj]["name"][1:] if npc[obj]["name"] else ""
             if fighting and hostile(obj):
                 line(t, f'appears {who(obj)} BattleNpc at {P(x, z)} facing {f} radius 0.00 targetable {"True" if npc[obj]["targetable"] else "False"} model 0 anim 0/0 flags {flags} hp {mx}')
+        elif kind == "object" and len(b) >= 64:
+            eobj = struct.unpack_from("<I", b, 4)[0]; ent = struct.unpack_from("<I", b, 8)[0]
+            x, y, z = struct.unpack_from("<fff", b, 52)
+            objects[ent] = (eobj, x, z)
+            if fighting and eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(x, z)}")
         elif kind == "free" and len(b) >= 8:
             e = struct.unpack_from("<I", b, 4)[0]
+            if e in objects:
+                eobj = objects.pop(e)[0]
+                if fighting and eobj > 2000000: line(t, f"object- {eobj} {e:X}")
             if e in npc and npc[e]["alive"]:
                 npc[e]["alive"] = False
                 if fighting and hostile(e): line(t, f"gone {who(e)}")
         elif kind == "move" and len(b) >= 12:
             x, z = coord(struct.unpack_from("<H", b, 6)[0]), coord(struct.unpack_from("<H", b, 10)[0])
             f = compass(struct.unpack_from("<H", b, 0)[0])
-            if obj in npc:
+            if obj in npc and obj >> 24 != 0x10:
                 n = npc[obj]; moved = math.hypot(n["x"] - x, n["z"] - z)
                 if fighting and hostile(obj) and (moved > 1.5 or abs((n["f"] - f + 180) % 360 - 180) > 28 and n["targetable"]):
                     line(t, f"moves {who(obj)} to {P(x, z)} facing {f}"); n["lx"], n["lz"] = x, z
@@ -127,13 +153,13 @@ def main():
                     stood[obj] = (x, z); line(t, f"stands {who(obj)} at {P(x, z)}")
         elif kind == "setpos" and len(b) >= 20:
             x, y, z = struct.unpack_from("<fff", b, 8); f = compass(struct.unpack_from("<H", b, 0)[0])
-            if obj in npc:
+            if obj in npc and obj >> 24 != 0x10:
                 npc[obj]["x"], npc[obj]["z"], npc[obj]["f"] = x, z, f
                 if fighting and hostile(obj): line(t, f"moves {who(obj)} to {P(x, z)} facing {f}")
-            elif obj in pc: pc[obj]["x"], pc[obj]["z"] = x, z
+            elif obj >> 24 == 0x10: pc.setdefault(obj, dict(job=0, hp=0, max=0, x=x, z=z)).update(x=x, z=z)
         elif kind == "hp" and len(b) >= 4:
             hp = struct.unpack_from("<I", b, 0)[0]
-            if obj in npc: npc[obj]["hp"] = hp
+            if obj in npc and obj >> 24 != 0x10: npc[obj]["hp"] = hp
             elif obj >> 24 == 0x10: pc.setdefault(obj, dict(job=0, hp=0, max=0, x=0.0, z=0.0))["hp"] = hp
         elif kind == "cast" and len(b) >= 30:
             aid = struct.unpack_from("<I", b, 4)[0] or struct.unpack_from("<H", b, 0)[0]
@@ -146,6 +172,11 @@ def main():
         elif kind in ("effect1", "effect8", "effect16"):
             n = {"effect1": 1, "effect8": 8, "effect16": 16}[kind]
             aid = struct.unpack_from("<I", b, 8)[0]
+            if obj >> 24 == 0x10:
+                try:
+                    j = int(action_job.get(aid, "0"))
+                    if j > 0: used[obj][j] += 1
+                except ValueError: pass
             f = compass(struct.unpack_from("<H", b, 26)[0]); count = b[33]
             targets = [struct.unpack_from("<I", b, 42 + n * 64 + 6 + i * 8)[0] for i in range(min(count, n))]
             enemy = hostile(obj)

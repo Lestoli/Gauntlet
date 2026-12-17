@@ -104,6 +104,11 @@ public sealed class GauntletScenario : IScenario
                     var hp = hpMillions * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
                     GauntletCore.Training.Arm((uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), asHost: true, enemy.BNpcBaseId);
                 },
+                AddBoss = (enemy, hpMillions, gate) =>
+                {
+                    var hp = hpMillions * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
+                    GauntletCore.Training.AddBoss(enemy.BNpcBaseId, (uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), gate);
+                },
                 End = cleared => Finish(cleared),
             });
         }

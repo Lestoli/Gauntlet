@@ -75,6 +75,8 @@ public sealed unsafe class TrainingBoss
         botCarry = 0;
         host = asHost;
         MaxHp = Hp = Math.Max(1u, maxHp);
+        pools.Clear();
+        gates.Clear();
         Elapsed = 0f;
         MyDamage = 0;
         started = false;
@@ -82,6 +84,55 @@ public sealed unsafe class TrainingBoss
     }
 
     public void Disarm() => Armed = false;
+
+    // ---- Bosses fought side by side (Chaos and Exdeath): each keeps its own health, and the one a
+    // hit lands on is the one counted. A gated boss takes damage only from those holding its status;
+    // anyone else's hit shows Invulnerable, as the game does.
+    private readonly System.Collections.Generic.Dictionary<uint, (uint Hp, uint Max)> pools = new();
+    private readonly System.Collections.Generic.Dictionary<uint, ushort> gates = new();
+    public bool LastInvulnerable { get; private set; }
+
+    public void AddBoss(uint baseId, uint maxHp, ushort gate)
+    {
+        if (gate != 0) gates[baseId] = gate;
+        if (!Armed || baseId == BossBaseId) return;
+        pools[baseId] = (Math.Max(1u, maxHp), Math.Max(1u, maxHp));
+    }
+
+    public void Gate(uint baseId, ushort status)
+    {
+        if (status != 0) gates[baseId] = status;
+    }
+
+    public uint HpOf(uint baseId) => baseId == BossBaseId ? Hp : pools.TryGetValue(baseId, out var pool) ? pool.Hp : 0u;
+
+    // Bars that boss to this character: it holds a gate status the character lacks.
+    // Only once the statuses are handed out: until then either boss can be hit.
+    public bool Barred(uint baseId, AnoMech.Core.SimObjects.SimCharacter? who)
+        => gates.TryGetValue(baseId, out var status) && who != null && !who.HasStatus(status)
+           && Plugin.Game?.World.Party is { } party && Enumerable.Range(0, 8).Any(i => party.Get(i) is { } m && m.HasStatus(status));
+
+    private void Focus(ulong targetObjectId)
+    {
+        if (pools.Count == 0) return;
+        var target = Plugin.ObjectTable.FirstOrDefault(o => o.GameObjectId == targetObjectId);
+        if (target == null || target.BaseId == BossBaseId || !pools.TryGetValue(target.BaseId, out var pool)) return;
+        pools[BossBaseId] = (Hp, MaxHp);
+        pools.Remove(target.BaseId);
+        BossBaseId = target.BaseId;
+        (Hp, MaxHp) = pool;
+        dots.Clear();
+        confirmations.Clear();
+    }
+
+    public void DamageTo(uint baseId, uint amount)
+    {
+        if (!Armed || !host) return;
+        if (baseId == BossBaseId) { started = true; Take(amount); return; }
+        if (!pools.TryGetValue(baseId, out var pool) || pool.Hp == 0) return;
+        started = true;
+        pools[baseId] = (pool.Hp > amount ? pool.Hp - amount : 0u, pool.Max);
+    }
 
     private IGameObject? Boss()
     {
@@ -99,6 +150,14 @@ public sealed unsafe class TrainingBoss
             if (chara->MaxHealth != MaxHp) chara->MaxHealth = MaxHp;
             if (chara->Health != Hp) chara->Health = Hp;
         }
+        foreach (var (other, pool) in pools)
+            foreach (var o in Plugin.ObjectTable)
+            {
+                if (o.ObjectKind != ObjectKind.BattleNpc || o.BaseId != other || !o.IsTargetable) continue;
+                var chara = (FFXIVClientStructs.FFXIV.Client.Game.Character.Character*)o.Address;
+                if (chara->MaxHealth != pool.Max) chara->MaxHealth = pool.Max;
+                if (chara->Health != pool.Hp) chara->Health = pool.Hp;
+            }
         while (confirmations.Count > 0 && confirmations.Peek().At <= Elapsed)
         {
             var (_, sequence, after, index) = confirmations.Dequeue();
@@ -124,6 +183,13 @@ public sealed unsafe class TrainingBoss
     // before the client advances its combo, so a combo step sees the step it follows.
     public (uint Amount, bool Crit, bool Direct) Roll(uint actionId, ulong targetObjectId)
     {
+        LastInvulnerable = false;
+        if (Armed) Focus(targetObjectId);
+        if (Armed && Boss() is { } barred && barred.GameObjectId == targetObjectId && Barred(BossBaseId, Plugin.Game?.World.Party.Player))
+        {
+            LastInvulnerable = true;
+            return default;
+        }
         if (!Armed || Hp == 0 || Boss() is not { } boss) return default;
         NoteBuffs(actionId, true);
         if (PetHits.TryGetValue(Natives.Data.ActionName(actionId), out var pet))
@@ -346,6 +412,8 @@ public sealed unsafe class TrainingBoss
     // Attack is 90 potency and Shot 80 on a 3-second weapon; a faster or slower one scales each swing to match.
     public (uint Amount, bool Crit, bool Direct) RollAuto(ulong targetObjectId, bool ranged, float weaponDelay = 3f)
     {
+        if (Armed) Focus(targetObjectId);
+        if (Armed && Barred(BossBaseId, Plugin.Game?.World.Party.Player)) return default;
         if (!Armed || Hp == 0 || Boss() is not { } boss || boss.GameObjectId != targetObjectId) return default;
         return RollPotency((int)MathF.Round((ranged ? 80 : 90) * Math.Clamp(weaponDelay, 1f, 5f) / 3f));
     }

@@ -25,6 +25,8 @@ public sealed class ScriptContext
     // A script that brings in its own bosses: this one is now the one the party fights, with this
     // much health. final: its death clears the run.
     public Action<SimEnemy, float, bool>? AdoptBoss;
+    // A second boss fought alongside the first: its own health, and the status needed to hurt it (0 = none).
+    public Action<SimEnemy, float, ushort>? AddBoss;
     public Action<bool>? End;
 }
 

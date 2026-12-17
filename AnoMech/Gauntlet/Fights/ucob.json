@@ -1,0 +1,46 @@
+{
+ "Name": "The Unending Coil of Bahamut (Ultimate) - to Grand Octet",
+ "TerritoryId": 733,
+ "Center": {
+  "X": 0.0,
+  "Y": 0.0,
+  "Z": 0.0
+ },
+ "ArenaRadius": 21.8,
+ "BotsDodge": false,
+ "Phases": [
+  {
+   "Name": "Twintania",
+   "BossBaseId": 8159,
+   "BossName": "Twintania",
+   "HpMillions": 20.304,
+   "TankSeat": "T1",
+   "BossX": 0.0,
+   "BossZ": -15.0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": true,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:ucob",
+ "DamageTakenByStatus": {
+  "1272": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the recording",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 717.81,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

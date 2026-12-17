@@ -173,7 +173,7 @@ public sealed class ReplayScript : IFightScript
 
     // A puddle (several arena objects on one spot) that goes off when someone walks into it, its
     // damage shared by everyone standing in it.
-    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; }
+    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; public uint Blowup; }
 
     // An arrow on the floor: stepping on it carries you this far the way it points.
     public sealed class TeleInfo { public float Distance = 6f; public float Grace = 0f; public float Reach = 1.2f; }
@@ -497,7 +497,8 @@ public sealed class ReplayScript : IFightScript
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
         {
             var order = group.ToList();
-            if (GauntletCore.Store.ReplayShuffleSeats)
+            // A written fight's strats are by seat (the BLM is D4 and plays D4's part); only recorded pulls shuffle.
+            if (GauntletCore.Store.ReplayShuffleSeats && now?.Source?.StartsWith("written/") != true)
                 for (var i = order.Count - 1; i > 0; i--)
                 {
                     var j = H.Random(i + 1);
@@ -866,7 +867,7 @@ public sealed class ReplayScript : IFightScript
             var rot = objectRotation.GetValueOrDefault(key);
             foreach (var p in party)
             {
-                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > tele.Reach || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.5f)
+                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > tele.Reach || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 1.1f)
                 {
                     onArrow.Remove((key, p.Slot));
                     continue;
@@ -878,6 +879,8 @@ public sealed class ReplayScript : IFightScript
                 var to = at + Shapes.Direction(rot) * tele.Distance;
                 // Taken off whatever was walking it (a confused chase) so the arrow's throw is not cancelled.
                 c.ForceFollow(null);
+                // Sent off by the arrows, a confused player swings at no one for the rest of it.
+                if (c.ActorControl.Confused) c.HoldConfusedChase(12f);
                 c.CarryTo(new Vector3(to.X - Middle.X, 0f, to.Z - Middle.Z));
                 carriedAt[p.Slot] = Now;
                 spent.Add(key);
@@ -895,14 +898,14 @@ public sealed class ReplayScript : IFightScript
             var centre = new Vector3(group.Average(g => g.Value.At.X), Middle.Y, group.Average(g => g.Value.At.Z));
             // Set off by walking into it or dropping another on it: it blows up on the whole party.
             var everyone = party.Where(p => p.Alive).ToList();
-            H.Strike((int)puddle.Action, centre, 0f, false, everyone.Select(p => (p, puddle.Everyone)).ToList(), "a purple puddle");
+            var setter = forcedPop.Contains(key) ? "a rock or another puddle" : party.FirstOrDefault(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius)?.Slot ?? "?";
+            Log($"puddle set off at ({centre.X - Middle.X:0.#},{centre.Z - Middle.Z:0.#}) by {setter}: blows up on all {everyone.Count}");
+            // It blows up (the puddle's burst), then the blast reaches the whole room.
+            foreach (var (gk, g) in group) if (g.Handle != 0) Burst(g.Handle);
+            var blast = (int)(puddle.Blowup != 0 ? puddle.Blowup : puddle.Action);
+            After(0.5f, () => H.Strike(blast, centre, 0f, false, everyone.Where(p => p.Alive).Select(p => (p, puddle.Everyone)).ToList(), "a puddle blowing up"));
             World.Announce("A puddle was set off.");
-            foreach (var (gk, g) in group)
-            {
-                spent.Add(gk);
-                if (g.Handle == 0) continue;
-                Burst(g.Handle);
-            }
+            foreach (var (gk, g) in group) spent.Add(gk);
         }
 
         // Tethers anyone can take: walking through one takes it.
@@ -2041,7 +2044,7 @@ public sealed class ReplayScript : IFightScript
                 if (goNow) hard.Add(dropper);
                 var partner = plan.Colors.FirstOrDefault(kv => kv.Value == c && kv.Key != dropper && !puddlers.Contains(kv.Key)).Key;
                 if (partner == null || hard.Contains(partner)) continue;
-                drops[partner] = holder is { IsLocal: true } ? holder.Position : spot;
+                drops[partner] = spot;
                 if (goNow) hard.Add(partner);
             }
         }
@@ -2090,6 +2093,7 @@ public sealed class ReplayScript : IFightScript
         var boss = ctx.Boss();
         var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
         var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
+        var cleaveSeen = false;
         for (var i = next; i < now.Events.Count; i++)
         {
             var e = now.Events[i];
@@ -2097,9 +2101,11 @@ public sealed class ReplayScript : IFightScript
             if (due > 6f) break;
             if (e.k != "act" || due < -0.2f) continue;
             var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : null;
-            // A cleave on the main tank: it holds the boss's front, facing the way the fight wants it.
-            if (info is { AimFirst: true } && plan.TankFacing is { } held && Enemy(e.a) is { } caster && caster == boss && Aimed(e) is { IsLocal: false } tank)
+            // A cleave on the main tank: it holds the boss's front, facing the way the fight wants it. Only the
+            // next one counts: the swap's second cleave waits until the first has gone off.
+            if (info is { AimFirst: true } && plan.TankFacing is { } held && Enemy(e.a) is { } caster && caster == boss && !cleaveSeen && Aimed(e) is { IsLocal: false } tank)
             {
+                cleaveSeen = true;
                 drops[tank.Slot] = bossAt + Shapes.Direction(Rot(held)) * (reach + 1.5f);
                 hard.Add(tank.Slot);
                 // The other tank (carrying the last hit's vulnerability, or waiting to swap) stays out of it, to the side.

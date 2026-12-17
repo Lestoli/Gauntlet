@@ -156,7 +156,8 @@
    "Radius": 2.0,
    "Action": 47791,
    "Total": 200,
-   "Merge": 2.5
+   "Merge": 2.5,
+   "Blowup": 47789
   }
  },
  "Teleporters": {

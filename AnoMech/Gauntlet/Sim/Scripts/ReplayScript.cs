@@ -189,6 +189,8 @@ public sealed class ReplayScript : IFightScript
         public List<uint> Before = [], Spread = [];
         public string[] Stay = [];
         public float Step = 6f;
+        // Where each stepping seat goes for the spread (x, z from the middle; z negative is north), in order of preference.
+        public Dictionary<string, float[][]> Spots = new();
     }
 
     public const string ResourcePrefix = "GauntletReplays.";
@@ -240,11 +242,12 @@ public sealed class ReplayScript : IFightScript
     private float towerAt = -99f;
     private readonly List<string> towerSoakers = [];
     // Where the targets of an attack that leaves something stood when it hit, waiting for what it leaves.
-    private readonly List<(float At, uint Then, Vector3 Spot)> leftAt = [];
+    private readonly List<(float At, uint Then, Vector3 Spot, string Slot)> leftAt = [];
     private readonly Dictionary<string, Vector3> leftOn = new();
     private readonly List<(float At, string Slot)> leftBy = [];
     // Line spots a bot may step to instead (north or south) when a spread is due.
     private readonly Dictionary<string, Vector3[]> flex = new();
+    private readonly Dictionary<string, Vector3> flexTaken = new();
     private bool pushOnKill;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
@@ -419,7 +422,8 @@ public sealed class ReplayScript : IFightScript
                 if (same == null || info.Hidden && Vector3.Distance(same.Position, at) > 3f) continue;
                 kept.Add(same);
                 live[e.a!] = same;
-                if (Vector3.Distance(same.Position, at) > 0.5f) same.SetPosition(new Placement(at, Rot(e.f)));
+                // A boss carries on from where it is; only scenery is put back.
+                if (Vector3.Distance(same.Position, at) > 0.5f && info.HpMillions <= 0f && same != ctx.Boss()) same.SetPosition(new Placement(at, Rot(e.f)));
                 same.SetTargetable(e.tg);
             }
         foreach (var enemy in old.Where(o => !kept.Contains(o)))
@@ -936,6 +940,8 @@ public sealed class ReplayScript : IFightScript
             var slot = leftAt.FindIndex(l => l.Then == next.id);
             if (slot < 0) return null;
             var spot = leftAt[slot].Spot;
+            // Counts as put on that player: what it casts goes off where it stands now.
+            follows[e.a!] = leftAt[slot].Slot;
             leftAt.RemoveAt(slot);
             leftOn[e.a!] = spot;
             After(4f, () => leftOn.Remove(e.a!));
@@ -947,7 +953,8 @@ public sealed class ReplayScript : IFightScript
     // A boss you can fight is not moved to where the recorded one was dragged: it stays where it is and
     // turns to its tank (the recording only says where attacks come from).
     private bool Fixed(string? key)
-        => key != null && Info(key) is { Hidden: false } && live.TryGetValue(key, out var who) && who.IsActive && who.Targetable;
+        => key != null && Info(key) is { Hidden: false } info && live.TryGetValue(key, out var who) && who.IsActive
+           && (who.Targetable || info.HpMillions > 0f || who == ctx.Boss() || who == stretchBoss);
 
     private ActorInfo? Info(string? key) => key != null && now != null && now.Actors.TryGetValue(key, out var info) ? info : null;
 
@@ -1391,7 +1398,7 @@ public sealed class ReplayScript : IFightScript
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
         if (file.LeavesOn.TryGetValue(e.id.ToString(), out var leaves) && main is { Alive: true })
-            { leftAt.Add((Now, leaves, main.Position)); leftBy.Add((Now, main.Slot)); }
+            { leftAt.Add((Now, leaves, main.Position, main.Slot)); leftBy.Add((Now, main.Slot)); }
         if (file.Markers is { } towers && e.id == towers.Tower) Towered(caught);
         if (file.Strat is { } plan && e.id == plan.Puddle && Now - lastPuddleSet > 2f) { puddleSets++; lastPuddleSet = Now; }
         // A tower too few stood in: it goes off on everyone.
@@ -1578,7 +1585,13 @@ public sealed class ReplayScript : IFightScript
             if (assigned) home = dropAt;
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
             if (flex.TryGetValue(bot.Slot, out var steps))
-                home = steps.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), steps[0]);
+            {
+                var others = flexTaken.Where(kv => kv.Key != bot.Slot).Select(kv => kv.Value).ToList();
+                var open = steps.Where(c => others.All(o => Vector2.Distance(Flat(o), Flat(c)) > 4f)).ToList();
+                if (open.Count == 0) open = steps.ToList();
+                home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), open[0]);
+                flexTaken[bot.Slot] = home;
+            }
             var side = sides ? bot.Slot is "T1" or "T2" or "H1" or "H2" ? -1 : 1 : 0;
             var myKnocks = knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).OrderBy(k => k.Due).ToList();
             var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
@@ -1693,6 +1706,7 @@ public sealed class ReplayScript : IFightScript
         }
         // A line for the beams, west to east.
         flex.Clear();
+        flexTaken.Clear();
         if (plan.Line is { } line && line.Order.Length > 0)
         {
             float? lineDue = null, beforeDue = null, spreadDue = null;
@@ -1712,7 +1726,9 @@ public sealed class ReplayScript : IFightScript
                     var at = Middle + new Vector3(line.X[k], 0f, line.Z);
                     drops[line.Order[k]] = at;
                     if (spreadDue != null && !line.Stay.Contains(line.Order[k]))
-                        flex[line.Order[k]] = [at + new Vector3(0f, 0f, line.Step), at - new Vector3(0f, 0f, line.Step)];
+                        flex[line.Order[k]] = line.Spots.TryGetValue(line.Order[k], out var spots) && spots.Length > 0
+                            ? spots.Where(c => c.Length >= 2).Select(c => Middle + new Vector3(c[0], 0f, c[1])).ToArray()
+                            : [at + new Vector3(0f, 0f, line.Step), at - new Vector3(0f, 0f, line.Step)];
                 }
         }
         // Baiters stand by the caster of what is coming (a crystal), side by side, facing in.

@@ -817,6 +817,14 @@ public sealed unsafe class TrainingBoss
     }
 
     // What the bots in the party dealt this frame, host only.
+    // A bot's damage-over-time tick, shown on the boss as the game shows one (a meter reads who it came from).
+    public void ShowBotTick(uint amount, uint sourceEntityId, uint statusId)
+    {
+        if (!Armed || amount == 0 || Hp == 0) return;
+        if (Boss() is { } ticked && SlotOf(ticked.Address) is >= 0 and var tickSlot)
+            BattleCharaProxy.ForSlot(tickSlot).ActorControl(23, statusId, 3, amount, sourceEntityId);
+    }
+
     public void BotDamage(double amount)
     {
         if (!Armed || !host || Hp == 0) return;

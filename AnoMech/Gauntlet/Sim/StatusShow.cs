@@ -24,6 +24,8 @@ public static class StatusShow
         @"(?:Grants|grants|Additional Effect:|Inflicts|inflicts|applies|Applies)\s+(?:the effect of |a stack of |target with |self with |party members with )?([A-Z][A-Za-z'\-]+(?: [A-Z][A-Za-z'\-]+| of [A-Z][A-Za-z'\-]+){0,3})",
         RegexOptions.Compiled);
     private static readonly Regex Duration = new(@"Duration:\s*(\d+)s", RegexOptions.Compiled);
+    private static readonly HashSet<string> Generic = new(StringComparer.OrdinalIgnoreCase) { "Regen", "Poison", "Bleeding", "Damage over Time", "Healing over Time" };
+    private static readonly string[] OverTime = ["over time", "Regen", "Poison", "Bleeding"];
 
     private static Dictionary<string, (ushort Id, bool Harmful)> Statuses()
     {
@@ -56,6 +58,9 @@ public static class StatusShow
             var seen = new HashSet<ushort>();
             void Add(string name, int at)
             {
+                // Words the tooltips use for a kind of effect, not the status they mean (Medica III's
+                // regen is its own "Medica III" status; "Regen" is a white mage spell's).
+                if (Generic.Contains(name.Trim())) return;
                 if (!names.TryGetValue(name.Trim(), out var status) || !seen.Add(status.Id)) return;
                 var around = text[Math.Max(0, at - 140)..Math.Min(text.Length, at + 80)];
                 var seconds = Duration.Match(text, Math.Min(at, text.Length)) is { Success: true } d ? float.Parse(d.Groups[1].Value) : 15f;
@@ -78,14 +83,22 @@ public static class StatusShow
                     break;
                 }
             }
-            // A status of the action's own name (Chain Stratagem, Divination, a damage over time).
-            if (text.Contains("Duration", StringComparison.OrdinalIgnoreCase)) Add(actionName, Math.Max(0, text.IndexOf("Duration", StringComparison.OrdinalIgnoreCase)));
+            // A status of the action's own name (Chain Stratagem, Divination, a damage or healing over time).
+            // Not for an attack whose tooltip only mentions a duration for something else: Dragon Kick, Twin
+            // Snakes, Demolish and Storm's Eye share their names with statuses from long ago that they no
+            // longer give.
+            var ownName = !text.Contains("potency", StringComparison.OrdinalIgnoreCase)
+                || OverTime.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase));
+            if (ownName && text.Contains("Duration", StringComparison.OrdinalIgnoreCase)) Add(actionName, Math.Max(0, text.IndexOf("Duration", StringComparison.OrdinalIgnoreCase)));
         }
         catch (Exception) { }
         if (found.Count > 0)
             AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] statuses of {Natives.Data.ActionName(actionId)} ({actionId}): {string.Join(", ", found.Select(g => $"{g.Id} {g.Seconds}s {g.Scope}"))}");
         return cache[actionId] = found;
     }
+
+    // The damage-over-time status an action leaves on its target, if any (for showing a bot's ticks).
+    public static uint EnemyStatusOf(uint actionId) => Of(actionId).FirstOrDefault(g => g.Scope == Scope.Enemy)?.Id ?? 0;
 
     // The barrier statuses an action of this name puts on (Galvanize, Catalyze...): they come off
     // when its barrier is used up.

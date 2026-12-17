@@ -85,10 +85,13 @@ public sealed class MeterWindow : Window
             ImGui.SameLine(0, 4);
         }
 
-        // Settings cog, right-aligned
+        // Analysis page and settings cog, right-aligned
         var cogW = 22f;
-        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - cogW);
+        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - cogW * 2 - 4);
         ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0, 0, 0, 0));
+        if(Dalamud.Interface.Components.ImGuiComponents.IconButton(FontAwesomeIcon.ChartBar) && pull != null) OpenAnalysis(pull, pulls);
+        if(ImGui.IsItemHovered()) ImGui.SetTooltip("Open this pull's analysis in your browser: every GCD and oGCD each player used, on a timeline");
+        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - cogW);
         if(Dalamud.Interface.Components.ImGuiComponents.IconButton(FontAwesomeIcon.Cog)) plugin.SettingsWindow.Toggle();
         ImGui.PopStyleColor();
 
@@ -271,6 +274,16 @@ public sealed class MeterWindow : Window
             ImGui.Dummy(new Vector2(0, 1));
         }
         if(rows.Count == 0) ImGui.TextDisabled("No GCDs yet.");
+    }
+
+    private static void OpenAnalysis(Pull pull, List<Pull> pulls)
+    {
+        try
+        {
+            var path = Report.Write(pull, pulls);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch(Exception ex) { ECommons.DalamudServices.Svc.Log.Error(ex, "Tally: analysis page"); }
     }
 
     public string PullLabel(Pull p, List<Pull> pulls, bool current)

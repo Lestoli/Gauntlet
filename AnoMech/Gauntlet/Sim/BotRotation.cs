@@ -365,7 +365,7 @@ public static class BotRotation
         if (HeldClock != null && HeldClock() < HeldUntil) { lastClock = phaseSeconds; return; }
         var delta = Math.Clamp(phaseSeconds - lastClock, 0f, 1f);
         lastClock = phaseSeconds;
-        TickDots(delta);
+        TickDots(world, delta);
         LookAhead(delta);
         for (var seat = 0; seat < 8; seat++)
         {
@@ -631,17 +631,23 @@ public static class BotRotation
         return castTimes[action] = row is { } found && found.IsPlayerAction ? found.Cast100ms / 10f : 0f;
     }
 
-    private static void TickDots(float delta)
+    private static void TickDots(SimWorld world, float delta)
     {
         if ((sinceDots += delta) < 3f) return;
         sinceDots = 0f;
         double total = 0;
-        foreach (var s in seats)
+        for (var seat = 0; seat < seats.Length; seat++)
+        {
+            var s = seats[seat];
             foreach (var id in s.Dots.Keys.ToList())
             {
                 if (s.Dots[id].Until <= lastClock) { s.Dots.Remove(id); continue; }
                 total += s.Dots[id].PerTick;
+                // Shown as the game's own tick on the boss, credited to the bot, so a meter counts it as theirs.
+                if (world.Party.Get(seat) is SimPartyNpc ticker)
+                    GauntletCore.Training.ShowBotTick((uint)s.Dots[id].PerTick, (uint)(ulong)ticker.GameObjectId, StatusShow.EnemyStatusOf(id));
             }
+        }
         if (total >= 1) GauntletCore.Training.BotDamage(total);
     }
 

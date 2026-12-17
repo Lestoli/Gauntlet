@@ -92,6 +92,7 @@ public sealed unsafe class Uptime
     public void CastStarted(IPlayerCharacter pc, uint actionId)
     {
         var (isGcd, baseRecast) = Gcd(actionId);
+        Record(pc, actionId, isGcd, true);
         if(!isGcd) return;
         var s = StateFor(pc.EntityId);
         s.CastingAction = actionId;
@@ -105,6 +106,10 @@ public sealed unsafe class Uptime
     {
         var (isGcd, baseRecast) = Gcd(actionId);
         var s = StateFor(pc.EntityId);
+        // The end of a cast already logged when its bar started isn't a second press.
+        if(!(s.CastingAction == actionId && (DateTime.Now - s.CastStart).TotalSeconds < 10) && !(lastCast.TryGetValue(pc.EntityId, out var cast) && cast.Action == actionId && (DateTime.Now - cast.At).TotalSeconds < 10))
+            Record(pc, actionId, isGcd, false);
+        else lastCast.Remove(pc.EntityId);
         if(!isGcd)
         {
             // oGCD: remember it, so a clip can show what was woven
@@ -119,6 +124,15 @@ public sealed unsafe class Uptime
             return;
         }
         GcdStarted(pc, s, baseRecast, DateTime.Now, actionId);
+    }
+
+    private readonly Dictionary<uint, (uint Action, DateTime At)> lastCast = new();
+
+    private void Record(IPlayerCharacter pc, uint actionId, bool isGcd, bool cast)
+    {
+        if(actionId is 0 or 7 or 8 || encounters.Current is not { } pull || encounters.CombatantFor(pc) is not { } c) return;
+        if(cast) lastCast[pc.EntityId] = (actionId, DateTime.Now);
+        if(c.Uses.Count < 5000) c.Uses.Add(new ActionUse { At = Math.Max(0, (DateTime.Now - pull.Start).TotalSeconds), Action = actionId, Gcd = isGcd, Cast = cast });
     }
 
     private uint currentAction;

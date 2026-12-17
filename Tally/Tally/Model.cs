@@ -52,6 +52,15 @@ public sealed class TakenStats
     public readonly List<TakenHit> Log = new();
 }
 
+/// <summary>One button press: when in the pull, what, and whether it was a GCD (cast bars at their start).</summary>
+public sealed class ActionUse
+{
+    public double At;
+    public uint Action;
+    public bool Gcd;
+    public bool Cast;
+}
+
 /// <summary>One player (pets are folded into their owner).</summary>
 public sealed class Combatant
 {
@@ -60,6 +69,8 @@ public sealed class Combatant
     public uint JobId;
     public readonly Dictionary<uint, SkillStats> Skills = new();
     public readonly Dictionary<uint, TakenStats> Taken = new();
+    /// <summary>Every action used this pull, in order (for the analysis page).</summary>
+    public readonly List<ActionUse> Uses = new();
     public long DamageTaken => Taken.Values.Sum(t => t.Damage);
 
     public long Damage => Skills.Values.Sum(s => s.Damage);

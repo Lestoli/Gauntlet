@@ -1,0 +1,3 @@
+[submodule "Tally/ECommons"]
+	path = Tally/ECommons
+	url = https://github.com/NightmareXIV/ECommons.git

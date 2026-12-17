@@ -1,4 +1,4 @@
-name: Build and publish the plugin
+name: Build and publish the plugins
 
 # Every push to main builds the plugin, attaches the zip to a new release and rewrites repo.json,
 # which is the file Dalamud reads: anyone who added the repository link gets the update.
@@ -24,8 +24,11 @@ jobs:
     runs-on: windows-latest
     env:
       VERSION: 0.2.${{ github.run_number }}.0
+      TALLY_VERSION: 0.1.${{ github.run_number }}.0
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -37,54 +40,71 @@ jobs:
           Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile dalamud.zip
           Expand-Archive -Force dalamud.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
 
-      - name: Build
+      - name: Build Gauntlet
         run: dotnet build AnoMech/Gauntlet.csproj -c Release -p:Version=${{ env.VERSION }}
+
+      - name: Build Tally
+        run: dotnet build Tally/Tally/Tally.csproj -c Release -p:Version=${{ env.TALLY_VERSION }}
 
       - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          $packed = Get-ChildItem -Recurse AnoMech/bin -Filter latest.zip | Select-Object -First 1
-          if ($packed) { Copy-Item $packed.FullName dist/Gauntlet.zip }
-          else {
-            # No packager output: zip the build folder ourselves, manifest included.
-            $dll = Get-ChildItem -Recurse AnoMech/bin -Filter Gauntlet.dll | Select-Object -First 1
-            if (-not $dll) { throw "Gauntlet.dll was not built" }
-            Copy-Item AnoMech/Gauntlet.json $dll.DirectoryName -Force
-            Compress-Archive -Path "$($dll.DirectoryName)\*" -DestinationPath dist/Gauntlet.zip
+          $base = "https://github.com/${{ github.repository }}/releases/download/v$env:VERSION"
+
+          # One plugin: its zip into dist/, and its entry for repo.json. The manifest is the one the
+          # build wrote next to the dll if there is one, otherwise the one kept in the source.
+          function Pack($name, $binRoot, $sourceManifest, $version, $iconUrl) {
+            $packed = Get-ChildItem -Recurse $binRoot -Filter latest.zip | Select-Object -First 1
+            $dll = Get-ChildItem -Recurse $binRoot -Filter "$name.dll" | Select-Object -First 1
+            if (-not $dll) { throw "$name.dll was not built" }
+            if ($packed) { Copy-Item $packed.FullName "dist/$name.zip" }
+            else {
+              if ($sourceManifest) { Copy-Item $sourceManifest $dll.DirectoryName -Force }
+              Compress-Archive -Path "$($dll.DirectoryName)\*" -DestinationPath "dist/$name.zip"
+            }
+            $built = Join-Path $dll.DirectoryName "$name.json"
+            $m = Get-Content $(if (Test-Path $built) { $built } else { $sourceManifest }) -Raw | ConvertFrom-Json
+            $link = "$base/$name.zip"
+            return [ordered]@{
+              Author = $m.Author
+              Name = $m.Name
+              InternalName = $name
+              AssemblyVersion = $version
+              TestingAssemblyVersion = $version
+              Punchline = $m.Punchline
+              Description = $m.Description
+              ApplicableVersion = 'any'
+              RepoUrl = "https://github.com/${{ github.repository }}"
+              IconUrl = $iconUrl
+              Tags = $m.Tags
+              DalamudApiLevel = 15
+              LoadPriority = 0
+              IsHide = $false
+              IsTestingExclusive = $false
+              DownloadCount = 0
+              LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+              DownloadLinkInstall = $link
+              DownloadLinkUpdate = $link
+              DownloadLinkTesting = $link
+            }
           }
-          $m = Get-Content AnoMech/Gauntlet.json -Raw | ConvertFrom-Json
-          $link = "https://github.com/${{ github.repository }}/releases/download/v$env:VERSION/Gauntlet.zip"
-          $entry = [ordered]@{
-            Author = $m.Author
-            Name = $m.Name
-            InternalName = 'Gauntlet'
-            AssemblyVersion = $env:VERSION
-            TestingAssemblyVersion = $env:VERSION
-            Punchline = $m.Punchline
-            Description = $m.Description
-            ApplicableVersion = 'any'
-            RepoUrl = $m.RepoUrl
-            IconUrl = $m.IconUrl
-            Tags = $m.Tags
-            DalamudApiLevel = 15
-            LoadPriority = 0
-            IsHide = $false
-            IsTestingExclusive = $false
-            DownloadCount = 0
-            LastUpdate = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-            DownloadLinkInstall = $link
-            DownloadLinkUpdate = $link
-            DownloadLinkTesting = $link
-          }
-          ConvertTo-Json -InputObject @($entry) -Depth 5 | Set-Content repo.json -Encoding utf8
+
+          $icon = "https://raw.githubusercontent.com/${{ github.repository }}/main/images/icon.png"
+          $entries = @(
+            (Pack 'Gauntlet' 'AnoMech/bin' 'AnoMech/Gauntlet.json' $env:VERSION $icon),
+            (Pack 'Tally' 'Tally/Tally/bin' $null $env:TALLY_VERSION $null)
+          )
+          ConvertTo-Json -InputObject $entries -Depth 5 | Set-Content repo.json -Encoding utf8
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
-          name: Gauntlet ${{ env.VERSION }}
-          files: dist/Gauntlet.zip
+          name: Gauntlet ${{ env.VERSION }} / Tally ${{ env.TALLY_VERSION }}
+          files: |
+            dist/Gauntlet.zip
+            dist/Tally.zip
           make_latest: true
 
       - name: Publish repo.json

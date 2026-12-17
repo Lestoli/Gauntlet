@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>0.1.0.0</Version>
+    <Author>kiyo</Author>
+    <Authors>kiyo</Authors>
+    <Name>Tally</Name>
+    <Punchline>A DPS/HPS meter with per-skill breakdowns and pull history.</Punchline>
+    <Description>Counts damage and healing for you and your party straight from the game's combat data (including DoT and HoT ticks and pets), shows a live DPS meter, lets you click a player to see every skill's damage, hits, crit and direct-hit rates, and keeps previous pulls to look back at.</Description>
+    <Tags>dps;meter;parser;combat</Tags>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <LangVersion>preview</LangVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ECommons\ECommons\ECommons.csproj" />
+  </ItemGroup>
+</Project>

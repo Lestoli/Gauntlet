@@ -20,7 +20,8 @@ In game: `/xlsettings` → Experimental → Custom Plugin Repositories, paste th
 https://raw.githubusercontent.com/Lestoli/Gauntlet/main/repo.json
 ```
 
-Then `/xlplugins` → search for Gauntlet → install. Updates arrive through the plugin installer like any other plugin.
+Then `/xlplugins` → search for Gauntlet → install. The same link also lists **Tally**, kiyo's DPS meter, which counts the
+simulated party as a party while you are in a Gauntlet run (its source is in `Tally/`). Updates arrive through the plugin installer like any other plugin.
 
 ## What it is built on
 

@@ -1651,10 +1651,11 @@ public sealed class ReplayScript : IFightScript
                 home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), open[0]);
                 flexTaken[bot.Slot] = home;
             }
-            // Its part, unless something about to land there would kill it first (then it dodges and goes after).
-            if (hard.Contains(bot.Slot) && assigned && threats.Where(t => t.Due < 3f && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && !t.Wanted.Contains(bot.Slot))
-                    .All(t => Fine(t, bot, party, dropAt)))
+            // Its part. If something about to land covers the spot (a stack spot on the edge of the ice), it
+            // stands just clear of it, on the nearest safe side, instead.
+            if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, threats, dropAt, arena) is { } safeSpot)
             {
+                dropAt = safeSpot;
                 if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < 0.6f) continue;
                 var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
                 if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < 0.5f) continue;
@@ -1697,6 +1698,24 @@ public sealed class ReplayScript : IFightScript
         var off = spot - Middle;
         if (off.Length() > arena) spot = Middle + Vector3.Normalize(off) * arena;
         return spot;
+    }
+
+    private Vector3? SafeNear(Actor bot, List<Actor> party, List<Threat> threats, Vector3 spot, float arena)
+    {
+        var danger = threats.Where(t => t.Due < 4f && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && !t.Wanted.Contains(bot.Slot)).ToList();
+        bool Safe(Vector3 p) => Vector2.Distance(Flat(p), Flat(Middle)) <= arena && danger.All(t => Fine(t, bot, party, p));
+        if (Safe(spot)) return spot;
+        for (var r = 0.5f; r <= 4f; r += 0.5f)
+        {
+            Vector3? best = null;
+            for (var a = 0; a < 360; a += 10)
+            {
+                var p = spot + Shapes.Direction(a * Shapes.Deg) * r;
+                if (Safe(p)) { best = p; break; }
+            }
+            if (best != null) return best;
+        }
+        return null;
     }
 
     private bool Fine(Threat t, Actor bot, List<Actor> party, Vector3 p)

@@ -56,7 +56,8 @@ public sealed class ReplayScript : IFightScript
         public uint id, val, par, df;
         public int i, c, model;
         public int? deal;
-        public int[]? anim, p;
+        public int[]? anim;
+        public long[]? p;
         public string[]? hits;
         public object[][]? gives;
     }

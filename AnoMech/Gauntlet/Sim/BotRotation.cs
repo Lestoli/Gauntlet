@@ -242,6 +242,10 @@ public static class BotRotation
         public int Step;
         public int BracedTank, BracedParty;
         public float Clock, Shielded = -100f;
+        // In battle stance, and whom it faces: sent again now and then, and when its enemy changes.
+        public float NextStance, NextAuto;
+        public ulong Facing;
+        public byte Swing;
         public int Index;
         public readonly Dictionary<string, float> Ready = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, (float Factor, float Until)> Buffs = new();
@@ -271,6 +275,10 @@ public static class BotRotation
             s.Clock = 0f;
             s.Shielded = -100f;
             s.Index = 0;
+            s.NextStance = 0f;
+            s.NextAuto = 1f + i * 0.37f;
+            s.Facing = 0;
+            s.Swing = 0;
             s.Ready.Clear();
             s.Buffs.Clear();
             s.Dots.Clear();
@@ -361,6 +369,7 @@ public static class BotRotation
             var job = bot.ClassJob;
             var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
             var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot);
+            Stance(bot, s, boss, canHit, phaseSeconds);
             // A logged rotation, where the job has one (healers heal by need instead).
             if (!Healing.ContainsKey(job) && Sequences().TryGetValue(job, out var logged) && logged.Length > 0)
             {
@@ -430,6 +439,32 @@ public static class BotRotation
                 break;
             }
         }
+    }
+
+    // A bot in a fight has its weapon out, is in combat, has the enemy targeted and auto-attacks it
+    // (the swing's animation only: its damage is in the bots' figures already). Without these a
+    // party member stands sheathed and its job's actions play without a battle stance.
+    private static void Stance(SimPartyNpc bot, Seat s, SimEnemy boss, bool canHit, float now)
+    {
+        var target = (ulong)boss.GameObjectId;
+        if (now >= s.NextStance || s.Facing != target)
+        {
+            s.NextStance = now + 8f;
+            s.Facing = target;
+            bot.ActorControl.SetWeaponDrawn(true);
+            bot.ActorControl.SetInCombat(true);
+            bot.ActorControl.SetTarget(boss.GameObjectId);
+        }
+        if (!canHit || now < s.NextAuto || bot.MoveDestination != null) return;
+        var ranged = bot.ClassJob is 5 or 23 or 31 or 38;
+        var reach = (ranged ? 25f : 3f) + (boss.Proxy?.HitboxRadius ?? 0f) + 0.5f;
+        var dx = boss.Position.X - bot.Position.X;
+        var dz = boss.Position.Z - bot.Position.Z;
+        if (dx * dx + dz * dz > reach * reach) return;
+        s.NextAuto = now + (ranged ? 3.0f : 2.6f);
+        var swing = ranged && bot.ClassJob != 38 ? 8u : 7u;
+        bot.Casting.NativeActionEffect(swing, 0.1f, (ushort)swing, (byte)(s.Swing++ % 3), ActionType.Action, 0,
+            animationTargetId: boss.GameObjectId, targets: [new ActionEffectTarget(boss.GameObjectId)]);
     }
 
     // The first cooldown that is back: an ability (for a weave) or a spell or weaponskill (for the global cooldown).

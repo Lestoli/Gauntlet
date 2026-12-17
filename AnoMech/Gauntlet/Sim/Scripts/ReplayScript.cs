@@ -45,6 +45,7 @@ public sealed class ReplayScript : IFightScript
 
     public sealed class Event
     {
+        public Event Copy() => (Event)MemberwiseClone();
         public float t;
         public string k = "";
         public string? a, b, on, who, seat, n, sheet, text;
@@ -68,6 +69,7 @@ public sealed class ReplayScript : IFightScript
     // through it cleanly: every run draws one per stretch.
     public sealed class Variant
     {
+        public Variant Copy() => (Variant)MemberwiseClone();
         public string Source = "";
         public string? Boss;
         public float End, Length;
@@ -119,6 +121,8 @@ public sealed class ReplayScript : IFightScript
         // An attack that leaves something where it hit (a beam leaving a tower): attack id -> the action
         // the left thing casts. Those casters are put where this run's targets stood when it hit.
         public Dictionary<string, uint> LeavesOn = new();
+        // A coin the game tosses each pull (Kefka's left or right hand): which cast comes, and what it brings.
+        public List<CoinInfo> Coins = [];
         public StratInfo? Strat;
         // Action id -> whom each of a burst of its casts goes to, in order: "near" or "far" from the
         // boss or the caster (Wings of Destruction: the nearest and the farthest; the crystals: the two nearest).
@@ -167,6 +171,9 @@ public sealed class ReplayScript : IFightScript
         public string[] Even = [];
     }
 
+    // A: the cast that brings ACast's hit, one on a single player that the party shares (a stack).
+    // B: the cast that brings one hit per group (one per role), each on someone in that group.
+    public sealed class CoinInfo { public uint A, AHit, B, BHit; public string[][] Groups = []; }
     public sealed class SoakInfo { public int Count = 1; public float Unsoaked = 300f; public bool SameGroup; }
 
     public const string ResourcePrefix = "GauntletReplays.";
@@ -228,7 +235,7 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, uint> names = new(StringComparer.OrdinalIgnoreCase);
     private int next, segment = -1;
     private Variant? now;
-    private float last = -1f, endsAt, baseAt;
+    private float last = -1f, endsAt, baseAt, skipTo, startedAt = float.MinValue;
     private readonly HashSet<int> dealt = [];
     private readonly Dictionary<string, (int Handle, uint Id, Vector3 At)> objects = new();
     private readonly HashSet<(string Seat, ushort Status)> inAura = [];
@@ -273,13 +280,23 @@ public sealed class ReplayScript : IFightScript
         // Each stretch follows the one before when its recorded pull reached the next.
         while (segment + 1 < file.Segments.Count && (segment < 0 || Now - baseAt >= now!.Length))
         {
-            var start = segment < 0 ? 0f : baseAt + now!.Length;
+            var start = segment < 0 ? -skipTo : baseAt + now!.Length;
             Begin(segment + 1, start);
         }
         if (now == null) return;
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
             var e = now.Events[next++];
+            // Starting part-way in: what happened before the start only sets the stage (who is there,
+            // where, the arena and weather); no attack from before it goes off.
+            if (baseAt + e.t < startedAt)
+            {
+                if (e.deal is { } passed) dealt.Add(passed);
+                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state")
+                    try { Run(e); }
+                    catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
+                continue;
+            }
             if (e.deal is { } handout && dealt.Add(handout))
                 try { Deal(handout); }
                 catch (Exception x) { Log($"handout {handout} threw: {x.Message}"); }
@@ -336,6 +353,9 @@ public sealed class ReplayScript : IFightScript
         next = 0;
         baseAt = 0f;
         ended = false;
+        skipTo = Math.Clamp(GauntletCore.Store.ReplayStartAt, 0f, MathF.Max(0f, file?.End - 5f ?? 0f));
+        startedAt = Now - 0.01f;
+        if (skipTo > 0f) Log($"starting {skipTo:0}s in");
         dealt.Clear();
         gated.Clear();
         BotRotation.ExtraUpcoming = Upcoming;
@@ -363,6 +383,7 @@ public sealed class ReplayScript : IFightScript
         baseAt = start;
         var versions = file!.Segments[index].Variants;
         now = versions.Count == 0 ? null : versions[H.Random(versions.Count)];
+        if (now != null && file.Coins.Count > 0) now = Tossed(now);
         // Most pulls that got through this stretch killed its boss in it: killing it moves the fight on.
         pushOnKill = versions.Count > 0 && versions.Count(v => v.Killed) * 2 >= versions.Count;
         next = 0;
@@ -905,6 +926,11 @@ public sealed class ReplayScript : IFightScript
         return null;
     }
 
+    // A boss you can fight is not moved to where the recorded one was dragged: it stays where it is and
+    // turns to its tank (the recording only says where attacks come from).
+    private bool Fixed(string? key)
+        => key != null && Info(key) is { Hidden: false } && live.TryGetValue(key, out var who) && who.IsActive && who.Targetable;
+
     private ActorInfo? Info(string? key) => key != null && now != null && now.Actors.TryGetValue(key, out var info) ? info : null;
 
     private void After(float seconds, Action run) => later.Add((Now + seconds, run));
@@ -951,7 +977,59 @@ public sealed class ReplayScript : IFightScript
         return names[name] = found;
     }
 
-    private void Run(Event e)
+    private void Run(Event e) => RunOwn(e);
+
+    // ---- coins the game tosses each pull (which hand Kefka slaps with): the recording's pull had one
+    // side; this run tosses again, and the stretch's events are rewritten to that side before anything
+    // (the bots' planning included) reads them.
+    private Variant Tossed(Variant recorded)
+    {
+        var copy = recorded.Copy();
+        var list = new List<Event>(recorded.Events.Count);
+        float tossedAt = -99f;
+        var side = false;
+        float mergedAt = -99f;
+        foreach (var e in recorded.Events)
+        {
+            var coin = e.k is "cast" or "act" ? file!.Coins.FirstOrDefault(c => e.id == c.A || e.id == c.B || e.id == c.AHit || e.id == c.BHit) : null;
+            if (coin == null) { list.Add(e); continue; }
+            if (e.id == coin.A || e.id == coin.B)
+            {
+                if (e.t - tossedAt > 15f) { tossedAt = e.t; side = H.Random(2) == 1; Log($"{e.t:0.0}s: tossed {(side ? "one hit per role" : "one shared stack")}"); }
+                var turned = e.Copy();
+                turned.id = side ? coin.B : coin.A;
+                list.Add(turned);
+                continue;
+            }
+            if (e.t - tossedAt > 20f || e.id == coin.BHit && side || e.id == coin.AHit && !side) { list.Add(e); continue; }
+            if (side)
+                // One shared hit in the recording: one per group this run, each on someone of that group.
+                foreach (var group in coin.Groups)
+                {
+                    var pick = group[H.Random(group.Length)];
+                    var one = e.Copy();
+                    one.id = coin.BHit;
+                    one.on = pick;
+                    one.hits = [pick];
+                    list.Add(one);
+                }
+            else if (e.t - mergedAt > 0.5f)
+            {
+                // One per group in the recording: one shared hit on someone this run.
+                mergedAt = e.t;
+                var pick = Seats[H.Random(Seats.Length)];
+                var one = e.Copy();
+                one.id = coin.AHit;
+                one.on = pick;
+                one.hits = Seats.ToArray();
+                list.Add(one);
+            }
+        }
+        copy.Events = list;
+        return copy;
+    }
+
+    private void RunOwn(Event e)
     {
         switch (e.k)
         {
@@ -963,6 +1041,7 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "put":
             {
+                if (Fixed(e.a)) break;
                 var (px, pz) = Follow(e, e.x, e.z);
                 if (e.a != null && toSpawn.FindIndex(x => x.a == e.a) is >= 0 and var queued) toSpawn[queued] = Moved(toSpawn[queued], new Event { x = px, z = pz, f = e.f });
                 else Enemy(e.a)?.SetPosition(new Placement(Local(px, pz), Rot(e.f)));
@@ -972,7 +1051,7 @@ public sealed class ReplayScript : IFightScript
                 if (e.id is > 0 and <= byte.MaxValue) World.Map.SetWeather((byte)e.id, MathF.Max(0f, e.d));
                 break;
             case "move":
-                if (Enemy(e.a) is { } mover)
+                if (!Fixed(e.a) && Enemy(e.a) is { } mover)
                 {
                     var (mx, mz) = Follow(e, e.x, e.z);
                     var to = Local(mx, mz);
@@ -1220,6 +1299,12 @@ public sealed class ReplayScript : IFightScript
         // Hand corrections from the fight's own file.
         if (info.Kind.Length > 0 && info.Kind != "charge") area = area with { Kind = info.Kind };
         if (info.AimFirst && main != null && Vector3.DistanceSquared(at, main.Position) > 0.25f) area = area with { Rotation = Shapes.Toward(at, main.Position) };
+        // A cone or line the recording pointed at a player points at whoever has that part now, where they stand.
+        else if (main != null && area.Kind is "cone" or "rect" or "rect2" && Vector3.DistanceSquared(at, main.Position) > 0.25f
+                 && RecordedSpot(e.on is "MT" or "OT" && e.hits is { Length: > 0 } ? e.hits[0] : MainOf(e), e.t) is { } spotThen
+                 && Vector2.DistanceSquared(Flat(spotThen), Flat(at)) > 0.25f
+                 && MathF.Abs(Turn(Shapes.Toward(at, spotThen) - rotation)) < 25f * MathF.PI / 180f)
+            area = area with { Rotation = Shapes.Toward(at, main.Position) };
         if (info.Centre == "caster") area = area with { At = at };
         else if (info.Centre == "target") area = area with { At = onTarget };
         else if (info.Centre == "aimed" && aimed is { } spot) area = area with { At = spot };
@@ -1232,6 +1317,13 @@ public sealed class ReplayScript : IFightScript
             Log($"action {e.id} \"{info.Name}\": cast type {castType} range {range} width {width} omen '{omen}' -> {area.Kind} r {area.Radius:0.#} inner {area.Inner:0.#} len {area.Length:0.#} half-width {area.HalfWidth:0.#} half-angle {area.HalfAngle:0.#}; "
                 + $"seen {info.Percent:0}% / tank {info.TankPercent:0}%, most {info.Most} hit, angle {info.Angle:0} near {info.Near:0.#} far {info.Far:0.#}");
         return area;
+    }
+
+    private static float Turn(float radians)
+    {
+        while (radians > MathF.PI) radians -= 2f * MathF.PI;
+        while (radians < -MathF.PI) radians += 2f * MathF.PI;
+        return radians;
     }
 
     private static bool Inside(Area area, Vector3 point)
@@ -1346,7 +1438,7 @@ public sealed class ReplayScript : IFightScript
         aimUsed.RemoveWhere(x => Now - x.At > 5f);
         var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-            rotation: info.AimFirst && main != null ? area.Rotation : Rot(e.f), position: shownAt, animationTargetId: shownOn, targets: targets);
+            rotation: area.Rotation, position: shownAt, animationTargetId: shownOn, targets: targets);
 
         var cause = info.Name.Length > 0 ? info.Name : $"action {e.id}";
         if (results.Count > 0)

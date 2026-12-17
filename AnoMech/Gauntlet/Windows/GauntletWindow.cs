@@ -172,6 +172,11 @@ public sealed class GauntletWindow : Window, IDisposable
         if (ImGui.Checkbox("Recorded fights: hit whoever the recording has hit, wherever they stand (off = you have to dodge)##gauntletasrecorded", ref asRecorded)) { Store.ReplayHitsAsRecorded = asRecorded; changed = true; }
         var shuffle = Store.ReplayShuffleSeats;
         if (ImGui.Checkbox("Recorded fights: redraw who gets which debuffs and markers every run##gauntletshuffle", ref shuffle)) { Store.ReplayShuffleSeats = shuffle; changed = true; }
+        var startAt = Store.ReplayStartAt;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputFloat("Recorded fights: start this many seconds in (0 = from the pull; e.g. 201 = Kefka's second form in DMU)##gauntletstartat", ref startAt, 5f, 30f, "%.0f"))
+        { Store.ReplayStartAt = Math.Max(0f, startAt); changed = true; }
+        if (Store.ReplayStartAt > 0f) { ImGui.SameLine(); ImGui.TextDisabled($"({(int)Store.ReplayStartAt / 60}:{(int)Store.ReplayStartAt % 60:00})"); }
         var unsynced = Store.Unsynced;
         if (ImGui.Checkbox("Stay at my own level (no level sync to the duty)##gauntletunsync", ref unsynced)) { Store.Unsynced = unsynced; changed = true; }
         if (unsynced)

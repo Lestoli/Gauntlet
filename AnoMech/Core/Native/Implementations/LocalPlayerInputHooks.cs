@@ -247,6 +247,8 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
     private void UpdateDetour(ActionManager* self)
     {
         updateHook.Original(self);
+        try { ReportQueued(self); }
+        catch (Exception e) { Plugin.Log.Error($"[LocalPlayerInputHooks] queued action: {e.Message}"); }
         ScanAndLogActiveStatuses();
     }
 
@@ -264,8 +266,22 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
             // A press during the GCD succeeds by queueing; it runs later, through here again. Reporting
             // it now would apply its effects before it runs and can leave it unusable when it does.
             if (!Queued(self, actionId, ran, sequence)) ActionExecuted?.Invoke(actionType, ran, targetId);
+            else waiting = (actionType, actionId, ran, targetId, sequence);
         }
         return result;
+    }
+
+    // A press that went into the game's queue (an oGCD or a potion pressed during the GCD). The game
+    // runs it from the queue later without coming back through UseAction, so it is reported here
+    // once the queue lets go of it and the sequence has moved on.
+    private (ActionType Type, uint Pressed, uint Ran, ulong Target, uint Sequence)? waiting;
+    private void ReportQueued(ActionManager* self)
+    {
+        if (waiting is not { } w) return;
+        var stillQueued = self->ActionQueued && (self->QueuedActionId == w.Pressed || self->QueuedActionId == w.Ran);
+        if (stillQueued) return;
+        waiting = null;
+        if (self->LastUsedActionSequence != w.Sequence) ActionExecuted?.Invoke(w.Type, w.Ran, w.Target);
     }
 
     private static bool Queued(ActionManager* self, uint actionId, uint ran, uint sequence)

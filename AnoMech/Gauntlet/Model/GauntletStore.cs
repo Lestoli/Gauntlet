@@ -63,6 +63,8 @@ public sealed class GauntletStore
     public bool ReplayHitsAsRecorded;
     // Fights played back from a recording: who plays whose part is redrawn within each role every phase.
     public bool ReplayShuffleSeats = true;
+    // Recorded fights start this many seconds into the pull (0 = from the pull).
+    public float ReplayStartAt;
     public Dictionary<string, FightStats> Stats = new();
     // A Firebase Realtime Database address (or anything speaking the same REST) the group shares.
     // Empty = statistics stay on this PC.

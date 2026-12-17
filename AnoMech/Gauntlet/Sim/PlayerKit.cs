@@ -204,7 +204,7 @@ public static unsafe class PlayerKit
             ofMax.Success ? int.Parse(ofMax.Groups[1].Value) / 100f : 0f,
             ofHeal.Success ? (ofHeal.Groups[1].Success ? int.Parse(ofHeal.Groups[1].Value) / 100f : 1f) : 0f,
             ofMax.Success || ofHeal.Success || ofPotency.Success ? After(ofMax.Success ? ofMax.Index : ofHeal.Success ? ofHeal.Index : ofPotency.Index, 30f) : 0f,
-            steals ? 0.2f : 0f, steals ? After(0, 20f) : 0f, healScope, row.EffectRange > 0 ? row.EffectRange : 30f, StatusNamed(row.Name),
+            steals ? 0.2f : 0f, steals ? After(0, 20f) : 0f, healScope, row.EffectRange > 0 ? row.EffectRange : 30f, StatusNamed(ShownAs(row.Name)),
             ofPotency.Success ? Number(ofPotency) : 0);
         // What the wording alone gets wrong.
         kit = row.Name switch
@@ -235,6 +235,14 @@ public static unsafe class PlayerKit
     }
 
     private static readonly Dictionary<string, ushort> statusByName = new();
+
+    // Actions whose barrier or buff shows under another name.
+    private static string ShownAs(string action) => action switch
+    {
+        "Adloquium" or "Succor" or "Concitation" or "Accession" => "Galvanize",
+        "Eukrasian Prognosis" or "Eukrasian Prognosis II" => "Eukrasian Prognosis",
+        _ => action,
+    };
 
     // The status of the same name, for its icon and timer; none for an action that grants nothing shown.
     private static ushort StatusNamed(string name)
@@ -360,6 +368,9 @@ public static unsafe class PlayerKit
                 if (ReferenceEquals(member, me) || shared == 0) Show(member, kit.StatusId, kit.MitSeconds);
                 if (shared != 0) Show(member, shared, kit.MitSeconds);
             }
+        else if (kit.StatusId != 0 && kit.HealDone + kit.HealReceived > 0f)
+            foreach (var member in kit.HealReceived > 0f ? Reached(kit.MitScope) : kit.HealDoneParty ? Reached(Scope.Party) : [me])
+                Show(member, kit.StatusId, kit.HealBuffSeconds);
         else if (kit.StatusId != 0 && (kit.ShieldSeconds > 0f || kit.HotSeconds > 0f || kit.Lifesteal > 0f))
             foreach (var member in Reached(kit.ShieldSeconds > 0f || kit.HotSeconds > 0f ? kit.HealScope : Scope.Self))
                 Show(member, kit.StatusId, MathF.Max(kit.ShieldSeconds, MathF.Max(kit.HotSeconds, kit.LifestealSeconds)));

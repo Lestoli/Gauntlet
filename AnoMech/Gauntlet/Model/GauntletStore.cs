@@ -30,6 +30,8 @@ public sealed class GauntletStore
     public float HpScalePercent = 100f;
     // What a bot in a damage-dealer seat deals per second; tanks deal 65% of it, healers 50%.
     public float BotDps = 18000f;
+    // Bots deal what their rotations are worth at the damage-per-potency above; this scales it.
+    public float BotDamagePercent = 100f;
     // Share of maximum health everyone regains per second while a healer is alive.
     public float RegenPercentPerSecond = 3f;
     // Each living healer bot heals the most hurt member by this share of their health every 2.5s.

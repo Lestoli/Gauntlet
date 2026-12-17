@@ -9,64 +9,368 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace Gauntlet.Sim;
 
-// What a bot is seen doing to the boss. Not a real rotation: each job loops its basic combo (or
-// its strongest plain spell), which is enough for the party to look like it is fighting. The
-// damage bots deal is the flat per-second figure from the run settings, not these animations.
+// What each bot does in a fight: its job's own actions at the pace a player presses them. A
+// filler loop of global cooldowns, with the job's cooldowns, damage-over-time and burst actions
+// used whenever they come back. Each action deals what its tooltip says (the same reading a
+// player's damage uses), so a bot's damage is its rotation and not a flat figure.
+// Healer bots heal with their job's real spells, through the same code a player's heal goes
+// through: a party heal when several are hurt, a single one for whoever is lowest, abilities
+// before spells, and damage on the boss when nobody needs them.
+// SIMPLIFIED: priority loops at level 100, not optimised openers. Gauges are not tracked; what a
+// gauge would pay for is used at about the rate the gauge fills.
 public static class BotRotation
 {
+    private sealed record Plan(string[] Filler, (string Name, float Every)[] Timed);
+
+    private sealed record Heals(string[] Party, string[] Single, (string Name, float Every)[] PartyAbility, (string Name, float Every)[] SingleAbility);
+
+    private static (string, float)[] T(params object[] pairs)
+    {
+        var list = new List<(string, float)>();
+        for (var i = 0; i + 1 < pairs.Length; i += 2) list.Add(((string)pairs[i], Convert.ToSingle(pairs[i + 1])));
+        return list.ToArray();
+    }
+
+    private static readonly Dictionary<byte, Plan> Plans = new()
+    {
+        // Tanks (their short mitigation and party mitigation are in the list too).
+        [19] = new(["Fast Blade", "Riot Blade", "Royal Authority", "Atonement", "Supplication", "Sepulchre", "Holy Spirit"],
+            T("Fight or Flight", 60, "Imperator", 60, "Confiteor", 60, "Blade of Faith", 60, "Blade of Truth", 60, "Blade of Valor", 60, "Blade of Honor", 60,
+              "Goring Blade", 60, "Circle of Scorn", 30, "Expiacion", 30, "Intervene", 30, "Holy Sheltron", 25, "Rampart", 90, "Reprisal", 60, "Divine Veil", 90)),
+        [21] = new(["Heavy Swing", "Maim", "Storm's Path", "Fell Cleave", "Heavy Swing", "Maim", "Storm's Eye", "Fell Cleave"],
+            T("Inner Release", 60, "Primal Rend", 60, "Primal Ruination", 60, "Inner Chaos", 60, "Primal Wrath", 60, "Upheaval", 30, "Onslaught", 30,
+              "Bloodwhetting", 25, "Rampart", 90, "Reprisal", 60, "Shake It Off", 90)),
+        [32] = new(["Hard Slash", "Syphon Strike", "Souleater", "Bloodspiller"],
+            T("Edge of Shadow", 20, "Living Shadow", 120, "Delirium", 60, "Scarlet Delirium", 60, "Comeuppance", 60, "Torcleaver", 60, "Disesteem", 60,
+              "Salted Earth", 90, "Salt and Darkness", 90, "Carve and Spit", 60, "Shadowbringer", 60, "The Blackest Night", 25, "Rampart", 90, "Reprisal", 60, "Dark Missionary", 90)),
+        [37] = new(["Keen Edge", "Brutal Shell", "Solid Barrel", "Burst Strike"],
+            T("No Mercy", 60, "Gnashing Fang", 30, "Jugular Rip", 30, "Savage Claw", 30, "Abdomen Tear", 30, "Wicked Talon", 30, "Eye Gouge", 30, "Double Down", 60,
+              "Sonic Break", 60, "Blasting Zone", 30, "Bow Shock", 60, "Reign of Beasts", 120, "Noble Blood", 120, "Lion Heart", 120, "Hypervelocity", 20,
+              "Heart of Corundum", 25, "Rampart", 90, "Reprisal", 60, "Heart of Light", 90)),
+        // Melee.
+        [20] = new(["Dragon Kick", "Twin Snakes", "Demolish", "Leaping Opo", "Rising Raptor", "Pouncing Coeurl"],
+            T("Riddle of Fire", 60, "Brotherhood", 120, "Riddle of Wind", 90, "the Forbidden Chakra", 8, "Elixir Burst", 40, "Rising Phoenix", 80, "Phantom Rush", 80,
+              "Fire's Reply", 60, "Wind's Reply", 90)),
+        [22] = new(["True Thrust", "Spiral Blow", "Chaotic Spring", "Wheeling Thrust", "Drakesbane", "Raiden Thrust", "Lance Barrage", "Heavens' Thrust", "Fang and Claw", "Drakesbane"],
+            T("Lance Charge", 60, "Battle Litany", 120, "High Jump", 30, "Mirage Dive", 30, "Geirskogul", 60, "Nastrond", 60, "Stardiver", 60, "Starcross", 60,
+              "Dragonfire Dive", 120, "Rise of the Dragon", 120, "Wyrmwind Thrust", 25)),
+        [30] = new(["Spinning Edge", "Gust Slash", "Aeolian Edge", "Spinning Edge", "Gust Slash", "Armor Crush"],
+            T("Raiton", 20, "Kunai's Bane", 60, "Dokumori", 120, "Bhavacakra", 12, "Dream Within a Dream", 60, "Hyosho Ranryu", 60, "Phantom Kamaitachi", 90,
+              "Zesho Meppo", 60, "Tenri Jindo", 120, "Suiton", 60)),
+        [34] = new(["Gyofu", "Jinpu", "Gekko", "Gyofu", "Shifu", "Kasha", "Gyofu", "Yukikaze", "Midare Setsugekka"],
+            T("Higanbana", 60, "Hissatsu: Shinten", 8, "Ogi Namikiri", 120, "Kaeshi: Namikiri", 120, "Hissatsu: Senei", 60, "Zanshin", 120, "Shoha", 15,
+              "Tendo Setsugekka", 60, "Tendo Kaeshi Setsugekka", 60)),
+        [39] = new(["Slice", "Waxing Slice", "Infernal Slice", "Gibbet", "Gallows"],
+            T("Shadow of Death", 30, "Arcane Circle", 120, "Gluttony", 60, "Soul Slice", 30, "Unveiled Gibbet", 15, "Plentiful Harvest", 120, "Void Reaping", 30,
+              "Cross Reaping", 30, "Lemure's Slice", 30, "Communio", 30, "Perfectio", 60, "Sacrificium", 60)),
+        [41] = new(["Steel Fangs", "Hunter's Sting", "Flanksting Strike", "Reaving Fangs", "Swiftskin's Sting", "Hindsbane Fang"],
+            T("Vicewinder", 40, "Hunter's Coil", 40, "Swiftskin's Coil", 40, "Twinfang Bite", 20, "Twinblood Bite", 20, "Reawaken", 60, "First Generation", 60,
+              "Second Generation", 60, "Third Generation", 60, "Fourth Generation", 60, "Ouroboros", 60, "Uncoiled Fury", 30, "Death Rattle", 8)),
+        // Ranged.
+        [23] = new(["Burst Shot", "Burst Shot", "Refulgent Arrow"],
+            T("Stormbite", 45, "Caustic Bite", 45, "Raging Strikes", 120, "Battle Voice", 120, "Radiant Finale", 120, "the Wanderer's Minuet", 120, "Empyreal Arrow", 15,
+              "Heartbreak Shot", 15, "Sidewinder", 60, "Apex Arrow", 80, "Blast Arrow", 80, "Pitch Perfect", 9, "Resonant Arrow", 120, "Radiant Encore", 120, "Troubadour", 90)),
+        [31] = new(["Heated Split Shot", "Heated Slug Shot", "Heated Clean Shot"],
+            T("Drill", 20, "Air Anchor", 40, "Chain Saw", 60, "Excavator", 60, "Full Metal Field", 120, "Wildfire", 120, "Blazing Shot", 9, "Double Check", 15,
+              "Checkmate", 15, "Automaton Queen", 40, "Tactician", 90)),
+        [38] = new(["Cascade", "Fountain", "Reverse Cascade", "Fountainfall"],
+            T("Double Standard Finish", 30, "Quadruple Technical Finish", 120, "Devilment", 120, "Fan Dance", 6, "Fan Dance III", 30, "Fan Dance IV", 60, "Saber Dance", 12,
+              "Starfall Dance", 120, "Tillana", 120, "Last Dance", 30, "Finishing Move", 60, "Dance of the Dawn", 120, "Shield Samba", 90)),
+        // Casters.
+        [25] = new(["Fire III", "Fire IV", "Fire IV", "Fire IV", "Paradox", "Fire IV", "Fire IV", "Fire IV", "Flare Star", "Blizzard III", "Blizzard IV", "Paradox"],
+            T("High Thunder", 30, "Xenoglossy", 30, "Despair", 40)),
+        [27] = new(["Ruby Rite", "Ruby Rite", "Topaz Rite", "Topaz Rite", "Topaz Rite", "Topaz Rite", "Emerald Rite", "Emerald Rite", "Emerald Rite", "Emerald Rite", "Ruin III"],
+            T("Summon Ifrit II", 60, "Summon Titan II", 60, "Summon Garuda II", 60, "Crimson Cyclone", 60, "Crimson Strike", 60, "Mountain Buster", 15, "Slipstream", 60,
+              "Summon Solar Bahamut", 120, "Enkindle Solar Bahamut", 120, "Sunflare", 120, "Energy Drain", 60, "Necrotize", 30, "Searing Light", 120, "Searing Flash", 120, "Ruin IV", 60)),
+        [35] = new(["Jolt III", "Verthunder III", "Jolt III", "Veraero III", "Verfire", "Verthunder III", "Verstone", "Veraero III"],
+            T("Enchanted Riposte", 35, "Enchanted Zwerchhau", 35, "Enchanted Redoublement", 35, "Verholy", 35, "Scorch", 35, "Resolution", 35, "Fleche", 25,
+              "Contre Sixte", 35, "Embolden", 120, "Corps-a-corps", 35, "Engagement", 35, "Vice of Thorns", 120, "Grand Impact", 55, "Prefulgence", 110, "Magick Barrier", 120)),
+        [42] = new(["Fire in Red", "Aero in Green", "Water in Blue", "Blizzard in Cyan", "Stone in Yellow", "Thunder in Magenta"],
+            T("Starry Muse", 120, "Star Prism", 120, "Rainbow Drip", 120, "Mog of the Ages", 60, "Retribution of the Madeen", 120, "Hammer Stamp", 60, "Hammer Brush", 60,
+              "Polishing Hammer", 60, "Holy in White", 20, "Comet in Black", 60)),
+        // Healers, when nobody needs healing.
+        [24] = new(["Glare III"], T("Dia", 30, "Glare IV", 40, "Afflatus Misery", 60)),
+        [28] = new(["Broil IV"], T("Biolysis", 30, "Chain Stratagem", 120, "Energy Drain", 20, "Baneful Impaction", 120)),
+        [33] = new(["Fall Malefic"], T("Combust III", 30, "Divination", 120, "Oracle", 120, "Lord of Crowns", 60)),
+        [40] = new(["Dosis III"], T("Eukrasian Dosis III", 30, "Phlegma III", 40, "Psyche", 60, "Toxikon II", 45)),
+    };
+
+    private static readonly Dictionary<byte, Heals> Healing = new()
+    {
+        [24] = new(["Medica III", "Medica II"], ["Cure II"], T("Assize", 40, "Asylum", 90, "Temperance", 120, "Liturgy of the Bell", 180, "Plenary Indulgence", 60),
+            T("Tetragrammaton", 30, "Benediction", 180, "Divine Benison", 30, "Aquaveil", 60)),
+        [28] = new(["Concitation", "Succor"], ["Adloquium"], T("Indomitability", 30, "Whispering Dawn", 60, "Fey Blessing", 60, "Sacred Soil", 30, "Expedient", 120),
+            T("Lustrate", 8, "Excogitation", 45, "Protraction", 60)),
+        [33] = new(["Helios Conjunction", "Aspected Helios"], ["Benefic II"], T("Celestial Opposition", 60, "Collective Unconscious", 60, "Earthly Star", 60, "Macrocosmos", 180),
+            T("Essential Dignity", 20, "Celestial Intersection", 30, "Exaltation", 60)),
+        [40] = new(["Eukrasian Prognosis II", "Eukrasian Prognosis"], ["Eukrasian Diagnosis"], T("Ixochole", 30, "Kerachole", 30, "Physis II", 60, "Holos", 120, "Panhaima", 120),
+            T("Druochole", 8, "Taurochole", 45, "Haima", 120)),
+    };
+
+    // What an action's own tooltip doesn't carry: the pet's hits a summon stands for, in one lump.
+    private static readonly Dictionary<string, int> Lumps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Living Shadow"] = 1930, ["Automaton Queen"] = 1995, ["Summon Solar Bahamut"] = 640, ["Summon Bahamut"] = 600, ["Summon Phoenix"] = 600, ["Wildfire"] = 1440,
+    };
+
+    private sealed class Seat
+    {
+        public float NextGcd, NextWeave;
+        public int Step;
+        public readonly Dictionary<string, float> Ready = new(StringComparer.OrdinalIgnoreCase);
+        public readonly Dictionary<string, (float Factor, float Until)> Buffs = new();
+        public readonly Dictionary<uint, (double PerTick, float Until)> Dots = new();
+    }
+
+    private static readonly Seat[] seats = [new(), new(), new(), new(), new(), new(), new(), new()];
+    private static readonly Dictionary<(byte Job, string Name), uint> ids = new();
+    private static readonly HashSet<string> missing = new();
     private static readonly Dictionary<byte, uint[]> loops = new();
-    private static readonly float[] next = new float[8];
-    private static readonly int[] step = new int[8];
+    private static readonly Random rolls = new();
+    private static SimEnemy? sponge;
+    private static float sinceDots;
+    private static float lastClock;
 
     public static void Reset()
     {
-        for (var i = 0; i < 8; i++) { next[i] = 2f + i * 0.31f; step[i] = 0; }
+        for (var i = 0; i < 8; i++)
+        {
+            var s = seats[i];
+            s.NextGcd = 2f + i * 0.31f;
+            s.NextWeave = s.NextGcd + 0.8f;
+            s.Step = 0;
+            s.Ready.Clear();
+            s.Buffs.Clear();
+            s.Dots.Clear();
+        }
         sponge = null;
+        sinceDots = 0f;
+        lastClock = 0f;
+    }
+
+    // The action of this name the job really has: its own button first, then what a button turns into.
+    private static uint Id(byte job, string name)
+    {
+        if (ids.TryGetValue((job, name), out var known)) return known;
+        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>();
+        uint found = 0;
+        if (sheet != null)
+        {
+            var named = sheet.Where(a => !a.IsPvP && a.ClassJobLevel <= 100 && a.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase)
+                && (a.ClassJob.RowId == job || Natives.Data.ClassJobCategoryIncludes(a.ClassJobCategory.RowId, job))).ToList();
+            var pick = named.OrderByDescending(a => a.IsPlayerAction).ThenByDescending(a => a.ClassJob.RowId == job).ThenBy(a => a.RowId).FirstOrDefault();
+            found = pick.RowId;
+        }
+        if (found == 0 && missing.Add($"{job}/{name}")) AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] bot rotation: job {job} has no action named \"{name}\"; skipped.");
+        return ids[(job, name)] = found;
     }
 
     public static void Tick(SimWorld world, SimEnemy boss, float phaseSeconds)
     {
+        var delta = Math.Clamp(phaseSeconds - lastClock, 0f, 1f);
+        lastClock = phaseSeconds;
+        TickDots(delta);
         for (var seat = 0; seat < 8; seat++)
         {
-            if (phaseSeconds < next[seat] || !boss.Targetable || world.Party.Get(seat) is not SimPartyNpc bot || !bot.IsAlive()) continue;
-            next[seat] = phaseSeconds + 2.5f;
-            // One global cooldown's worth of the bot's damage per press, so the party's numbers are
-            // real hits on the boss: they show as flytext and a damage meter counts them per bot.
-            var role = (AnoMech.Core.Game.Party.PartyRole)seat;
-            var perSecond = GauntletCore.Store.BotDps * (role.IsTank() ? 0.65 : role.IsDps() ? 1.0 : 0.5) * PartyHealth.WeaknessFactor(bot);
-            var crit = rolls.NextDouble() < 0.22;
-            var direct = rolls.NextDouble() < 0.25;
-            var amount = (uint)Math.Clamp(perSecond * 2.5 * (0.9 + rolls.NextDouble() * 0.2) * (crit ? 1.45 : 1.0) * (direct ? 1.2 : 1.0) / 1.14, 1, 9_999_999);
-            PartyHealth.Acted(bot);
-            var loop = LoopFor(bot.ClassJob);
-            if (loop.Length == 0 || GauntletCore.Training.Hp == 0) { GauntletCore.Training.BotDamage(amount); continue; }
-            if (!GauntletCore.Store.BotHitsAreReal)
+            if (world.Party.Get(seat) is not SimPartyNpc bot || !bot.IsAlive() || PartyHealth.IsRaising(seat)) continue;
+            var s = seats[seat];
+            var job = bot.ClassJob;
+            if (!Plans.TryGetValue(job, out var plan)) { Fallback(world, boss, bot, seat, phaseSeconds); continue; }
+            var canHit = boss.Targetable && GauntletCore.Training.Hp > 0;
+
+            // Between global cooldowns: one ability that has come back.
+            if (phaseSeconds >= s.NextWeave && phaseSeconds < s.NextGcd)
             {
-                // Animation only, the damage taken off quietly.
-                bot.Face(boss.Position);
-                var shown = loop[step[seat]++ % loop.Length];
-                bot.Casting.NativeActionEffect(shown, 0.6f, (ushort)shown, 0, ActionType.Action, 0,
-                    animationTargetId: boss.GameObjectId, targets: [new ActionEffectTarget(boss.GameObjectId)]);
-                GauntletCore.Training.BotDamage(amount);
+                s.NextWeave = phaseSeconds + 0.75f;
+                if (Healing.TryGetValue(job, out var heals) && HealAbility(world, boss, bot, s, heals, phaseSeconds)) continue;
+                if (canHit && NextTimed(job, plan, s, phaseSeconds, ability: true) is { } weave) Use(world, boss, bot, seat, s, weave.Id, boss.GameObjectId, phaseSeconds);
                 continue;
             }
-            var action = loop[step[seat]++ % loop.Length];
-            bot.Face(boss.Position);
-            var magic = bot.ClassJob is 6 or 7 or 24 or 25 or 26 or 27 or 28 or 33 or 35 or 36 or 40 or 42;
-            var entry = ActionEffectEntry.Damage(amount, (byte)(magic ? 5 : 1), 7) with { Param0 = (byte)((crit ? 0x20 : 0) | (direct ? 0x40 : 0)) };
-            // The swing is at the boss; the damage is carried by an unseen stand-in on the same
-            // spot. Seven bots' worth of real hits on the boss's own model made it twitch.
-            var standIn = Sponge(world, boss);
-            var sequence = bot.Casting.NativeActionEffect(action, 0.6f, (ushort)action, 0, ActionType.Action, 0,
-                animationTargetId: boss.GameObjectId,
-                targets: standIn == null ? [new ActionEffectTarget(boss.GameObjectId, [entry])]
-                    : [new ActionEffectTarget(boss.GameObjectId), new ActionEffectTarget(standIn.GameObjectId, [entry])]);
-            GauntletCore.Training.BotLanded(sequence, amount);
+            if (phaseSeconds < s.NextGcd) continue;
+            s.NextGcd = phaseSeconds + 2.5f;
+            s.NextWeave = phaseSeconds + 0.75f;
+
+            if (Healing.TryGetValue(job, out var mending) && HealSpell(world, boss, bot, s, mending, phaseSeconds)) continue;
+            if (!canHit) continue;
+            if (NextTimed(job, plan, s, phaseSeconds, ability: false) is { } timed) { Use(world, boss, bot, seat, s, timed.Id, boss.GameObjectId, phaseSeconds); continue; }
+            for (var tries = 0; tries < plan.Filler.Length; tries++)
+            {
+                var id = Id(job, plan.Filler[s.Step++ % plan.Filler.Length]);
+                if (id == 0) continue;
+                Use(world, boss, bot, seat, s, id, boss.GameObjectId, phaseSeconds);
+                break;
+            }
         }
     }
 
-    private static readonly Random rolls = new();
-    private static SimEnemy? sponge;
+    // The first cooldown that is back: an ability (for a weave) or a spell or weaponskill (for the global cooldown).
+    private static (uint Id, string Name)? NextTimed(byte job, Plan plan, Seat s, float now, bool ability)
+    {
+        foreach (var (name, every) in plan.Timed)
+        {
+            if (s.Ready.TryGetValue(name, out var at) && now < at) continue;
+            var id = Id(job, name);
+            if (id == 0) { s.Ready[name] = float.MaxValue; continue; }
+            var isAbility = Natives.Data.Action(id) is not { ActionCategory: 2 or 3 };
+            if (isAbility != ability) continue;
+            // Mitigation that only helps its user is for whoever the boss is on.
+            s.Ready[name] = now + every;
+            return (id, name);
+        }
+        return null;
+    }
+
+    private static List<(SimCharacter Member, double Share)> Hurt(SimWorld world)
+    {
+        var list = new List<(SimCharacter, double)>();
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member || !member.IsAlive()) continue;
+            var (health, max) = PartyHealth.Read(member);
+            if (max == 0 || health == 0) continue;
+            list.Add((member, (double)health / max));
+        }
+        return list.OrderBy(m => m.Item2).ToList();
+    }
+
+    private static bool HealAbility(SimWorld world, SimEnemy boss, SimPartyNpc bot, Seat s, Heals heals, float now)
+    {
+        var hurt = Hurt(world);
+        if (hurt.Count == 0) return false;
+        var many = hurt.Count(m => m.Share < 0.8) >= 3;
+        if (many && Ready(bot.ClassJob, heals.PartyAbility, s, now) is { } wide) { Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now); return true; }
+        if (hurt[0].Share < 0.75 && Ready(bot.ClassJob, heals.SingleAbility, s, now) is { } one) { Use(world, boss, bot, -1, s, one, hurt[0].Member.GameObjectId, now); return true; }
+        return false;
+    }
+
+    private static bool HealSpell(SimWorld world, SimEnemy boss, SimPartyNpc bot, Seat s, Heals heals, float now)
+    {
+        var hurt = Hurt(world);
+        if (hurt.Count == 0) return false;
+        var job = bot.ClassJob;
+        if (hurt.Count(m => m.Share < 0.7) >= 3 && heals.Party.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var wide and not 0)
+        {
+            Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now);
+            return true;
+        }
+        if (hurt[0].Share < 0.55 && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var one and not 0)
+        {
+            Use(world, boss, bot, -1, s, one, hurt[0].Member.GameObjectId, now);
+            return true;
+        }
+        return false;
+    }
+
+    private static uint? Ready(byte job, (string Name, float Every)[] list, Seat s, float now)
+    {
+        foreach (var (name, every) in list)
+        {
+            if (s.Ready.TryGetValue(name, out var at) && now < at) continue;
+            var id = Id(job, name);
+            if (id == 0) { s.Ready[name] = float.MaxValue; continue; }
+            s.Ready[name] = now + every;
+            return id;
+        }
+        return null;
+    }
+
+    // One action by a bot: what it heals, shields and buffs (as the same action would for a
+    // player), what it deals, and the animation with its numbers.
+    private static void Use(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, uint action, FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId target, float now)
+    {
+        PartyHealth.Acted(bot);
+        List<(SimCharacter Member, uint Amount)> healed = [];
+        try { healed = PlayerKit.OnAction(world, boss, action, (ulong)target, bot); } catch (Exception) { }
+        var training = GauntletCore.Training;
+        training.NoteBuffs(action, false);
+        foreach (var buff in TrainingBoss.BuffsOf(action))
+            if (!buff.Party) s.Buffs[buff.Key] = (buff.Factor, now + buff.Seconds);
+
+        var name = Natives.Data.ActionName(action);
+        var potency = training.BotPotency(action, bot.ClassJob);
+        if (Lumps.TryGetValue(name, out var lump)) potency += lump;
+        var atBoss = (ulong)target == (ulong)boss.GameObjectId && boss.Targetable && training.Hp > 0;
+        var role = seat >= 0 ? (PartyRole)seat : PartyRole.RegenHealer;
+        var scale = GauntletCore.Store.DamagePerPotency * Math.Clamp(GauntletCore.Store.BotDamagePercent, 0f, 1000f) / 100.0 * (role.IsTank() ? 0.8 : 1.0)
+            * training.PartyDamageFactor * PartyHealth.WeaknessFactor(bot);
+        foreach (var (factor, until) in s.Buffs.Values) if (until > now) scale *= factor;
+        var (dot, dotSeconds) = training.DotOf(action);
+        if (atBoss && dot > 0 && dotSeconds > 0) s.Dots[action] = (dot * scale * 1.12, now + dotSeconds);
+
+        var targets = new List<ActionEffectTarget>();
+        var confirmed = new List<(SimCharacter Member, byte Index)>();
+        foreach (var (reached, amount) in healed.Take(7))
+        {
+            if (amount == 0) continue;
+            var heal = new ActionEffectEntry(0x04, 0, 0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
+            targets.Add(new ActionEffectTarget(reached.GameObjectId, [heal]));
+            confirmed.Add((reached, (byte)(targets.Count - 1)));
+        }
+        uint dealt = 0;
+        if (atBoss && potency > 0)
+        {
+            var said = TrainingBoss.Tooltip(action);
+            var crit = said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase) || said.Contains("Delivers a critical hit", StringComparison.OrdinalIgnoreCase) || rolls.NextDouble() < 0.22;
+            var direct = said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase) || rolls.NextDouble() < 0.25;
+            dealt = (uint)Math.Clamp(potency * scale * (0.95 + rolls.NextDouble() * 0.10) * (crit ? 1.58 : 1.0) * (direct ? 1.25 : 1.0), 1, 9_999_999);
+            bot.Face(boss.Position);
+            if (GauntletCore.Store.BotHitsAreReal)
+            {
+                var kind = TrainingBoss.DamageTypeOf(action);
+                var entry = ActionEffectEntry.Damage(dealt, kind.AttackType, kind.Aspect) with { Param0 = (byte)((crit ? 0x20 : 0) | (direct ? 0x40 : 0)) };
+                // The swing is at the boss; the damage is carried by an unseen stand-in on the same
+                // spot. Seven bots' worth of real hits on the boss's own model made it twitch.
+                var standIn = Sponge(world, boss);
+                if (standIn == null) targets.Add(new ActionEffectTarget(boss.GameObjectId, [entry]));
+                else { targets.Add(new ActionEffectTarget(boss.GameObjectId)); targets.Add(new ActionEffectTarget(standIn.GameObjectId, [entry])); }
+            }
+        }
+        if (targets.Count == 0) targets.Add(new ActionEffectTarget(atBoss ? boss.GameObjectId : bot.GameObjectId));
+        var sequence = bot.Casting.NativeActionEffect(action, 0.6f, (ushort)action, 0, ActionType.Action, 0, animationTargetId: atBoss ? boss.GameObjectId : target, targets: targets);
+        if (sequence != 0)
+            foreach (var (reached, index) in confirmed)
+                reached.Proxy?.ReceiveEffectResult(sequence, index, PartyHealth.Read(reached).Health);
+        if (dealt > 0)
+        {
+            if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(sequence, dealt);
+            else training.BotDamage(dealt);
+        }
+    }
+
+    private static void TickDots(float delta)
+    {
+        if ((sinceDots += delta) < 3f) return;
+        sinceDots = 0f;
+        double total = 0;
+        foreach (var s in seats)
+            foreach (var id in s.Dots.Keys.ToList())
+            {
+                if (s.Dots[id].Until <= lastClock) { s.Dots.Remove(id); continue; }
+                total += s.Dots[id].PerTick;
+            }
+        if (total >= 1) GauntletCore.Training.BotDamage(total);
+    }
+
+    // A job with no plan (a class below its job, or one added since): its basic combo at the flat figure.
+    private static void Fallback(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, float now)
+    {
+        var s = seats[seat];
+        if (now < s.NextGcd || !boss.Targetable) return;
+        s.NextGcd = now + 2.5f;
+        var role = (PartyRole)seat;
+        var perSecond = GauntletCore.Store.BotDps * (role.IsTank() ? 0.65 : role.IsDps() ? 1.0 : 0.5) * PartyHealth.WeaknessFactor(bot);
+        var amount = (uint)Math.Clamp(perSecond * 2.5 * (0.9 + rolls.NextDouble() * 0.2), 1, 9_999_999);
+        PartyHealth.Acted(bot);
+        var loop = LoopFor(bot.ClassJob);
+        if (loop.Length > 0 && GauntletCore.Training.Hp > 0)
+        {
+            bot.Face(boss.Position);
+            var shown = loop[s.Step++ % loop.Length];
+            bot.Casting.NativeActionEffect(shown, 0.6f, (ushort)shown, 0, ActionType.Action, 0,
+                animationTargetId: boss.GameObjectId, targets: [new ActionEffectTarget(boss.GameObjectId)]);
+        }
+        GauntletCore.Training.BotDamage(amount);
+    }
 
     private static SimEnemy? Sponge(SimWorld world, SimEnemy boss)
     {
@@ -85,7 +389,6 @@ public static class BotRotation
         var mine = sheet == null ? [] : sheet.Where(a => a.IsPlayerAction && !a.IsPvP && a.ClassJobLevel is > 0 and <= 100
             && a.CanTargetHostile && a.ActionCategory.RowId is 2 or 3
             && Natives.Data.ClassJobCategoryIncludes(a.ClassJobCategory.RowId, job)).ToList();
-        // The basic combo: the lowest-level weaponskill that starts one, and whatever chains off it.
         var chain = new List<uint>();
         var opener = mine.Where(a => a.ActionCategory.RowId == 3 && a.ActionCombo.RowId == 0 && mine.Any(b => b.ActionCombo.RowId == a.RowId))
             .OrderBy(a => a.ClassJobLevel).FirstOrDefault();
@@ -95,8 +398,6 @@ public static class BotRotation
             while (chain.Count < 4 && mine.Where(a => a.ActionCombo.RowId == chain[^1]).OrderByDescending(a => a.ClassJobLevel).FirstOrDefault() is { RowId: not 0 } follow)
                 chain.Add(follow.RowId);
         }
-        else if (mine.Where(a => a.ActionCategory.RowId == 2 && a.Cast100ms is > 0 and <= 30).OrderByDescending(a => a.ClassJobLevel).FirstOrDefault() is { RowId: not 0 } spell)
-            chain.Add(spell.RowId);
         else if (mine.OrderBy(a => a.ClassJobLevel).FirstOrDefault() is { RowId: not 0 } any)
             chain.Add(any.RowId);
         return loops[job] = chain.ToArray();

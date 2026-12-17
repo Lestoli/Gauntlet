@@ -680,6 +680,28 @@ public sealed unsafe class TrainingBoss
     }
 
     // A bot's hit went out in its own ActionEffect: confirm it on the boss and take it off.
+    // What a bot's use of this action is worth: the tooltip's best case (in its combo, from the
+    // right side, with the status that strengthens it), since a bot plays its rotation cleanly.
+    public int BotPotency(uint actionId, byte job)
+    {
+        var (basePotency, comboPotency, _, _) = PotencyOf(actionId);
+        var best = Math.Max(basePotency, comboPotency);
+        if (best <= 0) return 0;
+        if (positionals.TryGetValue(actionId, out var positional)) best = Math.Max(best, Math.Max(positional.Base, positional.Combo));
+        foreach (var (_, worth, _) in ConditionsOf(actionId)) best = Math.Max(best, worth);
+        var tip = Tooltip(actionId);
+        if (job == 25 && tip.Contains("Deals fire damage", StringComparison.OrdinalIgnoreCase)) best = (int)(best * 1.8f);
+        var steps = AfterText.Match(tip);
+        if (steps.Success && int.TryParse(steps.Groups[1].Value.Replace(",", ""), out var inOrder)) best = Math.Max(best, inOrder);
+        return best;
+    }
+
+    public (int Potency, int Seconds) DotOf(uint actionId)
+    {
+        var (_, _, dot, seconds) = PotencyOf(actionId);
+        return (dot, seconds);
+    }
+
     public void BotLanded(uint globalSequence, uint amount)
     {
         if (!Armed || !host || Hp == 0 || Boss() is not { } boss) return;

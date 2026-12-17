@@ -139,18 +139,15 @@ public sealed class GauntletWindow : Window, IDisposable
         var scale = Store.HpScalePercent;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Boss health, % of the fight's own (higher = tighter damage check)##gauntletscale", ref scale)) { Store.HpScalePercent = Math.Clamp(scale, 1f, 1000f); changed = true; }
-        var botDps = Store.BotDps;
+        var botShare = Store.BotDamagePercent;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Bot damage per second (a DPS seat; tanks 65%, healers 50%)##gauntletbotdps", ref botDps)) { Store.BotDps = Math.Clamp(botDps, 0f, 200000f); changed = true; }
+        if (ImGui.InputFloat("Bot damage, % of what their rotations are worth (tanks deal 80% of it)##gauntletbotdps", ref botShare)) { Store.BotDamagePercent = Math.Clamp(botShare, 0f, 1000f); changed = true; }
         ImGui.TextDisabled("Everyone regains 1% of their health every three seconds; all other healing is cast.");
         var healPer = Store.HealPercentPer100Potency;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Healing per 100 potency, % of the member's max health (the host's is used online)##gauntlethpp", ref healPer)) { Store.HealPercentPer100Potency = Math.Clamp(healPer, 0f, 100f); changed = true; }
         if (ImGui.Button("Write the action audit##gauntletaudit")) auditNote = Gauntlet.Sim.ActionAudit.Write();
         if (auditNote.Length > 0) { ImGui.SameLine(); ImGui.TextUnformatted(auditNote); }
-        var botHeal = Store.BotHealPercent;
-        ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Healer bots: % of health each heals every 2.5s (one member, or a third of it on everyone hurt)##gauntletbotheal", ref botHeal)) { Store.BotHealPercent = Math.Clamp(botHeal, 0f, 100f); changed = true; }
         var raise = Store.RaiseAfterSeconds;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Bots raise the dead (0 = never, otherwise how many seconds until they notice, 2 at most)##gauntletraise", ref raise)) { Store.RaiseAfterSeconds = Math.Clamp(raise, 0f, 120f); changed = true; }

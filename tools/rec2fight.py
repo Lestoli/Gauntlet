@@ -36,7 +36,7 @@ R = {
  "gone": re.compile(WHO.format("a") + r"$"),
  "moves": re.compile(WHO.format("a") + r" to ([-0-9.]+),([-0-9.]+) facing (-?\d+)"),
  "targetable": re.compile(WHO.format("a") + r" (\w+)$"),
- "cast": re.compile(WHO.format("a") + r' (\d+) "([^"]*)" ([0-9.]+)s at ([-0-9.]+),([-0-9.]+) facing (-?\d+) on ' + WHO.format("b")),
+ "cast": re.compile(WHO.format("a") + r' (\d+) "([^"]*)" ([0-9.]+)s at ([-0-9.]+),([-0-9.]+) facing (-?\d+) on ' + WHO.format("b") + r"(?: omen ([0-9.]+))?"),
  "action": re.compile(WHO.format("a") + r' (\d+) "([^"]*)" from ([-0-9.]+),([-0-9.]+) facing (-?\d+) aimed ([-0-9.]+),([-0-9.]+) targets (\d+)'),
  "icon": re.compile(WHO.format("a") + r" (\d+)$"),
  "tether": re.compile(WHO.format("a") + r" id (\d+) to " + WHO.format("b")),
@@ -216,7 +216,9 @@ def main():
         before, objs_before = {}, {}
         for ev in chosen:
             if ev[0] >= t_from: break
-            if ev[1] == "object": objs_before[ev[2].group(2)] = (int(ev[2].group(1)), float(ev[2].group(3)), float(ev[2].group(4)), extra(ev[2]))
+            # Only what the arena had from the pull's start (statues, orbs) is still standing in a later
+            # stretch; what a mechanic left (puddles, arrows) went with it.
+            if ev[1] == "object" and ev[0] <= 1.0: objs_before[ev[2].group(2)] = (int(ev[2].group(1)), float(ev[2].group(3)), float(ev[2].group(4)), extra(ev[2]))
             elif ev[1] == "object-": objs_before.pop(ev[2].group(2), None)
             if ev[1] not in ("present", "appears", "moves", "cast", "action", "targetable", "gone"): continue
             w = who(ev[2], "a")
@@ -314,7 +316,8 @@ def main():
                 x, z, f = float(m.group(9)), float(m.group(10)), float(m.group(11))
                 k = actor(w, t, x, z, f); place(k, t, x, z, f)
                 on = who(m, "b")
-                E(t, "cast", a=k, id=int(m.group(6)), s=float(m.group(8)), f=f, on=ref(on) if on and on["ent"] != w["ent"] else None)
+                E(t, "cast", a=k, id=int(m.group(6)), s=float(m.group(8)), f=f, on=ref(on) if on and on["ent"] != w["ent"] else None,
+                  **({"od": float(m.group(17))} if m.group(17) else {}))
             elif kind == "action":
                 w = who(m, "a")
                 if not is_enemy(w): continue
@@ -597,7 +600,8 @@ def main():
     replay = {"Key": key, "Center": [cx, cz], "End": round(end, 2), "Segments": segments, "Actions": acts, "Rules": rules,
               "Gates": cfg.get("Gates", {}), "HpScale": cfg.get("HpScale", 1.0), "Auras": cfg.get("Auras", {}),
               "Picks": cfg.get("Picks", {}), "Soaks": cfg.get("Soaks", {}), "KnockOff": cfg.get("KnockOff", []), "Detonate": cfg.get("Detonate", {}),
-              "Knockbacks": cfg.get("Knockbacks", {})}
+              "Knockbacks": cfg.get("Knockbacks", {}), "Holders": cfg.get("Holders", {}), "Puddles": cfg.get("Puddles", {}),
+              "Teleporters": cfg.get("Teleporters", {}), "Grab": cfg.get("Grab", []), "Markers": cfg.get("Markers")}
     json.dump(replay, open(cfg["ReplayOut"], "w"), separators=(",", ":"))
 
     b = first["Actors"][first["Boss"]]

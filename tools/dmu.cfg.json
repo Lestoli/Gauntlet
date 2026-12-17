@@ -98,6 +98,12 @@
    "Kind": "circle",
    "Centre": "caster",
    "Radius": 4.0
+  },
+  "47783": {
+   "Kind": "circle",
+   "Centre": "target",
+   "Radius": 6.0,
+   "Split": true
   }
  },
  "Knockbacks": {
@@ -115,6 +121,62 @@
    "Distance": 12,
    "From": "main",
    "Delay": 0.4
+  },
+  "47890": {
+   "Distance": 10,
+   "Wrong": 25,
+   "From": "caster",
+   "Delay": 0.3,
+   "All": true
   }
+ },
+ "Holders": {
+  "47783": 5078
+ },
+ "Puddles": {
+  "2015266": {
+   "Radius": 2.0,
+   "Action": 47791,
+   "Total": 200,
+   "Merge": 2.5
+  }
+ },
+ "Teleporters": {
+  "2015267": {
+   "Distance": 6.0
+  }
+ },
+ "Grab": [
+  84
+ ],
+ "Markers": {
+  "Statuses": {
+   "5084": "stack",
+   "5085": "cone",
+   "5086": "ball"
+  },
+  "Icons": {
+   "stack": 715,
+   "cone": 716,
+   "ball": 717
+  },
+  "Fire": {
+   "stack": 47808,
+   "ball": 47809,
+   "cone": 47810
+  },
+  "Tower": 47806,
+  "Odd": [
+   "ball",
+   "ball",
+   "cone",
+   "cone"
+  ],
+  "Even": [
+   "stack",
+   "stack",
+   "cone",
+   "ball"
+  ]
  }
 }

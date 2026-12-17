@@ -181,7 +181,7 @@ def main():
             x, z = coord(struct.unpack_from("<H", b, 24)[0]), coord(struct.unpack_from("<H", b, 28)[0])
             if hostile(obj):
                 if not fighting and armed and target >> 24 == 0x10: begin(t)
-                if fighting: line(t, f'cast {who(obj)} {aid} "{actions.get(aid, "")}" {secs:.2f}s at {P(x, z)} facing {f} on {who(target)}')
+                if fighting: line(t, f'cast {who(obj)} {aid} "{actions.get(aid, "")}" {secs:.2f}s at {P(x, z)} facing {f} on {who(target)}' + (f" omen {b[3] / 10:.1f}" if b[3] else ""))
         elif kind in ("effect1", "effect8", "effect16"):
             n = {"effect1": 1, "effect8": 8, "effect16": 16}[kind]
             aid = struct.unpack_from("<I", b, 8)[0]

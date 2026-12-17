@@ -50,6 +50,7 @@ public sealed class ReplayScript : IFightScript
         public string? a, b, on, who, seat, n, sheet, text;
         public float x, z, f, s, d;
         public float? ax, az, y;
+        public float od;
         public uint lay, ev;
         public int tl, tgt, rot;
         public bool tg, hid, boss, v, list;
@@ -106,12 +107,40 @@ public sealed class ReplayScript : IFightScript
         // Action id -> arena objects (EObj ids) it sets off, wiping the party, when it lands on one.
         public Dictionary<string, uint[]> Detonate = new();
         public Dictionary<string, KnockInfo> Knockbacks = new();
+        // Action id -> the status its target holds (whoever has it now is who it goes off on).
+        public Dictionary<string, uint> Holders = new();
+        public Dictionary<string, PuddleInfo> Puddles = new();
+        public Dictionary<string, TeleInfo> Teleporters = new();
+        // Tether ids anyone can take by walking through the tether.
+        public List<uint> Grab = [];
+        public MarkerInfo? Markers;
     }
 
     public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
 
     // Thrown back this far, from the caster or from the player it was aimed at, this long after it lands.
-    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; }
+    // Wrong: how far it throws someone with Headwind or Tailwind who faces the wrong way (Tailwind
+    // must face the source, Headwind away from it). All: it throws everyone, not only those it hits.
+    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; public float Wrong; public bool All; }
+
+    // A puddle (several arena objects on one spot) that goes off when someone walks into it, its
+    // damage shared by everyone standing in it.
+    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; }
+
+    // An arrow on the floor: stepping on it carries you this far the way it points.
+    public sealed class TeleInfo { public float Distance = 6f; }
+
+    // Markers a tower hands out (Forsaken): each soaker's marker goes off where they stand and they
+    // get a new one, from the odd or the even set's handout.
+    public sealed class MarkerInfo
+    {
+        public Dictionary<string, string> Statuses = new();
+        public Dictionary<string, uint> Icons = new();
+        public Dictionary<string, uint> Fire = new();
+        public uint Tower;
+        public string[] Odd = [];
+        public string[] Even = [];
+    }
 
     public sealed class SoakInfo { public int Count = 1; public float Unsoaked = 300f; public bool SameGroup; }
 
@@ -147,6 +176,19 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<Event, string> soakers = new();
     // An attack whose recorded target is dead this run goes to someone alive instead, as the game would pick.
     private readonly Dictionary<Event, string?> retargeted = new();
+    private readonly List<(float At, string Slot, uint Status)> given = [];
+    private readonly Dictionary<Event, string?> holderOf = new();
+    private readonly Dictionary<string, float> objectSpawned = new();
+    private readonly Dictionary<string, float> objectRotation = new();
+    private readonly HashSet<string> spent = [];
+    private readonly Dictionary<string, float> carriedAt = new();
+    private readonly Dictionary<string, (float Until, string? Chasing)> confused = new();
+    private readonly Dictionary<string, (SimTether Tether, string Slot, ushort Id, float Until)> held = new();
+    private readonly Dictionary<string, string> marker = new();
+    private bool markersDealt;
+    private int towerSet;
+    private float towerAt = -99f;
+    private readonly List<string> towerSoakers = [];
     private bool pushOnKill;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
@@ -226,6 +268,8 @@ public sealed class ReplayScript : IFightScript
         Push();
         Plan(delta);
         Auras(delta);
+        try { Rules(); }
+        catch (Exception x) { Log($"rules threw: {x.Message}"); }
         if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
         {
             ended = true;
@@ -255,6 +299,7 @@ public sealed class ReplayScript : IFightScript
         follows.Clear();
         soakers.Clear();
         retargeted.Clear();
+        ClearRules();
         segment = -1;
         now = null;
         next = 0;
@@ -281,6 +326,7 @@ public sealed class ReplayScript : IFightScript
         stretchBoss = null;
         follows.Clear();
         soakers.Clear();
+        ClearRules();
         gated.RemoveAll(g => !g.IsActive);
         segment = index;
         baseAt = start;
@@ -532,6 +578,213 @@ public sealed class ReplayScript : IFightScript
         return retargeted.TryGetValue(e, out var live) ? H.Party().FirstOrDefault(p => p.Slot == live) : Seat(target);
     }
 
+    private const uint ConfusedStatus = 1283;
+    private const uint SleepStatus = 4894;
+    private const uint HeadwindStatus = 1602;
+    private const uint TailwindStatus = 1603;
+
+    private void ClearRules()
+    {
+        given.Clear();
+        holderOf.Clear();
+        objectSpawned.Clear();
+        objectRotation.Clear();
+        spent.Clear();
+        carriedAt.Clear();
+        foreach (var slot in confused.Keys.ToList()) Unconfuse(slot);
+        confused.Clear();
+        foreach (var h in held.Values) if (h.Tether.IsActive) try { h.Tether.Despawn(); } catch (Exception) { }
+        held.Clear();
+        marker.Clear();
+        markersDealt = false;
+        towerSet = 0;
+        towerAt = -99f;
+        towerSoakers.Clear();
+    }
+
+    // With Tailwind you must face the source, with Headwind face away; the other way throws you much further.
+    private float WindDistance(Actor a, Vector3 from, KnockInfo knock)
+    {
+        if (knock.Wrong <= 0f || a.Handle is not SimCharacter c) return knock.Distance;
+        var head = c.HasStatus((ushort)HeadwindStatus);
+        if (!head && !c.HasStatus((ushort)TailwindStatus)) return knock.Distance;
+        var toSource = Shapes.Toward(a.Position, from);
+        var facing = MathF.Abs(MathF.IEEERemainder(a.Rotation - toSource, 2f * MathF.PI)) < MathF.PI / 2f;
+        return facing == !head ? knock.Distance : knock.Wrong;
+    }
+
+    // Who a holder's attack goes off on: whoever was handed the status most recently, one each.
+    private Actor? HolderFor(Event e)
+    {
+        if (holderOf.TryGetValue(e, out var known)) return known == null ? null : H.Party().FirstOrDefault(p => p.Slot == known);
+        var status = file!.Holders[e.id.ToString()];
+        var taken = holderOf.Where(kv => kv.Key.id == e.id && MathF.Abs(kv.Key.t - e.t) < 0.3f).Select(kv => kv.Value).ToHashSet();
+        var who = given.Where(g => g.Status == status && Now - g.At < 9f && !taken.Contains(g.Slot)).OrderByDescending(g => g.At).Select(g => g.Slot).FirstOrDefault();
+        holderOf[e] = who;
+        return who == null ? null : H.Party().FirstOrDefault(p => p.Slot == who && p.Alive);
+    }
+
+    private void Confuse(Actor a, float seconds)
+    {
+        if (a.Handle is not SimCharacter c) return;
+        confused[a.Slot] = (Now + MathF.Max(1f, seconds), null);
+        c.ActorControl.SetConfused(true);
+    }
+
+    private void Unconfuse(string slot)
+    {
+        if (H.Party().FirstOrDefault(p => p.Slot == slot)?.Handle is SimCharacter c)
+        {
+            c.ForceFollow(null);
+            c.ActorControl.SetConfused(false);
+        }
+    }
+
+    private void Rules()
+    {
+        if (file == null) return;
+        var party = H.Party().ToList();
+
+        // Confused: walks at the nearest player, and the swing kills whoever it reaches.
+        foreach (var (slot, (until, chasing)) in confused.ToList())
+        {
+            var me = party.FirstOrDefault(p => p.Slot == slot);
+            if (me is not { Alive: true } || Now >= until) { Unconfuse(slot); confused.Remove(slot); continue; }
+            var nearest = party.Where(p => p.Alive && p.Slot != slot).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(me.Position))).FirstOrDefault();
+            if (nearest == null) continue;
+            if (Vector2.Distance(Flat(nearest.Position), Flat(me.Position)) < 2f) { H.Kill(nearest, "struck by a confused ally"); continue; }
+            if (nearest.Slot != chasing && me.Handle is SimCharacter c && nearest.Handle is SimCharacter t)
+            {
+                c.ForceFollow(t);
+                confused[slot] = (until, nearest.Slot);
+            }
+        }
+
+        // Arrows: stepping on one carries you the way it points, and it is used up.
+        foreach (var (key, (handle, id, at)) in objects.ToList())
+        {
+            if (!file.Teleporters.TryGetValue(id.ToString(), out var tele) || spent.Contains(key)) continue;
+            var rot = objectRotation.GetValueOrDefault(key);
+            foreach (var p in party)
+            {
+                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > 0.9f || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.9f) continue;
+                if (p.Handle is not SimCharacter c) continue;
+                var to = at + Shapes.Direction(rot) * tele.Distance;
+                c.CarryTo(new Vector3(to.X - Middle.X, 0f, to.Z - Middle.Z));
+                carriedAt[p.Slot] = Now;
+                spent.Add(key);
+                if (handle != 0) After(0.4f, () => H.RemoveObject(handle));
+                break;
+            }
+        }
+
+        // Puddles: whoever walks in sets it off, and those standing in it share the blast.
+        foreach (var (key, (handle, id, at)) in objects.ToList())
+        {
+            if (!file.Puddles.TryGetValue(id.ToString(), out var puddle) || spent.Contains(key) || Now - objectSpawned.GetValueOrDefault(key) < 3f) continue;
+            if (!party.Any(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius)) continue;
+            var group = objects.Where(o => o.Value.Id == id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < puddle.Merge).ToList();
+            var centre = new Vector3(group.Average(g => g.Value.At.X), Middle.Y, group.Average(g => g.Value.At.Z));
+            var inside = party.Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(centre)) < puddle.Radius + 1f).ToList();
+            var share = puddle.Total / MathF.Max(1, inside.Count);
+            H.Strike((int)puddle.Action, centre, 0f, false, inside.Select(p => (p, share)).ToList(), "a purple puddle");
+            foreach (var (gk, g) in group)
+            {
+                spent.Add(gk);
+                if (g.Handle == 0) continue;
+                H.ObjectControl(g.Handle, 413, 4, 8, 0, 0);
+                H.ObjectControl(g.Handle, 409, 4, 0x80050570, 0, 0);
+                var gone = g.Handle;
+                After(2f, () => H.RemoveObject(gone));
+            }
+        }
+
+        // Tethers anyone can take: walking through one takes it.
+        foreach (var (key, (tether, slot, tid, until)) in held.ToList())
+        {
+            if (Now >= until || !tether.IsActive || Enemy(key) is not { } source) { held.Remove(key); continue; }
+            var holder = party.FirstOrDefault(p => p.Slot == slot);
+            if (holder is not { Alive: true }) continue;
+            var a = Flat(source.Position + Middle);
+            var b = Flat(holder.Position);
+            foreach (var p in party)
+            {
+                if (!p.Alive || p.Slot == slot || p.Handle is not SimCharacter taker) continue;
+                var q = Flat(p.Position);
+                var ab = b - a;
+                var along = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(0.01f, ab.LengthSquared()), 0f, 1f);
+                if (along < 0.1f || along > 0.9f || Vector2.Distance(q, a + ab * along) > 0.7f) continue;
+                try { tether.Despawn(); } catch (Exception) { }
+                var moved = World.Tether(source, taker, tid, MathF.Max(0.5f, until - Now));
+                held[key] = (moved, p.Slot, tid, until);
+                break;
+            }
+        }
+    }
+
+    // ---- Forsaken's markers
+    private void DealMarkers()
+    {
+        markersDealt = true;
+        if (file?.Markers is not { } mk) return;
+        var supportsGet = H.Random(2) == 0 ? "ball" : "cone";
+        var dpsGet = supportsGet == "ball" ? "cone" : "ball";
+        foreach (var (group, kind) in new[] { (new[] { "T1", "T2", "H1", "H2" }, supportsGet), (new[] { "D1", "D2", "D3", "D4" }, dpsGet) })
+        {
+            var order = group.OrderBy(_ => H.Random(1000)).ToList();
+            for (var i = 0; i < order.Count; i++) SetMarker(order[i], i == 0 ? "stack" : kind);
+        }
+    }
+
+    private void SetMarker(string slot, string kind)
+    {
+        if (file?.Markers is not { } mk || H.Party().FirstOrDefault(p => p.Slot == slot) is not { Alive: true } who) return;
+        if (marker.TryGetValue(slot, out var old) && mk.Statuses.FirstOrDefault(kv => kv.Value == old).Key is { } oldId) H.RemoveStatus(who, uint.Parse(oldId));
+        marker[slot] = kind;
+        if (mk.Statuses.FirstOrDefault(kv => kv.Value == kind).Key is { } id) H.ApplyStatus(who, uint.Parse(id), 0, 0f, "Forsaken");
+        if (mk.Icons.TryGetValue(kind, out var icon)) H.Lockon(who, icon);
+    }
+
+    private void Towered(List<Actor> caught)
+    {
+        if (Now - towerAt > 2f)
+        {
+            towerSet++;
+            towerSoakers.Clear();
+            var set = towerSet;
+            After(0.6f, () => ResolveTowers(set));
+        }
+        towerAt = Now;
+        foreach (var c in caught) if (!towerSoakers.Contains(c.Slot)) towerSoakers.Add(c.Slot);
+    }
+
+    private void ResolveTowers(int set)
+    {
+        if (file?.Markers is not { } mk) return;
+        var soakers = towerSoakers.ToList();
+        foreach (var slot in soakers) Fire(slot);
+        var handout = (set % 2 == 1 ? mk.Odd : mk.Even).OrderBy(_ => H.Random(1000)).ToList();
+        for (var i = 0; i < soakers.Count && i < handout.Count; i++) SetMarker(soakers[i], handout[i]);
+    }
+
+    // A marker going off where its holder stands: a shared stack, a ball on everyone near, or a cone outward.
+    private void Fire(string slot)
+    {
+        if (file?.Markers is not { } mk || !marker.Remove(slot, out var kind) || !mk.Fire.TryGetValue(kind, out var action)) return;
+        if (H.Party().FirstOrDefault(p => p.Slot == slot) is not { Alive: true } who) return;
+        var info = file.Actions.TryGetValue(action.ToString(), out var known) ? known : new ActionInfo();
+        var percent = info.Percent > 0f ? info.Percent : 80f;
+        var alive = H.Party().Where(p => p.Alive).ToList();
+        var outward = Shapes.Toward(Middle, who.Position);
+        List<Actor> hit = kind switch
+        {
+            "cone" => alive.Where(p => Inside(new Area("cone", who.Position, outward, 0f, 0f, 40f, 0f, 45f), p.Position)).ToList(),
+            _ => alive.Where(p => Vector2.Distance(Flat(p.Position), Flat(who.Position)) < 5f).ToList(),
+        };
+        var each = kind == "stack" ? percent * 3f / MathF.Max(1, hit.Count) : percent;
+        H.Strike((int)action, who.Position, outward, false, hit.Select(p => (p, each)).ToList(), Name(action));
+    }
+
     // Arm's Length and Surecast stop a knockback.
     private bool Immune(Actor a) => a.Handle is SimCharacter c && (c.HasStatus(1209) || c.HasStatus(160));
 
@@ -643,14 +896,32 @@ public sealed class ReplayScript : IFightScript
             case "cast": Cast(e); break;
             case "act": Act(e); break;
             case "icon":
+                if (file!.Markers is { } mk && mk.Icons.ContainsValue(e.id) && Seat(e.who) != null) break;
                 if (Anyone(e.who) is { } marked) marked.AttachLockonVfx(e.id);
                 break;
             case "tether":
-                if (Anyone(e.a) is { } tetherFrom && Anyone(e.b) is { } tetherTo) World.Tether(tetherFrom, tetherTo, (ushort)e.id, MathF.Max(0.5f, e.d));
+                if (Anyone(e.a) is { } tetherFrom && Anyone(e.b) is { } tetherTo)
+                {
+                    // One anyone can take: once someone holds it, it is theirs until taken from them.
+                    if (file!.Grab.Contains(e.id) && e.a != null)
+                    {
+                        if (held.TryGetValue(e.a, out var h) && h.Until > Now && h.Tether.IsActive) break;
+                        var tether = World.Tether(tetherFrom, tetherTo, (ushort)e.id, MathF.Max(0.5f, e.d));
+                        if (Seat(e.b) is { } holder) held[e.a] = (tether, holder.Slot, (ushort)e.id, Now + MathF.Max(0.5f, e.d));
+                        break;
+                    }
+                    World.Tether(tetherFrom, tetherTo, (ushort)e.id, MathF.Max(0.5f, e.d));
+                }
                 break;
             case "status":
                 if (Enemy(e.who) is { } buffed) { if (e.id <= ushort.MaxValue) buffed.AddStatus((ushort)e.id, e.d, e.par == 0 ? null : (ushort)e.par); }
-                else if (Seat(e.who) is { Alive: true } given) H.ApplyStatus(given, e.id, e.par, e.d, "recording");
+                else if (Seat(e.who) is { Alive: true } target)
+                {
+                    if (file!.Markers is { } handed && handed.Statuses.ContainsKey(e.id.ToString())) { if (!markersDealt) DealMarkers(); break; }
+                    H.ApplyStatus(target, e.id, e.par, e.d, "recording");
+                    if (file.Holders.ContainsValue(e.id)) given.Add((Now, target.Slot, e.id));
+                    if (e.id == ConfusedStatus) Confuse(target, e.d);
+                }
                 break;
             case "unstatus":
                 if (e.id > ushort.MaxValue) break;
@@ -683,9 +954,14 @@ public sealed class ReplayScript : IFightScript
                         ? H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt)
                         : H.SpawnObject(e.id, at, 0f);
                     objects[e.a] = (handle, e.id, at);
+                    objectSpawned[e.a] = Now;
+                    objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
                 }
                 break;
             case "octl":
+                // A puddle's going off is played when it goes off this run, not when the recording's did.
+                if (e.a != null && objects.TryGetValue(e.a, out var pud) && file!.Puddles.ContainsKey(pud.Id.ToString())
+                    && (spent.Contains(e.a) || e.c == 409 || e.p is { Length: >= 1 } pp && pp[0] == 4)) break;
                 if (e.a != null && objects.TryGetValue(e.a, out var lit) && lit.Handle != 0 && e.p is { Length: >= 4 } q)
                     H.ObjectControl(lit.Handle, (uint)e.c, (uint)q[0], (uint)q[1], (uint)q[2], (uint)q[3]);
                 break;
@@ -765,7 +1041,7 @@ public sealed class ReplayScript : IFightScript
         Pick(e);
         if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) == null) return;
         var target = Anyone(e.on);
-        caster.Casting.NativeCast(e.id, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0f, e.s, interruptible: false,
+        caster.Casting.NativeCast(e.id, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, e.od, e.s, interruptible: false,
             rotation: Rot(e.f), position: caster.Position, targetId: (target ?? caster).GameObjectId);
     }
 
@@ -848,6 +1124,9 @@ public sealed class ReplayScript : IFightScript
 
     private void Act(Event e)
     {
+        // Played by the rules here when they happen this run, not when they did in the recording.
+        if (file!.Markers is { } mk && mk.Fire.ContainsValue(e.id)) return;
+        if (file.Puddles.Values.Any(p => p.Action == e.id)) return;
         Pick(e);
         if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) is not { } row) return;
         var info = file!.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
@@ -858,6 +1137,8 @@ public sealed class ReplayScript : IFightScript
             && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
             ctx.Provoke?.Invoke(swinger.Slot);
         var main = info.Auto ? Seat("MT") : Aimed(e);
+        if (file.Holders.ContainsKey(e.id.ToString())) main = HolderFor(e) ?? main;
+        if (e.a != null && held.TryGetValue(e.a, out var grabbed) && H.Party().FirstOrDefault(p => p.Slot == grabbed.Slot) is { } taker) main = taker;
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
         if (!info.Auto && main == null && retargeted.TryGetValue(e, out var none) && none == null) return;
         var area = AreaOf(e, info, caster, main);
@@ -870,6 +1151,7 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
+        if (file.Markers is { } towers && e.id == towers.Tower) Towered(caught);
         // A tower too few stood in: it goes off on everyone.
         var forced = 0f;
         if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && caught.Count < soak.Count)
@@ -890,11 +1172,11 @@ public sealed class ReplayScript : IFightScript
         {
             var fromMain = knock.From == "main" && main != null;
             var from = fromMain ? main!.Position : caster.Position + Middle;
-            var pushed = caught.Where(c => !fromMain || c.Slot != main!.Slot).ToList();
+            var pushed = (knock.All ? alive : caught).Where(c => !fromMain || c.Slot != main!.Slot).ToList();
             After(knock.Delay, () =>
             {
                 foreach (var a in pushed)
-                    if (a.Alive && !Immune(a)) H.Knockback(a, from, knock.Distance);
+                    if (a.Alive && !Immune(a)) H.Knockback(a, from, WindDistance(a, from, knock));
             });
         }
         // Thrown off the arena: everyone it caught but the one it was meant for.
@@ -1013,14 +1295,26 @@ public sealed class ReplayScript : IFightScript
         var arena = MathF.Max(8f, ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) - 1f;
         var aggro = ctx.Aggro() ?? "T1";
 
+        // Arrows and puddles on the floor: kept off, unless the bot's part is to go into a puddle now.
+        var floor = new List<(Vector3 At, float Radius, uint Id)>();
+        foreach (var (key, o) in objects)
+        {
+            if (spent.Contains(key)) continue;
+            if (file.Teleporters.ContainsKey(o.Id.ToString())) floor.Add((o.At, 1.3f, o.Id));
+            else if (file.Puddles.TryGetValue(o.Id.ToString(), out var pd)) floor.Add((o.At, pd.Radius + 0.8f, o.Id));
+        }
         foreach (var bot in party)
         {
             if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;
+            if (confused.ContainsKey(bot.Slot) || bot.Handle is SimCharacter sleeper && sleeper.HasStatus((ushort)SleepStatus)) continue;
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
             var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
             // Where it is is fine and near enough its place: it stays put and keeps attacking.
-            if (Vector2.Distance(Flat(bot.Position), Flat(home)) < 3f && mine.All(t => Fine(t, bot, party, bot.Position))) continue;
-            var spot = Choose(bot, party, mine, home, arena, bossAt, reach);
+            if (Vector2.Distance(Flat(bot.Position), Flat(home)) < 3f && mine.All(t => Fine(t, bot, party, bot.Position))
+                && floor.All(f => Vector2.Distance(Flat(f.At), Flat(bot.Position)) > f.Radius)) continue;
+            var intoPuddle = threats.Any(t => t.Wanted.Contains(bot.Slot) && file.Puddles.Values.Any(pd => t.Area.Kind == "circle" && floor.Any(f => f.Id != 0 && Vector2.Distance(Flat(f.At), Flat(t.Area.At)) < 3f)));
+            var avoid = floor.Where(f => !(intoPuddle && file.Puddles.ContainsKey(f.Id.ToString()))).Select(f => (f.At, f.Radius)).ToList();
+            var spot = Choose(bot, party, mine, home, arena, bossAt, reach, avoid);
             var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
             if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
             planned[bot.Slot] = spot;
@@ -1092,10 +1386,10 @@ public sealed class ReplayScript : IFightScript
     private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f };
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
 
-    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena, Vector3 bossAt, float reach)
+    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena, Vector3 bossAt, float reach, List<(Vector3 At, float Radius)> avoid)
     {
         var from = bot.Position;
-        if (threats.Count == 0) return home;
+        if (threats.Count == 0 && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
         var candidates = new List<Vector3> { from, home };
         for (var r = 2f; r <= arena; r += 2f)
             for (var a = 0; a < 360; a += 15)
@@ -1121,6 +1415,7 @@ public sealed class ReplayScript : IFightScript
             // Out of reach of the boss it stands idle: melee want to stay at its edge, the rest within 20y.
             var melee = bot.Slot is "T1" or "T2" or "D1" or "D2";
             score += 1.5f * MathF.Max(0f, Vector2.Distance(Flat(p), Flat(bossAt)) - (melee ? reach + 2.5f : 20f));
+            foreach (var (at, radius) in avoid) if (Vector2.Distance(Flat(at), Flat(p)) < radius) score += 60f;
             if (score < bestScore - 0.01f) { bestScore = score; best = p; }
         }
         return best;

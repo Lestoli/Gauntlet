@@ -105,9 +105,13 @@ public sealed class ReplayScript : IFightScript
         public List<uint> KnockOff = [];
         // Action id -> arena objects (EObj ids) it sets off, wiping the party, when it lands on one.
         public Dictionary<string, uint[]> Detonate = new();
+        public Dictionary<string, KnockInfo> Knockbacks = new();
     }
 
     public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
+
+    // Thrown back this far, from the caster or from the player it was aimed at, this long after it lands.
+    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; }
 
     public sealed class SoakInfo { public int Count = 1; public float Unsoaked = 300f; public bool SameGroup; }
 
@@ -141,6 +145,8 @@ public sealed class ReplayScript : IFightScript
     // A hidden caster put on a player in the recording, and the seat it was put on this run.
     private readonly Dictionary<string, string> follows = new();
     private readonly Dictionary<Event, string> soakers = new();
+    // An attack whose recorded target is dead this run goes to someone alive instead, as the game would pick.
+    private readonly Dictionary<Event, string?> retargeted = new();
     private bool pushOnKill;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
@@ -248,6 +254,7 @@ public sealed class ReplayScript : IFightScript
         pickedUntil = 0f;
         follows.Clear();
         soakers.Clear();
+        retargeted.Clear();
         segment = -1;
         now = null;
         next = 0;
@@ -502,7 +509,31 @@ public sealed class ReplayScript : IFightScript
 
     // Who an action is aimed at; a drawn handout's is whoever it hit, as drawn again this run.
     private string? MainOf(Event e)
-        => file != null && file.Picks.ContainsKey(e.id.ToString()) && e.hits is { Length: > 0 } ? e.hits[0] : e.on;
+    {
+        var recorded = file != null && file.Picks.ContainsKey(e.id.ToString()) && e.hits is { Length: > 0 } ? e.hits[0] : e.on;
+        if (recorded == null || recorded is "MT" or "OT" || retargeted.Count == 0 && Seat(recorded) is { Alive: true }) return recorded;
+        if (retargeted.TryGetValue(e, out var again)) return again;
+        if (Seat(recorded) is not { Alive: false } dead) return recorded;
+        // Someone alive of the same kind (support or damage dealer) that nothing else in this burst is aimed at.
+        var supports = dead.Slot is "T1" or "T2" or "H1" or "H2";
+        var aimedAt = now == null ? [] : now.Events.Where(x => x != e && x.id == e.id && MathF.Abs(x.t - e.t) < 0.3f)
+            .Select(x => retargeted.TryGetValue(x, out var r) ? r : x.on is { } o ? Seat(o)?.Slot : null).Where(x => x != null).ToHashSet();
+        var alive = H.Party().Where(p => p.Alive && !aimedAt.Contains(p.Slot)).ToList();
+        var pick = alive.Where(p => (p.Slot is "T1" or "T2" or "H1" or "H2") == supports).OrderBy(_ => H.Random(1000)).FirstOrDefault()
+                   ?? alive.OrderBy(_ => H.Random(1000)).FirstOrDefault();
+        retargeted[e] = pick?.Slot;
+        return pick?.Slot;
+    }
+
+    private Actor? Aimed(Event e)
+    {
+        var target = MainOf(e);
+        if (target == null) return null;
+        return retargeted.TryGetValue(e, out var live) ? H.Party().FirstOrDefault(p => p.Slot == live) : Seat(target);
+    }
+
+    // Arm's Length and Surecast stop a knockback.
+    private bool Immune(Actor a) => a.Handle is SimCharacter c && (c.HasStatus(1209) || c.HasStatus(160));
 
     private string Name(uint id) => file != null && file.Actions.TryGetValue(id.ToString(), out var a) && a.Name.Length > 0 ? a.Name : $"action {id}";
 
@@ -826,7 +857,9 @@ public sealed class ReplayScript : IFightScript
         if (info.Auto && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
             && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
             ctx.Provoke?.Invoke(swinger.Slot);
-        var main = Seat(info.Auto ? "MT" : MainOf(e));
+        var main = info.Auto ? Seat("MT") : Aimed(e);
+        // Aimed at someone and nobody is left alive to take it: the game would not fire it.
+        if (!info.Auto && main == null && retargeted.TryGetValue(e, out var none) && none == null) return;
         var area = AreaOf(e, info, caster, main);
         var alive = H.Party().Where(p => p.Alive).ToList();
         List<Actor> caught;
@@ -851,6 +884,18 @@ public sealed class ReplayScript : IFightScript
             World.Announce($"{Name(e.id)} set off a puddle.");
             var everyone = alive.ToList();
             After(HitLands, () => { foreach (var a in everyone) if (a.Alive) H.Kill(a, $"{Name(e.id)} set off a puddle"); });
+        }
+        // Thrown back (a statue's tether, a shared knockback): from the caster, or from its target for everyone else.
+        if (file.Knockbacks.TryGetValue(e.id.ToString(), out var knock))
+        {
+            var fromMain = knock.From == "main" && main != null;
+            var from = fromMain ? main!.Position : caster.Position + Middle;
+            var pushed = caught.Where(c => !fromMain || c.Slot != main!.Slot).ToList();
+            After(knock.Delay, () =>
+            {
+                foreach (var a in pushed)
+                    if (a.Alive && !Immune(a)) H.Knockback(a, from, knock.Distance);
+            });
         }
         // Thrown off the arena: everyone it caught but the one it was meant for.
         if (file.KnockOff.Contains(e.id))
@@ -949,7 +994,7 @@ public sealed class ReplayScript : IFightScript
             if (e.k != "act" || due < -0.1f) continue;
             var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
             if (info.Auto || Enemy(e.a) is not { } caster) continue;
-            var main = Seat(MainOf(e));
+            var main = Aimed(e);
             Area area;
             try { area = AreaOf(e, info, caster, main); }
             catch (Exception) { continue; }
@@ -975,7 +1020,7 @@ public sealed class ReplayScript : IFightScript
             var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
             // Where it is is fine and near enough its place: it stays put and keeps attacking.
             if (Vector2.Distance(Flat(bot.Position), Flat(home)) < 3f && mine.All(t => Fine(t, bot, party, bot.Position))) continue;
-            var spot = Choose(bot, party, mine, home, arena);
+            var spot = Choose(bot, party, mine, home, arena, bossAt, reach);
             var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
             if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
             planned[bot.Slot] = spot;
@@ -1047,7 +1092,7 @@ public sealed class ReplayScript : IFightScript
     private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f };
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
 
-    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena)
+    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena, Vector3 bossAt, float reach)
     {
         var from = bot.Position;
         if (threats.Count == 0) return home;
@@ -1073,6 +1118,9 @@ public sealed class ReplayScript : IFightScript
                 else if (walk / BotRun > t.Due + 0.2f) score += 40f * weight;
             }
             score += 0.12f * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
+            // Out of reach of the boss it stands idle: melee want to stay at its edge, the rest within 20y.
+            var melee = bot.Slot is "T1" or "T2" or "D1" or "D2";
+            score += 1.5f * MathF.Max(0f, Vector2.Distance(Flat(p), Flat(bossAt)) - (melee ? reach + 2.5f : 20f));
             if (score < bestScore - 0.01f) { bestScore = score; best = p; }
         }
         return best;

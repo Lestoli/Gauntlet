@@ -245,6 +245,18 @@ public static unsafe class PlayerKit
         return statusByName[name] = row is { RowId: > 0 and <= ushort.MaxValue } found ? (ushort)found.RowId : (ushort)0;
     }
 
+    private static readonly Dictionary<string, ushort> partyStatusByName = new(StringComparer.OrdinalIgnoreCase);
+
+    // The other status of an action's name that only says damage taken is reduced: what its party gets.
+    private static ushort PartyStatusNamed(string name, ushort own)
+    {
+        if (partyStatusByName.TryGetValue(name, out var id)) return id;
+        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>();
+        var row = sheet?.FirstOrDefault(s => s.RowId != own && s.Icon != 0 && s.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase)
+            && s.Description.ExtractText().StartsWith("Damage taken is reduced", StringComparison.OrdinalIgnoreCase));
+        return partyStatusByName[name] = row is { RowId: > 0 and <= ushort.MaxValue } found ? (ushort)found.RowId : (ushort)0;
+    }
+
     private static Character* Of(SimCharacter member)
     {
         var obj = Plugin.ObjectTable.SearchById((ulong)member.GameObjectId);
@@ -342,7 +354,11 @@ public static unsafe class PlayerKit
                 var list = ListFor(effects, member);
                 list.RemoveAll(e => e.Name == kit.Name);
                 list.Add(new Effect { Name = kit.Name, All = kit.All, Physical = kit.Physical, Magic = kit.Magic, Until = clock + kit.MitSeconds });
-                Show(member, kit.StatusId, kit.MitSeconds);
+                // Some actions have one status for their user and another of the same name for the
+                // party (Temperance: the wings on the white mage, the mitigation on everyone).
+                var shared = PartyStatusNamed(kit.Name, kit.StatusId);
+                if (ReferenceEquals(member, me) || shared == 0) Show(member, kit.StatusId, kit.MitSeconds);
+                if (shared != 0) Show(member, shared, kit.MitSeconds);
             }
         else if (kit.StatusId != 0 && (kit.ShieldSeconds > 0f || kit.HotSeconds > 0f || kit.Lifesteal > 0f))
             foreach (var member in Reached(kit.ShieldSeconds > 0f || kit.HotSeconds > 0f ? kit.HealScope : Scope.Self))

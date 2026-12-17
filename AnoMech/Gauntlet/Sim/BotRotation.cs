@@ -561,45 +561,68 @@ public static class BotRotation
         var (dot, dotSeconds) = training.DotOf(action);
         if (atBoss && dot > 0 && dotSeconds > 0) s.Dots[action] = (dot * scale * 1.12, now + dotSeconds);
 
-        var targets = new List<ActionEffectTarget>();
-        var confirmed = new List<(SimCharacter Member, byte Index)>();
-        foreach (var (reached, amount) in healed.Take(7))
+        // A spell with a cast time is seen being cast first, and lands when the cast ends.
+        var castSeconds = CastTime(action);
+        if (castSeconds > 0f && bot.MoveDestination == null)
         {
-            if (amount == 0) continue;
-            var heal = new ActionEffectEntry(0x04, 0, 0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
-            targets.Add(new ActionEffectTarget(reached.GameObjectId, [heal]));
-            confirmed.Add((reached, (byte)(targets.Count - 1)));
+            bot.Casting.NativeCast(action, ActionType.Action, 0f, castSeconds, interruptible: false, rotation: bot.Rotation, position: bot.Position,
+                targetId: atBoss ? boss.GameObjectId : target);
+            world.Events.Add(castSeconds, () => { if (bot.IsAlive()) Land(); });
         }
-        uint dealt = 0;
-        if (atBoss && potency > 0)
+        else Land();
+
+        void Land()
         {
-            var said = TrainingBoss.Tooltip(action);
-            var crit = said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase) || said.Contains("Delivers a critical hit", StringComparison.OrdinalIgnoreCase) || rolls.NextDouble() < 0.22;
-            var direct = said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase) || rolls.NextDouble() < 0.25;
-            dealt = (uint)Math.Clamp(potency * scale * (0.95 + rolls.NextDouble() * 0.10) * (crit ? 1.58 : 1.0) * (direct ? 1.25 : 1.0), 1, 9_999_999);
-            bot.Face(boss.Position);
-            if (GauntletCore.Store.BotHitsAreReal)
+            var targets = new List<ActionEffectTarget>();
+            var confirmed = new List<(SimCharacter Member, byte Index)>();
+            foreach (var (reached, amount) in healed.Take(7))
             {
-                var kind = TrainingBoss.DamageTypeOf(action);
-                var entry = ActionEffectEntry.Damage(dealt, kind.AttackType, kind.Aspect) with { Param0 = (byte)((crit ? 0x20 : 0) | (direct ? 0x40 : 0)) };
-                // The swing is at the boss; the damage is carried by an unseen stand-in on the same
-                // spot. Seven bots' worth of real hits on the boss's own model made it twitch.
-                var standIn = Sponge(world, boss);
-                if (standIn == null) targets.Add(new ActionEffectTarget(boss.GameObjectId, [entry]));
-                else { targets.Add(new ActionEffectTarget(boss.GameObjectId)); targets.Add(new ActionEffectTarget(standIn.GameObjectId, [entry])); }
+                if (amount == 0) continue;
+                var heal = new ActionEffectEntry(0x04, 0, 0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
+                targets.Add(new ActionEffectTarget(reached.GameObjectId, [heal]));
+                confirmed.Add((reached, (byte)(targets.Count - 1)));
             }
+            uint dealt = 0;
+            if (atBoss && potency > 0)
+            {
+                var said = TrainingBoss.Tooltip(action);
+                var crit = said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase) || said.Contains("Delivers a critical hit", StringComparison.OrdinalIgnoreCase) || rolls.NextDouble() < 0.22;
+                var direct = said.Contains("critical direct hit", StringComparison.OrdinalIgnoreCase) || rolls.NextDouble() < 0.25;
+                dealt = (uint)Math.Clamp(potency * scale * (0.95 + rolls.NextDouble() * 0.10) * (crit ? 1.58 : 1.0) * (direct ? 1.25 : 1.0), 1, 9_999_999);
+                bot.Face(boss.Position);
+                if (GauntletCore.Store.BotHitsAreReal)
+                {
+                    var kind = TrainingBoss.DamageTypeOf(action);
+                    var entry = ActionEffectEntry.Damage(dealt, kind.AttackType, kind.Aspect) with { Param0 = (byte)((crit ? 0x20 : 0) | (direct ? 0x40 : 0)) };
+                    // The swing is at the boss; the damage is carried by an unseen stand-in on the same
+                    // spot. Seven bots' worth of real hits on the boss's own model made it twitch.
+                    var standIn = Sponge(world, boss);
+                    if (standIn == null) targets.Add(new ActionEffectTarget(boss.GameObjectId, [entry]));
+                    else { targets.Add(new ActionEffectTarget(boss.GameObjectId)); targets.Add(new ActionEffectTarget(standIn.GameObjectId, [entry])); }
+                }
+            }
+            if (targets.Count == 0) targets.Add(new ActionEffectTarget(atBoss ? boss.GameObjectId : bot.GameObjectId));
+            var sequence = bot.Casting.NativeActionEffect(action, 0.6f, (ushort)action, 0, ActionType.Action, 0, animationTargetId: atBoss ? boss.GameObjectId : target, targets: targets);
+            if (sequence != 0)
+                foreach (var (reached, index) in confirmed)
+                    reached.Proxy?.ReceiveEffectResult(sequence, index, PartyHealth.Read(reached).Health);
+            if (dealt > 0)
+            {
+                if (boss.BNpcBaseId != training.BossBaseId) training.DamageTo(boss.BNpcBaseId, dealt);
+                else if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(sequence, dealt);
+                else training.BotDamage(dealt);
+            }
+    
         }
-        if (targets.Count == 0) targets.Add(new ActionEffectTarget(atBoss ? boss.GameObjectId : bot.GameObjectId));
-        var sequence = bot.Casting.NativeActionEffect(action, 0.6f, (ushort)action, 0, ActionType.Action, 0, animationTargetId: atBoss ? boss.GameObjectId : target, targets: targets);
-        if (sequence != 0)
-            foreach (var (reached, index) in confirmed)
-                reached.Proxy?.ReceiveEffectResult(sequence, index, PartyHealth.Read(reached).Health);
-        if (dealt > 0)
-        {
-            if (boss.BNpcBaseId != training.BossBaseId) training.DamageTo(boss.BNpcBaseId, dealt);
-            else if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(sequence, dealt);
-            else training.BotDamage(dealt);
-        }
+    }
+
+    private static readonly Dictionary<uint, float> castTimes = new();
+
+    private static float CastTime(uint action)
+    {
+        if (castTimes.TryGetValue(action, out var known)) return known;
+        var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(action);
+        return castTimes[action] = row is { } found && found.IsPlayerAction ? found.Cast100ms / 10f : 0f;
     }
 
     private static void TickDots(float delta)

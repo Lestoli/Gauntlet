@@ -596,7 +596,8 @@ def main():
             if r.get("Rule"): rules[name] = {"Rule": r["Rule"], "Source": r["Source"]}
     replay = {"Key": key, "Center": [cx, cz], "End": round(end, 2), "Segments": segments, "Actions": acts, "Rules": rules,
               "Gates": cfg.get("Gates", {}), "HpScale": cfg.get("HpScale", 1.0), "Auras": cfg.get("Auras", {}),
-              "Picks": cfg.get("Picks", {}), "Soaks": cfg.get("Soaks", {}), "KnockOff": cfg.get("KnockOff", []), "Detonate": cfg.get("Detonate", {})}
+              "Picks": cfg.get("Picks", {}), "Soaks": cfg.get("Soaks", {}), "KnockOff": cfg.get("KnockOff", []), "Detonate": cfg.get("Detonate", {}),
+              "Knockbacks": cfg.get("Knockbacks", {})}
     json.dump(replay, open(cfg["ReplayOut"], "w"), separators=(",", ":"))
 
     b = first["Actors"][first["Boss"]]

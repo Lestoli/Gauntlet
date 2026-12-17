@@ -99,5 +99,22 @@
    "Centre": "caster",
    "Radius": 4.0
   }
+ },
+ "Knockbacks": {
+  "47785": {
+   "Distance": 15,
+   "From": "caster",
+   "Delay": 0.5
+  },
+  "50167": {
+   "Distance": 15,
+   "From": "caster",
+   "Delay": 0.5
+  },
+  "47783": {
+   "Distance": 12,
+   "From": "main",
+   "Delay": 0.4
+  }
  }
 }

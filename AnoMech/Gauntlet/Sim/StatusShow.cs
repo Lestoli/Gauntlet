@@ -1,0 +1,119 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Text.RegularExpressions;
+using AnoMech;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+
+namespace Gauntlet.Sim;
+
+// The statuses an action puts on people, shown where the game shows them: a raid buff on everyone it
+// reaches (the party list included), a debuff or damage over time on the boss, a job's own buff on its
+// user. Read from the action's tooltip and the Status sheet, so every job's work the same way.
+public static class StatusShow
+{
+    private enum Scope { Self, Party, Target, Enemy }
+    private sealed record Given(ushort Id, float Seconds, Scope Scope);
+
+    private static readonly Dictionary<uint, List<Given>> cache = new();
+    private static Dictionary<string, (ushort Id, bool Harmful)>? byName;
+
+    private static readonly Regex Named = new(
+        @"(?:Grants|grants|Additional Effect:|Inflicts|inflicts|applies|Applies)\s+(?:the effect of |a stack of |target with |self with |party members with )?([A-Z][A-Za-z'\-]+(?: [A-Z][A-Za-z'\-]+| of [A-Z][A-Za-z'\-]+){0,3})",
+        RegexOptions.Compiled);
+    private static readonly Regex Duration = new(@"Duration:\s*(\d+)s", RegexOptions.Compiled);
+
+    private static Dictionary<string, (ushort Id, bool Harmful)> Statuses()
+    {
+        if (byName != null) return byName;
+        byName = new(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var row in Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>())
+            {
+                if (row.Icon == 0 || row.RowId is 0 or > ushort.MaxValue) continue;
+                var name = row.Name.ExtractText();
+                if (name.Length < 3 || byName.ContainsKey(name)) continue;
+                byName[name] = ((ushort)row.RowId, row.StatusCategory == 2);
+            }
+        }
+        catch (Exception) { }
+        return byName;
+    }
+
+    private static List<Given> Of(uint actionId)
+    {
+        if (cache.TryGetValue(actionId, out var known)) return known;
+        var found = new List<Given>();
+        try
+        {
+            var text = TrainingBoss.Tooltip(actionId);
+            var action = Natives.Data.Action(actionId);
+            var actionName = Natives.Data.ActionName(actionId);
+            var names = Statuses();
+            var seen = new HashSet<ushort>();
+            void Add(string name, int at)
+            {
+                if (!names.TryGetValue(name.Trim(), out var status) || !seen.Add(status.Id)) return;
+                var around = text[Math.Max(0, at - 140)..Math.Min(text.Length, at + 80)];
+                var seconds = Duration.Match(text, Math.Min(at, text.Length)) is { Success: true } d ? float.Parse(d.Groups[1].Value) : 15f;
+                Scope scope;
+                if (status.Harmful) scope = Scope.Enemy;
+                else if (around.Contains("party members", StringComparison.OrdinalIgnoreCase) || around.Contains("nearby party", StringComparison.OrdinalIgnoreCase)) scope = Scope.Party;
+                else if (action is { CanTargetParty: true } && around.Contains("target", StringComparison.OrdinalIgnoreCase)) scope = Scope.Target;
+                else scope = Scope.Self;
+                found.Add(new Given(status.Id, seconds, scope));
+            }
+            foreach (Match m in Named.Matches(text))
+            {
+                // The longest name the words make that is a status ("Battle Litany", not "Battle").
+                var words = m.Groups[1].Value.Split(' ');
+                for (var n = words.Length; n >= 1; n--)
+                {
+                    var name = string.Join(' ', words.Take(n));
+                    if (!names.ContainsKey(name)) continue;
+                    Add(name, m.Index);
+                    break;
+                }
+            }
+            // A status of the action's own name (Chain Stratagem, Divination, a damage over time).
+            if (text.Contains("Duration", StringComparison.OrdinalIgnoreCase)) Add(actionName, Math.Max(0, text.IndexOf("Duration", StringComparison.OrdinalIgnoreCase)));
+        }
+        catch (Exception) { }
+        if (found.Count > 0)
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] statuses of {Natives.Data.ActionName(actionId)} ({actionId}): {string.Join(", ", found.Select(g => $"{g.Id} {g.Seconds}s {g.Scope}"))}");
+        return cache[actionId] = found;
+    }
+
+    // An action used by a bot or by the player (byLocal): its statuses go on whoever it reaches. The
+    // player's own statuses on themselves the game shows already.
+    public static void OnAction(SimWorld world, SimEnemy? boss, uint actionId, SimCharacter user, ulong targetId, bool byLocal)
+    {
+        var given = Of(actionId);
+        if (given.Count == 0) return;
+        var party = Enumerable.Range(0, 8).Select(i => world.Party.Get(i)).OfType<SimCharacter>().Where(m => m.IsAlive()).ToList();
+        var local = world.Party.Player;
+        foreach (var g in given)
+        {
+            IEnumerable<SimCharacter> on = g.Scope switch
+            {
+                Scope.Self => [user],
+                Scope.Party => party.Where(m => Vector3.Distance(m.Position, user.Position) <= 30.5f),
+                Scope.Target => party.Where(m => (ulong)m.GameObjectId == targetId).DefaultIfEmpty(user),
+                _ => boss is { IsActive: true } ? [boss] : [],
+            };
+            foreach (var who in on)
+            {
+                if (byLocal && ReferenceEquals(who, local)) continue;
+                try
+                {
+                    if (who.HasStatus(g.Id)) who.RemoveStatus(g.Id);
+                    who.AddStatus(g.Id, g.Seconds);
+                }
+                catch (Exception) { }
+            }
+        }
+    }
+}

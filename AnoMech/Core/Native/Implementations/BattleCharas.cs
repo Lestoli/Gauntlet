@@ -158,6 +158,25 @@ internal sealed unsafe class BattleCharas : IBattleCharas
             customize[i] = appearance.Customize![i];
     }
 
+    // A bot's health: what the player's own character has, scaled by role the way the game's jobs differ
+    // (tanks about half again as much, casters and healers a little under melee). Without a player to
+    // go by, about what a level 100 character in i790 gear has.
+    private static float RoleFactor(uint classJob)
+    {
+        if (classJob is 19 or 21 or 32 or 37 or 1 or 3) return 1.55f;            // tanks
+        if (classJob is 24 or 28 or 33 or 40 or 6) return 0.96f;                  // healers
+        if (classJob is 25 or 27 or 35 or 42 or 7 or 26 or 36) return 0.96f;      // casters
+        return 1f;                                                                 // melee and ranged
+    }
+
+    private static uint BotMaxHealth(uint classJob)
+    {
+        const float DpsAtI790 = 148_000f; // UNVERIFIED: about a level 100 melee in i790 gear
+        var me = Plugin.ObjectTable.LocalPlayer;
+        var basis = me is { MaxHp: > 20_000 } ? me.MaxHp / RoleFactor(me.ClassJob.RowId) : DpsAtI790;
+        return (uint)Math.Round(basis * RoleFactor(classJob));
+    }
+
     // The values every captured server spawn of another player carries.
     private const uint SpawnPlayerDisplayFlags = 0x40020;
     private const byte SpawnPlayerSubKind = 4;
@@ -184,8 +203,9 @@ internal sealed unsafe class BattleCharas : IBattleCharas
         common.TargetId = 0xE0000000;
         common.OwnerId = 0xE0000000;
         common.TetherTargetId = 0xE0000000;
-        common.MaxHealthPoints = DoppelMaxHealth;
-        common.HealthPoints = DoppelMaxHealth;
+        var botHealth = BotMaxHealth(preset.ClassJob);
+        common.MaxHealthPoints = botHealth;
+        common.HealthPoints = botHealth;
         common.DisplayFlags = SpawnPlayerDisplayFlags;
         common.MaxResourcePoints = SpawnResourcePoints;
         common.ResourcePoints = SpawnResourcePoints;

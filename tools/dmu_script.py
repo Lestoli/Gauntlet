@@ -33,7 +33,7 @@ def FX(x, z):
     raise KeyError((x, z))
 # Hidden statue casters, one at each statue: S1 north statue ... (index: spot)
 # Four hidden casters at each statue that tethers players (one tether each).
-POOLS = {(100.0, 56.0): 0, (102.5, 27.0): 1, (126.0, 41.5): 2, (95.0, 25.0): 3, (107.0, 43.0): 4}
+POOLS = {(100.0, 56.0): 0, (102.5, 27.0): 1, (126.0, 41.5): 2, (95.0, 25.0): 3, (107.0, 43.0): 4, (100.0, 65.0): 5}
 def P(spot, i): return f"0.0:Q{POOLS[spot]}{i}"
 STATUE_AT = {1: (100.0, 56.0), 2: (100.0, 65.0), 3: (102.5, 27.0), 4: (126.0, 41.5), 5: (92.0, 27.0), 6: (95.0, 25.0), 7: (107.0, 43.0), 8: (105.25, 34.0), 9: (116.0, 43.0)}
 # Where each statue attack comes from.
@@ -189,8 +189,9 @@ class Pull:
         beamed = r.sample(SUP, 2) + r.sample(DPS, 2)
         self.anim(38.27, FX(100.0, 65.0), 64, 128)
         self.anim(43.26, FX(100.0, 65.0), 256, 512)
-        for seat in beamed:
-            self.E(43.36, "act", a=S(2), id=47784, x=CANNON[0], z=CANNON[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 2941, 3.95, 0]])
+        # One caster per beam, so each turns to its own target.
+        for bi, seat in enumerate(beamed):
+            self.E(43.36, "act", a=P((100.0, 65.0), bi), id=47784, x=CANNON[0], z=CANNON[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 2941, 3.95, 0]])
         for i in range(4):
             self.E(43.9, "move", a=H(5 + i), x=C, z=C, f=180.0)   # each tower goes where a beam landed (LeavesOn)
             self.E(43.99, "cast", a=H(5 + i), id=47786, s=2.7, f=180.0)
@@ -288,22 +289,26 @@ class Pull:
         self.boss_act(152.88, 47801, on=BOSS)
         long_half = self.group()
         short_half = [s for s in ALL if s not in long_half]
-        # Directions 0 north, 1 south, 2 east, 3 west. The long half has two: the first (7s) for the first
-        # arrow, the second (10s) for the second. The short half has one, for both arrows.
+        # Directions 0 north, 1 south, 2 east, 3 west (Tele-portent 4876+ and 5079+ in that order). The long half
+        # has two: a 4876+ one and the 5079+ one a quarter turn clockwise from it, one of them 7s (the first
+        # arrow) and the other 10s (the second). The short half has one, given again for the second arrow.
+        cw = {0: 2, 2: 1, 1: 3, 3: 0}
         ways = {}
         for half in (long_half, short_half):
-            firsts = [0, 1, 2, 3]
-            seconds = [0, 1, 2, 3]
-            r.shuffle(firsts)
-            r.shuffle(seconds)
-            for seat, a, b in zip(half, firsts, seconds):
-                ways[seat] = (a, b) if half is long_half else (a, a)
-        for seat in long_half:
-            self.E(153.62, "status", who=seat, id=4876 + ways[seat][1], d=10.0, par=0, n="Tele-portent")
-            self.E(153.62, "status", who=seat, id=5079 + ways[seat][0], d=7.0, par=0, n="Tele-portent")
-        for seat in short_half:
-            self.E(153.62, "status", who=seat, id=4876 + ways[seat][0], d=7.0, par=0, n="Tele-portent")
-            self.E(160.63, "status", who=seat, id=4876 + ways[seat][0], d=2.96, par=0, n="Tele-portent")
+            dirs = [0, 1, 2, 3]
+            r.shuffle(dirs)
+            for seat, a in zip(half, dirs):
+                if half is long_half:
+                    pair = [(4876 + a, a), (5079 + cw[a], cw[a])]
+                    r.shuffle(pair)
+                    (s7, d7), (s10, d10) = pair
+                    self.E(153.62, "status", who=seat, id=s7, d=7.0, par=0, n="Tele-portent")
+                    self.E(153.62, "status", who=seat, id=s10, d=10.0, par=0, n="Tele-portent")
+                    ways[seat] = (d7, d10)
+                else:
+                    self.E(153.62, "status", who=seat, id=4876 + a, d=7.0, par=0, n="Tele-portent")
+                    self.E(160.63, "status", who=seat, id=4876 + a, d=2.96, par=0, n="Tele-portent")
+                    ways[seat] = (a, a)
         rot = {0: 65535, 1: 32767, 2: 49151, 3: 16383}
         for wave, (t_hit, t_arrow) in enumerate(((160.79, 161.61), (163.75, 164.5))):
             for i, seat in enumerate(ALL):

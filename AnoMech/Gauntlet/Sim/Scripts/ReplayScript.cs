@@ -159,7 +159,7 @@ public sealed class ReplayScript : IFightScript
 
     // A puddle (several arena objects on one spot) that goes off when someone walks into it, its
     // damage shared by everyone standing in it.
-    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; }
+    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; }
 
     // An arrow on the floor: stepping on it carries you this far the way it points.
     public sealed class TeleInfo { public float Distance = 6f; public float Grace = 1f; }
@@ -807,9 +807,10 @@ public sealed class ReplayScript : IFightScript
             if (!forcedPop.Contains(key) && !party.Any(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius)) continue;
             var group = objects.Where(o => o.Value.Id == id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < puddle.Merge).ToList();
             var centre = new Vector3(group.Average(g => g.Value.At.X), Middle.Y, group.Average(g => g.Value.At.Z));
-            var inside = party.Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(centre)) < puddle.Radius + 1f).ToList();
-            var share = puddle.Total / MathF.Max(1, inside.Count);
-            H.Strike((int)puddle.Action, centre, 0f, false, inside.Select(p => (p, share)).ToList(), "a purple puddle");
+            // Set off by walking into it or dropping another on it: it blows up on the whole party.
+            var everyone = party.Where(p => p.Alive).ToList();
+            H.Strike((int)puddle.Action, centre, 0f, false, everyone.Select(p => (p, puddle.Everyone)).ToList(), "a purple puddle");
+            World.Announce("A puddle was set off.");
             foreach (var (gk, g) in group)
             {
                 spent.Add(gk);
@@ -1183,9 +1184,7 @@ public sealed class ReplayScript : IFightScript
                             }
                     if (e.y is { } height) at.Y += height;
                     MakeRoom();
-                    var handle = e.lay != 0 || e.tl != 0
-                        ? H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt)
-                        : H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI);
+                    var handle = H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt);
                     objects[e.a] = (handle, e.id, at);
                     objectSpawned[e.a] = Now;
                     objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
@@ -1287,13 +1286,21 @@ public sealed class ReplayScript : IFightScript
         if (e.tg) Adopt(spawned, info);
     }
 
+    private static bool Directional(uint actionId)
+        => Natives.Data.Action(actionId) is { } row && (int)row.CastType is 3 or 4 or 8 or 11 or 12 or 13;
+
     private void Cast(Event e)
     {
         Pick(e);
         if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) == null) return;
         var target = Anyone(e.on);
+        var rotation = Rot(e.f);
+        if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var castInfo) && castInfo.AimFirst && Aimed(e) is { } aimed)
+            rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
+        // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
+        if (Directional(e.id)) caster.SetRotation(rotation);
         caster.Casting.NativeCast(e.id, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, e.od, e.s, interruptible: false,
-            rotation: Rot(e.f), position: caster.Position, targetId: (target ?? caster).GameObjectId);
+            rotation: rotation, position: caster.Position, targetId: (target ?? caster).GameObjectId);
     }
 
     // ---- an action going out: its animation from the recorded actor, and its damage on whoever
@@ -1406,6 +1413,8 @@ public sealed class ReplayScript : IFightScript
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
         if (!info.Auto && main == null && retargeted.TryGetValue(e, out var none) && none == null) return;
         var area = AreaOf(e, info, caster, main);
+        // A cone or a line goes out the way its caster faces: turn it that way first.
+        if (area.Kind is "cone" or "rect" or "rect2" or "cross") caster.SetRotation(area.Rotation);
         var alive = H.Party().Where(p => p.Alive).ToList();
         List<Actor> caught;
         if (GauntletCore.Store.ReplayHitsAsRecorded) caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true || info.Auto && p.Slot == main?.Slot).ToList();
@@ -1564,6 +1573,9 @@ public sealed class ReplayScript : IFightScript
                     area.Kind is "single" or "listed" ? main?.Slot : null, kb.All, area.Kind is "single" or "none" or "listed" ? null : area));
             }
             if (area.Kind is "single" or "none" or "listed") continue;
+            // Does no damage (a decoy: the marked ice that is safe to stand in): nothing to avoid.
+            if (info.Percent <= 0f && info.TankPercent <= 0f && (e.gives == null || e.gives.Length == 0) && !file.Soaks.ContainsKey(e.id.ToString())
+                && !file.Detonate.ContainsKey(e.id.ToString())) continue;
             var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
             if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null) wanted = [main.Slot];
@@ -1853,6 +1865,7 @@ public sealed class ReplayScript : IFightScript
         foreach (var p in candidates)
         {
             var score = 0f;
+            if (Vector2.Distance(Flat(p), Flat(Middle)) > arena) score += 500f;
             var walk = Vector2.Distance(Flat(from), Flat(p));
             // Where the bot will be once each knockback has thrown it: what lands after is judged there.
             var landed = p;

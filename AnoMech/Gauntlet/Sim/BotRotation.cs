@@ -545,6 +545,7 @@ public static class BotRotation
         PartyHealth.Acted(bot);
         List<(SimCharacter Member, uint Amount)> healed = [];
         try { healed = PlayerKit.OnAction(world, boss, action, (ulong)target, bot); } catch (Exception) { }
+        try { StatusShow.OnAction(world, boss, action, bot, (ulong)target, false); } catch (Exception) { }
         var training = GauntletCore.Training;
         training.NoteBuffs(action, false);
         foreach (var buff in TrainingBoss.BuffsOf(action))

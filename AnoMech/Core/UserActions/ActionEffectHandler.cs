@@ -38,6 +38,9 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
         var healed = Plugin.Game is { } simGame && Gauntlet.GauntletCore.Training.Armed
             ? Gauntlet.Sim.PlayerKit.OnAction(simGame.World, Gauntlet.GauntletCore.TrainingBossEnemy(simGame.World), actionId, target)
             : [];
+        if (Plugin.Game is { } shown && global::Gauntlet.GauntletCore.Training.Armed && shown.World.Party.Player is { } me)
+            try { global::Gauntlet.Sim.StatusShow.OnAction(shown.World, global::Gauntlet.GauntletCore.TrainingBossEnemy(shown.World), actionId, me, target, true); }
+            catch (System.Exception) { }
         // Gauntlet: the player's own raise is an offer to whoever it was cast on. On someone else's
         // run the host hears of the action and makes the offer.
         if (Plugin.Game is { } raiseGame && Gauntlet.GauntletCore.Training.Armed && Plugin.Multiplayer is not { GauntletIsPeer: true }

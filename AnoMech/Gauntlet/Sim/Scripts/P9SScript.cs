@@ -53,6 +53,8 @@ public sealed class P9SScript : FightScriptBase
     {
         // Walls go up over the eleven seconds from each of these Ravening casts starting, and come
         // down with the raidwide that follows the mechanic they are for.
+        // The arena's edge lights up as the first Gluttony's Augur lands (map effect 1, from a real pull).
+        At(12.1f, () => { try { World.Map.AddEffect(0x00020001u, 1); } catch (Exception) { } });
         Walls(110.2f, 176.3f);
         Walls(204.2f, 272.7f);
         Walls(370.2f, 426.7f);
@@ -769,27 +771,31 @@ public sealed class P9SScript : FightScriptBase
             DashBoss(landing, rotation, 0.3f);
             Ctx.HoldBoss(2.1f);
             Blast(Circle("Pyremeld", 6f, 260f, split: true), front ? 34707 : 34708, landing, rotation, fromBoss: true);
-            // Front: the tank stays beyond the boss so it keeps facing out, everyone else behind it.
-            // Rear: the tank goes behind with everyone, turning it round.
-            var tank = Ctx.Aggro() ?? "T1";
+            // It keeps the way it jumped and kicks ahead of or behind itself: behind it for the
+            // front kick, on its far side for the rear one.
+            var side = new Vector3(outward.Z, 0f, -outward.X);
+            Vector3 Beyond()
+            {
+                foreach (var spot in new[] { landing + outward * 3f, landing + outward * 1.5f + side * 5f, landing + outward * 1.5f - side * 5f })
+                    if (Flat(spot, Middle) <= Radius - 1.5f) return spot;
+                return Inside(landing + outward * 3f);
+            }
             foreach (var seat in Seats.Where(s => !numbered.Contains(s)))
-                Go(seat, seat == tank && front ? Inside(landing + outward * 3f) : Inside(landing - outward * 8f));
+                Go(seat, front ? Inside(landing - outward * 8f) : Beyond());
+            Ctx.HoldBoss(5.5f);
         });
         At(456.7f, () =>
         {
             if (Boss is not { } boss) return;
             var at = BossAt;
-            var tank = Seat(Ctx.Aggro() ?? "T1");
-            var facing = tank is { Alive: true } && Flat(tank.Position, at) > 0.5f ? Shapes.Toward(at, tank.Position) : boss.Rotation;
-            PlaceBoss(at, facing);
+            // The way it landed: it does not turn to anyone for this.
+            var facing = Shapes.Toward(Vector3.Zero, outward);
             Ctx.HoldBoss(3.3f);
             var rotation = front ? facing : facing + MathF.PI;
             var kick = Cone("Swinging Kick", 40f, 90f, 160f);
             H.BossCast((uint)(front ? 34709 : 34710), 3f);
             Telegraph(kick, at, rotation, 3f, front ? 34709 : 34710);
             Warn(kick, at, rotation, 459.7f);
-            // The tank gets out from in front of it.
-            if (front && tank != null) Go(tank.Slot, Inside(landing - outward * 8f), 6.5f);
             At(459.7f, () =>
             {
                 foreach (var caught in Blast(kick, front ? 34709 : 34710, at, rotation))

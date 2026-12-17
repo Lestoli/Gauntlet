@@ -14,7 +14,7 @@
    "BossBaseId": 16087,
    "BossNameId": 12369,
    "BossName": "Kokytos",
-   "HpMillions": 66.0,
+   "HpMillions": 36.66,
    "TankSeat": "T1",
    "BossX": 0.0,
    "BossZ": 0.0,
@@ -26,8 +26,6 @@
  ],
  "Script": "p9s",
  "StatusNames": {
-  "990001": "Fire Resistance Down II",
-  "990002": "Wind Resistance Down II",
   "990003": "Physical Vulnerability Up"
  },
  "DamageTakenByStatus": {
@@ -156,7 +154,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990001
+          2098
          ]
         }
        ],
@@ -165,8 +163,8 @@
      ]
     },
     {
-     "StatusConsequence": 990001,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2098,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -200,7 +198,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990002
+          2096
          ]
         }
        ],
@@ -209,8 +207,8 @@
      ]
     },
     {
-     "StatusConsequence": 990002,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2096,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -244,7 +242,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990001
+          2098
          ]
         }
        ],
@@ -253,8 +251,8 @@
      ]
     },
     {
-     "StatusConsequence": 990001,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2098,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -288,7 +286,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990002
+          2096
          ]
         }
        ],
@@ -297,8 +295,8 @@
      ]
     },
     {
-     "StatusConsequence": 990002,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2096,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -2331,7 +2329,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990001
+          2098
          ]
         }
        ],
@@ -2340,8 +2338,8 @@
      ]
     },
     {
-     "StatusConsequence": 990001,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2098,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -2375,7 +2373,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990002
+          2096
          ]
         }
        ],
@@ -2384,8 +2382,8 @@
      ]
     },
     {
-     "StatusConsequence": 990002,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2096,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -2419,7 +2417,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990001
+          2098
          ]
         }
        ],
@@ -2428,8 +2426,8 @@
      ]
     },
     {
-     "StatusConsequence": 990001,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2098,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -2463,7 +2461,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990002
+          2096
          ]
         }
        ],
@@ -2472,8 +2470,8 @@
      ]
     },
     {
-     "StatusConsequence": 990002,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2096,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -3540,7 +3538,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990001
+          2098
          ]
         }
        ],
@@ -3549,8 +3547,8 @@
      ]
     },
     {
-     "StatusConsequence": 990001,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2098,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -3584,7 +3582,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990002
+          2096
          ]
         }
        ],
@@ -3593,8 +3591,8 @@
      ]
     },
     {
-     "StatusConsequence": 990002,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2096,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -3628,7 +3626,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990001
+          2098
          ]
         }
        ],
@@ -3637,8 +3635,8 @@
      ]
     },
     {
-     "StatusConsequence": 990001,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2098,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -3672,7 +3670,7 @@
         {
          "refActorRequireBuff": true,
          "refActorBuffId": [
-          990002
+          2096
          ]
         }
        ],
@@ -3681,8 +3679,8 @@
      ]
     },
     {
-     "StatusConsequence": 990002,
-     "StatusConsequenceDuration": 6.0,
+     "StatusConsequence": 2096,
+     "StatusConsequenceDuration": 10.0,
      "Delay": 0.2
     }
    ],
@@ -4118,7 +4116,7 @@
     "T1",
     "T2"
    ],
-   "NoStatus": 990001,
+   "NoStatus": 2098,
    "TakeAggro": true
   },
   {
@@ -5611,7 +5609,7 @@
     "T1",
     "T2"
    ],
-   "NoStatus": 990001,
+   "NoStatus": 2098,
    "TakeAggro": true
   },
   {
@@ -6686,7 +6684,7 @@
     "T1",
     "T2"
    ],
-   "NoStatus": 990001,
+   "NoStatus": 2098,
    "TakeAggro": true
   },
   {

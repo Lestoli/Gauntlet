@@ -1865,7 +1865,8 @@ public sealed class ReplayScript : IFightScript
             score += (assigned ? 5f : 0.12f) * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
             // Out of reach of the boss it stands idle: melee want to stay at its edge, the rest within 20y.
             var melee = bot.Slot is "T1" or "T2" or "D1" or "D2";
-            if (!hasPart) score += 1.5f * MathF.Max(0f, Vector2.Distance(Flat(p), Flat(bossAt)) - (melee ? reach + 2.5f : 20f));
+            // Uptime is not weighed for now: mechanics first.
+            _ = melee;
             foreach (var (at, radius) in avoid) if (Vector2.Distance(Flat(at), Flat(p)) < radius) score += 60f;
             if (score < bestScore - 0.01f) { bestScore = score; best = p; }
         }

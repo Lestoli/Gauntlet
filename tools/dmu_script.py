@@ -32,6 +32,9 @@ def FX(x, z):
         if fx == x and fz == z: return f"0.0:O{lay}"
     raise KeyError((x, z))
 # Hidden statue casters, one at each statue: S1 north statue ... (index: spot)
+# Four hidden casters at each statue that tethers players (one tether each).
+POOLS = {(100.0, 56.0): 0, (102.5, 27.0): 1, (126.0, 41.5): 2, (95.0, 25.0): 3, (107.0, 43.0): 4}
+def P(spot, i): return f"0.0:Q{POOLS[spot]}{i}"
 STATUE_AT = {1: (100.0, 56.0), 2: (100.0, 65.0), 3: (102.5, 27.0), 4: (126.0, 41.5), 5: (92.0, 27.0), 6: (95.0, 25.0), 7: (107.0, 43.0), 8: (105.25, 34.0), 9: (116.0, 43.0)}
 # Where each statue attack comes from.
 PULSE, CANNON, GRAVITAS, ROCK, INDULGENT, IDYLLIC, INDOLENT, MIDDLE = (100, 56), (100, 65), (102.5, 27), (126, 41.5), (95, 25), (107, 43), (105.25, 34), (100, 100)
@@ -62,9 +65,9 @@ class Pull:
     def put_on(self, t, who, seat):
         self.E(t, "put", a=who, x=C, z=C, f=180.0, at=seat)
 
-    def tethers(self, t, seats, d, statues=(1, 2, 3, 4, 5, 7, 8, 9)):
+    def tether_from(self, t, spot, seats, d):
         for i, seat in enumerate(seats):
-            self.E(t, "tether", a=S(statues[i % len(statues)]), b=seat, id=45, d=d)
+            self.E(t, "tether", a=P(spot, i), b=seat, id=45, d=d)
 
     def anim(self, t, key, a, b):
         self.E(t, "octl", a=key, c=413, p=[a, b, 0, 0])
@@ -158,6 +161,8 @@ class Pull:
         for i in range(1, 13): self.E(0.0, "spawn", a=H(i), x=C, z=C, f=180.0, tg=False, hid=True)
         for i, (x, z) in STATUE_AT.items(): self.E(0.0, "spawn", a=S(i), x=x, z=z, f=180.0, tg=False, hid=True)
         self.E(0.0, "spawn", a=S(10), x=C, z=C, f=180.0, tg=False, hid=True)
+        for spot in POOLS:
+            for i in range(4): self.E(0.0, "spawn", a=P(spot, i), x=spot[0], z=spot[1], f=180.0, tg=False, hid=True)
         self.anim(11.06, FX(100.0, 100.0), 1, 2)
         self.E(0.0, "spawn", a=BOSS, x=C, z=C, f=0.0, tg=True, hid=False, boss=True)
 
@@ -165,7 +170,7 @@ class Pull:
         self.boss_cast(11.1, 50179, 4.7, on="MT")
         self.E(11.1, "icon", who="MT", id=218)
         self.boss_act(16.2, 50179, on="MT", hits=["MT"])
-        self.boss_act(19.3, 50401, on="OT", hits=["OT"])
+        self.boss_act(19.3, 50401, on="MT", hits=["MT"])
 
         # Graven Image: the statues wake. Pulse Wave throws one half of the party back from the north statue.
         self.boss_act(25.5, 50173)
@@ -174,7 +179,7 @@ class Pull:
         pulsed = self.group()
         self.anim(30.9, FX(100.0, 56.0), 1, 2)
         self.anim(35.93, FX(100.0, 56.0), 16, 32)
-        for i, seat in enumerate(pulsed): self.E(30.9, "tether", a=S(1), b=seat, id=45, d=5.03)
+        self.tether_from(30.9, (100.0, 56.0), pulsed, 5.03)
         for seat in pulsed:
             self.E(36.03, "act", a=S(1), id=47785, x=PULSE[0], z=PULSE[1], f=180.0, on=seat, hits=[seat])
 
@@ -218,7 +223,10 @@ class Pull:
         self.boss_act(76.9, 50173)
         self.boss_cast(78.5, 48370, 2.7)
         self.boss_act(81.45, 48370, on=BOSS)
-        self.tethers(82.27, ALL, 6.4)
+        first = self.group()
+        second = [s for s in ALL if s not in first]
+        self.tether_from(82.27, (102.5, 27.0), first, 6.4)
+        self.tether_from(82.27, (126.0, 41.5), second, 6.4)
         self.anim(82.27, FX(102.5, 27.0), 1, 2)
         self.anim(82.27, FX(126.0, 41.5), 1, 2)
         self.boss_cast(83.57, 47765, 4.7)
@@ -229,8 +237,6 @@ class Pull:
             self.E(83.57, "cast", a=H(1 + j), id=aid, s=4.7, f=f)
             self.E(88.55, "act", a=H(1 + j), id=aid, x=C, z=C, f=f)
         self.boss_act(88.55, 47765, on=BOSS)
-        first = self.group()
-        second = [s for s in ALL if s not in first]
         for seat in first:
             self.E(88.72, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
             self.E(89.45, "obj", a=f"0.0:P1{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
@@ -239,8 +245,9 @@ class Pull:
         self.boss_cast(93.47, 50179, 4.7, on="MT")
         self.E(93.47, "icon", who="MT", id=218)
         self.boss_act(98.56, 50179, on="MT", hits=["MT"])
-        self.tethers(98.67, ALL, 8.38)
-        self.boss_act(101.68, 50401, on="OT", hits=["OT"])
+        self.tether_from(98.67, (102.5, 27.0), second, 8.38)
+        self.tether_from(98.67, (126.0, 41.5), first, 8.38)
+        self.boss_act(101.68, 50401, on="MT", hits=["MT"])
         # The two statues' cones, from the middle, in either order; each statue lights up before its own.
         wills = [(47793, 270.0, (92.0, 27.0)), (47794, 90.0, (116.0, 43.0))]
         r.shuffle(wills)
@@ -305,7 +312,10 @@ class Pull:
                 self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[ways[seat][wave]], at=seat)
         self.boss_cast(162.04, 48370, 2.7)
         self.boss_act(165.03, 48370, on=BOSS)
-        self.tethers(165.74, ALL, 9.04, statues=(6, 7))
+        confused = self.group()
+        asleep = [s for s in ALL if s not in confused]
+        self.tether_from(165.74, (95.0, 25.0), confused, 9.04)
+        self.tether_from(165.74, (107.0, 43.0), asleep, 9.04)
         self.anim(165.74, FX(95.0, 25.0), 1, 2)
         self.anim(165.74, FX(107.0, 43.0), 1, 2)
         self.boss_cast(167.08, 50516, 2.7)
@@ -317,8 +327,6 @@ class Pull:
         self.boss_act(170.07, 50516, on=BOSS)
 
         # The statues' wills: one half confused, the other asleep.
-        confused = self.group()
-        asleep = [s for s in ALL if s not in confused]
         self.anim(174.78, FX(95.0, 25.0), 16, 32)
         self.anim(174.78, FX(107.0, 43.0), 16, 32)
         self.anim(177.99, FX(105.25, 34.0), 64, 128)
@@ -347,6 +355,8 @@ def actors():
     for i in range(1, 13): a[H(i)] = {"Base": 9020, "Name": "Kefka", "Hidden": True, "First": 0.0, "Radius": 0.0}
     for i in range(1, 11):
         a[S(i)] = {"Base": 19505, "Name": "Graven image", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    for spot in POOLS:
+        for i in range(4): a[P(spot, i)] = {"Base": 19505, "Name": "Graven image", "Hidden": True, "First": 0.0, "Radius": 0.0}
     return a
 
 

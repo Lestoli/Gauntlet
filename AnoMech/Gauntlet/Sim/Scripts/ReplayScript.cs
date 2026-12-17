@@ -47,6 +47,8 @@ public sealed class ReplayScript : IFightScript
     {
         public Event Copy() => (Event)MemberwiseClone();
         public float t;
+        // A written fight's "where": the seat whose spot (now) this goes on, instead of x,z.
+        public string? at;
         public string k = "";
         public string? a, b, on, who, seat, n, sheet, text;
         public float x, z, f, s, d;
@@ -912,6 +914,11 @@ public sealed class ReplayScript : IFightScript
     private (float X, float Z) Follow(Event e, float x, float z)
     {
         if (e.a != null && LeftSpot(e) is { } left) return (left.X, left.Z);
+        if (e.at != null && Seat(e.at) is { } onSeat)
+        {
+            if (e.a != null) follows[e.a] = onSeat.Slot;
+            return (onSeat.Position.X, onSeat.Position.Z);
+        }
         if (e.a == null || Info(e.a) is not { Hidden: true }) return (x, z);
         var at = World3(x, z);
         foreach (var seat in Seats)
@@ -1152,9 +1159,10 @@ public sealed class ReplayScript : IFightScript
                     var at = World3(e.x, e.z);
                     // Left by an attack on a player who stands somewhere else this run: it goes where that attack landed.
                     var placed = false;
+                    if (e.at != null && Seat(e.at) is { } under) { at = under.Position; at.Y = Middle.Y; placed = true; }
                     // With the party stacked in the recording several attacks landed close together: each thing
                     // left goes with the attack that landed nearest it, and each attack leaves one of a kind.
-                    var nearest = aims.Where(x => Now - x.At < 3f && !aimUsed.Contains((x.At, x.Recorded, e.id)))
+                    var nearest = placed ? default : aims.Where(x => Now - x.At < 3f && !aimUsed.Contains((x.At, x.Recorded, e.id)))
                         .OrderBy(x => Vector2.Distance(Flat(x.Recorded), Flat(at))).FirstOrDefault();
                     if (nearest.At != 0f && Vector2.Distance(Flat(nearest.Recorded), Flat(at)) < 3f)
                     {
@@ -1163,7 +1171,7 @@ public sealed class ReplayScript : IFightScript
                         placed = true;
                     }
                     // Dropped where a recorded player stood (an arrow as a debuff ends): under the player playing that part.
-                    if (!placed && Now - baseAt > 1f)
+                    if (!placed && e.at == null && Now - baseAt > 1f)
                         foreach (var seat in Seats)
                             if (RecordedSpot(seat, e.t) is { } spot && Vector2.Distance(Flat(spot), Flat(at)) < 1f && Seat(seat) is { } dropper)
                             {

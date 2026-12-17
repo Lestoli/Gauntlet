@@ -1,0 +1,485 @@
+"""Kefka's phases of Dancing Mad, written out by hand as a fight script.
+
+Nothing here is copied from a recorded pull: no positions of the boss, the party or anything
+that follows them, and no recorded targets. The recordings were only read to learn which attacks
+there are, what shape they are, roughly when they go off and what the game picks at random. Each
+pull's randomness (spell combos, angles, who gets what) is rolled here, many times over, and each
+run of the simulator plays one of those rolls.
+
+usage: dmu_script.py <dmu.json>   (replaces the Kefka stretch's pulls in place)
+"""
+import json, math, random, sys
+
+SUP = ["T1", "T2", "H1", "H2"]
+DPS = ["D1", "D2", "D3", "D4"]
+ALL = SUP + DPS
+C = 100.0  # arena middle (x and z)
+
+BOSS = "0.0:K"
+def H(i): return f"0.0:H{i}"     # hidden casters
+def S(i): return f"0.0:S{i}"     # statues (Graven images), hidden casters at fixed spots
+
+# The statues around the arena and the floor marker: the arena's own scenery.
+FIXTURES = [
+    (2015166, 107.0, 43.0, 8.5, 12326803), (2015167, 95.0, 25.0, 27.0, 12326805), (2015166, 105.25, 34.0, 13.5, 12326804),
+    (2015167, 95.0, 25.0, 12.5, 12326806), (2015165, 126.0, 41.5, 7.0, 12326800), (2015164, 102.5, 27.0, 22.5, 12326799),
+    (2015165, 116.0, 43.0, 6.5, 12326802), (2015164, 92.0, 27.0, 15.0, 12326801), (2015163, 100.0, 56.0, 18.5, 12326797),
+    (2015163, 100.0, 65.0, 0.0, 12326798), (2015156, 100.0, 100.0, 0.0, 12352657),
+]
+# Where each statue attack comes from.
+PULSE, CANNON, GRAVITAS, ROCK, INDULGENT, IDYLLIC, INDOLENT, MIDDLE = (100, 56), (100, 65), (102.5, 27), (126, 41.5), (95, 25), (107, 43), (105.25, 34), (100, 100)
+
+
+class Pull:
+    def __init__(self, rng):
+        self.r = rng
+        self.ev = []
+        self.casts = []   # boss cast windows, to keep auto-attacks out of them
+
+    def E(self, t, k, **f):
+        e = {"t": round(t, 2), "k": k}
+        e.update({a: b for a, b in f.items() if b is not None})
+        self.ev.append(e)
+
+    # ---- small helpers
+    def boss_cast(self, t, aid, s, on=None, f=0.0):
+        self.E(t, "cast", a=BOSS, id=aid, s=s, f=f, on=on)
+        self.casts.append((t, t + s + 1.0))
+
+    def boss_act(self, t, aid, on=None, hits=None, f=0.0):
+        self.E(t, "act", a=BOSS, id=aid, x=C, z=C, f=f, on=on, hits=hits)
+
+    def put(self, t, who, x, z, f=180.0):
+        self.E(t, "put", a=who, x=x, z=z, f=f)
+
+    def put_on(self, t, who, seat):
+        self.E(t, "put", a=who, x=C, z=C, f=180.0, at=seat)
+
+    def tethers(self, t, seats, d):
+        for i, seat in enumerate(seats):
+            self.E(t, "tether", a=S(1 + i % 8), b=seat, id=45, d=d)
+
+    def one_each(self):
+        return self.r.choice(SUP), self.r.choice(DPS)
+
+    def group(self):
+        return list(SUP) if self.r.random() < 0.5 else list(DPS)
+
+    # ---- Mystery Magic: Kefka's spells, two at a time
+    def ice(self, t, cast_s=4.7, big=False):
+        """Blizzard III Blowout: two diagonal cones, or four cones of two kinds; angles rolled."""
+        a = self.r.choice([45.0, 135.0])
+        if self.r.random() < 0.5:
+            icon, parts = 676, [(47768, a), (47768, a + 180.0)]
+        else:
+            icon, parts = 675, [(47771, a), (47771, a + 180.0), (47774, a + 90.0), (47774, a + 270.0)]
+        return icon, parts
+
+    def thunder(self):
+        """Thrumming Thunder III: four lines of two kinds, or two lines, from the north-west or north-east edge."""
+        f = self.r.choice([135.0, 225.0])
+        base = [(96.46, 75.25), (89.39, 82.32), (82.32, 89.39), (75.25, 96.46)]
+        def turn(p):  # 135 -> 225 turns the spots a quarter round the middle
+            dx, dz = p[0] - C, p[1] - C
+            return (C - dz, C + dx) if f == 225.0 else p
+        if self.r.random() < 0.5:
+            spots = [turn(p) for p in base]
+            return 677, f, [(47777, spots[0]), (47776, spots[1]), (47777, spots[2]), (47776, spots[3])]
+        spots = [turn(base[2]), turn(base[0])]
+        return 678, f, [(47775, spots[0]), (47775, spots[1])]
+
+    def mystery(self, t, kinds, first_helper):
+        """Mystery Magic at t: kinds is e.g. ("ice", "fire"). Returns when the spells land."""
+        lands = t + 5.0
+        icons, helper = [], first_helper
+        self.boss_cast(t, 47764, 4.7)
+        for kind in kinds:
+            if kind == "ice":
+                icon, parts = self.ice(t)
+                icons.append(icon)
+                for aid, f in parts:
+                    self.put(t - 0.1, H(helper), C, C, f)
+                    self.E(t, "cast", a=H(helper), id=aid, s=4.7, f=f)
+                    self.E(lands, "act", a=H(helper), id=aid, x=C, z=C, f=f)
+                    helper += 1
+            elif kind == "thunder":
+                icon, f, parts = self.thunder()
+                icons.append(icon)
+                for aid, (x, z) in parts:
+                    self.put(t - 0.1, H(helper), x, z, f)
+                    self.E(t, "cast", a=H(helper), id=aid, s=4.7, f=f)
+                    self.E(lands, "act", a=H(helper), id=aid, x=x, z=z, f=f)
+                    helper += 1
+            elif kind == "fire":
+                icons.append(674)
+                if self.r.random() < 0.5:
+                    # Two stacks, a support's and a damage dealer's, each shared by its half of the party.
+                    s, d = self.one_each()
+                    self.E(t - 0.1, "icon", who=s, id=128)
+                    self.E(t - 0.1, "icon", who=d, id=128)
+                    for on, grp in ((s, SUP), (d, DPS)):
+                        self.put_on(lands + 0.7, H(helper), on)
+                        self.E(lands + 0.78, "act", a=H(helper), id=47779, x=C, z=C, f=180.0, on=on, hits=list(grp),
+                               gives=[[g, 2941, 0.96, 0] for g in grp])
+                        helper += 1
+                else:
+                    # Spreads on everyone.
+                    for on in ALL:
+                        self.put_on(lands + 0.7, H(helper % 8 + 1), on)
+                        self.E(lands + 0.78, "act", a=H(helper % 8 + 1), id=47778, x=C, z=C, f=180.0, on=on, hits=[on])
+                        helper += 1
+        for icon in icons: self.E(t - 0.1, "icon", who=BOSS, id=icon)
+        self.boss_act(lands, 47764, on=BOSS)
+        return lands
+
+    def autos(self, start, end):
+        t = start
+        while t < end:
+            if not any(a - 0.5 <= t <= b for a, b in self.casts):
+                self.boss_act(t, 49746, on="MT", hits=["MT"])
+            t += 3.05
+
+    # ---- the phase
+    def kefka(self):
+        r = self.r
+        self.E(0.0, "weather", id=77, d=0.0)
+        for oid, x, z, y, lay in FIXTURES:
+            self.E(0.0, "obj", a=f"0.0:O{lay}", id=oid, x=x, z=z, y=y, lay=lay, ev=2147710418, tl=4, tgt=5, rot=32767)
+        for i in range(1, 13): self.E(0.0, "spawn", a=H(i), x=C, z=C, f=180.0, tg=False, hid=True)
+        for i in range(1, 9): self.E(0.0, "spawn", a=S(i), x=C, z=C, f=180.0, tg=False, hid=True)
+        self.E(0.0, "spawn", a=BOSS, x=C, z=C, f=0.0, tg=True, hid=False, boss=True)
+
+        # Revolting Ruin III: a cone on the main tank, then one on the off tank.
+        self.boss_cast(11.1, 50179, 4.7, on="MT")
+        self.E(11.1, "icon", who="MT", id=218)
+        self.boss_act(16.2, 50179, on="MT", hits=["MT"])
+        self.boss_act(19.3, 50401, on="OT", hits=["OT"])
+
+        # Graven Image: the statues wake. Pulse Wave throws one half of the party back from the north statue.
+        self.boss_act(25.5, 50173)
+        self.boss_cast(27.2, 48370, 2.7)
+        self.boss_act(30.2, 48370, on=BOSS)
+        pulsed = self.group()
+        self.put(30.8, S(1), *PULSE)
+        for i, seat in enumerate(pulsed): self.E(30.9, "tether", a=S(1), b=seat, id=45, d=5.03)
+        for seat in pulsed:
+            self.E(36.03, "act", a=S(1), id=47785, x=PULSE[0], z=PULSE[1], f=180.0, on=seat, hits=[seat])
+
+        # Mystery Magic: ice and fire. Then Wave Cannon on two supports and two damage dealers, each leaving a tower.
+        self.mystery(33.4, ("ice", "fire"), 1)
+        self.boss_cast(42.5, 47782, 2.7)
+        beamed = r.sample(SUP, 2) + r.sample(DPS, 2)
+        self.put(43.2, S(2), *CANNON)
+        for seat in beamed:
+            self.E(43.36, "act", a=S(2), id=47784, x=CANNON[0], z=CANNON[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 2941, 3.95, 0]])
+        for i in range(4):
+            self.E(43.9, "move", a=H(5 + i), x=C, z=C, f=180.0)   # each tower goes where a beam landed (LeavesOn)
+            self.E(43.99, "cast", a=H(5 + i), id=47786, s=2.7, f=180.0)
+            self.E(46.94, "act", a=H(5 + i), id=47786, x=C, z=C, f=180.0)
+
+        # Double-trouble Trap: a support and a damage dealer are marked; each half then stacks on one of its own,
+        # the marked one staying out.
+        self.boss_act(45.49, 47782, on=BOSS)
+        marked = self.one_each()
+        for m in marked: self.E(45.49, "status", who=m, id=5078, d=5.0, par=0)
+        self.mystery(49.6, ("thunder", "ice"), 1)
+        for grp, m in ((SUP, marked[0]), (DPS, marked[1])):
+            rest = [g for g in grp if g != m]
+            on = r.choice(rest)
+            h = H(11 if grp is SUP else 12)
+            self.put_on(50.5, h, on)
+            self.E(50.61, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=rest, gives=[[g, 2941, 0.95, 0] for g in rest])
+        later = self.one_each()
+        for m in later: self.E(51.2, "status", who=m, id=5078, d=68.0, par=0)
+
+        # Light of Judgment, then three Hyperdrives on the main tank.
+        self.boss_cast(58.7, 50722, 4.7)
+        self.E(60.65, "map", i=0, val=524292)
+        self.boss_act(63.67, 50722, hits=list(ALL))
+        for t in (66.89, 68.96, 71.02): self.boss_act(t, 49739, on="MT", hits=["MT"])
+
+        # Graven Image again: Gravitas puddles on one half and rocks on the other, twice, with the statues' cones
+        # and another Revolting Ruin in between.
+        self.boss_act(76.9, 50173)
+        self.boss_cast(78.5, 48370, 2.7)
+        self.boss_act(81.45, 48370, on=BOSS)
+        self.tethers(82.27, ALL, 6.4)
+        self.boss_cast(83.57, 47765, 4.7)
+        icon, parts = self.ice(83.57)
+        self.E(83.47, "icon", who=BOSS, id=icon)
+        for j, (aid, f) in enumerate(parts):
+            self.put(83.5, H(1 + j), C, C, f)
+            self.E(83.57, "cast", a=H(1 + j), id=aid, s=4.7, f=f)
+            self.E(88.55, "act", a=H(1 + j), id=aid, x=C, z=C, f=f)
+        self.boss_act(88.55, 47765, on=BOSS)
+        first = self.group()
+        second = [s for s in ALL if s not in first]
+        self.put(88.6, S(3), *GRAVITAS)
+        self.put(92.6, S(4), *ROCK)
+        for seat in first:
+            self.E(88.72, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
+            self.E(89.45, "obj", a=f"0.0:P1{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
+        for seat in second:
+            self.E(92.72, "act", a=S(4), id=47792, x=ROCK[0], z=ROCK[1], f=180.0, on=seat, hits=[seat])
+        self.boss_cast(93.47, 50179, 4.7, on="MT")
+        self.E(93.47, "icon", who="MT", id=218)
+        self.boss_act(98.56, 50179, on="MT", hits=["MT"])
+        self.tethers(98.67, ALL, 8.38)
+        self.boss_act(101.68, 50401, on="OT", hits=["OT"])
+        wills = [(47793, 270.0), (47794, 90.0)]
+        r.shuffle(wills)
+        self.put(102.4, S(5), *MIDDLE)
+        self.E(102.53, "act", a=S(5), id=wills[0][0], x=C, z=C, f=wills[0][1])
+        for seat in second:
+            self.E(107.16, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
+            self.E(107.91, "obj", a=f"0.0:P2{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
+        for seat in first:
+            self.E(111.22, "act", a=S(4), id=47792, x=ROCK[0], z=ROCK[1], f=180.0, on=seat, hits=[seat])
+        self.E(115.76, "act", a=S(5), id=wills[1][0], x=C, z=C, f=wills[1][1])
+
+        # Traps again on a support and a damage dealer.
+        s, d = self.one_each()
+        for grp, on, h in ((SUP, s, H(11)), (DPS, d, H(12))):
+            self.put_on(119.1, h, on)
+            hits = [g for g in grp if g not in later] or list(grp)
+            self.E(119.25, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=hits, gives=[[g, 2941, 0.95, 0] for g in hits])
+        held = self.one_each()
+        for m in held: self.E(119.88, "status", who=m, id=5078, d=49.0, par=0)
+
+        # Light of Judgment and Hyperdrive again, now in the second weather.
+        self.E(128.55, "map", i=0, val=2097168)
+        self.E(128.55, "weather", id=78, d=4.0)
+        self.boss_cast(128.65, 50722, 4.7)
+        self.boss_act(133.63, 50722, hits=list(ALL))
+        for t in (136.77, 138.92, 141.02): self.boss_act(t, 49739, on="MT", hits=["MT"])
+
+        # Tele-trouncing: everyone gets a direction; two blasts on everyone leave an arrow under each, pointing
+        # that player's way. One half's timers run longer.
+        self.boss_cast(147.95, 47801, 4.7)
+        self.boss_act(152.88, 47801, on=BOSS)
+        long_half = self.group()
+        short_half = [s for s in ALL if s not in long_half]
+        direction = {}
+        for half, d in ((long_half, 10.0), (short_half, 7.0)):
+            ways = [4876, 4877, 4878, 4879]
+            r.shuffle(ways)
+            for seat, w in zip(half, ways):
+                direction[seat] = w
+                self.E(153.62, "status", who=seat, id=w, d=d, par=0, n="Tele-portent")
+                if half is long_half: self.E(153.62, "status", who=seat, id=5079 + (w - 4876), d=7.0, par=0, n="Tele-portent")
+        for seat in short_half: self.E(160.63, "status", who=seat, id=direction[seat], d=2.96, par=0, n="Tele-portent")
+        rot = {4876: 65535, 4877: 32767, 4878: 49151, 4879: 16383}
+        for wave, (t_hit, t_arrow) in enumerate(((160.79, 161.61), (163.75, 164.5))):
+            for i, seat in enumerate(ALL):
+                self.put_on(t_hit - 0.15, H(1 + i), seat)
+                self.E(t_hit, "act", a=H(1 + i), id=47802, x=C, z=C, f=180.0, on=seat, hits=[seat])
+                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[direction[seat]], at=seat)
+        self.boss_cast(162.04, 48370, 2.7)
+        self.boss_act(165.03, 48370, on=BOSS)
+        self.tethers(165.74, ALL, 9.04)
+        self.boss_cast(167.08, 50516, 2.7)
+        s, d = self.one_each()
+        for grp, on, h in ((SUP, s, H(11)), (DPS, d, H(12))):
+            self.put_on(168.8, h, on)
+            hits = [g for g in grp if g not in held] or list(grp)
+            self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=hits, gives=[[g, 2941, 0.95, 0] for g in hits])
+        self.boss_act(170.07, 50516, on=BOSS)
+
+        # The statues' wills: one half confused, the other asleep.
+        confused = self.group()
+        asleep = [s for s in ALL if s not in confused]
+        self.put(174.6, S(6), *INDULGENT)
+        self.put(174.6, S(7), *IDYLLIC)
+        for seat in confused:
+            self.E(174.78, "act", a=S(6), id=47797, x=INDULGENT[0], z=INDULGENT[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 1283, 6.0, 0]])
+        for seat in asleep:
+            self.E(174.78, "act", a=S(7), id=47798, x=IDYLLIC[0], z=IDYLLIC[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 4894, 6.0, 0], [seat, 2941, 0.95, 0]])
+        self.boss_act(179.08, 50517, on=BOSS)
+        self.boss_act(181.14, 50173)
+
+        # Mystery Magic: thunder and fire, with Indolent Will on a damage dealer.
+        lands = self.mystery(182.83, ("thunder", "fire"), 1)
+        self.put(187.7, S(8), *INDOLENT)
+        on = r.choice(DPS)
+        self.E(187.86, "act", a=S(8), id=47796, x=INDOLENT[0], z=INDOLENT[1], f=180.0, on=on, hits=list(ALL))
+
+        # Light of Judgment brings the next form.
+        self.E(199.03, "tg", a=BOSS, v=False)
+        self.boss_cast(199.14, 47803, 4.7)
+        self.autos(3.0, 199.0)
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors():
+    a = {BOSS: {"Base": 19504, "Name": "Kefka", "Hidden": False, "First": 0.0, "HpMillions": 56.33}}
+    for i in range(1, 13): a[H(i)] = {"Base": 9020, "Name": "Kefka", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    for i in range(1, 9):
+        a[S(i)] = {"Base": 19505, "Name": "Graven image", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
+# ---------------- Kefka, second form
+B2 = "1.0:K"
+def H2(i): return f"1.0:H{i}"
+def CL(i): return f"1.0:C{i}"
+# Tower spots by the arena's own floor lights: 1 north, then clockwise every 45 degrees, 8 yalms out.
+def spot(i):
+    a = math.radians((i - 1) * 45.0)
+    return (round(C + 8.0 * math.sin(a), 2), round(C - 8.0 * math.cos(a), 2))
+TRINE_SPOTS = [(85.57, 105.0, 4), (97.11, 115.0, 5), (111.55, 110.0, 4), (102.89, 85.0, 4), (114.43, 95.0, 5), (88.45, 90.0, 5), (100.0, 100.0, None)]
+
+
+class Pull2(Pull):
+    def boss_cast(self, t, aid, s, on=None, f=0.0):
+        self.E(t, "cast", a=B2, id=aid, s=s, f=f, on=on)
+        self.casts.append((t, t + s + 1.0))
+
+    def boss_act(self, t, aid, on=None, hits=None, f=0.0):
+        self.E(t, "act", a=B2, id=aid, x=C, z=C, f=f, on=on, hits=hits)
+
+    def autos(self, start, end):
+        t = start
+        while t < end:
+            if not any(a - 0.5 <= t <= b for a, b in self.casts):
+                self.boss_act(t, 49746, on="MT", hits=["MT"])
+            t += 3.05
+
+    def second(self):
+        r = self.r
+        self.E(0.0, "weather", id=78, d=0.0)
+        for oid, x, z, y, lay in FIXTURES:
+            self.E(0.0, "obj", a=f"1.0:O{lay}", id=oid, x=x, z=z, y=y, lay=lay, ev=2147710418, tl=4, tgt=5, rot=32767)
+        for i in range(1, 13): self.E(0.0, "spawn", a=H2(i), x=C, z=C, f=180.0, tg=False, hid=True)
+        self.E(1.5, "map", i=0, val=16777280)
+        self.E(1.5, "weather", id=79, d=2.0)
+        self.E(4.5, "map", i=0, val=8388672)
+        self.E(5.0, "spawn", a=B2, x=C, z=C, f=0.0, tg=False, hid=False, boss=True)
+        self.E(8.45, "tg", a=B2, v=True)
+
+        # Ultimate Embrace on the main tank.
+        self.boss_cast(15.8, 49740, 4.7, on="MT")
+        self.E(15.8, "icon", who="MT", id=259)
+        self.boss_act(20.8, 49740, on="MT", hits=["MT"])
+
+        # Forsaken: everyone takes it and gets their markers (the simulator deals them by the party's rules).
+        self.E(28.9, "map", i=17, val=524292)
+        self.boss_cast(28.9, 47804, 6.7)
+        self.boss_act(36.0, 47804, hits=list(ALL))
+        self.E(36.0, "map", i=17, val=131073)
+        self.E(36.9, "weather", id=89, d=2.0)
+        self.E(37.6, "map", i=18, val=262145)
+        for seat in ALL:
+            self.E(37.6, "status", who=seat, id=5083, d=30.0, par=0)
+            self.E(37.6, "status", who=seat, id=5084, d=0.0, par=0)
+
+        # The Path of Light: eight sets of two towers a quarter turn apart, the pair stepping round by one spot each set.
+        start, step = r.randint(1, 8), r.choice([1, -1])
+        towers = [49.2, 59.2, 70.3, 80.2, 91.3, 101.4, 112.3, 122.4]
+        for n, t in enumerate(towers):
+            a = (start - 1 + n * step) % 8 + 1
+            b = (a + 1) % 8 + 1
+            for j, i in enumerate((a, b)):
+                self.E(t - 7.1, "map", i=i, val=524292)
+                x, z = spot(i)
+                h = H2(1 + j + 2 * (n % 2))
+                self.put(t - 0.3, h, x, z)
+                self.E(t, "act", a=h, id=47806, x=x, z=z, f=180.0)
+                self.E(t - 0.1, "map", i=i, val=131073)
+
+        # Future's End: four marked (one by Kefka, three by his copies), then All Things Ending, the four halving the
+        # room the same way.
+        for i in range(1, 4): self.E(58.1, "spawn", a=CL(i), x=C, z=C, f=180.0, tg=False, hid=False)
+        for t in (52.2, 73.1, 94.0, 115.1):
+            self.boss_cast(t, 47826, 6.1)
+            self.boss_act(t + 6.35, 47826, on=B2)
+            marked = r.sample(ALL, 4)
+            self.boss_act(t + 6.75, 47830, on=marked[0], hits=[marked[0]])
+            for i, seat in enumerate(marked[1:]):
+                self.E(t + 6.75 + 0.05 * i, "act", a=CL(1 + i), id=47832, x=C, z=C, f=180.0, on=seat, hits=[seat])
+            f = r.choice([0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0])
+            ct = t + 12.7
+            for i in range(3):
+                self.E(ct + 0.1 * i, "cast", a=CL(1 + i), id=47836, s=4.7, f=f)
+                self.E(ct + 5.0 + 0.1 * i, "act", a=CL(1 + i), id=47836, x=C, z=C, f=f)
+            self.boss_cast(ct, 47836, 4.7, f=f)
+            self.E(ct + 5.0, "act", a=B2, id=47836, x=C, z=C, f=f)
+        # The last All Things Ending comes on its own after the last towers.
+        f = r.choice([0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0])
+        for i in range(3):
+            self.E(128.0, "cast", a=CL(1 + i), id=47836, s=4.7, f=f)
+            self.E(133.1, "act", a=CL(1 + i), id=47836, x=C, z=C, f=f)
+        self.boss_cast(128.1, 47836, 4.7, f=f)
+        self.E(133.1, "act", a=B2, id=47836, x=C, z=C, f=f)
+        for i in range(1, 4): self.E(135.0, "gone", a=CL(i))
+
+        self.boss_cast(137.2, 47805, 4.7)
+        self.boss_act(142.1, 47805, hits=list(ALL))
+        self.E(142.9, "weather", id=79, d=0.0)
+        self.E(143.9, "map", i=19, val=524292)
+
+        # Trine: seven triangles fall in three waves (three, one, three); each marker's three blasts land in its triangle.
+        self.boss_cast(150.4, 47839, 2.7)
+        self.boss_act(153.4, 47839, on=B2)
+        order = list(TRINE_SPOTS)
+        r.shuffle(order)
+        waves = [order[:3], order[3:4], order[4:]]
+        h = 1
+        for w, (shown, lands) in enumerate(zip((154.5, 156.5, 158.5), (166.3, 168.3, 170.3))):
+            for x, z, kind in waves[w]:
+                kind = kind or r.choice([4, 5])
+                self.E(shown, "obj", a=f"1.0:T{w}{x}", id=2015150 + kind, x=x, z=z, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767)
+                pts = [(x - 2.887, z - 5.0), (x - 2.887, z + 5.0), (x + 5.774, z)] if kind == 4 else [(x + 2.887, z - 5.0), (x + 2.887, z + 5.0), (x - 5.774, z)]
+                for px, pz in pts:
+                    self.E(lands, "act", a=H2(1 + (h - 1) % 12), id=47840, x=round(px, 2), z=round(pz, 2), f=180.0)
+                    h += 1
+                self.E(lands + 1.0, "unobj", a=f"1.0:T{w}{x}")
+        # Wings of Destruction: half the room from one side, then the nearest and farthest take the wings.
+        west = r.random() < 0.5
+        wx, wz, wid, wf = (82.78, 141.25, 47821, 356.0) if west else (120.01, 139.97, 47822, 0.0)
+        self.put(156.3, H2(12), wx, wz, wf)
+        self.E(156.5, "cast", a=H2(12), id=wid, s=3.7, f=wf)
+        self.E(160.5, "act", a=H2(12), id=wid, x=wx, z=wz, f=wf)
+        self.boss_cast(166.7, 50311, 3.7)
+        self.boss_act(170.7, 50311, on=B2)
+        self.put(170.6, H2(11), C, C)
+        for seat in ("MT", "OT"):
+            self.E(170.8, "act", a=H2(11), id=47823, x=C, z=C, f=180.0, on=seat, hits=[seat])
+
+        self.boss_cast(172.8, 49740, 4.7, on="MT")
+        self.E(172.8, "icon", who="MT", id=259)
+        self.boss_act(177.8, 49740, on="MT", hits=["MT"])
+        self.autos(9.0, 180.0)
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors2():
+    a = {B2: {"Base": 19506, "Name": "Kefka", "Hidden": False, "First": 0.0, "HpMillions": 44.109}}
+    for i in range(1, 4): a[CL(i)] = {"Base": 19513, "Name": "Kefka", "Hidden": False, "First": 58.1, "Radius": 0.0}
+    for i in range(1, 13): a[H2(i)] = {"Base": 9020, "Name": "Kefka", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
+def main():
+    path = sys.argv[1]
+    d = json.load(open(path))
+    seg = d["Segments"][0]
+    variants = []
+    for n in range(40):
+        p = Pull(random.Random(1000 + n))
+        p.kefka()
+        variants.append({"Source": f"written/kefka-1/{n}", "Boss": BOSS, "End": 201.0, "Length": 201.0, "BossLost": 0.0,
+                         "Killed": False, "Whole": True, "Actors": actors(), "Events": p.ev})
+    seg["Variants"] = variants
+    second = []
+    for n in range(40):
+        p = Pull2(random.Random(5000 + n))
+        p.second()
+        second.append({"Source": f"written/kefka-2/{n}", "Boss": B2, "End": 180.5, "Length": 180.5, "BossLost": 0.0,
+                       "Killed": True, "Whole": True, "Actors": actors2(), "Events": p.ev})
+    d["Segments"][1]["Variants"] = second
+    json.dump(d, open(path, "w"), separators=(",", ":"))
+    print(f"Kefka phases 1 and 2: {len(variants)} + {len(second)} written pulls")
+
+
+if __name__ == "__main__":
+    main()

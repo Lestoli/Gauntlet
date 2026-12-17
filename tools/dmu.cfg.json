@@ -8,100 +8,45 @@
  ],
  "ArenaRadius": 20.0,
  "Recordings": [
-  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-191251.log",
-  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
-  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
-  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log"
+  "/home/claude/rep/logs/dmu-2026.12.10_20.11.53.log",
+  "/home/claude/rep/logs/dmu-2026.12.10_21.05.14.log",
+  "/home/claude/rep/logs/dmu-2026.12.14_20.06.57.log",
+  "/home/claude/rep/logs/dmu-2026.12.14_22.14.30.log",
+  "/home/claude/rep/logs/dmu-2026.12.15_21.01.58.log",
+  "/home/claude/rep/logs/dmu-2026.12.16_20.01.56.log",
+  "/home/claude/rep/logs/dmu-2026.12.16_21.05.09.log"
  ],
- "Seats": {
-  "Manana Banana": "T1",
-  "Shiro Stormblessed": "T2",
-  "Luna Aster": "H1",
-  "Fleur Brandkast": "H2",
-  "Kiyo Ko": "D1",
-  "Burnt Poptart": "D2",
-  "Anne Maisuta": "D3",
-  "Samer Black": "D4"
- },
+ "Seats": "auto",
  "DamageTakenByStatus": {
   "2941": 10.0
  },
  "ReplayOut": "/home/claude/Gauntlet/AnoMech/Gauntlet/Replays/dmu.json",
  "FightOut": "/home/claude/Gauntlet/AnoMech/Gauntlet/Fights/dmu.json",
- "Actors": {
-  "4C32": {
-   "HpMillions": 48.0
-  },
-  "4C34": {
-   "HpMillions": 70.0
-  },
-  "4C35": {
-   "HpMillions": 70.0
-  }
- },
  "ActionSheet": "/home/claude/datamine/Action.csv",
  "Segments": [
   {
    "From": -5.0,
-   "To": 200.0,
-   "Pulls": [
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
-     "Pull": 3
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
-     "Pull": 0
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
-     "Pull": 4
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
-     "Pull": 2
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
-     "Pull": 1
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
-     "Pull": 2
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-191251.log",
-     "Pull": 4
-    }
-   ]
+   "To": 201.0,
+   "Auto": true,
+   "Max": 12
   },
   {
-   "From": 200.0,
-   "To": 380.5,
-   "Pulls": [
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
-     "Pull": 3
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
-     "Pull": 0
-    },
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
-     "Pull": 4
-    }
-   ]
+   "From": 201.0,
+   "To": 381.5,
+   "Auto": true,
+   "Max": 8
   },
   {
-   "From": 380.5,
+   "From": 381.5,
    "To": 9999.0,
-   "Pulls": [
-    {
-     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
-     "Pull": 3
-    }
-   ]
+   "Auto": true,
+   "MinEnd": 600.0,
+   "CleanTo": 600.0,
+   "Max": 6
   }
+ ],
+ "Healers": [
+  "P100EAB16",
+  "P100B6919"
  ]
 }

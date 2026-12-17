@@ -50,7 +50,7 @@ public sealed class ReplayScript : IFightScript
         public float x, z, f, s, d;
         public float? ax, az;
         public bool tg, hid, boss, v, list;
-        public uint id, val, par;
+        public uint id, val, par, df;
         public int i, c, model;
         public int[]? anim, p;
         public string[]? hits;
@@ -328,6 +328,7 @@ public sealed class ReplayScript : IFightScript
             EnemyList: e.tg || e.list ? EnemyListMode.Always : EnemyListMode.Never,
             Visibility: e.hid ? SpawnVisibility.InvisibleHelper : SpawnVisibility.Visible,
             Placement: new Placement(Local(e.x, e.z), Rot(e.f)),
+            DisplayFlags: e.df != 0 ? e.df : null,
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
         live[e.a] = spawned;

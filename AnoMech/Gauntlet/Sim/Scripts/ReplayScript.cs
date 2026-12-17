@@ -147,6 +147,10 @@ public sealed class ReplayScript : IFightScript
         public Dictionary<string, int> Colors = new();
         // Rocks of the second set stand this far out on their colour's cardinal, inside the puddles.
         public float RockIn = 8f;
+        // Double-trouble Trap: its target at max melee (supports west, damage dealers east), its half just
+        // inside them toward the boss, so the knockback throws them across.
+        public uint Trap;
+        public float TrapOut = 3f, TrapIn = 1.5f;
         // Attacks that go to whoever is nearest their caster: these seats stand at the caster to take them.
         public List<uint> Bait = [];
         public LineInfo? Line;
@@ -377,20 +381,13 @@ public sealed class ReplayScript : IFightScript
         }
         BotRotation.HeldUntil = pullAt;
         BotRotation.HeldClock = () => Now;
+        if (GameCountdown.Start(CountdownSeconds)) return;
         for (var n = (int)CountdownSeconds; n >= 1; n--)
         {
             var shown = n;
-            After(CountdownSeconds - n, () =>
-            {
-                World.Announce($"Battle commencing in {shown} seconds.");
-                try { Plugin.ToastGui.ShowQuest(shown.ToString()); } catch (Exception) { }
-            });
+            After(CountdownSeconds - n, () => World.Announce($"Battle commencing in {shown} seconds."));
         }
-        After(CountdownSeconds, () =>
-        {
-            World.Announce("Engage!");
-            try { Plugin.ToastGui.ShowQuest("Engage!"); } catch (Exception) { }
-        });
+        After(CountdownSeconds, () => World.Announce("Engage!"));
     }
 
     private void Reset()
@@ -1235,7 +1232,7 @@ public sealed class ReplayScript : IFightScript
                     // Two puddles dropped on top of each other blow up at once.
                     if (file!.Puddles.TryGetValue(e.id.ToString(), out var dropped))
                     {
-                        var droppedOn = objects.Where(o => o.Key != e.a && o.Value.Id == e.id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < dropped.Radius).Select(o => o.Key).ToList();
+                        var droppedOn = objects.Where(o => o.Key != e.a && o.Value.Id == e.id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < dropped.Radius * 1.8f).Select(o => o.Key).ToList();
                         if (droppedOn.Count > 0) foreach (var k in droppedOn.Append(e.a)) forcedPop.Add(k);
                     }
                     // Arrows dropped on top of each other cancel out: all of them go.
@@ -1908,15 +1905,17 @@ public sealed class ReplayScript : IFightScript
         if (puddlePending)
         {
             var set = puddleSets;
+            // Until it is time to go, nobody is held to a puddle spot: they dodge what comes first.
+            if (!goNow) return (sides, drops);
             foreach (var dropper in puddlers.Distinct())
             {
-                if (!plan.Colors.TryGetValue(dropper, out var c)) continue;
+                if (!plan.Colors.TryGetValue(dropper, out var c) || hard.Contains(dropper)) continue;
                 var spot = At(set % 2 == 0 ? cardinal[c] : intercard[c], plan.Wall);
                 var holder = party.FirstOrDefault(p => p.Slot == dropper);
                 drops[dropper] = spot;
                 if (goNow) hard.Add(dropper);
                 var partner = plan.Colors.FirstOrDefault(kv => kv.Value == c && kv.Key != dropper && !puddlers.Contains(kv.Key)).Key;
-                if (partner == null) continue;
+                if (partner == null || hard.Contains(partner)) continue;
                 drops[partner] = holder is { IsLocal: true } ? holder.Position : spot;
                 if (goNow) hard.Add(partner);
             }
@@ -1926,12 +1925,12 @@ public sealed class ReplayScript : IFightScript
             var set = Math.Max(0, puddleSets - 1);
             foreach (var rock in rocks.Distinct())
             {
-                if (!plan.Colors.TryGetValue(rock, out var c)) continue;
+                if (!plan.Colors.TryGetValue(rock, out var c) || hard.Contains(rock)) continue;
                 drops[rock] = set % 2 == 0 ? At(intercard[c], plan.Wall) : At(cardinal[c], plan.RockIn);
                 hard.Add(rock);
             }
             foreach (var p in party)
-                if (!drops.ContainsKey(p.Slot)) { drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f; hard.Add(p.Slot); }
+                if (!drops.ContainsKey(p.Slot) && !hard.Contains(p.Slot)) { drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f; hard.Add(p.Slot); }
         }
         return (sides, drops);
     }
@@ -1983,6 +1982,19 @@ public sealed class ReplayScript : IFightScript
                 {
                     drops[other.Slot] = bossAt + Shapes.Direction(Rot(held - 90f)) * (reach + 3f);
                     hard.Add(other.Slot);
+                }
+            }
+            if (plan.Trap != 0 && e.id == plan.Trap && due < 3.5f && Aimed(e) is { } trapped)
+            {
+                var west = trapped.Slot is "T1" or "T2" or "H1" or "H2";
+                var side = Shapes.Direction(Rot(west ? 270f : 90f));
+                if (!trapped.IsLocal) { drops[trapped.Slot] = bossAt + side * (reach + plan.TrapOut); hard.Add(trapped.Slot); }
+                var mates = party.Where(p => p.Slot != trapped.Slot && (p.Slot is "T1" or "T2" or "H1" or "H2") == west && !p.IsLocal).ToList();
+                for (var m = 0; m < mates.Count; m++)
+                {
+                    var across = new Vector3(0f, 0f, (m - (mates.Count - 1) / 2f) * 0.9f);
+                    drops[mates[m].Slot] = bossAt + side * (reach + plan.TrapIn) + across;
+                    hard.Add(mates[m].Slot);
                 }
             }
             // Towers: once they have dropped, each soaker into its own and the beamed out of theirs.

@@ -204,12 +204,11 @@ class Pull:
         marked = self.one_each()
         for m in marked: self.E(45.49, "status", who=m, id=5078, d=5.0, par=0)
         self.mystery(49.6, ("thunder", "ice"), 1)
+        # Each trap goes off on the one marked for it as the mark runs out, on that player's half.
         for grp, m in ((SUP, marked[0]), (DPS, marked[1])):
-            rest = [g for g in grp if g != m]
-            on = r.choice(rest)
             h = H(11 if grp is SUP else 12)
-            self.put_on(50.5, h, on)
-            self.E(50.61, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=rest, gives=[[g, 2941, 0.95, 0] for g in rest])
+            self.put_on(50.5, h, m)
+            self.E(50.61, "act", a=h, id=47783, x=C, z=C, f=180.0, on=m, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])
         later = self.one_each()
         for m in later: self.E(51.2, "status", who=m, id=5078, d=68.0, par=0)
 
@@ -268,11 +267,9 @@ class Pull:
         self.E(115.76, "act", a=S(10), id=wills[1][0], x=C, z=C, f=wills[1][1])
 
         # Traps again on a support and a damage dealer.
-        s, d = self.one_each()
-        for grp, on, h in ((SUP, s, H(11)), (DPS, d, H(12))):
+        for grp, on, h in ((SUP, later[0], H(11)), (DPS, later[1], H(12))):
             self.put_on(119.1, h, on)
-            hits = [g for g in grp if g not in later] or list(grp)
-            self.E(119.25, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=hits, gives=[[g, 2941, 0.95, 0] for g in hits])
+            self.E(119.25, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])
         held = self.one_each()
         for m in held: self.E(119.88, "status", who=m, id=5078, d=49.0, par=0)
 
@@ -322,11 +319,9 @@ class Pull:
         self.anim(165.74, FX(95.0, 25.0), 1, 2)
         self.anim(165.74, FX(107.0, 43.0), 1, 2)
         self.boss_cast(167.08, 50516, 2.7)
-        s, d = self.one_each()
-        for grp, on, h in ((SUP, s, H(11)), (DPS, d, H(12))):
+        for grp, on, h in ((SUP, held[0], H(11)), (DPS, held[1], H(12))):
             self.put_on(168.8, h, on)
-            hits = [g for g in grp if g not in held] or list(grp)
-            self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=hits, gives=[[g, 2941, 0.95, 0] for g in hits])
+            self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])
         self.boss_act(170.07, 50516, on=BOSS)
 
         # The statues' wills: one half confused, the other asleep.

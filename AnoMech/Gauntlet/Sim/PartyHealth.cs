@@ -442,7 +442,8 @@ public static unsafe class PartyHealth
         // It stands in for what healer bots would be casting between their plain heals, so only
         // bots give it: a healer seat a real player sits in heals with that player's own spells,
         // and with both healers played there is none.
-        var bots = new[] { PartyRole.RegenHealer, PartyRole.ShieldHealer }.Count(r => world.Party.Get(r) is SimPartyNpc bot && bot.IsAlive());
+        var bots = (world.Party.Get(PartyRole.RegenHealer) is SimPartyNpc regenBot && regenBot.IsAlive() ? 1 : 0)
+            + (world.Party.Get(PartyRole.ShieldHealer) is SimPartyNpc shieldBot && shieldBot.IsAlive() ? 1 : 0);
         if (bots == 0) return;
         var share = Math.Clamp(GauntletCore.Store.RegenPercentPerSecond, 0f, 100f) / 100f * deltaSeconds * bots / 2f;
         for (var i = 0; i < 8; i++)

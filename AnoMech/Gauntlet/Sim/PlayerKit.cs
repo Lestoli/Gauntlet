@@ -152,8 +152,10 @@ public static unsafe class PlayerKit
         }
         // An attack that also heals: its user ("restores own HP"), or a sage's Kardia partner.
         IEnumerable<SimCharacter> healReach = Reached(kit.HealScope);
-        if (Natives.Data.Action(actionId) is { CanTargetHostile: true })
-            healReach = TrainingBoss.Tooltip(actionId).Contains("Kardi", StringComparison.OrdinalIgnoreCase)
+        var words = TrainingBoss.Tooltip(actionId);
+        if ((words.StartsWith("Deals", StringComparison.OrdinalIgnoreCase) || words.StartsWith("Delivers", StringComparison.OrdinalIgnoreCase))
+            && !words.Contains("party members", StringComparison.OrdinalIgnoreCase))
+            healReach = words.Contains("Kardi", StringComparison.OrdinalIgnoreCase)
                 ? (kardia.TryGetValue(me, out var partner) && partner.IsAlive() ? [partner] : [])
                 : [me];
 

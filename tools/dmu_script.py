@@ -358,23 +358,25 @@ class Pull:
         # the rest are thrown across. Then colour partners at their colour's cardinal arrow: melee just
         # inside it, ranged just outside it, for the wills.
         for grp, holder, (ux, uz) in ((SUP, held[0], (-0.7071, -0.7071)), (DPS, held[1], (0.7071, 0.7071))):
-            self.spot(164.6, holder, ux * 6.5, uz * 6.5, 168.9)
+            self.spot(164.6, holder, ux * 7.0, uz * 7.0, 168.9)
             mates = [g for g in grp if g != holder]
             for k, m in enumerate(mates):
-                off = (k - 1) * 1.0
-                self.spot(164.6, m, ux * 5.0 - uz * off, uz * 5.0 + ux * off, 168.9)
+                off = (k - 1) * 0.4
+                self.spot(164.6, m, ux * 4.5 - uz * off, uz * 4.5 + ux * off, 168.9)
         card = {0: (0, -12), 1: (12, 0), 2: (0, 12), 3: (-12, 0)}
         for c in range(4):
             pair = sorted([s for s, cc in COLORS.items() if cc == c], key=lambda s: 0 if s in ("T1", "T2", "D1", "D2") else 1)
             x, z = card[c]
             ux, uz = (x / 12.0, z / 12.0)
-            self.spot(169.3, pair[0], x - ux * 1.5, z - uz * 1.5, 174.7)
+            # Far enough apart (8 yalms, the arrow between them) that the confused one's swing can't reach
+            # the other: it walks at its partner and runs over the arrow instead.
+            self.spot(169.3, pair[0], x - ux * 4.0, z - uz * 4.0, 174.7)
             if len(pair) > 1:
                 # Out through the gap beside the arrow, not over it.
                 px, pz = -uz * 3.0, ux * 3.0
                 self.spot(169.3, pair[1], x - ux * 2.0 + px, z - uz * 2.0 + pz, 170.9)
-                self.spot(170.9, pair[1], x + ux * 2.0 + px, z + uz * 2.0 + pz, 172.4)
-                self.spot(172.4, pair[1], x + ux * 2.0, z + uz * 2.0, 174.7)
+                self.spot(170.9, pair[1], x + ux * 4.0 + px, z + uz * 4.0 + pz, 172.4)
+                self.spot(172.4, pair[1], x + ux * 4.0, z + uz * 4.0, 174.7)
         for grp, on, h in ((SUP, held[0], H(11)), (DPS, held[1], H(12))):
             self.put_on(168.8, h, on)
             self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])

@@ -112,6 +112,9 @@
    "Split": true,
    "Percent": 160,
    "TankPercent": 110
+  },
+  "47793": {
+   "HalfAngle": 90
   }
  },
  "Knockbacks": {

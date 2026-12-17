@@ -174,7 +174,7 @@ public sealed class ReplayScript : IFightScript
     public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; }
 
     // An arrow on the floor: stepping on it carries you this far the way it points.
-    public sealed class TeleInfo { public float Distance = 6f; public float Grace = 0.3f; public float Reach = 1.2f; }
+    public sealed class TeleInfo { public float Distance = 6f; public float Grace = 0f; public float Reach = 1.2f; }
 
     // Markers a tower hands out (Forsaken): each soaker's marker goes off where they stand and they
     // get a new one, from the odd or the even set's handout.
@@ -809,18 +809,12 @@ public sealed class ReplayScript : IFightScript
         if (file == null) return;
         var party = H.Party().ToList();
 
-        // Confused: walks straight ahead (onto the arrow it was standing at, if one is within reach).
-        foreach (var (slot, (until, chasing)) in confused.ToList())
+        // Confused: the party itself walks a confused player at the nearest ally and swings (SimParty);
+        // here it only ends.
+        foreach (var (slot, (until, _)) in confused.ToList())
         {
             var me = party.FirstOrDefault(p => p.Slot == slot);
-            if (me is not { Alive: true } || Now >= until) { Unconfuse(slot); confused.Remove(slot); continue; }
-            if (me.IsLocal || chasing != null || ctx.Bots == null) continue;
-            var arrow = objects.Where(o => file.Teleporters.ContainsKey(o.Value.Id.ToString()) && !spent.Contains(o.Key)
-                    && Vector2.Distance(Flat(o.Value.At), Flat(me.Position)) < 4f)
-                .OrderBy(o => Vector2.Distance(Flat(o.Value.At), Flat(me.Position))).Select(o => (Vector3?)o.Value.At).FirstOrDefault();
-            var ahead = arrow ?? me.Position + Shapes.Direction(me.Handle is SimCharacter c ? c.Rotation : 0f) * 6f;
-            ctx.Bots.Order(slot, ahead, 3f);
-            confused[slot] = (until, "walking");
+            if (me is not { Alive: true } || Now >= until) { Unconfuse(slot); confused.Remove(slot); }
         }
 
         // A bot thrown past the edge falls: it dies and drops out of sight instead of standing on air.
@@ -861,6 +855,8 @@ public sealed class ReplayScript : IFightScript
                 if (!onArrow.TryGetValue((key, p.Slot), out var stepped)) { onArrow[(key, p.Slot)] = Now; continue; }
                 if (Now - stepped < tele.Grace) continue;
                 var to = at + Shapes.Direction(rot) * tele.Distance;
+                // Taken off whatever was walking it (a confused chase) so the arrow's throw is not cancelled.
+                c.ForceFollow(null);
                 c.CarryTo(new Vector3(to.X - Middle.X, 0f, to.Z - Middle.Z));
                 carriedAt[p.Slot] = Now;
                 spent.Add(key);
@@ -1957,8 +1953,17 @@ public sealed class ReplayScript : IFightScript
         if (puddlePending)
         {
             var set = puddleSets;
-            // Until it is time to go, nobody is held to a puddle spot: they dodge what comes first.
-            if (!goNow) return (sides, drops);
+            // Until it is time to go, everyone waits behind the boss and dodges from there.
+            if (!goNow)
+            {
+                var waiting = party.Where(p => !hard.Contains(p.Slot) && p.Slot is not ("T1" or "T2")).ToList();
+                for (var w = 0; w < waiting.Count; w++)
+                {
+                    drops[waiting[w].Slot] = Middle + new Vector3((w - (waiting.Count - 1) / 2f) * 1.2f, 0f, 3.5f);
+                    hard.Add(waiting[w].Slot);
+                }
+                return (sides, drops);
+            }
             foreach (var dropper in puddlers.Distinct())
             {
                 if (!plan.Colors.TryGetValue(dropper, out var c) || hard.Contains(dropper)) continue;

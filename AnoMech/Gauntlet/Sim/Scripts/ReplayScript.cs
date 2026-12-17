@@ -383,6 +383,7 @@ public sealed class ReplayScript : IFightScript
         FlushSpawns(SpawnsPerTick);
         Retry(delta);
         Push();
+        Track();
         Plan(delta);
         Auras(delta);
         try { Rules(); }
@@ -431,6 +432,7 @@ public sealed class ReplayScript : IFightScript
         aims.Clear(); aimUsed.Clear();
         planned.Clear();
         braced.Clear();
+        tracking.Clear();
         marks.Clear();
         stretchBoss = null;
         picked.Clear();
@@ -1427,7 +1429,10 @@ public sealed class ReplayScript : IFightScript
         if (Directional(e.id))
         {
             caster.SetRotation(rotation);
-            if (e.a != null) castAim[e.a] = (Now + e.s + 1f, rotation);
+            // Aimed at a player (the tank's cleave): it keeps turning to them all through the cast and
+            // goes off at wherever they are when it lands. Anything else holds the way it was cast.
+            if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var aimInfo) && aimInfo.AimFirst && e.a != null) tracking[e.a] = (Now + e.s + 0.5f, e);
+            else if (e.a != null) castAim[e.a] = (Now + e.s + 1f, rotation);
         }
         caster.Casting.NativeCast(e.id, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, e.od, e.s, interruptible: false,
             rotation: rotation, position: caster.Position, targetId: (target ?? caster).GameObjectId);
@@ -1575,7 +1580,9 @@ public sealed class ReplayScript : IFightScript
             World.Announce($"{Name(e.id)} was not soaked.");
         }
         // Landing on something it sets off (a puddle under a rock): the whole party goes.
-        float Edge(uint id) => file.Puddles.TryGetValue(id.ToString(), out var pd) ? pd.Radius : 0.5f;
+        // A rock sets off a puddle whose middle it lands within a step or so of (the strat's rock spots,
+        // inside the wall puddles, stay clear).
+        float Edge(uint id) => file.Puddles.TryGetValue(id.ToString(), out var pd) ? MathF.Min(pd.Radius, 1.5f) : 0.5f;
         if (file.Detonate.TryGetValue(e.id.ToString(), out var sets) && objects.Values.Any(o => sets.Contains(o.Id) && Inside(Grown(area) with { Radius = area.Radius + Edge(o.Id) }, o.At)))
         {
             World.Announce($"{Name(e.id)} set off a puddle.");
@@ -1686,6 +1693,17 @@ public sealed class ReplayScript : IFightScript
     private readonly record struct Knock(float Due, Vector3 From, float Distance, string? Only, bool All, Area? Area);
 
     private readonly Dictionary<string, float> braced = new();
+    private readonly Dictionary<string, (float Until, Event Cast)> tracking = new();
+
+    private void Track()
+    {
+        foreach (var (key, (until, cast)) in tracking.ToList())
+        {
+            if (Now > until || Enemy(key) is not { IsActive: true } caster || Aimed(cast) is not { Alive: true } aimed) { tracking.Remove(key); continue; }
+            var from = caster.Position + Middle;
+            if (Vector2.DistanceSquared(Flat(from), Flat(aimed.Position)) > 0.25f) caster.SetRotation(Shapes.Toward(from, aimed.Position));
+        }
+    }
     private readonly Dictionary<string, Vector3> marks = new();
 
     private Vector3? Marked(string? at) => at != null && at.StartsWith("mark:") && marks.TryGetValue(at[5..], out var m) ? m : null;

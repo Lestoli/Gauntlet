@@ -91,8 +91,6 @@ public sealed class Plugin : IAsyncDalamudPlugin
             Gauntlet.GauntletCore.Initialize();
             windowSystem.AddWindow(Gauntlet.GauntletCore.Window);
             windowSystem.AddWindow(new Gauntlet.Windows.LiveOverlay());
-            windowSystem.AddWindow(new Gauntlet.Windows.RaisePrompt());
-            windowSystem.AddWindow(new Gauntlet.Windows.PartyOrderWindow());
 
             windowSystem.AddWindow(ConfigWindow);
             windowSystem.AddWindow(MainWindow);

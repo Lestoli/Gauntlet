@@ -153,8 +153,6 @@ public sealed class GauntletWindow : Window, IDisposable
         if (ImGui.InputFloat("Bots raise the dead (0 = never, otherwise how many seconds until they notice, 2 at most)##gauntletraise", ref raise)) { Store.RaiseAfterSeconds = Math.Clamp(raise, 0f, 120f); changed = true; }
         var realList = Store.PartyListBySeatExperimental;
         if (ImGui.Checkbox("Real party list in seat order, you in your role's place (experimental: fills the game's Party Members list for the run)##gauntletreallist", ref realList)) { Store.PartyListBySeatExperimental = realList; changed = true; }
-        var order = Store.ShowPartyOrder;
-        if (ImGui.Checkbox("Show the party order window (each member's number, tanks first, you in your seat)##gauntletorder", ref order)) { Store.ShowPartyOrder = order; changed = true; }
         if (ImGui.CollapsingHeader("Troubleshooting: what touches the boss##gauntlettrouble"))
         {
             ImGui.TextWrapped("If the boss twitches, untick these one at a time (start a new run after each) and note which one stops it.");

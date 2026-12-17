@@ -18,8 +18,8 @@
    "BossX": 0.0,
    "BossZ": -15.0,
    "BossFacing": 180.0,
-   "BossKeepsFacing": true,
-   "BossFollowsTank": false,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": true,
    "AutoAttackId": 0
   }
  ],

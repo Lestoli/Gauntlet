@@ -142,6 +142,7 @@ public sealed class ReplayScript : IFightScript
         public float Wall = 18f;
         // Attacks that go to whoever is nearest their caster: these seats stand at the caster to take them.
         public List<uint> Bait = [];
+        public LineInfo? Line;
         public string[] Baiters = [];
     }
 
@@ -174,7 +175,21 @@ public sealed class ReplayScript : IFightScript
     // A: the cast that brings ACast's hit, one on a single player that the party shares (a stack).
     // B: the cast that brings one hit per group (one per role), each on someone in that group.
     public sealed class CoinInfo { public uint A, AHit, B, BHit; public string[][] Groups = []; }
-    public sealed class SoakInfo { public int Count = 1; public float Unsoaked = 300f; public bool SameGroup; }
+    public sealed class SoakInfo { public int Count = 1; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; }
+    // A line the party forms for an attack (beams): seats west to east at these x offsets from the
+    // middle, z from the middle. Formed once Before (a stack) has gone off; with a Spread due first,
+    // all but Stay step Step yalms north or south, whichever is clear.
+    public sealed class LineInfo
+    {
+        public List<uint> Ids = [];
+        public string[] Order = [];
+        public float[] X = [];
+        public float Z;
+        public float Lead = 10f;
+        public List<uint> Before = [], Spread = [];
+        public string[] Stay = [];
+        public float Step = 6f;
+    }
 
     public const string ResourcePrefix = "GauntletReplays.";
     // A hit nobody in any recorded pull was ever caught by: its damage is unknown, so it is made to hurt.
@@ -227,6 +242,9 @@ public sealed class ReplayScript : IFightScript
     // Where the targets of an attack that leaves something stood when it hit, waiting for what it leaves.
     private readonly List<(float At, uint Then, Vector3 Spot)> leftAt = [];
     private readonly Dictionary<string, Vector3> leftOn = new();
+    private readonly List<(float At, string Slot)> leftBy = [];
+    // Line spots a bot may step to instead (north or south) when a spread is due.
+    private readonly Dictionary<string, Vector3[]> flex = new();
     private bool pushOnKill;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
@@ -1373,7 +1391,7 @@ public sealed class ReplayScript : IFightScript
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
         if (file.LeavesOn.TryGetValue(e.id.ToString(), out var leaves) && main is { Alive: true })
-            leftAt.Add((Now, leaves, main.Position));
+            { leftAt.Add((Now, leaves, main.Position)); leftBy.Add((Now, main.Slot)); }
         if (file.Markers is { } towers && e.id == towers.Tower) Towered(caught);
         if (file.Strat is { } plan && e.id == plan.Puddle && Now - lastPuddleSet > 2f) { puddleSets++; lastPuddleSet = Now; }
         // A tower too few stood in: it goes off on everyone.
@@ -1558,6 +1576,9 @@ public sealed class ReplayScript : IFightScript
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
             var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
             if (assigned) home = dropAt;
+            // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
+            if (flex.TryGetValue(bot.Slot, out var steps))
+                home = steps.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), steps[0]);
             var side = sides ? bot.Slot is "T1" or "T2" or "H1" or "H2" ? -1 : 1 : 0;
             var myKnocks = knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).OrderBy(k => k.Due).ToList();
             var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
@@ -1619,6 +1640,16 @@ public sealed class ReplayScript : IFightScript
         if (now == null) return [];
         var burst = now.Events.Where(x => x.k == "act" && x.id == e.id && MathF.Abs(x.t - e.t) < 0.3f).ToList();
         var droppers = burst.Select(x => x.a != null ? follows.GetValueOrDefault(x.a) : null).Where(d => d != null).Select(d => d!).ToHashSet();
+        foreach (var (at, slot) in leftBy) if (Now - at < 10f) droppers.Add(slot);
+        if (soak.InOrder)
+        {
+            // Towers west to east to those who were not hit, in party list order (lower number west).
+            var free = party.Where(p => p.Alive && !droppers.Contains(p.Slot)).OrderBy(p => Array.IndexOf(Seats, p.Slot)).ToList();
+            var n = 0;
+            foreach (var tower in burst.OrderBy(x => Enemy(x.a) is { } c ? c.Position.X : x.x - Middle.X))
+                if (n < free.Count) soakers[tower] = free[n++].Slot;
+            return soakers.TryGetValue(e, out var inLine) ? [inLine] : [];
+        }
         var taken = new HashSet<string>(soakers.Where(kv => burst.Contains(kv.Key)).Select(kv => kv.Value));
         foreach (var tower in burst.OrderBy(x => Enemy(x.a)?.Position.X ?? x.x))
         {
@@ -1659,6 +1690,30 @@ public sealed class ReplayScript : IFightScript
                 if (who == null) continue;
                 (e.id == plan.Puddle ? puddlers : rocks).Add(who);
             }
+        }
+        // A line for the beams, west to east.
+        flex.Clear();
+        if (plan.Line is { } line && line.Order.Length > 0)
+        {
+            float? lineDue = null, beforeDue = null, spreadDue = null;
+            for (var i = next; i < now.Events.Count; i++)
+            {
+                var e = now.Events[i];
+                var due = baseAt + e.t - Now;
+                if (due > line.Lead) break;
+                if (e.k != "act") continue;
+                if (lineDue == null && line.Ids.Contains(e.id)) lineDue = due;
+                if (lineDue == null && line.Before.Contains(e.id)) beforeDue ??= due;
+                if (lineDue == null && line.Spread.Contains(e.id)) spreadDue ??= due;
+            }
+            if (lineDue != null && beforeDue == null)
+                for (var k = 0; k < line.Order.Length && k < line.X.Length; k++)
+                {
+                    var at = Middle + new Vector3(line.X[k], 0f, line.Z);
+                    drops[line.Order[k]] = at;
+                    if (spreadDue != null && !line.Stay.Contains(line.Order[k]))
+                        flex[line.Order[k]] = [at + new Vector3(0f, 0f, line.Step), at - new Vector3(0f, 0f, line.Step)];
+                }
         }
         // Baiters stand by the caster of what is coming (a crystal), side by side, facing in.
         for (var i = next; i < now.Events.Count; i++)

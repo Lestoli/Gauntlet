@@ -121,6 +121,7 @@ public static class GauntletCore
 
     public static void Dispose()
     {
+        try { Sim.BotSounds.Dispose(); } catch (Exception) { }
         Sim.PartySort.Restore();
         Sim.PartyHealth.UnhookPrompt();
         Training?.UnhookFlyText();

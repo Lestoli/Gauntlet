@@ -342,6 +342,15 @@ public sealed class ReplayScript : IFightScript
             if (baseAt + e.t < startedAt)
             {
                 if (e.deal is { } passed) dealt.Add(passed);
+                // A status handed out before the start that would still be on: on, for what is left of it.
+                if (e.k == "status" && baseAt + e.t + e.d > startedAt + 0.5f)
+                {
+                    var still = e.Copy();
+                    still.d = baseAt + e.t + e.d - Now;
+                    try { Run(still); }
+                    catch (Exception x) { Log($"{e.t:0.00} status (before the start) threw: {x.Message}"); }
+                    continue;
+                }
                 if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state")
                     try { Run(e); }
                     catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
@@ -384,7 +393,7 @@ public sealed class ReplayScript : IFightScript
         {
             if (member.Handle is not SimCharacter c) continue;
             var x = (row++ - 3.5f) * 1.6f;
-            c.TeleportTo(new Placement(new Vector3(x, 0f, 17f), Rot(0f)));
+            c.TeleportTo(new Placement(new Vector3(x, 0f, skipTo > 0f ? 8f : 17f), Rot(0f)));
         }
         BotRotation.HeldUntil = pullAt;
         BotRotation.HeldClock = () => Now;
@@ -411,6 +420,7 @@ public sealed class ReplayScript : IFightScript
         respawnAt.Clear();
         aims.Clear(); aimUsed.Clear();
         planned.Clear();
+        braced.Clear();
         stretchBoss = null;
         picked.Clear();
         pickedFor.Clear();
@@ -425,11 +435,11 @@ public sealed class ReplayScript : IFightScript
         baseAt = 0f;
         ended = false;
         skipTo = Math.Clamp(GauntletCore.Store.ReplayStartAt, 0f, MathF.Max(0f, file?.End - 5f ?? 0f));
-        startedAt = Now - 0.01f;
         if (skipTo > 0f) Log($"starting {skipTo:0}s in");
-        pullAt = skipTo > 0f ? 0f : Now + CountdownSeconds;
-        if (skipTo <= 0f) Countdown();
-        else BotRotation.HeldUntil = float.MinValue;
+        // A countdown either way: from the pull, or into the point the fight starts from.
+        pullAt = Now + CountdownSeconds;
+        startedAt = pullAt - 0.01f;
+        Countdown();
         dealt.Clear();
         gated.Clear();
         BotRotation.ExtraUpcoming = Upcoming;
@@ -1649,6 +1659,8 @@ public sealed class ReplayScript : IFightScript
     // A knockback coming: who it throws (the one it is aimed at, everyone, or whoever its area catches), from where, how far.
     private readonly record struct Knock(float Due, Vector3 From, float Distance, string? Only, bool All, Area? Area);
 
+    private readonly Dictionary<string, float> braced = new();
+
     private void Plan(float delta)
     {
         if (ctx.Bots == null || now == null || file == null || Now < pullAt) return;
@@ -1724,6 +1736,12 @@ public sealed class ReplayScript : IFightScript
         {
             if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;
             if (confused.ContainsKey(bot.Slot) || bot.Handle is SimCharacter sleeper && sleeper.HasStatus((ushort)SleepStatus)) continue;
+            // Set for a knockback about to land: it holds still where it stands so the throw lands where it
+            // was lined up for, and only moves again once it has been thrown.
+            if (knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).Select(k => k.Due).DefaultIfEmpty(99f).Min() is var knockIn
+                && knockIn <= 1.2f)
+                braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f);
+            if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill) continue;
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
             var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
             if (assigned) home = dropAt;

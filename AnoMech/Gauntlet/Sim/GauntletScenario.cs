@@ -232,6 +232,7 @@ public sealed class GauntletScenario : IScenario
         // A moment into the run, once the party is all there.
         if (socialIn > 0f && (socialIn -= delta) <= 0f)
             try { PartySort.ApplySocial(world); } catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] social party list failed: {e.Message}"); }
+        BotSounds.Keep();
         PartyHealth.Regenerate(world, delta);
         PartyHealth.BotCare(world, delta);
         WaymarkSync.HostTick(delta);

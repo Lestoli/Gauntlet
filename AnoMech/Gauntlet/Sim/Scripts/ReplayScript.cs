@@ -142,6 +142,11 @@ public sealed class ReplayScript : IFightScript
         // rocks to the wall spots the puddles don't use; everyone else to the middle.
         public uint Puddle, Rock;
         public float Wall = 18f;
+        // Each seat's waymark colour (0 red: A north / 1 north-east, 1 yellow: B east / 2 south-east,
+        // 2 blue: C south / 3 south-west, 3 purple: D west / 4 north-west). Partners share a colour.
+        public Dictionary<string, int> Colors = new();
+        // Rocks of the second set stand this far out on their colour's cardinal, inside the puddles.
+        public float RockIn = 8f;
         // Attacks that go to whoever is nearest their caster: these seats stand at the caster to take them.
         public List<uint> Bait = [];
         public LineInfo? Line;
@@ -253,6 +258,11 @@ public sealed class ReplayScript : IFightScript
     // Line spots a bot may step to instead (north or south) when a spread is due.
     private readonly Dictionary<string, Vector3[]> flex = new();
     private readonly Dictionary<string, Vector3> flexTaken = new();
+    // Spots a bot goes straight to (its part in a mechanic), not weighed against anything else.
+    private readonly HashSet<string> hard = [];
+    private float lastPlanLog;
+    // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
+    private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
     private bool pushOnKill;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
@@ -1298,7 +1308,11 @@ public sealed class ReplayScript : IFightScript
         if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var castInfo) && castInfo.AimFirst && Aimed(e) is { } aimed)
             rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
         // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
-        if (Directional(e.id)) caster.SetRotation(rotation);
+        if (Directional(e.id))
+        {
+            caster.SetRotation(rotation);
+            if (e.a != null) castAim[e.a] = (Now + e.s + 1f, rotation);
+        }
         caster.Casting.NativeCast(e.id, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, e.od, e.s, interruptible: false,
             rotation: rotation, position: caster.Position, targetId: (target ?? caster).GameObjectId);
     }
@@ -1348,7 +1362,9 @@ public sealed class ReplayScript : IFightScript
         };
         // Hand corrections from the fight's own file.
         if (info.Kind.Length > 0 && info.Kind != "charge") area = area with { Kind = info.Kind };
-        if (info.AimFirst && main != null && Vector3.DistanceSquared(at, main.Position) > 0.25f) area = area with { Rotation = Shapes.Toward(at, main.Position) };
+        if (e.a != null && castAim.TryGetValue(e.a, out var locked) && Now <= locked.Until && area.Kind is "cone" or "rect" or "rect2" or "cross")
+            area = area with { Rotation = locked.Rotation };
+        else if (info.AimFirst && main != null && Vector3.DistanceSquared(at, main.Position) > 0.25f) area = area with { Rotation = Shapes.Toward(at, main.Position) };
         // A cone or line the recording pointed at a player points at whoever has that part now, where they stand.
         else if (main != null && area.Kind is "cone" or "rect" or "rect2" && Vector3.DistanceSquared(at, main.Position) > 0.25f
                  && RecordedSpot(e.on is "MT" or "OT" && e.hits is { Length: > 0 } ? e.hits[0] : MainOf(e), e.t) is { } spotThen
@@ -1578,7 +1594,12 @@ public sealed class ReplayScript : IFightScript
                 && !file.Detonate.ContainsKey(e.id.ToString())) continue;
             var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
-            if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null) wanted = [main.Slot];
+            if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null)
+            {
+                wanted = [main.Slot];
+                if (e.id == plan.Puddle && plan.Colors.TryGetValue(main.Slot, out var colour))
+                    foreach (var (seat, c) in plan.Colors) if (c == colour) wanted.Add(seat);
+            }
             if (file.Ranged.ContainsKey(e.id.ToString()) && main != null) wanted = [main.Slot];
             var hazards = file.Detonate.TryGetValue(e.id.ToString(), out var sets) ? objects.Values.Where(o => sets.Contains(o.Id)).Select(o => o.At).ToList() : null;
             // Anything that hurts nobody it was seen to catch is only kept clear of if it does damage.
@@ -1587,6 +1608,12 @@ public sealed class ReplayScript : IFightScript
         }
 
         var (sides, drops) = Strategy(party);
+        if (drops.Count > 0 && Now - lastPlanLog >= 1f)
+        {
+            lastPlanLog = Now;
+            Log($"plan {Now - baseAt:0.0}s: " + string.Join(" ", party.Where(p => p.Alive).Select(p =>
+                $"{p.Slot}{(hard.Contains(p.Slot) ? "!" : "")}@({p.Position.X - Middle.X:0},{p.Position.Z - Middle.Z:0})" + (drops.TryGetValue(p.Slot, out var d) ? $">({d.X - Middle.X:0},{d.Z - Middle.Z:0})" : ""))));
+        }
         var boss = ctx.Boss();
         var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
         var facing = file.Strat?.TankFacing is { } held ? Rot(held) : boss is { IsActive: true } ? boss.Rotation : 0f;
@@ -1623,6 +1650,17 @@ public sealed class ReplayScript : IFightScript
                 if (open.Count == 0) open = steps.ToList();
                 home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), open[0]);
                 flexTaken[bot.Slot] = home;
+            }
+            // Its part, unless something about to land there would kill it first (then it dodges and goes after).
+            if (hard.Contains(bot.Slot) && assigned && threats.Where(t => t.Due < 3f && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && !t.Wanted.Contains(bot.Slot))
+                    .All(t => Fine(t, bot, party, dropAt)))
+            {
+                if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < 0.6f) continue;
+                var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
+                if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < 0.5f) continue;
+                planned[bot.Slot] = dropAt;
+                ctx.Bots.Order(bot.Slot, dropAt, 7f);
+                continue;
             }
             var side = sides ? bot.Slot is "T1" or "T2" or "H1" or "H2" ? -1 : 1 : 0;
             var myKnocks = knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).OrderBy(k => k.Due).ToList();
@@ -1720,6 +1758,7 @@ public sealed class ReplayScript : IFightScript
     {
         var drops = new Dictionary<string, Vector3>();
         baitAt = null;
+        hard.Clear();
         if (file?.Strat is not { } plan || now == null) return (false, drops);
         var sides = false;
         var puddlers = new List<string>();
@@ -1780,20 +1819,83 @@ public sealed class ReplayScript : IFightScript
         }
         // A spot picked for a spread is kept until the spread is over, so the bot does not flip between them.
         if (flex.Count == 0) flexTaken.Clear();
+        Mechanics(plan, party, drops);
         if (puddlers.Count + rocks.Count == 0) return (sides, drops);
-        // The first set of puddles goes on the cardinals, the second on the intercardinals; rocks take the other.
-        var firstSet = puddleSets % 2 == 0;
-        float[] cardinals = [180f, 90f, 0f, 270f], intercards = [135f, 45f, 315f, 225f];
-        var puddleAngles = firstSet ? cardinals : intercards;
-        var rockAngles = firstSet ? intercards : cardinals;
-        var order = Seats.ToList();
-        var i2 = 0;
-        foreach (var slot in puddlers.Distinct().OrderBy(order.IndexOf)) drops[slot] = Middle + Shapes.Direction(puddleAngles[i2++ % 4] * Shapes.Deg) * plan.Wall;
-        i2 = 0;
-        foreach (var slot in rocks.Distinct().OrderBy(order.IndexOf)) drops[slot] = Middle + Shapes.Direction(rockAngles[i2++ % 4] * Shapes.Deg) * plan.Wall;
-        // Everyone without a puddle or a rock waits in the middle.
-        foreach (var p in party) if (!drops.ContainsKey(p.Slot)) drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f;
+        // Puddles: each dropper stacks with its colour partner on its colour's cardinal (first set) or
+        // intercardinal (second set) at the wall. Once dropped, the rocks spread to their colour's other
+        // spot (the intercardinal at the wall; in the second set the cardinal, inside the puddles) and
+        // everyone else waits in the middle.
+        float[] cardinal = [0f, 90f, 180f, 270f], intercard = [45f, 135f, 225f, 315f];
+        Vector3 At(float compass, float radius) => Middle + Shapes.Direction(Rot(compass)) * radius;
+        var puddlePending = puddlers.Count > 0;
+        if (puddlePending)
+        {
+            var set = puddleSets;
+            foreach (var dropper in puddlers.Distinct())
+            {
+                if (!plan.Colors.TryGetValue(dropper, out var c)) continue;
+                var spot = At(set % 2 == 0 ? cardinal[c] : intercard[c], plan.Wall);
+                var holder = party.FirstOrDefault(p => p.Slot == dropper);
+                drops[dropper] = spot;
+                hard.Add(dropper);
+                var partner = plan.Colors.FirstOrDefault(kv => kv.Value == c && kv.Key != dropper && !puddlers.Contains(kv.Key)).Key;
+                if (partner == null) continue;
+                drops[partner] = holder is { IsLocal: true } ? holder.Position : spot;
+                hard.Add(partner);
+            }
+        }
+        else
+        {
+            var set = Math.Max(0, puddleSets - 1);
+            foreach (var rock in rocks.Distinct())
+            {
+                if (!plan.Colors.TryGetValue(rock, out var c)) continue;
+                drops[rock] = set % 2 == 0 ? At(intercard[c], plan.Wall) : At(cardinal[c], plan.RockIn);
+                hard.Add(rock);
+            }
+            foreach (var p in party)
+                if (!drops.ContainsKey(p.Slot)) { drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f; hard.Add(p.Slot); }
+        }
         return (sides, drops);
+    }
+
+    // The party's own parts in mechanics that are not about dodging: the main tank holding a cleave
+    // where the boss faces, the towers' soakers in them and the players the beams hit out of theirs.
+    private void Mechanics(StratInfo plan, List<Actor> party, Dictionary<string, Vector3> drops)
+    {
+        if (now == null || file == null) return;
+        var boss = ctx.Boss();
+        var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
+        var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
+        for (var i = next; i < now.Events.Count; i++)
+        {
+            var e = now.Events[i];
+            var due = baseAt + e.t - Now;
+            if (due > 6f) break;
+            if (e.k != "act" || due < -0.2f) continue;
+            var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : null;
+            // A cleave on the main tank: it holds the boss's front, facing the way the fight wants it.
+            if (info is { AimFirst: true } && plan.TankFacing is { } held && Enemy(e.a) is { } caster && caster == boss && Aimed(e) is { IsLocal: false } tank)
+            {
+                drops[tank.Slot] = bossAt + Shapes.Direction(Rot(held)) * (reach + 1.5f);
+                hard.Add(tank.Slot);
+            }
+            // Towers: once they have dropped, each soaker into its own and the beamed out of theirs.
+            if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && soak.InOrder)
+            {
+                var soakedBy = Soakers(e, soak, party);
+                if (Enemy(e.a) is not { } tower || e.a == null || !follows.TryGetValue(e.a, out var dropper)) continue;
+                var at = tower.Position + Middle;
+                foreach (var slot in soakedBy) { drops[slot] = at; hard.Add(slot); }
+                if (!soakedBy.Contains(dropper))
+                {
+                    var outward = at + new Vector3(0f, 0f, -6f);
+                    if (Vector2.Distance(Flat(outward), Flat(Middle)) > plan.Wall) outward = at + new Vector3(0f, 0f, 6f);
+                    drops[dropper] = outward;
+                    hard.Add(dropper);
+                }
+            }
+        }
     }
 
     private readonly Dictionary<Event, string?> rangedOf = new();

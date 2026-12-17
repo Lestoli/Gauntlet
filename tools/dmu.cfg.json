@@ -107,6 +107,11 @@
   "50401": {
    "AimFirst": true,
    "HalfAngle": 45
+  },
+  "47788": {
+   "Split": true,
+   "Percent": 160,
+   "TankPercent": 110
   }
  },
  "Knockbacks": {
@@ -293,7 +298,17 @@
     ]
    }
   },
-  "TankFacing": 0
+  "TankFacing": 0,
+  "Colors": {
+   "T1": 0,
+   "D1": 0,
+   "T2": 1,
+   "D2": 1,
+   "H1": 2,
+   "D3": 2,
+   "H2": 3,
+   "D4": 3
+  }
  },
  "Ranged": {
   "47823": {

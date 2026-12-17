@@ -298,17 +298,14 @@ class Pull:
             dirs = [0, 1, 2, 3]
             r.shuffle(dirs)
             for seat, a in zip(half, dirs):
-                if half is long_half:
-                    pair = [(4876 + a, a), (5079 + cw[a], cw[a])]
-                    r.shuffle(pair)
-                    (s7, d7), (s10, d10) = pair
-                    self.E(153.62, "status", who=seat, id=s7, d=7.0, par=0, n="Tele-portent")
-                    self.E(153.62, "status", who=seat, id=s10, d=10.0, par=0, n="Tele-portent")
-                    ways[seat] = (d7, d10)
-                else:
-                    self.E(153.62, "status", who=seat, id=4876 + a, d=7.0, par=0, n="Tele-portent")
-                    self.E(160.63, "status", who=seat, id=4876 + a, d=2.96, par=0, n="Tele-portent")
-                    ways[seat] = (a, a)
+                # Everyone holds two: a 4876+ direction and the 5079+ one a quarter turn clockwise from it;
+                # the 7s one is the first arrow, the 10s one the second.
+                pair = [(4876 + a, a), (5079 + cw[a], cw[a])]
+                r.shuffle(pair)
+                (s7, d7), (s10, d10) = pair
+                self.E(153.62, "status", who=seat, id=s7, d=7.0, par=0, n="Tele-portent")
+                self.E(153.62, "status", who=seat, id=s10, d=10.0, par=0, n="Tele-portent")
+                ways[seat] = (d7, d10)
         rot = {0: 65535, 1: 32767, 2: 49151, 3: 16383}
         for wave, (t_hit, t_arrow) in enumerate(((160.79, 161.61), (163.75, 164.5))):
             for i, seat in enumerate(ALL):

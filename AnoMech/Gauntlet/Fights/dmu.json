@@ -16,10 +16,10 @@
    "HpMillions": 56.33,
    "TankSeat": "T1",
    "BossX": 0.0,
-   "BossZ": -10.0,
-   "BossFacing": 180.0,
+   "BossZ": 0.0,
+   "BossFacing": 0.0,
    "BossKeepsFacing": false,
-   "BossFollowsTank": true,
+   "BossFollowsTank": false,
    "AutoAttackId": 0
   }
  ],

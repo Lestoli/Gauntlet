@@ -610,7 +610,7 @@ def main():
     fight = {
         "Name": cfg["Name"], "TerritoryId": cfg["TerritoryId"], "Center": {"X": cx, "Y": 0.0, "Z": cz}, "ArenaRadius": cfg.get("ArenaRadius", 20.0), "BotsDodge": False,
         "Phases": [dict(Name=b["Name"], BossBaseId=b["Base"], BossName=b["Name"], HpMillions=round(b.get("HpMillions", 50.0) * cfg.get("HpScale", 1.0), 3), TankSeat="T1",
-                        BossX=round(bx - cx, 2), BossZ=round(bz - cz, 2), BossFacing=180.0, BossKeepsFacing=False, BossFollowsTank=True, AutoAttackId=0)],
+                        BossX=cfg.get("BossX", round(bx - cx, 2)), BossZ=cfg.get("BossZ", round(bz - cz, 2)), BossFacing=cfg.get("BossFacing", 180.0), BossKeepsFacing=False, BossFollowsTank=False, AutoAttackId=0)],
         "Script": "replay:" + key,
         "DamageTakenByStatus": cfg.get("DamageTakenByStatus", {}),
         "Mechanics": [{"Enabled": True, "Name": "End of the recording", "MechanicType": 3, "Shape": 0, "Phase": 0, "MechanicDelay": round(end + 30, 2),

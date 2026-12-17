@@ -271,7 +271,8 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, uint> names = new(StringComparer.OrdinalIgnoreCase);
     private int next, segment = -1;
     private Variant? now;
-    private float last = -1f, endsAt, baseAt, skipTo, startedAt = float.MinValue;
+    private float last = -1f, endsAt, baseAt, skipTo, startedAt = float.MinValue, pullAt;
+    private const float CountdownSeconds = 5f;
     private readonly HashSet<int> dealt = [];
     private readonly Dictionary<string, (int Handle, uint Id, Vector3 At)> objects = new();
     private readonly HashSet<(string Seat, ushort Status)> inAura = [];
@@ -316,7 +317,7 @@ public sealed class ReplayScript : IFightScript
         // Each stretch follows the one before when its recorded pull reached the next.
         while (segment + 1 < file.Segments.Count && (segment < 0 || Now - baseAt >= now!.Length))
         {
-            var start = segment < 0 ? -skipTo : baseAt + now!.Length;
+            var start = segment < 0 ? pullAt - skipTo : baseAt + now!.Length;
             Begin(segment + 1, start);
         }
         if (now == null) return;
@@ -362,6 +363,24 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
+    // A pull starts as the real one does: everyone at the south edge and a five second countdown.
+    private void Countdown()
+    {
+        var row = 0;
+        foreach (var member in H.Party())
+        {
+            if (member.Handle is not SimCharacter c) continue;
+            var x = (row++ - 3.5f) * 1.6f;
+            c.TeleportTo(new Placement(new Vector3(x, 0f, 17f), Rot(0f)));
+        }
+        for (var n = (int)CountdownSeconds; n >= 1; n--)
+        {
+            var shown = n;
+            After(CountdownSeconds - n, () => World.Announce($"Battle commencing in {shown} seconds."));
+        }
+        After(CountdownSeconds, () => World.Announce("Engage!"));
+    }
+
     private void Reset()
     {
         foreach (var enemy in live.Values)
@@ -392,6 +411,8 @@ public sealed class ReplayScript : IFightScript
         skipTo = Math.Clamp(GauntletCore.Store.ReplayStartAt, 0f, MathF.Max(0f, file?.End - 5f ?? 0f));
         startedAt = Now - 0.01f;
         if (skipTo > 0f) Log($"starting {skipTo:0}s in");
+        pullAt = skipTo > 0f ? 0f : Now + CountdownSeconds;
+        if (skipTo <= 0f) Countdown();
         dealt.Clear();
         gated.Clear();
         BotRotation.ExtraUpcoming = Upcoming;
@@ -966,7 +987,7 @@ public sealed class ReplayScript : IFightScript
             follows[e.a!] = leftAt[slot].Slot;
             leftAt.RemoveAt(slot);
             leftOn[e.a!] = spot;
-            After(4f, () => leftOn.Remove(e.a!));
+            After(8f, () => leftOn.Remove(e.a!));
             return spot;
         }
         return null;
@@ -1564,7 +1585,7 @@ public sealed class ReplayScript : IFightScript
 
     private void Plan(float delta)
     {
-        if (ctx.Bots == null || now == null || file == null) return;
+        if (ctx.Bots == null || now == null || file == null || Now < pullAt) return;
         if ((sincePlan += delta) < 0.25f) return;
         sincePlan = 0f;
         var party = H.Party().ToList();
@@ -1642,7 +1663,11 @@ public sealed class ReplayScript : IFightScript
             if (assigned) home = dropAt;
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
             if (flex.TryGetValue(bot.Slot, out var steps) && flexTaken.TryGetValue(bot.Slot, out var kept) && steps.Any(c => Vector3.DistanceSquared(c, kept) < 0.01f))
+            {
                 home = kept;
+                dropAt = kept;
+                assigned = true;
+            }
             else if (flex.TryGetValue(bot.Slot, out steps))
             {
                 var others = flexTaken.Where(kv => kv.Key != bot.Slot).Select(kv => kv.Value).ToList();
@@ -1650,6 +1675,9 @@ public sealed class ReplayScript : IFightScript
                 if (open.Count == 0) open = steps.ToList();
                 home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), open[0]);
                 flexTaken[bot.Slot] = home;
+                drops[bot.Slot] = home;
+                dropAt = home;
+                assigned = true;
             }
             // Its part. If something about to land covers the spot (a stack spot on the edge of the ice), it
             // stands just clear of it, on the nearest safe side, instead.
@@ -1746,7 +1774,7 @@ public sealed class ReplayScript : IFightScript
         if (soak.InOrder)
         {
             // Not decided until every tower has dropped where its beam landed: the beams pick who is free.
-            if (burst.Any(x => x.a == null || !follows.ContainsKey(x.a))) return [];
+            if (burst.Any(x => x.a == null || !leftOn.ContainsKey(x.a))) return [];
             // Towers west to east to those who were not hit, in party list order (lower number west).
             var free = party.Where(p => p.Alive && !droppers.Contains(p.Slot)).OrderBy(p => Array.IndexOf(Seats, p.Slot)).ToList();
             var n = 0;
@@ -1815,7 +1843,8 @@ public sealed class ReplayScript : IFightScript
                 for (var k = 0; k < line.Order.Length && k < line.X.Length; k++)
                 {
                     var at = Middle + new Vector3(line.X[k], 0f, line.Z);
-                    drops[line.Order[k]] = at;
+                    drops[line.Order[k]] = ThrownOnto(line.Order[k], at, plan.Wall);
+                    hard.Add(line.Order[k]);
                     if (spreadDue != null && !line.Stay.Contains(line.Order[k]))
                         flex[line.Order[k]] = line.Spots.TryGetValue(line.Order[k], out var spots) && spots.Length > 0
                             ? spots.Where(c => c.Length >= 2).Select(c => Middle + new Vector3(c[0], 0f, c[1])).ToArray()
@@ -1878,6 +1907,28 @@ public sealed class ReplayScript : IFightScript
         return (sides, drops);
     }
 
+    // Where to stand so a knockback about to land on this seat throws it onto spot (kept inside the wall).
+    private Vector3 ThrownOnto(string seat, Vector3 spot, float wall)
+    {
+        if (now == null || file == null) return spot;
+        for (var i = next; i < now.Events.Count; i++)
+        {
+            var e = now.Events[i];
+            var due = baseAt + e.t - Now;
+            if (due > 12f) break;
+            if (e.k != "act" || due < 0f || !file.Knockbacks.TryGetValue(e.id.ToString(), out var kb) || kb.From != "caster") continue;
+            if (Aimed(e)?.Slot != seat || Enemy(e.a) is not { } from) continue;
+            var away = Flat(spot) - Flat(from.Position + Middle);
+            if (away.LengthSquared() < 0.01f) return spot;
+            var dir = Vector2.Normalize(away);
+            var before = new Vector3(spot.X - dir.X * kb.Distance, spot.Y, spot.Z - dir.Y * kb.Distance);
+            var off = Flat(before) - Flat(Middle);
+            if (off.Length() > wall) { off = Vector2.Normalize(off) * wall; before = new Vector3(Middle.X + off.X, spot.Y, Middle.Z + off.Y); }
+            return before;
+        }
+        return spot;
+    }
+
     // The party's own parts in mechanics that are not about dodging: the main tank holding a cleave
     // where the boss faces, the towers' soakers in them and the players the beams hit out of theirs.
     private void Mechanics(StratInfo plan, List<Actor> party, Dictionary<string, Vector3> drops)
@@ -1903,7 +1954,7 @@ public sealed class ReplayScript : IFightScript
             if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && soak.InOrder)
             {
                 var soakedBy = Soakers(e, soak, party);
-                if (Enemy(e.a) is not { } tower || e.a == null || !follows.TryGetValue(e.a, out var dropper)) continue;
+                if (Enemy(e.a) is not { } tower || e.a == null || !leftOn.ContainsKey(e.a) || !follows.TryGetValue(e.a, out var dropper)) continue;
                 var at = tower.Position + Middle;
                 foreach (var slot in soakedBy) { drops[slot] = at; hard.Add(slot); }
                 if (!soakedBy.Contains(dropper))

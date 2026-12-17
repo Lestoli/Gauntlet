@@ -137,6 +137,11 @@
    "Distance": 10,
    "From": "main",
    "Delay": 0.4
+  },
+  "47860": {
+   "Distance": 10,
+   "From": "main",
+   "Delay": 0.4
   }
  },
  "Holders": {

@@ -182,12 +182,11 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
             // From one of our own unseen helpers put on the spot. A move only reaches the client's
             // model on its next update, so the helper is placed first and acts a moment after;
             // acting in the same frame plays the effect wherever it stood before.
-            if (Striker() is not { } spot) return;
-            spot.SetPosition(new Placement(ToLocal(position), rotation));
+            if (HelperAt(ToLocal(position), rotation, out var set) is not { } spot) return;
             var seen = caught.Where(c => c.Actor.Handle is SimCharacter).Take(8)
                 .Select(c => new ActionEffectTarget(((SimCharacter)c.Actor.Handle!).GameObjectId)).ToList();
             if (seen.Count == 0) seen.Add(new ActionEffectTarget(spot.GameObjectId));
-            world.Events.Add(StrikerSettle, () =>
+            world.Events.Add(set ? 0f : StrikerSettle, () =>
             {
                 if (!spot.IsActive) return;
                 spot.Casting.NativeActionEffect((uint)actionId, 0.3f, (ushort)actionId, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
@@ -223,10 +222,10 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
             b.Face(Vector3.DistanceSquared(at, b.Position) > 1f ? at : b.Position + Shapes.Direction(rotation) * 5f);
         }
         var burst = fromBoss ? null : OrbAt(ToLocal(position));
-        SimEnemy? source = fromBoss ? b : burst ?? Striker();
-        if (!fromBoss && burst == null && source != null) source.SetPosition(new Placement(ToLocal(position), rotation));
+        var ready = true;
+        SimEnemy? source = fromBoss ? b : burst ?? HelperAt(ToLocal(position), rotation, out ready);
         source ??= b;
-        var placed = !fromBoss && burst == null && source != null && source != b;
+        var placed = !fromBoss && burst == null && source != null && source != b && !ready;
         void Send()
         {
             var sequence = source is { IsActive: true }
@@ -279,10 +278,50 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
     private readonly SimEnemy?[] strikers = new SimEnemy?[12];
     private int nextStriker;
 
+    // The next hit that is not the boss's own comes from this actor where it stands (an orb that
+    // bursts, a rock that breaks) instead of from an unseen helper put on the spot.
+    public SimEnemy? NextSource;
+
+    // Helpers put in place and turned ahead of a hit, so that what they do points the right way:
+    // a helper turned in the same moment it acts can show its effect on its old facing.
+    private readonly List<(SimEnemy Helper, Vector3 At, float Rotation)> aimed = [];
+
+    public void Aim(Vector3 position, float rotation)
+    {
+        if (Striker() is not { } helper) return;
+        helper.SetPosition(new Placement(ToLocal(position), rotation));
+        aimed.Add((helper, ToLocal(position), rotation));
+    }
+
+    // ready: it was already standing there, turned the right way, and can act at once.
+    private SimEnemy? HelperAt(Vector3 local, float rotation, out bool ready)
+    {
+        ready = true;
+        var given = NextSource;
+        NextSource = null;
+        if (given is { IsActive: true }) return given;
+        for (var i = 0; i < aimed.Count; i++)
+        {
+            var (helper, at, facing) = aimed[i];
+            if (!helper.IsActive || Vector3.DistanceSquared(at, local) > 0.25f
+                || MathF.Abs(MathF.IEEERemainder(facing - rotation, 2f * MathF.PI)) > 0.02f) continue;
+            aimed.RemoveAt(i);
+            return helper;
+        }
+        ready = false;
+        var fresh = Striker();
+        fresh?.SetPosition(new Placement(local, rotation));
+        return fresh;
+    }
+
     // A few of them in turn, so three twisters going off together each get their own.
     private SimEnemy? Striker()
     {
+        // One that has been aimed and not yet used is left alone.
+        aimed.RemoveAll(a => !a.Helper.IsActive);
         var i = nextStriker++ % strikers.Length;
+        for (var tries = 0; tries < strikers.Length && strikers[i] is { } busy && aimed.Exists(a => a.Helper == busy); tries++)
+            i = nextStriker++ % strikers.Length;
         if (strikers[i] is { IsActive: true } ready) return ready;
         return strikers[i] = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: CustomZone.Instance.DutyInitData.HelperPool.BNpcBaseId, Level: 1,
             EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper));

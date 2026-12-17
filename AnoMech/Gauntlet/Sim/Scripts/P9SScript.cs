@@ -359,7 +359,8 @@ public sealed class P9SScript : FightScriptBase
         DashBoss(Pt(bearing, Radius - 1f), facing);
         After(0.45f, () => H.Strike(33150, Pt(bearing, Radius - 1f), facing, true, [], "Kick"));
         var orb = k < orbs.Length ? orbs[k] : null;
-        After(0.55f, () => { if (orb is { IsActive: true }) orb.MoveTo(Pt(bearing + 180f, TowerOut) - Middle, (OrbOut + TowerOut) / 0.25f); });
+        // One push the length of the arena, as a knockback moves an actor: the client slides it across.
+        After(0.5f, () => { if (orb is { IsActive: true }) orb.Push(Shapes.GroundRotation(bearing + 180f), OrbOut + TowerOut, 0.3f); });
     }
 
     // Where it hits the wall it bursts, and leaves a tower.
@@ -367,8 +368,11 @@ public sealed class P9SScript : FightScriptBase
     {
         if (k >= orbBearing.Length) return;
         var spot = Pt(orbBearing[k] + 180f, TowerOut);
+        var orb = k < orbs.Length ? orbs[k] : null;
+        // The burst is the orb's own action, where it ended up; it is gone a moment after.
+        if (orb is { IsActive: true }) H.NextSource = orb;
         Blast(Circle("Shock", 6f, 160f), 33151, spot, 0f);
-        if (k < orbs.Length && orbs[k] is { IsActive: true } orb) orb.Despawn();
+        After(1f, () => { if (orb is { IsActive: true }) orb.Despawn(); });
         Telegraph(Circle("Shock tower", 3f, 0f), spot, 0f, 3.3f);
     }
 
@@ -502,10 +506,12 @@ public sealed class P9SScript : FightScriptBase
         // take the first stack on the first cracked comet (from north, clockwise) while the damage
         // dealers bait the cones at the tornadoes from under the boss; then they trade.
         At(311.6f, () => PlanBait(0, tornado));
-        At(323.8f, () => Thunderbolt());
+        At(322.8f, AimThunderbolt);
+        At(323.8f, Thunderbolt);
         At(325.7f, () => Bile());
         At(325.9f, () => PlanBait(1, tornado));
-        At(329.9f, () => Thunderbolt());
+        At(328.9f, AimThunderbolt);
+        At(329.9f, Thunderbolt);
         At(331.7f, () => Bile());
         At(331.9f, () => { foreach (var seat in Seats) Go(seat, Pt(Array.IndexOf(Seats, seat) * 45f, 1.5f)); });
 
@@ -517,6 +523,9 @@ public sealed class P9SScript : FightScriptBase
             marked = left.Count == 0 ? null : left[H.Random(left.Count)];
             marked?.Npc?.AttachLockonVfx(435);
             if (marked == null) return;
+            // What the game plays on the marked comet as the cast starts.
+            if (marked.Npc is { IsActive: true } target) H.NextSource = target;
+            H.Strike(33142, marked.At, 0f, false, [], "Ecliptic Meteor");
             var cover = left.Where(r => r != marked).OrderBy(r => r.Cracked).FirstOrDefault();
             if (cover == null) return;
             var behind = cover.At + Vector3.Normalize(cover.At - marked.At) * 3.6f;
@@ -526,7 +535,11 @@ public sealed class P9SScript : FightScriptBase
         {
             var from = marked;
             var cover = rocks.Where(r => r != from && !r.Gone && !r.Bursting).ToList();
-            if (from != null) H.Strike(33160, from.At, 0f, false, [], "Ecliptic Meteor");
+            if (from != null)
+            {
+                if (from.Npc is { IsActive: true } struck) H.NextSource = struck;
+                H.Strike(33160, from.At, 0f, false, Alive().Select(a => (a, 0f)).ToList(), "Ecliptic Meteor");
+            }
             foreach (var actor in Alive())
                 if (from == null || !cover.Any(r => Shadowed(actor.Position, from.At, r.At)))
                     H.Kill(actor, "Ecliptic Meteor");
@@ -567,13 +580,28 @@ public sealed class P9SScript : FightScriptBase
     }
 
     // Cones from the boss at the four nearest; a second one inside ten seconds is fatal.
+    private readonly List<float> boltAims = [];
+    private Vector3 boltFrom;
+
+    // Where the four nearest stand as the cast ends is where the cones go a second later.
+    private void AimThunderbolt()
+    {
+        boltFrom = BossAt;
+        boltAims.Clear();
+        foreach (var target in Alive().OrderBy(a => Flat(a.Position, boltFrom)).Take(4).ToList())
+        {
+            var rotation = Shapes.Toward(boltFrom, target.Position);
+            boltAims.Add(rotation);
+            H.Aim(boltFrom, rotation);
+        }
+    }
+
     private void Thunderbolt()
     {
-        var from = BossAt;
+        var from = boltFrom;
         var cone = Cone("Thunderbolt", 40f, 22.5f, 70f);
-        foreach (var target in Alive().OrderBy(a => Flat(a.Position, from)).Take(4).ToList())
+        foreach (var rotation in boltAims.ToList())
         {
-            var rotation = Shapes.Toward(from, target.Position);
             foreach (var caught in Blast(cone, 33146, from, rotation))
                 Mark(caught, lightningDown, 10f, "Thunderbolt");
             foreach (var rock in rocks.Where(r => !r.Gone && !r.Bursting).ToList())

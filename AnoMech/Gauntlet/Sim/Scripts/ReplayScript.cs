@@ -191,6 +191,7 @@ public sealed class ReplayScript : IFightScript
     // An action aimed at a player that this run puts somewhere else than the recording: what it leaves
     // on the ground goes where it landed now.
     private readonly List<(float At, Vector3 Recorded, Vector3 Live)> aims = [];
+    private readonly HashSet<(float At, Vector3 Recorded, uint Id)> aimUsed = [];
     private SimEnemy? stretchBoss;
     // A random handout under way (Picks): recorded seat -> the seat that has its part, until it ends.
     private readonly Dictionary<string, string> picked = new();
@@ -318,7 +319,7 @@ public sealed class ReplayScript : IFightScript
         spawnOf.Clear();
         respawns.Clear();
         respawnAt.Clear();
-        aims.Clear();
+        aims.Clear(); aimUsed.Clear();
         planned.Clear();
         stretchBoss = null;
         picked.Clear();
@@ -349,7 +350,7 @@ public sealed class ReplayScript : IFightScript
         spawnOf.Clear();
         respawns.Clear();
         respawnAt.Clear();
-        aims.Clear();
+        aims.Clear(); aimUsed.Clear();
         planned.Clear();
         stretchBoss = null;
         follows.Clear();
@@ -1035,8 +1036,16 @@ public sealed class ReplayScript : IFightScript
                     var at = World3(e.x, e.z);
                     // Left by an attack on a player who stands somewhere else this run: it goes where that attack landed.
                     var placed = false;
-                    foreach (var (when, recorded, landed) in aims)
-                        if (Now - when < 3f && Vector2.Distance(new(recorded.X, recorded.Z), new(at.X, at.Z)) < 3f) { at = landed + (at - recorded); placed = true; break; }
+                    // With the party stacked in the recording several attacks landed close together: each thing
+                    // left goes with the attack that landed nearest it, and each attack leaves one of a kind.
+                    var nearest = aims.Where(x => Now - x.At < 3f && !aimUsed.Contains((x.At, x.Recorded, e.id)))
+                        .OrderBy(x => Vector2.Distance(Flat(x.Recorded), Flat(at))).FirstOrDefault();
+                    if (nearest.At != 0f && Vector2.Distance(Flat(nearest.Recorded), Flat(at)) < 3f)
+                    {
+                        at = nearest.Live + (at - nearest.Recorded);
+                        aimUsed.Add((nearest.At, nearest.Recorded, e.id));
+                        placed = true;
+                    }
                     // Dropped where a recorded player stood (an arrow as a debuff ends): under the player playing that part.
                     if (!placed && Now - baseAt > 1f)
                         foreach (var seat in Seats)
@@ -1324,6 +1333,7 @@ public sealed class ReplayScript : IFightScript
         var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;
         if (onPlayer && RecordedSpot(e.on is "MT" or "OT" && e.hits is { Length: > 0 } ? e.hits[0] : MainOf(e), e.t) is { } recordedSpot) aims.Add((Now, recordedSpot, area.At));
         aims.RemoveAll(x => Now - x.At > 5f);
+        aimUsed.RemoveWhere(x => Now - x.At > 5f);
         var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
             rotation: info.AimFirst && main != null ? area.Rotation : Rot(e.f), position: shownAt, animationTargetId: shownOn, targets: targets);

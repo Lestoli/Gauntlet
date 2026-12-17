@@ -153,7 +153,7 @@ public sealed class ReplayScript : IFightScript
     public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; }
 
     // An arrow on the floor: stepping on it carries you this far the way it points.
-    public sealed class TeleInfo { public float Distance = 6f; }
+    public sealed class TeleInfo { public float Distance = 6f; public float Grace = 1f; }
 
     // Markers a tower hands out (Forsaken): each soaker's marker goes off where they stand and they
     // get a new one, from the odd or the even set's handout.
@@ -208,6 +208,8 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, float> objectRotation = new();
     private readonly HashSet<string> spent = [];
     private readonly Dictionary<string, float> carriedAt = new();
+    // When each player stepped onto each arrow: it only takes them once they have stood on it a moment.
+    private readonly Dictionary<(string Arrow, string Slot), float> onArrow = new();
     private readonly Dictionary<string, (float Until, string? Chasing)> confused = new();
     private readonly Dictionary<string, (SimTether Tether, string Slot, ushort Id, float Until)> held = new();
     private readonly Dictionary<string, string> marker = new();
@@ -632,6 +634,7 @@ public sealed class ReplayScript : IFightScript
         objectRotation.Clear();
         spent.Clear();
         carriedAt.Clear();
+        onArrow.Clear();
         foreach (var slot in confused.Keys.ToList()) Unconfuse(slot);
         confused.Clear();
         foreach (var h in held.Values) if (h.Tether.IsActive) try { h.Tether.Despawn(); } catch (Exception) { }
@@ -730,8 +733,15 @@ public sealed class ReplayScript : IFightScript
             var rot = objectRotation.GetValueOrDefault(key);
             foreach (var p in party)
             {
-                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > 0.9f || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.9f) continue;
+                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > 0.9f || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.9f)
+                {
+                    onArrow.Remove((key, p.Slot));
+                    continue;
+                }
                 if (p.Handle is not SimCharacter c) continue;
+                // A moment's grace to step back off before it takes you.
+                if (!onArrow.TryGetValue((key, p.Slot), out var stepped)) { onArrow[(key, p.Slot)] = Now; continue; }
+                if (Now - stepped < tele.Grace) continue;
                 var to = at + Shapes.Direction(rot) * tele.Distance;
                 c.CarryTo(new Vector3(to.X - Middle.X, 0f, to.Z - Middle.Z));
                 carriedAt[p.Slot] = Now;

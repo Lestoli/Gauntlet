@@ -87,6 +87,25 @@ public static class StatusShow
         return cache[actionId] = found;
     }
 
+    // A status the user wears whose party gets another of the same name (Temperance: the wings on the
+    // white mage, "damage taken is reduced" on everyone else).
+    private static readonly Dictionary<ushort, ushort?> partyVariant = new();
+    private static ushort? PartyVariant(ushort own)
+    {
+        if (partyVariant.TryGetValue(own, out var known)) return known;
+        ushort? found = null;
+        try
+        {
+            var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>();
+            var name = sheet.GetRow(own).Name.ExtractText();
+            var other = sheet.FirstOrDefault(r => r.RowId != own && r.Icon != 0 && r.Name.ExtractText() == name
+                && r.Description.ExtractText().StartsWith("Damage taken is reduced", StringComparison.OrdinalIgnoreCase));
+            if (other.RowId is > 0 and <= ushort.MaxValue) found = (ushort)other.RowId;
+        }
+        catch (Exception) { }
+        return partyVariant[own] = found;
+    }
+
     // An action used by a bot or by the player (byLocal): its statuses go on whoever it reaches. The
     // player's own statuses on themselves the game shows already.
     public static void OnAction(SimWorld world, SimEnemy? boss, uint actionId, SimCharacter user, ulong targetId, bool byLocal)
@@ -107,10 +126,11 @@ public static class StatusShow
             foreach (var who in on)
             {
                 if (byLocal && ReferenceEquals(who, local)) continue;
+                var id = g.Scope == Scope.Party && !ReferenceEquals(who, user) && PartyVariant(g.Id) is { } shared ? shared : g.Id;
                 try
                 {
-                    if (who.HasStatus(g.Id)) who.RemoveStatus(g.Id);
-                    who.AddStatus(g.Id, g.Seconds);
+                    if (who.HasStatus(id)) who.RemoveStatus(id);
+                    who.AddStatus(id, g.Seconds);
                 }
                 catch (Exception) { }
             }

@@ -198,6 +198,8 @@ public sealed class ReplayScript : IFightScript
         public List<uint> Before = [], Spread = [];
         public string[] Stay = [];
         public float Step = 6f;
+        // Where each half stacks for the fire stack before the line forms (x from the middle).
+        public float StackX = 8f;
         // Where each stepping seat goes for the spread (x, z from the middle; z negative is north), in order of preference.
         public Dictionary<string, float[][]> Spots = new();
     }
@@ -373,12 +375,22 @@ public sealed class ReplayScript : IFightScript
             var x = (row++ - 3.5f) * 1.6f;
             c.TeleportTo(new Placement(new Vector3(x, 0f, 17f), Rot(0f)));
         }
+        BotRotation.HeldUntil = pullAt;
+        BotRotation.HeldClock = () => Now;
         for (var n = (int)CountdownSeconds; n >= 1; n--)
         {
             var shown = n;
-            After(CountdownSeconds - n, () => World.Announce($"Battle commencing in {shown} seconds."));
+            After(CountdownSeconds - n, () =>
+            {
+                World.Announce($"Battle commencing in {shown} seconds.");
+                try { Plugin.ToastGui.ShowQuest(shown.ToString()); } catch (Exception) { }
+            });
         }
-        After(CountdownSeconds, () => World.Announce("Engage!"));
+        After(CountdownSeconds, () =>
+        {
+            World.Announce("Engage!");
+            try { Plugin.ToastGui.ShowQuest("Engage!"); } catch (Exception) { }
+        });
     }
 
     private void Reset()
@@ -413,6 +425,7 @@ public sealed class ReplayScript : IFightScript
         if (skipTo > 0f) Log($"starting {skipTo:0}s in");
         pullAt = skipTo > 0f ? 0f : Now + CountdownSeconds;
         if (skipTo <= 0f) Countdown();
+        else BotRotation.HeldUntil = float.MinValue;
         dealt.Clear();
         gated.Clear();
         BotRotation.ExtraUpcoming = Upcoming;
@@ -1477,8 +1490,8 @@ public sealed class ReplayScript : IFightScript
         if (file.Detonate.TryGetValue(e.id.ToString(), out var sets) && objects.Values.Any(o => sets.Contains(o.Id) && Inside(Grown(area) with { Radius = area.Radius + 0.5f }, o.At)))
         {
             World.Announce($"{Name(e.id)} set off a puddle.");
-            var everyone = alive.ToList();
-            After(HitLands, () => { foreach (var a in everyone) if (a.Alive) H.Kill(a, $"{Name(e.id)} set off a puddle"); });
+            var hitPuddles = objects.Where(o => sets.Contains(o.Value.Id) && !spent.Contains(o.Key) && Inside(Grown(area) with { Radius = area.Radius + 0.5f }, o.Value.At)).Select(o => o.Key).ToList();
+            After(HitLands, () => { foreach (var k in hitPuddles) forcedPop.Add(k); });
         }
         // Thrown back (a statue's tether, a shared knockback): from the caster, or from its target for everyone else.
         if (file.Knockbacks.TryGetValue(e.id.ToString(), out var knock))
@@ -1664,8 +1677,8 @@ public sealed class ReplayScript : IFightScript
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
             if (flex.TryGetValue(bot.Slot, out var steps) && flexTaken.TryGetValue(bot.Slot, out var kept) && steps.Any(c => Vector3.DistanceSquared(c, kept) < 0.01f))
             {
-                home = kept;
-                dropAt = kept;
+                home = ThrownOnto(bot.Slot, kept, file.Strat?.Wall ?? 18f);
+                dropAt = home;
                 assigned = true;
             }
             else if (flex.TryGetValue(bot.Slot, out steps))
@@ -1675,6 +1688,7 @@ public sealed class ReplayScript : IFightScript
                 if (open.Count == 0) open = steps.ToList();
                 home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), open[0]);
                 flexTaken[bot.Slot] = home;
+                home = ThrownOnto(bot.Slot, home, file.Strat?.Wall ?? 18f);
                 drops[bot.Slot] = home;
                 dropAt = home;
                 assigned = true;
@@ -1839,6 +1853,14 @@ public sealed class ReplayScript : IFightScript
                 if (lineDue == null && line.Before.Contains(e.id)) beforeDue ??= due;
                 if (lineDue == null && line.Spread.Contains(e.id)) spreadDue ??= due;
             }
+            // The stack first: supports west, damage dealers east, each half on one spot (knockbacks aimed onto it).
+            if (lineDue != null && beforeDue != null)
+                foreach (var seat in line.Order)
+                {
+                    var west = seat is "T1" or "T2" or "H1" or "H2";
+                    drops[seat] = ThrownOnto(seat, Middle + new Vector3(west ? -line.StackX : line.StackX, 0f, line.Z), plan.Wall);
+                    hard.Add(seat);
+                }
             if (lineDue != null && beforeDue == null)
                 for (var k = 0; k < line.Order.Length && k < line.X.Length; k++)
                 {
@@ -1876,6 +1898,13 @@ public sealed class ReplayScript : IFightScript
         float[] cardinal = [0f, 90f, 180f, 270f], intercard = [45f, 135f, 225f, 315f];
         Vector3 At(float compass, float radius) => Middle + Shapes.Direction(Rot(compass)) * radius;
         var puddlePending = puddlers.Count > 0;
+        var puddleDue = float.MaxValue;
+        for (var i = next; i < now.Events.Count; i++)
+        {
+            var e = now.Events[i];
+            if (e.k == "act" && e.id == plan.Puddle) { puddleDue = baseAt + e.t - Now; break; }
+        }
+        var goNow = puddleDue <= 4.6f;
         if (puddlePending)
         {
             var set = puddleSets;
@@ -1885,11 +1914,11 @@ public sealed class ReplayScript : IFightScript
                 var spot = At(set % 2 == 0 ? cardinal[c] : intercard[c], plan.Wall);
                 var holder = party.FirstOrDefault(p => p.Slot == dropper);
                 drops[dropper] = spot;
-                hard.Add(dropper);
+                if (goNow) hard.Add(dropper);
                 var partner = plan.Colors.FirstOrDefault(kv => kv.Value == c && kv.Key != dropper && !puddlers.Contains(kv.Key)).Key;
                 if (partner == null) continue;
                 drops[partner] = holder is { IsLocal: true } ? holder.Position : spot;
-                hard.Add(partner);
+                if (goNow) hard.Add(partner);
             }
         }
         else
@@ -1949,6 +1978,12 @@ public sealed class ReplayScript : IFightScript
             {
                 drops[tank.Slot] = bossAt + Shapes.Direction(Rot(held)) * (reach + 1.5f);
                 hard.Add(tank.Slot);
+                // The other tank (carrying the last hit's vulnerability, or waiting to swap) stays out of it, to the side.
+                if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != tank.Slot) is { IsLocal: false, Alive: true } other)
+                {
+                    drops[other.Slot] = bossAt + Shapes.Direction(Rot(held - 90f)) * (reach + 3f);
+                    hard.Add(other.Slot);
+                }
             }
             // Towers: once they have dropped, each soaker into its own and the beamed out of theirs.
             if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && soak.InOrder)

@@ -356,8 +356,13 @@ public static class BotRotation
     // Which enemy a bot attacks, where a fight has more than one at once; null = the fight's boss.
     public static Func<SimPartyNpc, SimEnemy?>? TargetFor;
 
+    // Before the pull (a countdown) nobody acts.
+    public static float HeldUntil = float.MinValue;
+    public static Func<float>? HeldClock;
+
     public static void Tick(SimWorld world, SimEnemy mainBoss, float phaseSeconds)
     {
+        if (HeldClock != null && HeldClock() < HeldUntil) { lastClock = phaseSeconds; return; }
         var delta = Math.Clamp(phaseSeconds - lastClock, 0f, 1f);
         lastClock = phaseSeconds;
         TickDots(delta);

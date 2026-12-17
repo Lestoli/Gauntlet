@@ -169,8 +169,9 @@ class Pull:
         # Revolting Ruin III: a cone on the main tank, then one on the off tank.
         self.boss_cast(11.1, 50179, 4.7, on="MT")
         self.E(11.1, "icon", who="MT", id=218)
-        self.boss_act(16.2, 50179, on="MT", hits=["MT"])
-        self.boss_act(19.3, 50401, on="MT", hits=["MT"])
+        # A tank swap: the first leaves a vulnerability, the second goes on the other tank.
+        self.E(16.2, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"], gives=[["MT", 2941, 5.0, 0]])
+        self.boss_act(19.3, 50401, on="OT", hits=["OT"])
 
         # Graven Image: the statues wake. Pulse Wave throws one half of the party back from the north statue.
         self.boss_act(25.5, 50173)
@@ -245,10 +246,10 @@ class Pull:
             self.E(92.72, "act", a=S(4), id=47792, x=ROCK[0], z=ROCK[1], f=180.0, on=seat, hits=[seat])
         self.boss_cast(93.47, 50179, 4.7, on="MT")
         self.E(93.47, "icon", who="MT", id=218)
-        self.boss_act(98.56, 50179, on="MT", hits=["MT"])
+        self.E(98.56, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"], gives=[["MT", 2941, 5.0, 0]])
         self.tether_from(98.67, (102.5, 27.0), second, 8.38)
         self.tether_from(98.67, (126.0, 41.5), first, 8.38)
-        self.boss_act(101.68, 50401, on="MT", hits=["MT"])
+        self.boss_act(101.68, 50401, on="OT", hits=["OT"])
         # The two statues' cones, from the middle, in either order; each statue lights up before its own.
         wills = [(47793, 270.0, (92.0, 27.0)), (47794, 90.0, (116.0, 43.0))]
         r.shuffle(wills)

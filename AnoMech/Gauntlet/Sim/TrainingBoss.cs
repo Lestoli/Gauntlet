@@ -68,6 +68,8 @@ public sealed unsafe class TrainingBoss
         petQueue.Clear();
         ownBuffs.Clear();
         guaranteed = default;
+        wildfire = default;
+        seatBuffs.Clear();
         partyBuffs.Clear();
         hostPartyFactor = 1f;
         botCarry = 0;
@@ -168,6 +170,28 @@ public sealed unsafe class TrainingBoss
         else if (actionName.Equals("Scathe", StringComparison.OrdinalIgnoreCase) && rolls.NextDouble() < 0.2) potency *= 2;
         // Ninja's shadow strikes with each weaponskill while Bunshin has stacks left.
         if (weaponskill && potency > 0 && Held("Bunshin") > 0) potency += 160;
+        // Wildfire: counts the weaponskills landed in its ten seconds, then goes off for that many
+        // (240 each at level 100, up to six), or at once when Detonator is pressed.
+        if (actionName.Equals("Wildfire", StringComparison.OrdinalIgnoreCase)) wildfire = (buffClock + 10f, 0);
+        else if (wildfire.Until > buffClock)
+        {
+            if (weaponskill && potency > 0 && wildfire.Count < 6) wildfire.Count++;
+            if (actionName.Equals("Detonator", StringComparison.OrdinalIgnoreCase)) wildfire.Until = buffClock;
+        }
+        // Red mage: the proc the simulator rolls at 50% or 20% is certain under Acceleration, and
+        // for Verflare and Verholy when their own mana is the lower one.
+        if (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 35 && Plugin.Game?.World.Party.Player is { } mage)
+        {
+            ushort sure35 = actionId switch
+            {
+                25855 or 7505 when Held("Acceleration") > 0 => 1234,
+                25856 or 7507 when Held("Acceleration") > 0 => 1235,
+                7525 when before.Black < before.White => 1234,
+                7526 when before.White < before.Black => 1235,
+                _ => 0,
+            };
+            if (sure35 != 0 && !mage.HasStatus(sure35)) mage.AddStatus(sure35, 30f);
+        }
         // Machinist's turret hits harder the more Battery it was set up with (the table is for 75).
         if (pet != null && actionName.Contains("Automaton Queen", StringComparison.OrdinalIgnoreCase) && before.Battery >= 50)
             for (var i = petQueue.Count - pet.Length; i < petQueue.Count; i++)
@@ -425,13 +449,38 @@ public sealed unsafe class TrainingBoss
         return product;
     }
 
+    // ---- Astrologian's cards: one member's damage, 6% on the kind the card suits and 3% otherwise.
+    private readonly System.Collections.Generic.Dictionary<ulong, (float Factor, float Until)> seatBuffs = new();
+
+    // casterIsLocal: this client's own player played it. Elsewhere the host hears of it.
+    public void NoteCard(uint actionId, AnoMech.Core.SimObjects.SimCharacter? caster, AnoMech.Core.SimObjects.SimCharacter? target, bool casterIsLocal)
+    {
+        if (!Armed) return;
+        var name = Natives.Data.ActionName(actionId);
+        var balance = name.Equals("the Balance", StringComparison.OrdinalIgnoreCase);
+        if (!balance && !name.Equals("the Spear", StringComparison.OrdinalIgnoreCase)) return;
+        var on = target ?? caster;
+        if (on == null) return;
+        var job = on is AnoMech.Core.SimObjects.ISimPartyMember seated ? seated.ClassJob : (byte)0;
+        var close = job is 19 or 21 or 32 or 37 or 20 or 22 or 30 or 34 or 39 or 41;
+        var factor = close == balance ? 1.06f : 1.03f;
+        var mine = Plugin.Game?.World.Party.Player;
+        if (ReferenceEquals(on, mine)) ownBuffs["card"] = (factor, buffClock + 15f);
+        // Another player's seat: the host applies it to the damage they report. Their own card on
+        // themselves they have already counted on their own client.
+        else if (host && !(!casterIsLocal && ReferenceEquals(on, caster))) seatBuffs[(ulong)on.GameObjectId] = (factor, buffClock + 15f);
+    }
+
+    public float SeatFactor(AnoMech.Core.SimObjects.SimCharacter member)
+        => seatBuffs.TryGetValue((ulong)member.GameObjectId, out var b) && b.Until > buffClock ? b.Factor : 1f;
+
     public float PartyDamageFactor => host ? Product(partyBuffs) : hostPartyFactor;
     public float DamageFactor => Product(ownBuffs) * PartyDamageFactor;
 
     // ---- The player's statuses and gauges as they stood a frame ago: an action's own
     // bookkeeping (spending the stack, emptying the gauge) runs before its damage is rolled.
     private readonly System.Collections.Generic.Dictionary<string, int> heldBefore = new(StringComparer.OrdinalIgnoreCase);
-    private (int Chakra, int SoulVoice, int Battery, int Element) before;
+    private (int Chakra, int SoulVoice, int Battery, int Element, int White, int Black) before;
     private float brotherhoodIn;
 
     private int Held(string status) => heldBefore.TryGetValue(status, out var stacks) ? stacks : 0;
@@ -449,7 +498,7 @@ public sealed unsafe class TrainingBoss
         if (gauges == null) return;
         var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         before = (job == 20 ? gauges->Monk.Chakra : 0, job == 23 ? gauges->Bard.SoulVoice : 0, job == 31 ? gauges->Machinist.Battery : 0,
-            job == 25 ? gauges->BlackMage.ElementStance : 0);
+            job == 25 ? gauges->BlackMage.ElementStance : 0, job == 35 ? gauges->RedMage.WhiteMana : 0, job == 35 ? gauges->RedMage.BlackMana : 0);
         // Brotherhood: the same 20% for every weaponskill or spell the rest of the party lands,
         // which is each of the other seven about once a global cooldown.
         if (job == 20 && Held("Meditative Brotherhood") > 0)
@@ -520,13 +569,17 @@ public sealed unsafe class TrainingBoss
         ["Summon Solar Bahamut"] = [(2.5f, 160), (5.5f, 160), (8.5f, 160), (11.5f, 160)],
         ["Earthly Star"] = [(10f, 310)],
         ["Living Shadow"] = [(6.8f, 340), (9f, 340), (11.2f, 340), (13.4f, 340), (15.6f, 570)],
-        ["Wildfire"] = [(10f, 1440)],
         ["Automaton Queen"] = [(5f, 180), (6.5f, 180), (8f, 180), (9.5f, 180), (11f, 180), (13f, 510), (15f, 585)],
     };
     private readonly System.Collections.Generic.List<(float At, int Potency)> petQueue = new();
 
     private void TickPets()
     {
+        if (wildfire.Until > 0f && wildfire.Until <= buffClock)
+        {
+            if (wildfire.Count > 0) petQueue.Add((Elapsed, 240 * wildfire.Count));
+            wildfire = default;
+        }
         if (petQueue.Count == 0 || Hp == 0) return;
         for (var i = petQueue.Count - 1; i >= 0; i--)
         {
@@ -552,6 +605,7 @@ public sealed unsafe class TrainingBoss
     };
     private (int Stacks, float Until, bool Direct) guaranteed;
     private string lastAction = "";
+    private (float Until, int Count) wildfire;
     private static readonly Regex AfterText = new(@"Potency is increased to ([\d,]+) when executed after ([A-Z][A-Za-z' ]+?)\.", RegexOptions.Compiled);
 
     private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false, bool forcedDirect = false)

@@ -21,7 +21,8 @@ public static unsafe class PlayerKit
 
     private sealed record Kit(string Name, int Cure, int HotCure, float HotSeconds, float All, float Physical, float Magic, float MitSeconds, Scope MitScope,
         float EnemyPhysical, float EnemyMagic, float EnemySeconds, float ShieldOfMaxHp, float ShieldOfHeal, float ShieldSeconds, float Lifesteal, float LifestealSeconds,
-        Scope HealScope, float Reach, ushort StatusId, int ShieldPotency = 0);
+        Scope HealScope, float Reach, ushort StatusId, int ShieldPotency = 0,
+        float HealDone = 0f, bool HealDoneParty = false, float HealReceived = 0f, float HealBuffSeconds = 0f);
 
     private sealed class Effect { public string Name = ""; public float All, Physical, Magic, Until; }
     private sealed class Shield { public string Name = ""; public double Hp; public float Until; }
@@ -35,6 +36,99 @@ public static unsafe class PlayerKit
     // Per member: the share of their damage that comes back as health, and until when.
     private static readonly Dictionary<ulong, (float Share, float Until)> lifesteals = new();
     private static float clock, sinceTick;
+
+    // ---- Healing made stronger: by its caster's buffs (healing magic potency) and by what the
+    // one healed is under (HP recovery via healing actions).
+    private sealed class HealBuff { public string Name = ""; public float Factor; public float Until; public bool Done; }
+    private static readonly Dictionary<ulong, List<HealBuff>> healBuffs = new();
+    private static readonly Regex HealDoneText = new(@"[Ii]ncreas(?:es|ing) healing magic potency(?: of [^.\n]{0,50}?)? by (\d+)%", RegexOptions.Compiled);
+    private static readonly Regex HealReceivedText = new(@"[Ii]ncreas(?:es|ing) (?:the )?HP recover(?:y|ed)(?: via| by)? healing actions(?: on self)? by (\d+)%", RegexOptions.Compiled);
+
+    private static double HealScale(SimCharacter healer, SimCharacter healed)
+    {
+        var scale = 1.0;
+        if (healBuffs.TryGetValue((ulong)healer.GameObjectId, out var mine))
+            foreach (var b in mine) if (b.Done && b.Until > clock) scale *= b.Factor;
+        if (healBuffs.TryGetValue((ulong)healed.GameObjectId, out var theirs))
+            foreach (var b in theirs) if (!b.Done && b.Until > clock) scale *= b.Factor;
+        return scale;
+    }
+
+    private static void AddHealBuff(SimCharacter member, string name, float factor, float seconds, bool done)
+    {
+        var list = ListFor(healBuffs, member);
+        list.RemoveAll(b => b.Name == name && b.Done == done);
+        list.Add(new HealBuff { Name = name, Factor = factor, Until = clock + MathF.Max(1f, seconds), Done = done });
+    }
+
+    // ---- Heals that wait for something: health falling below half or the effect running out
+    // (Excogitation), the end of the effect (Exaltation, Earthly Star), each hit taken (Liturgy
+    // of the Bell), each attack landed (Bloodwhetting).
+    private enum Wait { LowOrEnd, End, Hurt, Deal }
+    private sealed class Trigger { public string Name = ""; public Wait Wait; public int Potency; public float Until, NextAt; public int Stacks = 1; public bool Party; public SimCharacter? Healer; }
+    private static readonly Dictionary<ulong, List<Trigger>> triggers = new();
+    private static SimWorld? lastWorld;
+    private static readonly Dictionary<string, (Wait Wait, int Potency, float Seconds, int Stacks, bool Party, bool OnTarget)> TriggerKits = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Excogitation"] = (Wait.LowOrEnd, 800, 45f, 1, false, true),
+        ["Heart of Corundum"] = (Wait.LowOrEnd, 900, 20f, 1, false, true),
+        ["Shadowed Vigil"] = (Wait.LowOrEnd, 1200, 20f, 1, false, false),
+        ["Exaltation"] = (Wait.End, 500, 8f, 1, false, true),
+        ["Horoscope"] = (Wait.End, 200, 10f, 1, true, false),
+        ["Earthly Star"] = (Wait.End, 720, 10f, 1, true, false),
+        ["Macrocosmos"] = (Wait.End, 200, 15f, 1, true, false),
+        ["Liturgy of the Bell"] = (Wait.Hurt, 400, 20f, 5, true, false),
+        ["Tengentsu"] = (Wait.Hurt, 200, 4f, 1, false, false),
+        ["Bloodwhetting"] = (Wait.Deal, 400, 8f, 99, false, false),
+        ["Raw Intuition"] = (Wait.Deal, 400, 6f, 99, false, false),
+        ["Nascent Flash"] = (Wait.Deal, 400, 8f, 99, false, false),
+    };
+
+    private static void Fire(Trigger t, SimCharacter on)
+    {
+        if (lastWorld is not { } world) return;
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member || !member.IsAlive()) continue;
+            if (t.Party ? Vector3.Distance(member.Position, on.Position) > 20.5f : member != on) continue;
+            var chara = Of(member);
+            if (chara == null || chara->Health == 0) continue;
+            var amount = chara->MaxHealth * HealPerPotency * t.Potency * HealScale(t.Healer ?? on, member);
+            chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
+        }
+    }
+
+    // A member just lost health to a hit.
+    public static void OnHurt(SimCharacter member)
+    {
+        if (!triggers.TryGetValue((ulong)member.GameObjectId, out var list)) return;
+        foreach (var t in list.Where(t => t.Wait == Wait.Hurt && t.Stacks > 0 && clock >= t.NextAt).ToList())
+        {
+            t.NextAt = clock + 1f;
+            t.Stacks--;
+            Fire(t, member);
+        }
+        list.RemoveAll(t => t.Stacks <= 0);
+    }
+
+    private static void TickTriggers(SimWorld world)
+    {
+        lastWorld = world;
+        foreach (var list in healBuffs.Values) list.RemoveAll(b => b.Until <= clock);
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member || !triggers.TryGetValue((ulong)member.GameObjectId, out var list) || list.Count == 0) continue;
+            var chara = Of(member);
+            foreach (var t in list.ToList())
+            {
+                var low = t.Wait == Wait.LowOrEnd && chara != null && chara->MaxHealth > 0 && chara->Health > 0 && chara->Health < chara->MaxHealth / 2;
+                var over = t.Until <= clock;
+                if (!low && !over) continue;
+                if (member.IsAlive() && (low || t.Wait is Wait.LowOrEnd or Wait.End)) Fire(t, member);
+                list.Remove(t);
+            }
+        }
+    }
 
     // Share of maximum health one point of cure potency gives back; an 800-potency heal is ~16%.
     // The host's setting: every heal lands on the host's copy of the party.
@@ -57,14 +151,14 @@ public static unsafe class PlayerKit
     public static void Reset()
     {
         kardia.Clear();
-        effects.Clear(); shields.Clear(); hots.Clear(); onBoss.Clear();
+        effects.Clear(); shields.Clear(); hots.Clear(); onBoss.Clear(); healBuffs.Clear(); triggers.Clear();
         clock = sinceTick = 0f;
         lifesteals.Clear();
     }
 
     public static string Describe(uint actionId)
         => KitOf(actionId) is { } k
-            ? $"heal {k.Cure}/{k.HealScope} hot {k.HotCure}x{k.HotSeconds}s mit {k.All:0.##}/{k.Physical:0.##}/{k.Magic:0.##} {k.MitSeconds}s {k.MitScope} boss {k.EnemyPhysical:0.##}/{k.EnemyMagic:0.##} {k.EnemySeconds}s shield {k.ShieldOfMaxHp:0.##}max/{k.ShieldOfHeal:0.##}heal/{k.ShieldPotency}pot {k.ShieldSeconds}s steal {k.Lifesteal:0.##}"
+            ? $"heal {k.Cure}/{k.HealScope} hot {k.HotCure}x{k.HotSeconds}s mit {k.All:0.##}/{k.Physical:0.##}/{k.Magic:0.##} {k.MitSeconds}s {k.MitScope} boss {k.EnemyPhysical:0.##}/{k.EnemyMagic:0.##} {k.EnemySeconds}s shield {k.ShieldOfMaxHp:0.##}max/{k.ShieldOfHeal:0.##}heal/{k.ShieldPotency}pot {k.ShieldSeconds}s steal {k.Lifesteal:0.##}{(k.HealDone + k.HealReceived > 0f ? $" healing +{k.HealDone:0.##}done{(k.HealDoneParty ? "(party)" : "")}/+{k.HealReceived:0.##}received {k.HealBuffSeconds}s" : "")}{(TriggerKits.ContainsKey(k.Name) ? " waits" : "")}"
             : "kit -";
 
     private static Kit? KitOf(uint actionId)
@@ -112,9 +206,22 @@ public static unsafe class PlayerKit
             "Thrill of Battle" => kit with { Cure = 1000, HealScope = Scope.Self },     // +20% maximum health, restored
             "Protraction" => kit with { Cure = 500, HealScope = Scope.Target },         // +10% maximum health, restored
             "Plenary Indulgence" => kit with { Cure = 0 },                              // only adds to other heals
+            // These heal when something happens, not when pressed (see TriggerKits).
+            "Excogitation" or "Heart of Corundum" or "Shadowed Vigil" or "Exaltation" or "Horoscope" or "Macrocosmos" or "Liturgy of the Bell"
+                or "Tengentsu" or "Bloodwhetting" or "Raw Intuition" or "Nascent Flash" => kit with { Cure = 0 },
             _ => kit,
         };
-        var does = kit.Cure + kit.HotCure > 0 || kit.MitSeconds > 0f || kit.EnemySeconds > 0f || kit.ShieldSeconds > 0f || kit.Lifesteal > 0f;
+        var done = HealDoneText.Match(text);
+        var received = HealReceivedText.Match(text);
+        if (done.Success || received.Success)
+            kit = kit with
+            {
+                HealDone = done.Success ? int.Parse(done.Groups[1].Value) / 100f : 0f,
+                HealDoneParty = done.Success && done.Value.Contains("party members", StringComparison.OrdinalIgnoreCase),
+                HealReceived = received.Success ? int.Parse(received.Groups[1].Value) / 100f : 0f,
+                HealBuffSeconds = After(done.Success ? done.Index : received.Index, 15f),
+            };
+        var does = kit.HealDone + kit.HealReceived > 0f || kit.Cure + kit.HotCure > 0 || kit.MitSeconds > 0f || kit.EnemySeconds > 0f || kit.ShieldSeconds > 0f || kit.Lifesteal > 0f;
         if (does)
             AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] kit {row.Name} ({actionId}): heal {kit.Cure}/{kit.HealScope}, over time {kit.HotCure} for {kit.HotSeconds}s, taken -{kit.All:P0} all -{kit.Physical:P0} phys -{kit.Magic:P0} magic for {kit.MitSeconds}s on {kit.MitScope}, boss -{kit.EnemyPhysical:P0}/-{kit.EnemyMagic:P0} for {kit.EnemySeconds}s, barrier {kit.ShieldOfMaxHp:P0} of max / {kit.ShieldOfHeal:P0} of heal for {kit.ShieldSeconds}s, lifesteal {kit.Lifesteal:P0}");
         return kits[actionId] = does ? kit : null;
@@ -151,8 +258,26 @@ public static unsafe class PlayerKit
     public static List<(SimCharacter Member, uint Amount)> OnAction(SimWorld world, SimEnemy? boss, uint actionId, ulong targetObjectId, SimCharacter? actor = null)
     {
         var healed = new List<(SimCharacter, uint)>();
-        if (KitOf(actionId) is not { } kit || (actor ?? world.Party.Player) is not { } me) return healed;
+        if ((actor ?? world.Party.Player) is not { } me) return healed;
         var aimed = Enumerable.Range(0, 8).Select(i => world.Party.Get(i)).FirstOrDefault(m => m != null && (ulong)m.GameObjectId == targetObjectId);
+        lastWorld = world;
+        var pressed = Natives.Data.ActionName(actionId);
+        if (TriggerKits.TryGetValue(pressed, out var waits))
+        {
+            var on = waits.OnTarget && aimed is { } chosen && chosen.IsAlive() ? chosen : me;
+            var list = ListFor(triggers, on);
+            list.RemoveAll(t => t.Name.Equals(pressed, StringComparison.OrdinalIgnoreCase));
+            list.Add(new Trigger { Name = pressed, Wait = waits.Wait, Potency = waits.Potency, Until = clock + waits.Seconds, Stacks = waits.Stacks, Party = waits.Party, Healer = me });
+        }
+        // Detonating the star by hand heals then and there; nothing is left to go off.
+        else if (pressed.Equals("Stellar Detonation", StringComparison.OrdinalIgnoreCase) && triggers.TryGetValue((ulong)me.GameObjectId, out var stars))
+            stars.RemoveAll(t => t.Name.Equals("Earthly Star", StringComparison.OrdinalIgnoreCase));
+        // Improvised Finish: a barrier of 5% to 10% of maximum health by Rising Rhythm; taken at 8%.
+        else if (pressed.Equals("Improvised Finish", StringComparison.OrdinalIgnoreCase))
+            for (var i = 0; i < 8; i++)
+                if (world.Party.Get(i) is { } near && near.IsAlive() && Vector3.Distance(near.Position, me.Position) <= 15.5f && Of(near) is var body && body != null)
+                    AddShield(near, pressed, body->MaxHealth * 0.08, 30f);
+        if (KitOf(actionId) is not { } kit) return healed;
 
         IEnumerable<SimCharacter> Reached(Scope scope) => scope switch
         {
@@ -187,15 +312,22 @@ public static unsafe class PlayerKit
                 // Essential Dignity: 400 rising to 900 as the target falls to 30% health.
                 if (kit.Name == "Essential Dignity" && chara->MaxHealth > 0)
                     cure = 400 + 500 * Math.Clamp((1.0 - (double)chara->Health / chara->MaxHealth) / 0.7, 0.0, 1.0);
-                var amount = (uint)(chara->MaxHealth * HealPerPotency * cure);
+                var amount = (uint)(chara->MaxHealth * HealPerPotency * cure * HealScale(me, member));
                 chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
                 healed.Add((member, amount));
                 if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, amount * (double)kit.ShieldOfHeal, kit.ShieldSeconds);
             }
-            if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { PerTick = chara->MaxHealth * HealPerPotency * kit.HotCure, Until = clock + kit.HotSeconds });
+            if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { PerTick = chara->MaxHealth * HealPerPotency * kit.HotCure * HealScale(me, member), Until = clock + kit.HotSeconds });
             if (kit.ShieldOfMaxHp > 0f) AddShield(member, kit.Name, chara->MaxHealth * (double)kit.ShieldOfMaxHp, kit.ShieldSeconds);
             if (kit.ShieldPotency > 0) AddShield(member, kit.Name, chara->MaxHealth * HealPerPotency * kit.ShieldPotency, kit.ShieldSeconds);
         }
+
+        if (kit.HealDone > 0f)
+            foreach (var member in kit.HealDoneParty ? Reached(Scope.Party) : [me])
+                AddHealBuff(member, kit.Name, 1f + kit.HealDone, kit.HealBuffSeconds, true);
+        if (kit.HealReceived > 0f)
+            foreach (var member in Reached(kit.MitScope))
+                AddHealBuff(member, kit.Name, 1f + kit.HealReceived, kit.HealBuffSeconds, false);
 
         if (kit.MitSeconds > 0f)
             foreach (var member in Reached(kit.MitScope))
@@ -235,6 +367,10 @@ public static unsafe class PlayerKit
     public static void OnDamageDealt(SimWorld world, uint amount, SimCharacter? actor = null)
     {
         if ((actor ?? world.Party.Player) is not { } me || !me.IsAlive()) return;
+        // Bloodwhetting and its like: health back for each attack landed, about once a global cooldown.
+        if (triggers.TryGetValue((ulong)me.GameObjectId, out var waiting))
+            foreach (var t in waiting)
+                if (t.Wait == Wait.Deal && clock >= t.NextAt && t.Until > clock) { t.NextAt = clock + 2f; Fire(t, me); }
         if (!lifesteals.TryGetValue((ulong)me.GameObjectId, out var steal) || clock >= steal.Until || steal.Share <= 0f) return;
         var lifesteal = steal.Share;
         var chara = Of(me);
@@ -278,6 +414,7 @@ public static unsafe class PlayerKit
         clock += deltaSeconds;
         foreach (var list in effects.Values) list.RemoveAll(e => e.Until <= clock);
         foreach (var list in shields.Values) list.RemoveAll(s => s.Until <= clock);
+        TickTriggers(world);
         onBoss.RemoveAll(e => e.Until <= clock);
 
         // Barriers show on the health bar as the game shows them.
@@ -294,11 +431,18 @@ public static unsafe class PlayerKit
         sinceTick = 0f;
         for (var i = 0; i < 8; i++)
         {
-            if (world.Party.Get(i) is not { } member || !member.IsAlive() || !hots.TryGetValue((ulong)member.GameObjectId, out var ticking)) continue;
-            ticking.RemoveAll(h => h.Until <= clock - 3f);
+            if (world.Party.Get(i) is not { } member || !member.IsAlive()) continue;
             var chara = Of(member);
-            if (chara == null || chara->Health == 0 || ticking.Count == 0) continue;
-            chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)ticking.Sum(h => h.PerTick));
+            if (chara == null || chara->Health == 0) continue;
+            // The only healing nobody casts: 1% of maximum health each tick, on the same three-second
+            // tick the regens use (the server's own tick never reaches a simulated fight).
+            double gain = chara->MaxHealth * 0.01;
+            if (hots.TryGetValue((ulong)member.GameObjectId, out var ticking))
+            {
+                ticking.RemoveAll(h => h.Until <= clock - 3f);
+                gain += ticking.Sum(h => h.PerTick);
+            }
+            chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)gain);
         }
     }
 }

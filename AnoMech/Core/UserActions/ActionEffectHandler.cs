@@ -25,7 +25,15 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
         if (am == null) return;
         // SourceSequence makes the client treat it as that action resolving.
         var target = DeliveryTarget(player);
-        if (Plugin.Game?.World.Party.Player is { } acting) Gauntlet.Sim.PartyHealth.Acted(acting);
+        if (Plugin.Game?.World.Party.Player is { } acting)
+        {
+            Gauntlet.Sim.PartyHealth.Acted(acting);
+            var world = Plugin.Game.World;
+            AnoMech.Core.SimObjects.SimCharacter? carded = null;
+            for (var i = 0; i < 8; i++)
+                if (world.Party.Get(i) is { } m && (ulong)m.GameObjectId == (ulong)target) carded = m;
+            Gauntlet.GauntletCore.Training.NoteCard(actionId, acting, carded, true);
+        }
         // Gauntlet: a heal gives health back to the simulated party.
         var healed = Plugin.Game is { } simGame && Gauntlet.GauntletCore.Training.Armed
             ? Gauntlet.Sim.PlayerKit.OnAction(simGame.World, Gauntlet.GauntletCore.TrainingBossEnemy(simGame.World), actionId, target)

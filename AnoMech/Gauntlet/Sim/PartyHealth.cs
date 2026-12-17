@@ -41,6 +41,7 @@ public static unsafe class PartyHealth
         amount = PlayerKit.Absorb(member, amount);
         var left = chara->Health > amount ? chara->Health - amount : 0;
         chara->Health = left;
+        if (amount > 0 && left > 0) PlayerKit.OnHurt(member);
         return left;
     }
 
@@ -477,6 +478,9 @@ public static unsafe class PartyHealth
 
     public static void Regenerate(SimWorld world, float deltaSeconds)
     {
+        // Gone: the party no longer regains health by itself beyond the 1% a tick in PlayerKit.Tick.
+        return;
+#pragma warning disable CS0162
         // It stands in for what healer bots would be casting between their plain heals, so only
         // bots give it: a healer seat a real player sits in heals with that player's own spells,
         // and with both healers played there is none.

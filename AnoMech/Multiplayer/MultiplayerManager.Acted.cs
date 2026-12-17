@@ -70,6 +70,8 @@ public sealed partial class MultiplayerManager
             {
                 Gauntlet.Sim.PartyHealth.Acted(kitUser);
                 Gauntlet.GauntletCore.Training.NoteBuffs(acted.ActionId, false);
+                Gauntlet.GauntletCore.Training.NoteCard(acted.ActionId, kitUser,
+                    HostObjectOf(acted.Target) is { } carded ? Enumerable.Range(0, 8).Select(i => Plugin.Game.World.Party.Get(i)).FirstOrDefault(m => m != null && (ulong)m.GameObjectId == (ulong)carded) : null, false);
                 healed = Gauntlet.Sim.PlayerKit.OnAction(Plugin.Game.World, Gauntlet.GauntletCore.TrainingBossEnemy(Plugin.Game.World), acted.ActionId,
                     (ulong)(HostObjectOf(acted.Target) ?? kitUser.GameObjectId), kitUser);
                 // Their raise is an offer to whoever it was cast on, like a bot healer's.

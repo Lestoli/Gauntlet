@@ -439,7 +439,7 @@ public sealed partial class MultiplayerManager
                 var amount = dealt.Amount;
                 if (Plugin.Game.World.Party.Get(dealer) is { } hitter)
                 {
-                    amount = (uint)(Math.Min(amount, 2_000_000u) * Gauntlet.Sim.PartyHealth.WeaknessFactor(hitter));
+                    amount = (uint)(Math.Min(amount, 2_000_000u) * Gauntlet.Sim.PartyHealth.WeaknessFactor(hitter) * Gauntlet.GauntletCore.Training.SeatFactor(hitter));
                     Gauntlet.Sim.PlayerKit.OnDamageDealt(Plugin.Game.World, amount, hitter);
                     if (dealt.Tick) Gauntlet.GauntletCore.Training.ShowTick(amount, hitter.EntityId);
                 }

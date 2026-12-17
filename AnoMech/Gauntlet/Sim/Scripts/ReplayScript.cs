@@ -117,7 +117,12 @@ public sealed class ReplayScript : IFightScript
         // Enemy base id (hex) -> how close it can be walked before it kills (a black hole).
         public Dictionary<string, float> Deadly = new();
         public StratInfo? Strat;
+        // Action id -> whom each of a burst of its casts goes to, in order: "near" or "far" from the
+        // boss or the caster (Wings of Destruction: the nearest and the farthest; the crystals: the two nearest).
+        public Dictionary<string, RangeInfo> Ranged = new();
     }
+
+    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; }
 
     // Where the bots go for a fight's mechanics, as the party plays them.
     public sealed class StratInfo
@@ -628,6 +633,7 @@ public sealed class ReplayScript : IFightScript
         towerSoakers.Clear();
         puddleSets = 0;
         lastPuddleSet = -99f;
+        rangedOf.Clear();
     }
 
     // With Tailwind you must face the source, with Headwind face away; the other way throws you much further.
@@ -686,6 +692,15 @@ public sealed class ReplayScript : IFightScript
                 c.ForceFollow(t);
                 confused[slot] = (until, nearest.Slot);
             }
+        }
+
+        // A bot thrown past the edge falls: it dies and drops out of sight instead of standing on air.
+        var edge = (ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) + 1f;
+        foreach (var p in party)
+        {
+            if (p.IsLocal || p.Handle is not SimPartyNpc fallen || Vector2.Distance(Flat(p.Position), Flat(Middle)) <= edge) continue;
+            if (p.Alive) H.Kill(p, "fell off the arena");
+            if (fallen.Position.Y > -20f) fallen.SetPosition(new Placement(fallen.Position with { Y = -40f }, fallen.Rotation));
         }
 
         // Walking into something deadly (a black hole) kills.
@@ -1197,7 +1212,7 @@ public sealed class ReplayScript : IFightScript
         if (info.Auto && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
             && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
             ctx.Provoke?.Invoke(swinger.Slot);
-        var main = info.Auto ? Seat("MT") : Aimed(e);
+        var main = info.Auto ? Seat("MT") : RangedTarget(e, caster) ?? Aimed(e);
         if (file.Holders.ContainsKey(e.id.ToString())) main = HolderFor(e) ?? main;
         if (e.a != null && held.TryGetValue(e.a, out var grabbed) && H.Party().FirstOrDefault(p => p.Slot == grabbed.Slot) is { } taker) main = taker;
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
@@ -1245,7 +1260,8 @@ public sealed class ReplayScript : IFightScript
         if (file.KnockOff.Contains(e.id))
         {
             var thrown = caught.Where(c => c.Slot != main?.Slot).ToList();
-            if (thrown.Count > 0) After(HitLands, () => { foreach (var a in thrown) if (a.Alive) H.Kill(a, $"knocked off the arena by {Name(e.id)}"); });
+            var centre = main?.Position ?? caster.Position + Middle;
+            if (thrown.Count > 0) After(HitLands, () => { foreach (var a in thrown) if (a.Alive) H.Knockback(a, centre, 30f); });
         }
 
         var isArea = area.Kind is not ("single" or "none" or "listed");
@@ -1346,7 +1362,7 @@ public sealed class ReplayScript : IFightScript
             if (e.k != "act" || due < -0.1f) continue;
             var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
             if (info.Auto || Enemy(e.a) is not { } caster) continue;
-            var main = Aimed(e);
+            var main = RangedTarget(e, caster) ?? Aimed(e);
             Area area;
             try { area = AreaOf(e, info, caster, main); }
             catch (Exception) { continue; }
@@ -1360,6 +1376,7 @@ public sealed class ReplayScript : IFightScript
             var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
             if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null) wanted = [main.Slot];
+            if (file.Ranged.ContainsKey(e.id.ToString()) && main != null) wanted = [main.Slot];
             var hazards = file.Detonate.TryGetValue(e.id.ToString(), out var sets) ? objects.Values.Where(o => sets.Contains(o.Id)).Select(o => o.At).ToList() : null;
             // Anything that hurts nobody it was seen to catch is only kept clear of if it does damage.
             var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;
@@ -1505,6 +1522,32 @@ public sealed class ReplayScript : IFightScript
         // Everyone without a puddle or a rock waits in the middle.
         foreach (var p in party) if (!drops.ContainsKey(p.Slot)) drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f;
         return (sides, drops);
+    }
+
+    private readonly Dictionary<Event, string?> rangedOf = new();
+
+    // Who a nearest/farthest attack goes to: decided once, when it is first looked at, by where everyone stands then.
+    private Actor? RangedTarget(Event e, SimEnemy caster)
+    {
+        if (file == null || now == null || !file.Ranged.TryGetValue(e.id.ToString(), out var rule) || rule.Order.Length == 0) return null;
+        if (!rangedOf.ContainsKey(e))
+        {
+            var from = rule.From == "caster" ? caster.Position + Middle : (ctx.Boss() is { IsActive: true } b ? b.Position + Middle : Middle);
+            var burst = now.Events.Where(x => x.k == "act" && x.id == e.id && MathF.Abs(x.t - e.t) < 0.4f).ToList();
+            var byDistance = H.Party().Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(from))).Select(p => p.Slot).ToList();
+            var used = new HashSet<string>();
+            for (var i = 0; i < burst.Count; i++)
+            {
+                var want = rule.Order[Math.Min(i, rule.Order.Length - 1)];
+                var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl));
+                if (pick != null) used.Add(pick);
+                rangedOf[burst[i]] = pick;
+            }
+        }
+        // Planning ahead it is only a guess: who is nearest now. It is fixed when it lands.
+        var slot = rangedOf.GetValueOrDefault(e);
+        if (baseAt + e.t - Now > 0.05f) rangedOf.Remove(e);
+        return slot == null ? null : H.Party().FirstOrDefault(p => p.Slot == slot);
     }
 
     private int puddleSets;

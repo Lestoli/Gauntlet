@@ -104,6 +104,10 @@
    "Centre": "target",
    "Radius": 6.0,
    "Split": true
+  },
+  "47860": {
+   "Kind": "donut",
+   "Centre": "target"
   }
  },
  "Knockbacks": {
@@ -128,6 +132,11 @@
    "From": "caster",
    "Delay": 0.3,
    "All": true
+  },
+  "47861": {
+   "Distance": 10,
+   "From": "main",
+   "Delay": 0.4
   }
  },
  "Holders": {
@@ -193,5 +202,28 @@
   "Puddle": 47788,
   "Rock": 47792,
   "Wall": 18.0
+ },
+ "Ranged": {
+  "47823": {
+   "From": "boss",
+   "Order": [
+    "near",
+    "far"
+   ]
+  },
+  "47861": {
+   "From": "caster",
+   "Order": [
+    "near",
+    "near"
+   ]
+  },
+  "47860": {
+   "From": "caster",
+   "Order": [
+    "near",
+    "near"
+   ]
+  }
  }
 }

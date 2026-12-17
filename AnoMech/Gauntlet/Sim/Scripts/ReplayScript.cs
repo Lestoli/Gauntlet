@@ -236,6 +236,7 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, float> objectRotation = new();
     private readonly HashSet<string> spent = [];
     private readonly Dictionary<string, float> carriedAt = new();
+    private readonly HashSet<string> forcedPop = [];
     // When each player stepped onto each arrow: it only takes them once they have stood on it a moment.
     private readonly Dictionary<(string Arrow, string Slot), float> onArrow = new();
     private readonly Dictionary<string, (float Until, string? Chasing)> confused = new();
@@ -682,6 +683,7 @@ public sealed class ReplayScript : IFightScript
         spent.Clear();
         carriedAt.Clear();
         onArrow.Clear();
+        forcedPop.Clear();
         foreach (var slot in confused.Keys.ToList()) Unconfuse(slot);
         confused.Clear();
         foreach (var h in held.Values) if (h.Tether.IsActive) try { h.Tether.Despawn(); } catch (Exception) { }
@@ -801,8 +803,8 @@ public sealed class ReplayScript : IFightScript
         // Puddles: whoever walks in sets it off, and those standing in it share the blast.
         foreach (var (key, (handle, id, at)) in objects.ToList())
         {
-            if (!file.Puddles.TryGetValue(id.ToString(), out var puddle) || spent.Contains(key) || Now - objectSpawned.GetValueOrDefault(key) < 3f) continue;
-            if (!party.Any(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius)) continue;
+            if (!file.Puddles.TryGetValue(id.ToString(), out var puddle) || spent.Contains(key) || !forcedPop.Contains(key) && Now - objectSpawned.GetValueOrDefault(key) < 3f) continue;
+            if (!forcedPop.Contains(key) && !party.Any(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius)) continue;
             var group = objects.Where(o => o.Value.Id == id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < puddle.Merge).ToList();
             var centre = new Vector3(group.Average(g => g.Value.At.X), Middle.Y, group.Average(g => g.Value.At.Z));
             var inside = party.Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(centre)) < puddle.Radius + 1f).ToList();
@@ -1183,10 +1185,16 @@ public sealed class ReplayScript : IFightScript
                     MakeRoom();
                     var handle = e.lay != 0 || e.tl != 0
                         ? H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt)
-                        : H.SpawnObject(e.id, at, 0f);
+                        : H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI);
                     objects[e.a] = (handle, e.id, at);
                     objectSpawned[e.a] = Now;
                     objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
+                    // Two puddles dropped on top of each other blow up at once.
+                    if (file!.Puddles.TryGetValue(e.id.ToString(), out var dropped))
+                    {
+                        var droppedOn = objects.Where(o => o.Key != e.a && o.Value.Id == e.id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < dropped.Radius).Select(o => o.Key).ToList();
+                        if (droppedOn.Count > 0) foreach (var k in droppedOn.Append(e.a)) forcedPop.Add(k);
+                    }
                     // Arrows dropped on top of each other cancel out: all of them go.
                     if (file!.Teleporters.ContainsKey(e.id.ToString()))
                     {

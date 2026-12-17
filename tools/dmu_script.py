@@ -26,6 +26,13 @@ FIXTURES = [
     (2015165, 116.0, 43.0, 6.5, 12326802), (2015164, 92.0, 27.0, 15.0, 12326801), (2015163, 100.0, 56.0, 18.5, 12326797),
     (2015163, 100.0, 65.0, 0.0, 12326798), (2015156, 100.0, 100.0, 0.0, 12352657),
 ]
+def FX(x, z):
+    """The fixture (statue or floor marker) at a spot."""
+    for oid, fx, fz, y, lay in FIXTURES:
+        if fx == x and fz == z: return f"0.0:O{lay}"
+    raise KeyError((x, z))
+# Hidden statue casters, one at each statue: S1 north statue ... (index: spot)
+STATUE_AT = {1: (100.0, 56.0), 2: (100.0, 65.0), 3: (102.5, 27.0), 4: (126.0, 41.5), 5: (92.0, 27.0), 6: (95.0, 25.0), 7: (107.0, 43.0), 8: (105.25, 34.0), 9: (116.0, 43.0)}
 # Where each statue attack comes from.
 PULSE, CANNON, GRAVITAS, ROCK, INDULGENT, IDYLLIC, INDOLENT, MIDDLE = (100, 56), (100, 65), (102.5, 27), (126, 41.5), (95, 25), (107, 43), (105.25, 34), (100, 100)
 
@@ -55,9 +62,12 @@ class Pull:
     def put_on(self, t, who, seat):
         self.E(t, "put", a=who, x=C, z=C, f=180.0, at=seat)
 
-    def tethers(self, t, seats, d):
+    def tethers(self, t, seats, d, statues=(1, 2, 3, 4, 5, 7, 8, 9)):
         for i, seat in enumerate(seats):
-            self.E(t, "tether", a=S(1 + i % 8), b=seat, id=45, d=d)
+            self.E(t, "tether", a=S(statues[i % len(statues)]), b=seat, id=45, d=d)
+
+    def anim(self, t, key, a, b):
+        self.E(t, "octl", a=key, c=413, p=[a, b, 0, 0])
 
     def one_each(self):
         return self.r.choice(SUP), self.r.choice(DPS)
@@ -146,7 +156,9 @@ class Pull:
         for oid, x, z, y, lay in FIXTURES:
             self.E(0.0, "obj", a=f"0.0:O{lay}", id=oid, x=x, z=z, y=y, lay=lay, ev=2147710418, tl=4, tgt=5, rot=32767)
         for i in range(1, 13): self.E(0.0, "spawn", a=H(i), x=C, z=C, f=180.0, tg=False, hid=True)
-        for i in range(1, 9): self.E(0.0, "spawn", a=S(i), x=C, z=C, f=180.0, tg=False, hid=True)
+        for i, (x, z) in STATUE_AT.items(): self.E(0.0, "spawn", a=S(i), x=x, z=z, f=180.0, tg=False, hid=True)
+        self.E(0.0, "spawn", a=S(10), x=C, z=C, f=180.0, tg=False, hid=True)
+        self.anim(11.06, FX(100.0, 100.0), 1, 2)
         self.E(0.0, "spawn", a=BOSS, x=C, z=C, f=0.0, tg=True, hid=False, boss=True)
 
         # Revolting Ruin III: a cone on the main tank, then one on the off tank.
@@ -160,7 +172,8 @@ class Pull:
         self.boss_cast(27.2, 48370, 2.7)
         self.boss_act(30.2, 48370, on=BOSS)
         pulsed = self.group()
-        self.put(30.8, S(1), *PULSE)
+        self.anim(30.9, FX(100.0, 56.0), 1, 2)
+        self.anim(35.93, FX(100.0, 56.0), 16, 32)
         for i, seat in enumerate(pulsed): self.E(30.9, "tether", a=S(1), b=seat, id=45, d=5.03)
         for seat in pulsed:
             self.E(36.03, "act", a=S(1), id=47785, x=PULSE[0], z=PULSE[1], f=180.0, on=seat, hits=[seat])
@@ -169,7 +182,8 @@ class Pull:
         self.mystery(33.4, ("ice", "fire"), 1)
         self.boss_cast(42.5, 47782, 2.7)
         beamed = r.sample(SUP, 2) + r.sample(DPS, 2)
-        self.put(43.2, S(2), *CANNON)
+        self.anim(38.27, FX(100.0, 65.0), 64, 128)
+        self.anim(43.26, FX(100.0, 65.0), 256, 512)
         for seat in beamed:
             self.E(43.36, "act", a=S(2), id=47784, x=CANNON[0], z=CANNON[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 2941, 3.95, 0]])
         for i in range(4):
@@ -195,6 +209,7 @@ class Pull:
         # Light of Judgment, then three Hyperdrives on the main tank.
         self.boss_cast(58.7, 50722, 4.7)
         self.E(60.65, "map", i=0, val=524292)
+        self.anim(60.65, FX(100.0, 100.0), 16, 32)
         self.boss_act(63.67, 50722, hits=list(ALL))
         for t in (66.89, 68.96, 71.02): self.boss_act(t, 49739, on="MT", hits=["MT"])
 
@@ -204,6 +219,8 @@ class Pull:
         self.boss_cast(78.5, 48370, 2.7)
         self.boss_act(81.45, 48370, on=BOSS)
         self.tethers(82.27, ALL, 6.4)
+        self.anim(82.27, FX(102.5, 27.0), 1, 2)
+        self.anim(82.27, FX(126.0, 41.5), 1, 2)
         self.boss_cast(83.57, 47765, 4.7)
         icon, parts = self.ice(83.57)
         self.E(83.47, "icon", who=BOSS, id=icon)
@@ -214,8 +231,6 @@ class Pull:
         self.boss_act(88.55, 47765, on=BOSS)
         first = self.group()
         second = [s for s in ALL if s not in first]
-        self.put(88.6, S(3), *GRAVITAS)
-        self.put(92.6, S(4), *ROCK)
         for seat in first:
             self.E(88.72, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
             self.E(89.45, "obj", a=f"0.0:P1{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
@@ -226,16 +241,22 @@ class Pull:
         self.boss_act(98.56, 50179, on="MT", hits=["MT"])
         self.tethers(98.67, ALL, 8.38)
         self.boss_act(101.68, 50401, on="OT", hits=["OT"])
-        wills = [(47793, 270.0), (47794, 90.0)]
+        # The two statues' cones, from the middle, in either order; each statue lights up before its own.
+        wills = [(47793, 270.0, (92.0, 27.0)), (47794, 90.0, (116.0, 43.0))]
         r.shuffle(wills)
-        self.put(102.4, S(5), *MIDDLE)
-        self.E(102.53, "act", a=S(5), id=wills[0][0], x=C, z=C, f=wills[0][1])
+        self.anim(97.49, FX(*wills[0][2]), 64, 128)
+        self.anim(102.42, FX(*wills[0][2]), 256, 512)
+        self.E(102.53, "act", a=S(10), id=wills[0][0], x=C, z=C, f=wills[0][1])
         for seat in second:
             self.E(107.16, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
             self.E(107.91, "obj", a=f"0.0:P2{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
         for seat in first:
             self.E(111.22, "act", a=S(4), id=47792, x=ROCK[0], z=ROCK[1], f=180.0, on=seat, hits=[seat])
-        self.E(115.76, "act", a=S(5), id=wills[1][0], x=C, z=C, f=wills[1][1])
+        self.anim(110.54, FX(*wills[1][2]), 64, 128)
+        self.anim(115.09, FX(102.5, 27.0), 16, 32)
+        self.anim(115.09, FX(126.0, 41.5), 16, 32)
+        self.anim(115.65, FX(*wills[1][2]), 256, 512)
+        self.E(115.76, "act", a=S(10), id=wills[1][0], x=C, z=C, f=wills[1][1])
 
         # Traps again on a support and a damage dealer.
         s, d = self.one_each()
@@ -248,6 +269,7 @@ class Pull:
 
         # Light of Judgment and Hyperdrive again, now in the second weather.
         self.E(128.55, "map", i=0, val=2097168)
+        self.anim(128.55, FX(100.0, 100.0), 64, 128)
         self.E(128.55, "weather", id=78, d=4.0)
         self.boss_cast(128.65, 50722, 4.7)
         self.boss_act(133.63, 50722, hits=list(ALL))
@@ -259,24 +281,33 @@ class Pull:
         self.boss_act(152.88, 47801, on=BOSS)
         long_half = self.group()
         short_half = [s for s in ALL if s not in long_half]
-        direction = {}
-        for half, d in ((long_half, 10.0), (short_half, 7.0)):
-            ways = [4876, 4877, 4878, 4879]
-            r.shuffle(ways)
-            for seat, w in zip(half, ways):
-                direction[seat] = w
-                self.E(153.62, "status", who=seat, id=w, d=d, par=0, n="Tele-portent")
-                if half is long_half: self.E(153.62, "status", who=seat, id=5079 + (w - 4876), d=7.0, par=0, n="Tele-portent")
-        for seat in short_half: self.E(160.63, "status", who=seat, id=direction[seat], d=2.96, par=0, n="Tele-portent")
-        rot = {4876: 65535, 4877: 32767, 4878: 49151, 4879: 16383}
+        # Directions 0 north, 1 south, 2 east, 3 west. The long half has two: the first (7s) for the first
+        # arrow, the second (10s) for the second. The short half has one, for both arrows.
+        ways = {}
+        for half in (long_half, short_half):
+            firsts = [0, 1, 2, 3]
+            seconds = [0, 1, 2, 3]
+            r.shuffle(firsts)
+            r.shuffle(seconds)
+            for seat, a, b in zip(half, firsts, seconds):
+                ways[seat] = (a, b) if half is long_half else (a, a)
+        for seat in long_half:
+            self.E(153.62, "status", who=seat, id=4876 + ways[seat][1], d=10.0, par=0, n="Tele-portent")
+            self.E(153.62, "status", who=seat, id=5079 + ways[seat][0], d=7.0, par=0, n="Tele-portent")
+        for seat in short_half:
+            self.E(153.62, "status", who=seat, id=4876 + ways[seat][0], d=7.0, par=0, n="Tele-portent")
+            self.E(160.63, "status", who=seat, id=4876 + ways[seat][0], d=2.96, par=0, n="Tele-portent")
+        rot = {0: 65535, 1: 32767, 2: 49151, 3: 16383}
         for wave, (t_hit, t_arrow) in enumerate(((160.79, 161.61), (163.75, 164.5))):
             for i, seat in enumerate(ALL):
                 self.put_on(t_hit - 0.15, H(1 + i), seat)
                 self.E(t_hit, "act", a=H(1 + i), id=47802, x=C, z=C, f=180.0, on=seat, hits=[seat])
-                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[direction[seat]], at=seat)
+                self.E(t_arrow, "obj", a=f"0.0:A{wave}{seat}", id=2015267, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=0, tgt=5, rot=rot[ways[seat][wave]], at=seat)
         self.boss_cast(162.04, 48370, 2.7)
         self.boss_act(165.03, 48370, on=BOSS)
-        self.tethers(165.74, ALL, 9.04)
+        self.tethers(165.74, ALL, 9.04, statues=(6, 7))
+        self.anim(165.74, FX(95.0, 25.0), 1, 2)
+        self.anim(165.74, FX(107.0, 43.0), 1, 2)
         self.boss_cast(167.08, 50516, 2.7)
         s, d = self.one_each()
         for grp, on, h in ((SUP, s, H(11)), (DPS, d, H(12))):
@@ -288,8 +319,10 @@ class Pull:
         # The statues' wills: one half confused, the other asleep.
         confused = self.group()
         asleep = [s for s in ALL if s not in confused]
-        self.put(174.6, S(6), *INDULGENT)
-        self.put(174.6, S(7), *IDYLLIC)
+        self.anim(174.78, FX(95.0, 25.0), 16, 32)
+        self.anim(174.78, FX(107.0, 43.0), 16, 32)
+        self.anim(177.99, FX(105.25, 34.0), 64, 128)
+        self.anim(187.76, FX(105.25, 34.0), 256, 512)
         for seat in confused:
             self.E(174.78, "act", a=S(6), id=47797, x=INDULGENT[0], z=INDULGENT[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 1283, 6.0, 0]])
         for seat in asleep:
@@ -299,7 +332,6 @@ class Pull:
 
         # Mystery Magic: thunder and fire, with Indolent Will on a damage dealer.
         lands = self.mystery(182.83, ("thunder", "fire"), 1)
-        self.put(187.7, S(8), *INDOLENT)
         on = r.choice(DPS)
         self.E(187.86, "act", a=S(8), id=47796, x=INDOLENT[0], z=INDOLENT[1], f=180.0, on=on, hits=list(ALL))
 
@@ -313,7 +345,7 @@ class Pull:
 def actors():
     a = {BOSS: {"Base": 19504, "Name": "Kefka", "Hidden": False, "First": 0.0, "HpMillions": 56.33}}
     for i in range(1, 13): a[H(i)] = {"Base": 9020, "Name": "Kefka", "Hidden": True, "First": 0.0, "Radius": 0.0}
-    for i in range(1, 9):
+    for i in range(1, 11):
         a[S(i)] = {"Base": 19505, "Name": "Graven image", "Hidden": True, "First": 0.0, "Radius": 0.0}
     return a
 
@@ -327,6 +359,8 @@ def spot(i):
     a = math.radians((i - 1) * 45.0)
     return (round(C + 8.0 * math.sin(a), 2), round(C - 8.0 * math.cos(a), 2))
 TRINE_SPOTS = [(85.57, 105.0, 4), (97.11, 115.0, 5), (111.55, 110.0, 4), (102.89, 85.0, 4), (114.43, 95.0, 5), (88.45, 90.0, 5), (100.0, 100.0, None)]
+TRINE_LAYOUT = {(85.57, 105.0): 12326893, (88.45, 90.0): 12326901, (97.11, 115.0): 12326880, (100.0, 100.0): 12326881,
+                (102.89, 85.0): 12326886, (111.55, 110.0): 12326897, (114.43, 95.0): 12326883}
 
 
 class Pull2(Pull):
@@ -351,6 +385,7 @@ class Pull2(Pull):
             self.E(0.0, "obj", a=f"1.0:O{lay}", id=oid, x=x, z=z, y=y, lay=lay, ev=2147710418, tl=4, tgt=5, rot=32767)
         for i in range(1, 13): self.E(0.0, "spawn", a=H2(i), x=C, z=C, f=180.0, tg=False, hid=True)
         self.E(1.5, "map", i=0, val=16777280)
+        self.E(1.47, "octl", a="1.0:O12352657", c=413, p=[4, 512, 0, 0])
         self.E(1.5, "weather", id=79, d=2.0)
         self.E(4.5, "map", i=0, val=8388672)
         self.E(5.0, "spawn", a=B2, x=C, z=C, f=0.0, tg=False, hid=False, boss=True)
@@ -427,7 +462,11 @@ class Pull2(Pull):
         for w, (shown, lands) in enumerate(zip((154.5, 156.5, 158.5), (166.3, 168.3, 170.3))):
             for x, z, kind in waves[w]:
                 kind = kind or r.choice([4, 5])
-                self.E(shown, "obj", a=f"1.0:T{w}{x}", id=2015150 + kind, x=x, z=z, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767)
+                key = f"1.0:T{w}{x}"
+                self.E(shown, "obj", a=key, id=2015150 + kind, x=x, z=z, y=0.0, lay=TRINE_LAYOUT[(x, z)], ev=2147710418, tl=2, tgt=5, rot=32767)
+                self.E(shown + 1.2, "octl", a=key, c=413, p=[16, 32, 0, 0])
+                self.E(shown + 2.7, "octl", a=key, c=413, p=[64, 128, 0, 0])
+                self.E(lands - 0.1, "octl", a=key, c=413, p=[4, 8, 0, 0])
                 pts = [(x - 2.887, z - 5.0), (x - 2.887, z + 5.0), (x + 5.774, z)] if kind == 4 else [(x + 2.887, z - 5.0), (x + 2.887, z + 5.0), (x - 5.774, z)]
                 for px, pz in pts:
                     self.E(lands, "act", a=H2(1 + (h - 1) % 12), id=47840, x=round(px, 2), z=round(pz, 2), f=180.0)

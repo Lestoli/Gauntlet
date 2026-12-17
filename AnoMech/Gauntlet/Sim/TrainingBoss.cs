@@ -181,6 +181,18 @@ public sealed unsafe class TrainingBoss
         if (Guarantees.TryGetValue(Natives.Data.ActionName(actionId), out var grant))
             guaranteed = (grant.Stacks, buffClock + grant.Seconds, grant.Direct);
         var hit = RollPotency(potency, FormGuaranteesCrit(actionId) || sure.Crit, sure.Direct);
+        // Monk: a critical weaponskill opens a chakra (Deep Meditation). The simulator's own job
+        // table only knows the Meditation button, since it has no hit to be critical.
+        if (hit.Crit && Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == 20 && Natives.Data.Action(actionId) is { ActionCategory: 3 }
+            && !Natives.Data.ActionName(actionId).Equals("Six-sided Star", StringComparison.OrdinalIgnoreCase))
+        {
+            var gauges = FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager.Instance();
+            if (gauges != null)
+            {
+                var most = Plugin.ObjectTable.LocalPlayer is { } monk && monk.StatusList.Any(st => st.StatusId == 1182) ? 10 : 5;
+                if (gauges->Monk.Chakra < most) gauges->Monk.Chakra++;
+            }
+        }
         if (hit.Amount > 0 && lastPositionalMet == true) greens[hit.Amount] = Elapsed + 3f;
         return hit;
     }

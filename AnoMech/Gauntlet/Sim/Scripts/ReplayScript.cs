@@ -116,6 +116,9 @@ public sealed class ReplayScript : IFightScript
         public MarkerInfo? Markers;
         // Enemy base id (hex) -> how close it can be walked before it kills (a black hole).
         public Dictionary<string, float> Deadly = new();
+        // An attack that leaves something where it hit (a beam leaving a tower): attack id -> the action
+        // the left thing casts. Those casters are put where this run's targets stood when it hit.
+        public Dictionary<string, uint> LeavesOn = new();
         public StratInfo? Strat;
         // Action id -> whom each of a burst of its casts goes to, in order: "near" or "far" from the
         // boss or the caster (Wings of Destruction: the nearest and the farthest; the crystals: the two nearest).
@@ -211,6 +214,9 @@ public sealed class ReplayScript : IFightScript
     private int towerSet;
     private float towerAt = -99f;
     private readonly List<string> towerSoakers = [];
+    // Where the targets of an attack that leaves something stood when it hit, waiting for what it leaves.
+    private readonly List<(float At, uint Then, Vector3 Spot)> leftAt = [];
+    private readonly Dictionary<string, Vector3> leftOn = new();
     private bool pushOnKill;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
@@ -849,6 +855,7 @@ public sealed class ReplayScript : IFightScript
     // A hidden caster sent to where a recorded player stood goes to where the player playing that part stands now.
     private (float X, float Z) Follow(Event e, float x, float z)
     {
+        if (e.a != null && LeftSpot(e) is { } left) return (left.X, left.Z);
         if (e.a == null || Info(e.a) is not { Hidden: true }) return (x, z);
         var at = World3(x, z);
         foreach (var seat in Seats)
@@ -863,6 +870,30 @@ public sealed class ReplayScript : IFightScript
         follows.Remove(e.a);
         return (x, z);
     }
+    // A hidden caster about to cast what an attack left behind goes where one of this run's targets of
+    // that attack stood (each target its own), not where the recorded player stood.
+    private Vector3? LeftSpot(Event e)
+    {
+        if (leftOn.TryGetValue(e.a!, out var had)) return had;
+        leftAt.RemoveAll(l => Now - l.At > 6f);
+        if (leftAt.Count == 0 || now == null) return null;
+        var start = now.Events.IndexOf(e);
+        if (start < 0) return null;
+        for (var i = start + 1; i < now.Events.Count && now.Events[i].t <= e.t + 1.5f; i++)
+        {
+            var next = now.Events[i];
+            if (next.a != e.a || next.k is not ("cast" or "act")) continue;
+            var slot = leftAt.FindIndex(l => l.Then == next.id);
+            if (slot < 0) return null;
+            var spot = leftAt[slot].Spot;
+            leftAt.RemoveAt(slot);
+            leftOn[e.a!] = spot;
+            After(4f, () => leftOn.Remove(e.a!));
+            return spot;
+        }
+        return null;
+    }
+
     private ActorInfo? Info(string? key) => key != null && now != null && now.Actors.TryGetValue(key, out var info) ? info : null;
 
     private void After(float seconds, Action run) => later.Add((Now + seconds, run));
@@ -1230,6 +1261,8 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
 
+        if (file.LeavesOn.TryGetValue(e.id.ToString(), out var leaves) && main is { Alive: true })
+            leftAt.Add((Now, leaves, main.Position));
         if (file.Markers is { } towers && e.id == towers.Tower) Towered(caught);
         if (file.Strat is { } plan && e.id == plan.Puddle && Now - lastPuddleSet > 2f) { puddleSets++; lastPuddleSet = Now; }
         // A tower too few stood in: it goes off on everyone.

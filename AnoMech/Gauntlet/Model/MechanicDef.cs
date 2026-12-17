@@ -86,6 +86,10 @@ public sealed class MechanicDef
     public int? RandomPunishmentCount;
     // Only players holding this status can be picked as targets (0 = anyone).
     public uint RequireStatus;
+    // Left on everyone the hit catches, as the short vulnerability a spread or a pair leaves so
+    // that a second one in the same moment is not survivable (see FightDef.DamageTakenByStatus).
+    public uint HitStatus;
+    public float HitStatusSeconds = 2f;
     public List<FilterDef> TargetFilter = [];
     public List<FilterDef> InMechanicFilter = [];
     // 0 on the player as they face, 1 aimed from AlterationPoint, 2 aimed from the entity AlterationDataId.

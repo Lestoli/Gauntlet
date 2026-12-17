@@ -37,7 +37,8 @@ public static unsafe class PlayerKit
     private static float clock, sinceTick;
 
     // Share of maximum health one point of cure potency gives back; an 800-potency heal is ~16%.
-    private const double HealPerPotency = 0.0002;
+    // The host's setting: every heal lands on the host's copy of the party.
+    private static double HealPerPotency => Math.Clamp(GauntletCore.Store.HealPercentPer100Potency, 0f, 100f) / 10000.0;
 
     private static readonly Regex Cure = new(@"Cure Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex HotCure = new(@"(?:over time|Regen)[\s\S]{0,90}?Cure Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -59,6 +60,11 @@ public static unsafe class PlayerKit
         clock = sinceTick = 0f;
         lifesteals.Clear();
     }
+
+    public static string Describe(uint actionId)
+        => KitOf(actionId) is { } k
+            ? $"heal {k.Cure}/{k.HealScope} hot {k.HotCure}x{k.HotSeconds}s mit {k.All:0.##}/{k.Physical:0.##}/{k.Magic:0.##} {k.MitSeconds}s {k.MitScope} boss {k.EnemyPhysical:0.##}/{k.EnemyMagic:0.##} {k.EnemySeconds}s shield {k.ShieldOfMaxHp:0.##}max/{k.ShieldOfHeal:0.##}heal {k.ShieldSeconds}s steal {k.Lifesteal:0.##}"
+            : "kit -";
 
     private static Kit? KitOf(uint actionId)
     {

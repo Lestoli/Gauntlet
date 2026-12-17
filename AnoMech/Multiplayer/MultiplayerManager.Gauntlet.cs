@@ -20,9 +20,9 @@ public sealed partial class MultiplayerManager
         _ = Send(new GauntletRaiseAnswerMessage(MyPeerId, accept));
     }
 
-    internal void GauntletReport(uint damage)
+    internal void GauntletReport(uint damage, bool tick = false)
     {
         if (IsHost || !running) return;
-        _ = Send(new GauntletBossDamageMessage(MyPeerId, damage));
+        _ = Send(new GauntletBossDamageMessage(MyPeerId, damage, tick));
     }
 }

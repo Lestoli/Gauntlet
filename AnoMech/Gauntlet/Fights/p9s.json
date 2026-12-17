@@ -31,7 +31,8 @@
   "990003": "Physical Vulnerability Up"
  },
  "DamageTakenByStatus": {
-  "990003": 10.0
+  "990003": 10.0,
+  "2941": 10.0
  },
  "Mechanics": [
   {
@@ -414,6 +415,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -489,6 +492,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -585,6 +590,8 @@
      "FaceRealtimePosition": true,
      "Attack": 33115,
      "DamagePercent": 75.0,
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -658,6 +665,8 @@
      "FaceRealtimePosition": true,
      "Attack": 33114,
      "DamagePercent": 75.0,
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -750,6 +759,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -825,6 +836,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -1024,7 +1037,9 @@
    "MaxPlayersInAttack": 2,
    "DamagePercent": 120.0,
    "SplitDamage": true,
-   "Group": "Rockbreaker 1 pairs"
+   "Group": "Rockbreaker 1 pairs",
+   "HitStatus": 2941,
+   "HitStatusSeconds": 2.0
   },
   {
    "Enabled": true,
@@ -1054,7 +1069,9 @@
    "MaxPlayersInAttack": 2,
    "DamagePercent": 120.0,
    "SplitDamage": true,
-   "Group": "Rockbreaker 1 pairs"
+   "Group": "Rockbreaker 1 pairs",
+   "HitStatus": 2941,
+   "HitStatusSeconds": 2.0
   },
   {
    "Enabled": true,
@@ -1874,6 +1891,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -1949,6 +1968,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -2555,7 +2576,9 @@
    "MaxPlayersInAttack": 2,
    "DamagePercent": 120.0,
    "SplitDamage": true,
-   "Group": "Rockbreaker 2 pairs"
+   "Group": "Rockbreaker 2 pairs",
+   "HitStatus": 2941,
+   "HitStatusSeconds": 2.0
   },
   {
    "Enabled": true,
@@ -2585,7 +2608,9 @@
    "MaxPlayersInAttack": 2,
    "DamagePercent": 120.0,
    "SplitDamage": true,
-   "Group": "Rockbreaker 2 pairs"
+   "Group": "Rockbreaker 2 pairs",
+   "HitStatus": 2941,
+   "HitStatusSeconds": 2.0
   },
   {
    "Enabled": true,
@@ -2673,6 +2698,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -2748,6 +2775,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -2949,6 +2978,8 @@
      "FaceRealtimePosition": true,
      "Attack": 33115,
      "DamagePercent": 75.0,
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -3022,6 +3053,8 @@
      "FaceRealtimePosition": true,
      "Attack": 33114,
      "DamagePercent": 75.0,
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -3168,6 +3201,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -3243,6 +3278,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -3379,6 +3416,8 @@
      "FaceRealtimePosition": true,
      "Attack": 33115,
      "DamagePercent": 75.0,
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -3452,6 +3491,8 @@
      "FaceRealtimePosition": true,
      "Attack": 33114,
      "DamagePercent": 75.0,
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [],
      "PlayerNames": [],
      "Positions": []
@@ -3758,6 +3799,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,
@@ -3833,6 +3876,8 @@
      "DamagePercent": 120.0,
      "SplitDamage": true,
      "Positions": [],
+     "HitStatus": 2941,
+     "HitStatusSeconds": 2.0,
      "Consequences": [
       {
        "StatusConsequence": 0,

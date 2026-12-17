@@ -369,6 +369,9 @@ public sealed class MechanicRunner
         var caught = inside.Select(a => (a, m.SplitDamage ? percent / inside.Count
             : a.Slot is "T1" or "T2" && m.TankDamagePercent > 0f && first ? m.TankDamagePercent : percent)).ToList();
         if (action != 7 || caught.Any(c => c.Item2 > 0f)) host.Strike(action, origin, rotation, m.FromBoss, caught, m.Name);
+        if (m.HitStatus != 0)
+            foreach (var struck in inside)
+                if (Find(struck.Slot) is { Alive: true } still) host.ApplyStatus(still, m.HitStatus, 0, m.HitStatusSeconds, m.Name);
         if (m.ConsequencesOnRepeatsOnly && (first || elapsed - instance.LandedAt < m.RepeatGraceSeconds)) return;
         List<Actor> victims;
         if (m.MinPlayersInAttack > 0 || m.MaxPlayersInAttack > 0)

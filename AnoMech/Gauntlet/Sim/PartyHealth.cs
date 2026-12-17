@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using AnoMech;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
@@ -103,10 +105,24 @@ public static unsafe class PartyHealth
                 if (share < lowestShare) { lowestShare = share; lowest = member; }
             }
             if (lowest == null || Of(lowest) is var chara && chara == null) continue;
+            // Three or more hurt: a heal on everyone, as after a raidwide. Otherwise the lowest.
+            var hurt = new List<SimCharacter>();
+            for (var i = 0; i < 8; i++)
+                if (world.Party.Get(i) is { } member && member.IsAlive() && Read(member) is var (h, m) && m > 0 && h > 0 && (double)h / m < 0.8) hurt.Add(member);
+            if (hurt.Count >= 3)
+            {
+                foreach (var member in hurt)
+                    if (Of(member) is var each && each != null)
+                        each->Health = (uint)Math.Min(each->MaxHealth, each->Health + each->MaxHealth * (double)store.BotHealPercent / 150.0);
+                healer.PlayAction(healer.ClassJob switch { 24 => 133u, 28 => 186u, 33 => 3600u, 40 => 24286u, _ => 133u });
+                AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] healer bot (seat {seat}) healed the {hurt.Count} hurt.");
+                continue;
+            }
             var target = Of(lowest);
             target->Health = (uint)Math.Min(target->MaxHealth, target->Health + target->MaxHealth * (double)store.BotHealPercent / 100.0);
             healer.Face(lowest.Position);
             healer.PlayAction(healer.ClassJob switch { 24 => 135u, 28 => 185u, 33 => 3610u, 40 => 24284u, _ => 135u });
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] healer bot (seat {seat}) healed seat {Array.IndexOf(Enumerable.Range(0, 8).Select(i => world.Party.Get(i)).ToArray(), lowest)} from {lowestShare:P0}.");
         }
 
         Raises(world, deltaSeconds);

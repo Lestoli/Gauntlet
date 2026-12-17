@@ -73,6 +73,7 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(StreamLostMessage), "streamLost")]
 [JsonDerivedType(typeof(GauntletVfxMessage), "gauntletVfx")]
 [JsonDerivedType(typeof(GauntletBossHpMessage), "gauntletBossHp")]
+[JsonDerivedType(typeof(GauntletWaymarksMessage), "gauntletWaymarks")]
 [JsonDerivedType(typeof(GauntletRunMessage), "gauntletRun")]
 [JsonDerivedType(typeof(GauntletVitalsMessage), "gauntletVitals")]
 [JsonDerivedType(typeof(GauntletRaiseOfferMessage), "gauntletRaiseOffer")]
@@ -383,7 +384,11 @@ public sealed record GauntletVfxMessage(string Path, float X, float Y, float Z, 
     float Seconds, int FollowSeat) : MpMessage, IHostOnlyMessage;
 
 // Gauntlet: the training boss's health, which only the host totals.
-public sealed record GauntletBossHpMessage(uint Hp, uint MaxHp, float Elapsed, uint BossBaseId = 0) : MpMessage, IHostOnlyMessage;
+// DamagePerPotency is the host's setting, which every player's damage is worked out with.
+public sealed record GauntletBossHpMessage(uint Hp, uint MaxHp, float Elapsed, uint BossBaseId = 0, float DamagePerPotency = 0f) : MpMessage, IHostOnlyMessage;
+
+// Gauntlet: the host's waymarks, in world space; Mask bit n is slot n (A B C D 1 2 3 4).
+public sealed record GauntletWaymarksMessage(byte Mask, float[] Xyz) : MpMessage, IHostOnlyMessage;
 
 // Gauntlet: a run of the named fight started (1), was cleared (2) or stopped (0), so every client
 // can keep its own pull statistics.
@@ -405,4 +410,5 @@ public sealed record GauntletRaisedMessage(int Seat) : MpMessage, IHostOnlyMessa
 public sealed record GauntletRaiseAnswerMessage(Guid PeerId, bool Accept) : MpMessage, IPeerMessage;
 
 // Gauntlet: what a peer's own action just dealt to the training boss.
-public sealed record GauntletBossDamageMessage(Guid PeerId, uint Amount) : MpMessage, IPeerMessage;
+// Tick: damage over time or a pet's hit, which no action of the player's carries.
+public sealed record GauntletBossDamageMessage(Guid PeerId, uint Amount, bool Tick = false) : MpMessage, IPeerMessage;

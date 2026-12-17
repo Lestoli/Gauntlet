@@ -209,6 +209,7 @@ public sealed class GauntletScenario : IScenario
             try { PartySort.ApplySocial(world); } catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] social party list failed: {e.Message}"); }
         PartyHealth.Regenerate(world, delta);
         PartyHealth.BotCare(world, delta);
+        WaymarkSync.HostTick(delta);
         TickMarkerStatuses();
         runner?.Tick(delta);
         try { script?.Tick(delta); }

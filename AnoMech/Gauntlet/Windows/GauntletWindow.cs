@@ -14,6 +14,7 @@ namespace Gauntlet.Windows;
 // switch for playing fights on top of real duties.
 public sealed class GauntletWindow : Window, IDisposable
 {
+    private string auditNote = "";
     private static readonly string[] TypeNames = ["Combo", "On players", "On an entity", "On the ground", "Tether to entity", "Tether between players", "Augment real attack", "Random from bank"];
     private static readonly int[] TypeValues = [-1, 1, 2, 3, 4, 5, 9, 10];
     private static readonly string[] ShapeNames = ["Circle", "Rectangle", "Cone"];
@@ -118,7 +119,7 @@ public sealed class GauntletWindow : Window, IDisposable
             if (ImGui.InputFloat("Health, millions##gauntlethp", ref hp)) { settings.BossHpMillions = Math.Clamp(hp, 0.01f, 4000f); changed = true; }
             var perPotency = Store.DamagePerPotency;
             ImGui.SetNextItemWidth(120);
-            if (ImGui.InputFloat("Damage per potency (your client)##gauntletdpp", ref perPotency)) { Store.DamagePerPotency = Math.Clamp(perPotency, 1f, 500f); changed = true; }
+            if (ImGui.InputFloat("Damage per potency (the host's is used for everyone online)##gauntletdpp", ref perPotency)) { Store.DamagePerPotency = Math.Clamp(perPotency, 1f, 500f); changed = true; }
 
             var training = GauntletCore.Training;
             if (training.Armed && GauntletCore.InSim)
@@ -144,9 +145,14 @@ public sealed class GauntletWindow : Window, IDisposable
         var regen = Store.RegenPercentPerSecond;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Healing: % of health everyone regains per second from healer bots (half with one, none when players heal)##gauntletregen", ref regen)) { Store.RegenPercentPerSecond = Math.Clamp(regen, 0f, 100f); changed = true; }
+        var healPer = Store.HealPercentPer100Potency;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputFloat("Healing per 100 potency, % of the member's max health (the host's is used online)##gauntlethpp", ref healPer)) { Store.HealPercentPer100Potency = Math.Clamp(healPer, 0f, 100f); changed = true; }
+        if (ImGui.Button("Write the action audit##gauntletaudit")) auditNote = Gauntlet.Sim.ActionAudit.Write();
+        if (auditNote.Length > 0) { ImGui.SameLine(); ImGui.TextUnformatted(auditNote); }
         var botHeal = Store.BotHealPercent;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Healer bots: % of health each heals on the lowest member every 2.5s##gauntletbotheal", ref botHeal)) { Store.BotHealPercent = Math.Clamp(botHeal, 0f, 100f); changed = true; }
+        if (ImGui.InputFloat("Healer bots: % of health each heals every 2.5s (one member, or two thirds of it on everyone hurt)##gauntletbotheal", ref botHeal)) { Store.BotHealPercent = Math.Clamp(botHeal, 0f, 100f); changed = true; }
         var raise = Store.RaiseAfterSeconds;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Bots raise the dead (0 = never, otherwise how many seconds until they notice, 2 at most)##gauntletraise", ref raise)) { Store.RaiseAfterSeconds = Math.Clamp(raise, 0f, 120f); changed = true; }

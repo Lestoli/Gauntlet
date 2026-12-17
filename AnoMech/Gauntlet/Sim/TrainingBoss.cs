@@ -63,6 +63,7 @@ public sealed unsafe class TrainingBoss
         BossBaseId = bossBaseId;
         dots.Clear();
         confirmations.Clear();
+        petQueue.Clear();
         botCarry = 0;
         host = asHost;
         MaxHp = Hp = Math.Max(1u, maxHp);
@@ -97,6 +98,7 @@ public sealed unsafe class TrainingBoss
                 BattleCharaProxy.ForSlot(slot).ReceiveEffectResult(sequence, index, Math.Min(after, Hp));
         }
         TickDots(deltaSeconds);
+        TickPets();
         if (!host) return;
         sinceBroadcast += deltaSeconds;
         // Also every couple of seconds unchanged, so a peer that joined the run late still arms.
@@ -104,7 +106,7 @@ public sealed unsafe class TrainingBoss
         {
             sinceBroadcast = 0f;
             lastBroadcastHp = Hp;
-            Plugin.Multiplayer?.GauntletBroadcast(new GauntletBossHpMessage(Hp, MaxHp, Elapsed, BossBaseId));
+            Plugin.Multiplayer?.GauntletBroadcast(new GauntletBossHpMessage(Hp, MaxHp, Elapsed, BossBaseId, GauntletCore.Store.DamagePerPotency));
         }
     }
 
@@ -113,6 +115,8 @@ public sealed unsafe class TrainingBoss
     public (uint Amount, bool Crit, bool Direct) Roll(uint actionId, ulong targetObjectId)
     {
         if (!Armed || Hp == 0 || Boss() is not { } boss) return default;
+        if (PetHits.TryGetValue(Natives.Data.ActionName(actionId), out var pet))
+            foreach (var (at, p) in pet) petQueue.Add((Elapsed + at, p));
         // Aimed at the boss, or an attack around the player (or at the ground) that reaches it.
         if (boss.GameObjectId != targetObjectId && !Reaches(actionId, boss))
         {
@@ -121,7 +125,7 @@ public sealed unsafe class TrainingBoss
         }
         var (basePotency, comboPotency, dotPotency, dotSeconds) = PotencyOf(actionId);
         if (dotPotency > 0 && dotSeconds > 0)
-            dots[actionId] = (dotPotency * GauntletCore.Store.DamagePerPotency * 1.12f, dotSeconds);
+            dots[actionId] = (dotPotency * PerPotency * 1.12f, dotSeconds);
         var potency = basePotency;
         if (comboPotency > 0 && Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(actionId) is { } row
             && row.ActionCombo.RowId != 0)
@@ -283,6 +287,56 @@ public sealed unsafe class TrainingBoss
         confirmations.Enqueue((Elapsed + ConfirmDelay, sequence, Hp, index));
     }
 
+    // The host's number in someone else's run, so everyone's damage is on one scale.
+    private float hostPerPotency;
+    private float PerPotency => !host && hostPerPotency > 0f ? hostPerPotency : GauntletCore.Store.DamagePerPotency;
+
+    // A tick on the boss credited to whoever dealt it: the number shows and a meter counts it.
+    public void ShowTick(uint amount, uint sourceEntityId)
+    {
+        if (amount == 0 || sourceEntityId == 0 || Boss() is not { } ticked || SlotOf(ticked.Address) is not (>= 0 and var slot)) return;
+        BattleCharaProxy.ForSlot(slot).ActorControl(23, 0, 3, amount, sourceEntityId);
+    }
+
+    // What a pet does after its summoner's button, which the button's own tooltip leaves out:
+    // seconds after the press, and the potency of each hit. APPROXIMATE (level 100 values).
+    private static readonly System.Collections.Generic.Dictionary<string, (float At, int Potency)[]> PetHits = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Summon Bahamut"] = [(2.5f, 150), (5.5f, 150), (8.5f, 150), (11.5f, 150)],
+        ["Summon Phoenix"] = [(2.5f, 150), (5.5f, 150), (8.5f, 150), (11.5f, 150)],
+        ["Summon Solar Bahamut"] = [(2.5f, 160), (5.5f, 160), (8.5f, 160), (11.5f, 160)],
+        ["Summon Ifrit II"] = [(2.2f, 800)],
+        ["Summon Titan II"] = [(2.2f, 800)],
+        ["Summon Garuda II"] = [(2.2f, 800)],
+        ["Summon Ifrit"] = [(2.2f, 700)],
+        ["Summon Titan"] = [(2.2f, 700)],
+        ["Summon Garuda"] = [(2.2f, 700)],
+        ["Living Shadow"] = [(6.8f, 420), (9f, 420), (11.2f, 420), (13.4f, 420), (15.6f, 620), (17.8f, 420)],
+        ["Automaton Queen"] = [(5f, 240), (6.5f, 240), (8f, 240), (9.5f, 240), (11f, 240), (13f, 340), (15f, 780), (17f, 780)],
+    };
+    private readonly System.Collections.Generic.List<(float At, int Potency)> petQueue = new();
+
+    private void TickPets()
+    {
+        if (petQueue.Count == 0 || Hp == 0) return;
+        for (var i = petQueue.Count - 1; i >= 0; i--)
+        {
+            if (petQueue[i].At > Elapsed) continue;
+            var hit = RollPotency(petQueue[i].Potency);
+            petQueue.RemoveAt(i);
+            if (hit.Amount == 0) continue;
+            if (Plugin.ObjectTable.LocalPlayer is { } me) ShowTick(hit.Amount, me.EntityId);
+            MyDamage += hit.Amount;
+            started = true;
+            if (host) Take(hit.Amount);
+            else
+            {
+                Hp = Hp > hit.Amount ? Hp - hit.Amount : 0;
+                Plugin.Multiplayer?.GauntletReport(hit.Amount, true);
+            }
+        }
+    }
+
     private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false)
     {
         if (potency <= 0) return default;
@@ -290,7 +344,7 @@ public sealed unsafe class TrainingBoss
         var weakened = Plugin.Game?.World.Party.Player is { } me && me.ActiveStatuses.Any(s => Natives.Data.StatusName(s.StatusId) == "Damage Down");
         var crit = forcedCrit || rolls.NextDouble() < 0.22;
         var direct = rolls.NextDouble() < 0.25;
-        var amount = potency * GauntletCore.Store.DamagePerPotency * (0.95 + rolls.NextDouble() * 0.10);
+        var amount = potency * PerPotency * (0.95 + rolls.NextDouble() * 0.10);
         if (weakened) amount *= 0.5;
         if (Plugin.Game?.World.Party.Player is { } self) amount *= PartyHealth.WeaknessFactor(self);
         if (crit) amount *= 1.58;
@@ -350,7 +404,7 @@ public sealed unsafe class TrainingBoss
         else
         {
             Hp = Hp > total ? Hp - total : 0;
-            Plugin.Multiplayer?.GauntletReport(total);
+            Plugin.Multiplayer?.GauntletReport(total, true);
         }
     }
 
@@ -394,9 +448,10 @@ public sealed unsafe class TrainingBoss
         Take(Math.Min(amount, 2_000_000));
     }
 
-    internal void OnHostHp(uint hp, uint maxHp, float elapsed, uint bossBaseId)
+    internal void OnHostHp(uint hp, uint maxHp, float elapsed, uint bossBaseId, float perPotency = 0f)
     {
         if (host && Armed) return;
+        hostPerPotency = Math.Clamp(perPotency, 0f, 500f);
         if (!Armed || BossBaseId != bossBaseId) Arm(maxHp, asHost: false, bossBaseId);
         MaxHp = Math.Clamp(maxHp, 1u, 4_000_000_000u);
         Hp = Math.Min(hp, MaxHp);
@@ -409,6 +464,12 @@ public sealed unsafe class TrainingBoss
         if (Hp == 0) return;
         Hp = Hp > amount ? Hp - amount : 0;
         if (Hp == 0) Killed?.Invoke();
+    }
+
+    public string Describe(uint actionId)
+    {
+        var (b, c, d, s) = PotencyOf(actionId);
+        return $"potency {b} combo {c} dot {d}x{s}s{(PetHits.ContainsKey(Natives.Data.ActionName(actionId)) ? " +pet" : "")}";
     }
 
     private (int Base, int Combo, int Dot, int DotSeconds) PotencyOf(uint actionId)

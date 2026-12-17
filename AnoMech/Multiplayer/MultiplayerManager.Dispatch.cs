@@ -424,7 +424,10 @@ public sealed partial class MultiplayerManager
                 Gauntlet.GauntletCore.OnPeerVfx(vfx);
                 break;
             case GauntletBossHpMessage hp when PeerInRun:
-                Gauntlet.GauntletCore.Training.OnHostHp(hp.Hp, hp.MaxHp, hp.Elapsed, hp.BossBaseId);
+                Gauntlet.GauntletCore.Training.OnHostHp(hp.Hp, hp.MaxHp, hp.Elapsed, hp.BossBaseId, hp.DamagePerPotency);
+                break;
+            case GauntletWaymarksMessage marks when PeerInRun:
+                Gauntlet.Sim.WaymarkSync.OnHost(marks.Mask, marks.Xyz);
                 break;
             case GauntletRunMessage run when PeerInRun:
                 Gauntlet.GauntletCore.Stats.OnHostRun(NetGuard.Clean(run.Fight), run.State);
@@ -438,6 +441,7 @@ public sealed partial class MultiplayerManager
                 {
                     amount = (uint)(Math.Min(amount, 2_000_000u) * Gauntlet.Sim.PartyHealth.WeaknessFactor(hitter));
                     Gauntlet.Sim.PlayerKit.OnDamageDealt(Plugin.Game.World, amount, hitter);
+                    if (dealt.Tick) Gauntlet.GauntletCore.Training.ShowTick(amount, hitter.EntityId);
                 }
                 Gauntlet.GauntletCore.Training.OnPeerDamage(amount);
                 break;

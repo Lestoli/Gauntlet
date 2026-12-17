@@ -19,6 +19,8 @@ public sealed class GauntletStore
     public bool LiveEnabled;
     // Average damage one point of potency deals on the training boss, before crits.
     public float DamagePerPotency = 28f;
+    // What 100 potency of healing gives back, as a share of the healed member's maximum health.
+    public float HealPercentPer100Potency = 2f;
     public bool LoopMechanics;
     // Inn runs keep everyone at their own level instead of syncing to the duty's.
     public bool Unsynced = true;

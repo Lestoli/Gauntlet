@@ -64,6 +64,13 @@
    "Unsoaked": 300,
    "SameGroup": false,
    "InOrder": true
+  },
+  "47806": {
+   "Count": 2,
+   "Max": 2,
+   "Unsoaked": 300,
+   "SameGroup": false,
+   "InOrder": false
   }
  },
  "KnockOff": [
@@ -115,6 +122,30 @@
   },
   "47793": {
    "HalfAngle": 90
+  },
+  "49740": {
+   "Split": true,
+   "Percent": 175,
+   "TankPercent": 175
+  },
+  "47832": {
+   "Lands": true
+  },
+  "47833": {
+   "Lands": true
+  },
+  "47836": {
+   "Bait": "toward",
+   "HalfAngle": 90,
+   "Kind": "cone"
+  },
+  "47837": {
+   "Bait": "away",
+   "HalfAngle": 90,
+   "Kind": "cone"
+  },
+  "47810": {
+   "HalfAngle": 45
   }
  },
  "Knockbacks": {
@@ -176,13 +207,13 @@
  "Markers": {
   "Statuses": {
    "5084": "stack",
-   "5085": "cone",
-   "5086": "ball"
+   "5085": "ball",
+   "5086": "cone"
   },
   "Icons": {
    "stack": 715,
-   "cone": 716,
-   "ball": 717
+   "ball": 716,
+   "cone": 717
   },
   "Fire": {
    "stack": 47808,
@@ -201,7 +232,9 @@
    "stack",
    "cone",
    "ball"
-  ]
+  ],
+  "Scripted": true,
+  "Stacks": 5083
  },
  "Deadly": {
   "4C38": 2.0
@@ -343,6 +376,54 @@
    "Order": [
     "near",
     "near"
+   ]
+  },
+  "47830": {
+   "From": "boss",
+   "Order": [
+    "near",
+    "near",
+    "near",
+    "near"
+   ],
+   "With": [
+    47832
+   ]
+  },
+  "47832": {
+   "From": "boss",
+   "Order": [
+    "near",
+    "near",
+    "near",
+    "near"
+   ],
+   "With": [
+    47830
+   ]
+  },
+  "47831": {
+   "From": "boss",
+   "Order": [
+    "near",
+    "near",
+    "near",
+    "near"
+   ],
+   "With": [
+    47833
+   ]
+  },
+  "47833": {
+   "From": "boss",
+   "Order": [
+    "near",
+    "near",
+    "near",
+    "near"
+   ],
+   "With": [
+    47831
    ]
   }
  },

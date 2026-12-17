@@ -9,6 +9,7 @@ run of the simulator plays one of those rolls.
 usage: dmu_script.py <dmu.json>   (replaces the Kefka stretch's pulls in place)
 """
 import json, math, random, sys
+import p2_plan as P2
 
 SUP = ["T1", "T2", "H1", "H2"]
 # Waymark colour partners (0 red A/1, 1 yellow B/2, 2 blue C/3, 3 purple D/4): one melee and one ranged,
@@ -148,8 +149,8 @@ class Pull:
         self.boss_act(lands, 47764, on=BOSS)
         return lands
 
-    def spot(self, t, seat, x, z, until):
-        self.E(t, "spot", who=seat, x=round(C + x, 2), z=round(C + z, 2), d=round(until - t, 2))
+    def spot(self, t, seat, x, z, until, hold=False):
+        self.E(t, "spot", who=seat, x=round(C + x, 2), z=round(C + z, 2), d=round(until - t, 2), rel=1 if hold else None)
 
     def arrow_box(self, mixed, double, ways):
         """The arrow box: a square 24 yalms across, five arrows a side, every arrow sending you on to the
@@ -272,7 +273,9 @@ class Pull:
         self.boss_act(88.55, 47765, on=BOSS)
         for seat in first:
             self.E(88.72, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
-            self.E(89.45, "obj", a=f"0.0:P1{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
+            # The puddle goes where the drop landed, wherever its player goes after.
+            self.E(88.72, "mark", a=f"0.0:P1{seat}", who=seat)
+            self.E(89.45, "obj", a=f"0.0:P1{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=f"mark:0.0:P1{seat}")
         for seat in second:
             self.E(92.72, "act", a=S(4), id=47792, x=ROCK[0], z=ROCK[1], f=180.0, on=seat, hits=[seat])
         self.boss_cast(93.47, 50179, 4.7, on="MT")
@@ -289,7 +292,8 @@ class Pull:
         self.E(102.53, "act", a=S(10), id=wills[0][0], x=C, z=C, f=wills[0][1])
         for seat in second:
             self.E(107.16, "act", a=S(3), id=47788, x=GRAVITAS[0], z=GRAVITAS[1], f=180.0, on=seat, hits=[seat])
-            self.E(107.91, "obj", a=f"0.0:P2{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=seat)
+            self.E(107.16, "mark", a=f"0.0:P2{seat}", who=seat)
+            self.E(107.91, "obj", a=f"0.0:P2{seat}", id=2015266, x=C, z=C, y=0.0, lay=0, ev=2147710418, tl=1, tgt=5, rot=32767, at=f"mark:0.0:P2{seat}")
         for seat in first:
             self.E(111.22, "act", a=S(4), id=47792, x=ROCK[0], z=ROCK[1], f=180.0, on=seat, hits=[seat])
         self.anim(110.54, FX(*wills[1][2]), 64, 128)
@@ -454,6 +458,62 @@ class Pull2(Pull):
                 self.boss_act(t, 49746, on="MT", hits=["MT"])
             t += 3.05
 
+    def plan_towers(self, holders, pairs, towers, ends, shape_status):
+        r = self.r
+        rng = random.Random(r.random())
+        stacks = [s for s in ALL if holders[s] == "stack"]
+        first_cone = min((s for s in ALL if holders[s] == "cone"), key=ALL.index)
+        first_ball = min((s for s in ALL if holders[s] == "ball"), key=ALL.index)
+        group_a = set(stacks + [first_cone, first_ball])
+        group_b = set(ALL) - group_a
+        held = dict(holders)
+        jumped = None
+        free_from = 36.6
+        fe_times = sorted(ends)
+        for n, t in enumerate(towers, start=1):
+            tl, tr = P2.left_right(P2.tower_at(pairs[n - 1][0]), P2.tower_at(pairs[n - 1][1]))
+            soakers = sorted(group_a if n in (1, 2, 3, 8) else group_b, key=ALL.index)
+            tower_from = free_from
+            best = None
+            for attempt in range(6):
+                if n % 2 == 1:
+                    cleaves = None
+                    if n in (3, 5, 7) and jumped is not None:
+                        fe = fe_times[(n - 3) // 2]
+                        future = ends[fe]
+                        ct = fe + 12.7
+                        bait, centroid = P2.bait((tl, tr), future)
+                        cleaves = P2.cleaves_from(list(jumped) + [(0.0, 0.0)], centroid, future)
+                    pos, bad, _, _ = P2.odd_set(held, soakers, tl, tr, rng, cleaves=cleaves)
+                    jumps_now = None
+                else:
+                    pos, bad, jumps = P2.even_set(held, soakers, tl, tr, rng)
+                    jumps_now = [pos[j] for j in jumps]
+                if best is None or bad < best[1]:
+                    best = (pos, bad, jumps_now)
+                if bad <= 1e-9:
+                    break
+            pos, bad, jumps_now = best
+            if n in (3, 5, 7) and jumped is not None:
+                fe = fe_times[(n - 3) // 2]
+                ct = fe + 12.7
+                bait, _ = P2.bait((tl, tr), ends[fe])
+                for seat in ALL:
+                    self.spot(free_from, seat, bait[seat][0], bait[seat][1], ct + 0.4, hold=True)
+                tower_from = ct + 0.4
+            for seat in ALL:
+                self.spot(tower_from, seat, pos[seat][0], pos[seat][1], t + 0.7, hold=True)
+            self.worst = max(getattr(self, "worst", 0.0), bad)
+            jumped = jumps_now if jumps_now is not None else jumped
+            # The soakers' shapes go off; each gets a new one.
+            handout = ["ball", "ball", "cone", "cone"] if n % 2 == 1 else ["stack", "stack", "cone", "ball"]
+            r.shuffle(handout)
+            for seat, kind in zip(soakers, handout):
+                held[seat] = kind
+                if n < 8:
+                    self.E(t + 0.75, "status", who=seat, id=shape_status[kind], d=0.0, par=0)
+            free_from = t + 0.8
+
     def second(self):
         r = self.r
         self.E(0.0, "weather", id=78, d=0.0)
@@ -468,27 +528,42 @@ class Pull2(Pull):
         self.E(8.45, "tg", a=B2, v=True)
 
         # Ultimate Embrace on the main tank.
+        # Ultimate Embrace: a buster on the main tank that both tanks share.
         self.boss_cast(15.8, 49740, 4.7, on="MT")
         self.E(15.8, "icon", who="MT", id=259)
-        self.boss_act(20.8, 49740, on="MT", hits=["MT"])
+        self.boss_act(20.8, 49740, on="MT", hits=["MT", "OT"])
 
-        # Forsaken: everyone takes it and gets their markers (the simulator deals them by the party's rules).
+        # Forsaken: the party lines up p1-8 west to east during the cast; then everyone takes four stacks of
+        # Spell's Trouble and a shape (a stack and three of one shape for the supports, a stack and three of
+        # the other for the damage dealers).
+        for i, seat in enumerate(ALL):
+            self.spot(29.0, seat, -10.5 + 3.0 * i, 0.0, 36.6, hold=True)
         self.E(28.9, "map", i=17, val=524292)
         self.boss_cast(28.9, 47804, 6.7)
         self.boss_act(36.0, 47804, hits=list(ALL))
         self.E(36.0, "map", i=17, val=131073)
         self.E(36.9, "weather", id=89, d=2.0)
         self.E(37.6, "map", i=18, val=262145)
+        shape_status = {"stack": 5084, "ball": 5085, "cone": 5086}
+        sup_kind = r.choice(["ball", "cone"])
+        holders = {}
+        for group, kind in ((SUP, sup_kind), (DPS, "cone" if sup_kind == "ball" else "ball")):
+            order = list(group)
+            r.shuffle(order)
+            for i, seat in enumerate(order):
+                holders[seat] = "stack" if i == 0 else kind
         for seat in ALL:
-            self.E(37.6, "status", who=seat, id=5083, d=30.0, par=0)
-            self.E(37.6, "status", who=seat, id=5084, d=0.0, par=0)
+            self.E(37.6, "status", who=seat, id=5083, d=0.0, par=4, n="Spell's Trouble")
+            self.E(37.6, "status", who=seat, id=shape_status[holders[seat]], d=0.0, par=0)
 
         # The Path of Light: eight sets of two towers a quarter turn apart, the pair stepping round by one spot each set.
         start, step = r.randint(1, 8), r.choice([1, -1])
         towers = [49.2, 59.2, 70.3, 80.2, 91.3, 101.4, 112.3, 122.4]
+        pairs = []
         for n, t in enumerate(towers):
             a = (start - 1 + n * step) % 8 + 1
             b = (a + 1) % 8 + 1
+            pairs.append((a, b))
             for j, i in enumerate((a, b)):
                 self.E(t - 10.15, "map", i=i, val=131073)
                 self.E(t - 7.1, "map", i=i, val=524292)
@@ -497,30 +572,29 @@ class Pull2(Pull):
                 self.put(t - 0.3, h, x, z)
                 self.E(t, "act", a=h, id=47806, x=x, z=z, f=180.0)
 
-        # Future's End: four marked (one by Kefka, three by his copies), then All Things Ending, the four halving the
-        # room the same way.
+        # Future's End or Past's End: four jumps (Kefka's and three copies') on the four nearest Kefka, then the
+        # copies' half-rooms: Future's End turns them to the party, Past's End away from it.
         for i in range(1, 4): self.E(58.1, "spawn", a=CL(i), x=C, z=C, f=180.0, tg=False, hid=False)
+        ends = {}
         for t in (52.2, 73.1, 94.0, 115.1):
-            self.boss_cast(t, 47826, 6.1)
-            self.boss_act(t + 6.35, 47826, on=B2)
+            future = r.random() < 0.5
+            ends[t] = future
+            cast_id, kefka_jump, copy_jump, ending = (47826, 47830, 47832, 47836) if future else (47827, 47831, 47833, 47837)
+            self.boss_cast(t, cast_id, 6.1)
+            self.boss_act(t + 6.35, cast_id, on=B2)
             marked = r.sample(ALL, 4)
-            self.boss_act(t + 6.75, 47830, on=marked[0], hits=[marked[0]])
+            self.boss_act(t + 6.75, kefka_jump, on=marked[0], hits=[marked[0]])
             for i, seat in enumerate(marked[1:]):
-                self.E(t + 6.75 + 0.05 * i, "act", a=CL(1 + i), id=47832, x=C, z=C, f=180.0, on=seat, hits=[seat])
-            f = r.choice([0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0])
+                self.E(t + 6.8 + 0.05 * i, "act", a=CL(1 + i), id=copy_jump, x=C, z=C, f=180.0, on=seat, hits=[seat])
             ct = t + 12.7
             for i in range(3):
-                self.E(ct + 0.1 * i, "cast", a=CL(1 + i), id=47836, s=4.7, f=f)
-                self.E(ct + 5.0 + 0.1 * i, "act", a=CL(1 + i), id=47836, x=C, z=C, f=f)
-            self.boss_cast(ct, 47836, 4.7, f=f)
-            self.E(ct + 5.0, "act", a=B2, id=47836, x=C, z=C, f=f)
-        # The last All Things Ending comes on its own after the last towers.
-        f = r.choice([0.0, 45.0, 90.0, 135.0, 180.0, 225.0, 270.0, 315.0])
-        for i in range(3):
-            self.E(128.0, "cast", a=CL(1 + i), id=47836, s=4.7, f=f)
-            self.E(133.1, "act", a=CL(1 + i), id=47836, x=C, z=C, f=f)
-        self.boss_cast(128.1, 47836, 4.7, f=f)
-        self.E(133.1, "act", a=B2, id=47836, x=C, z=C, f=f)
+                self.E(ct + 0.1 * i, "cast", a=CL(1 + i), id=ending, s=4.7, f=0.0)
+                self.E(ct + 5.0 + 0.1 * i, "act", a=CL(1 + i), id=ending, x=C, z=C, f=0.0)
+            self.boss_cast(ct, ending, 4.7)
+            self.E(ct + 5.0, "act", a=B2, id=ending, x=C, z=C, f=0.0)
+
+        # Where everyone stands for each set, worked out to resolve cleanly (see p2_plan).
+        self.plan_towers(holders, pairs, towers, ends, shape_status)
         for i in range(1, 4): self.E(135.0, "gone", a=CL(i))
 
         self.boss_cast(137.2, 47805, 4.7)
@@ -545,7 +619,9 @@ class Pull2(Pull):
                 self.E(lands - 0.1, "octl", a=key, c=413, p=[4, 8, 0, 0])
                 pts = [(x - 2.887, z - 5.0), (x - 2.887, z + 5.0), (x + 5.774, z)] if kind == 4 else [(x + 2.887, z - 5.0), (x + 2.887, z + 5.0), (x - 5.774, z)]
                 for px, pz in pts:
-                    self.E(lands, "act", a=H2(1 + (h - 1) % 12), id=47840, x=round(px, 2), z=round(pz, 2), f=180.0)
+                    helper = H2(1 + (h - 1) % 12)
+                    self.put(lands - 0.4, helper, round(px, 2), round(pz, 2))
+                    self.E(lands, "act", a=helper, id=47840, x=round(px, 2), z=round(pz, 2), f=180.0)
                     h += 1
                 self.E(lands + 1.0, "unobj", a=f"1.0:T{w}{x}")
         # Wings of Destruction: half the room from one side, then the nearest and farthest take the wings.
@@ -562,7 +638,7 @@ class Pull2(Pull):
 
         self.boss_cast(172.8, 49740, 4.7, on="MT")
         self.E(172.8, "icon", who="MT", id=259)
-        self.boss_act(177.8, 49740, on="MT", hits=["MT"])
+        self.boss_act(177.8, 49740, on="MT", hits=["MT", "OT"])
         self.autos(9.0, 180.0)
         self.ev.sort(key=lambda e: e["t"])
 
@@ -587,8 +663,12 @@ def main():
     seg["Variants"] = variants
     second = []
     for n in range(40):
-        p = Pull2(random.Random(5000 + n))
-        p.second()
+        # A pull whose tower sets can't all be stood cleanly is rolled again.
+        for k in range(12):
+            p = Pull2(random.Random(5000 + n + 1000 * k))
+            p.second()
+            if getattr(p, "worst", 0.0) <= 1e-6:
+                break
         second.append({"Source": f"written/kefka-2/{n}", "Boss": B2, "End": 180.5, "Length": 180.5, "BossLost": 0.0,
                        "Killed": True, "Whole": True, "Actors": actors2(), "Events": p.ev})
     d["Segments"][1]["Variants"] = second

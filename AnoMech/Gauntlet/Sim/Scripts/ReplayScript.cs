@@ -41,6 +41,10 @@ public sealed class ReplayScript : IFightScript
         public string Centre = "";          // caster, target, aimed
         public float Radius, Inner, HalfAngle, HalfWidth, Length;
         public bool Split, AimFirst;
+        // Cast facing the party ("toward", the middle of where they stand) or turned from them ("away").
+        public string Bait = "";
+        // The caster lands where it hit (a copy jumping onto a player).
+        public bool Lands;
     }
 
     public sealed class Event
@@ -136,7 +140,7 @@ public sealed class ReplayScript : IFightScript
         public Dictionary<string, RangeInfo> Ranged = new();
     }
 
-    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; }
+    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; public uint[] With = []; }
 
     // Where the bots go for a fight's mechanics, as the party plays them.
     public sealed class StratInfo
@@ -188,12 +192,16 @@ public sealed class ReplayScript : IFightScript
         public uint Tower;
         public string[] Odd = [];
         public string[] Even = [];
+        // The script hands the markers out (as statuses); the simulator only fires them.
+        public bool Scripted;
+        // A status of stacks that each tower soaked takes one off (Spell's Trouble).
+        public uint Stacks;
     }
 
     // A: the cast that brings ACast's hit, one on a single player that the party shares (a stack).
     // B: the cast that brings one hit per group (one per role), each on someone in that group.
     public sealed class CoinInfo { public uint A, AHit, B, BHit; public string[][] Groups = []; }
-    public sealed class SoakInfo { public int Count = 1; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; }
+    public sealed class SoakInfo { public int Count = 1; public int Max; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; }
     // A line the party forms for an attack (beams): seats west to east at these x offsets from the
     // middle, z from the middle. Formed once Before (a stack) has gone off; with a Spread due first,
     // all but Stay step Step yalms north or south, whichever is clear.
@@ -276,6 +284,7 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, float> heldFor = new();
     // A written fight's place for a seat until a time (an arrow box corner, a pair's spot by an arrow).
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
+    private readonly Dictionary<string, float> trusted = new();
     private float lastPlanLog;
     // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
     private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
@@ -793,6 +802,7 @@ public sealed class ReplayScript : IFightScript
     private void ClearRules()
     {
         spots.Clear();
+        trusted.Clear();
         given.Clear();
         holderOf.Clear();
         objectSpawned.Clear();
@@ -992,6 +1002,15 @@ public sealed class ReplayScript : IFightScript
         }
         towerAt = Now;
         foreach (var c in caught) if (!towerSoakers.Contains(c.Slot)) towerSoakers.Add(c.Slot);
+        // Each soak takes one of the soaker's stacks off.
+        if (file?.Markers is { Stacks: > 0 } stacked)
+            foreach (var c in caught)
+                if (c.Handle is SimCharacter soaker && soaker.FindStatus((ushort)stacked.Stacks) is { } trouble)
+                {
+                    var left = trouble.StatusParam > 0 ? trouble.StatusParam - 1 : 0;
+                    if (left <= 0) H.RemoveStatus(c, stacked.Stacks);
+                    else H.ApplyStatus(c, stacked.Stacks, (uint)left, 0f, "the Path of Light");
+                }
     }
 
     private void ResolveTowers(int set)
@@ -999,6 +1018,7 @@ public sealed class ReplayScript : IFightScript
         if (file?.Markers is not { } mk) return;
         var soakers = towerSoakers.ToList();
         foreach (var slot in soakers) Fire(slot);
+        if (mk.Scripted) return;
         var handout = (set % 2 == 1 ? mk.Odd : mk.Even).OrderBy(_ => H.Random(1000)).ToList();
         for (var i = 0; i < soakers.Count && i < handout.Count; i++) SetMarker(soakers[i], handout[i]);
     }
@@ -1007,17 +1027,27 @@ public sealed class ReplayScript : IFightScript
     private void Fire(string slot)
     {
         if (file?.Markers is not { } mk || !marker.Remove(slot, out var kind) || !mk.Fire.TryGetValue(kind, out var action)) return;
+        // Gone off: its status and the shape over the head go.
+        if (mk.Statuses.FirstOrDefault(kv => kv.Value == kind).Key is { } spentId && H.Party().FirstOrDefault(p => p.Slot == slot) is { } holder) H.RemoveStatus(holder, uint.Parse(spentId));
         if (H.Party().FirstOrDefault(p => p.Slot == slot) is not { Alive: true } who) return;
         var info = file.Actions.TryGetValue(action.ToString(), out var known) ? known : new ActionInfo();
         var percent = info.Percent > 0f ? info.Percent : 80f;
         var alive = H.Party().Where(p => p.Alive).ToList();
         var outward = Shapes.Toward(Middle, who.Position);
+        // A cone goes at whoever stands nearest its holder.
+        if (kind == "cone" && alive.Where(p => p.Slot != slot).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(who.Position))).FirstOrDefault() is { } nearest)
+            outward = Shapes.Toward(who.Position, nearest.Position);
+        var size = info.Radius > 0f ? info.Radius : 5f;
         List<Actor> hit = kind switch
         {
-            "cone" => alive.Where(p => Inside(new Area("cone", who.Position, outward, 0f, 0f, 40f, 0f, 45f), p.Position)).ToList(),
-            _ => alive.Where(p => Vector2.Distance(Flat(p.Position), Flat(who.Position)) < 5f).ToList(),
+            "cone" => alive.Where(p => p.Slot != slot && Inside(new Area("cone", who.Position, outward, 0f, 0f, 40f, 0f, info.HalfAngle > 0f ? info.HalfAngle : 45f), p.Position)).ToList(),
+            "ball" => alive.Where(p => Vector2.Distance(Flat(p.Position), Flat(who.Position)) < size).ToList(),
+            _ => alive.Where(p => Vector2.Distance(Flat(p.Position), Flat(who.Position)) < size).ToList(),
         };
-        var each = kind == "stack" ? percent * 3f / MathF.Max(1, hit.Count) : percent;
+        // A stack takes exactly three: any other number and it kills those in it.
+        var each = kind == "stack" ? hit.Count == 3 ? percent : 400f : percent;
+        if (kind == "stack" && hit.Count != 3) World.Announce($"{Name(action)} on {slot} took {hit.Count}, not 3.");
+        Log($"marker {kind} on {slot} hits [{string.Join(",", hit.Select(h => h.Slot))}]");
         H.Strike((int)action, who.Position, outward, false, hit.Select(p => (p, each)).ToList(), Name(action));
     }
 
@@ -1245,7 +1275,12 @@ public sealed class ReplayScript : IFightScript
                 if (Enemy(e.who) is { } buffed) { if (e.id <= ushort.MaxValue) buffed.AddStatus((ushort)e.id, e.d, e.par == 0 ? null : (ushort)e.par); }
                 else if (Seat(e.who) is { Alive: true } target)
                 {
-                    if (file!.Markers is { } handed && handed.Statuses.ContainsKey(e.id.ToString())) { if (!markersDealt) DealMarkers(); break; }
+                    if (file!.Markers is { } handed && handed.Statuses.TryGetValue(e.id.ToString(), out var handedKind))
+                    {
+                        if (handed.Scripted) SetMarker(target.Slot, handedKind);
+                        else if (!markersDealt) DealMarkers();
+                        break;
+                    }
                     H.ApplyStatus(target, e.id, e.par, e.d, "recording");
                     if (file.Holders.ContainsValue(e.id)) given.Add((Now, target.Slot, e.id));
                     if (e.id == ConfusedStatus) Confuse(target, e.d);
@@ -1349,7 +1384,13 @@ public sealed class ReplayScript : IFightScript
                 if (e.a != null && e.who != null && Seat(e.who) is { } markedSeat) marks[e.a] = markedSeat.Position with { Y = Middle.Y };
                 break;
             case "spot":
-                if (e.who != null) spots[Part(e.who)] = (World3(e.x, e.z), Now + MathF.Max(0.1f, e.d));
+                if (e.who != null)
+                {
+                    spots[Part(e.who)] = (World3(e.x, e.z), Now + MathF.Max(0.1f, e.d));
+                    // Worked out ahead to be safe from what comes (the tower sets): held exactly, not nudged.
+                    if (e.rel == 1) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
+                    else trusted.Remove(Part(e.who));
+                }
                 break;
             case "face":
                 if (Seat(e.who) is { IsLocal: false, Handle: SimCharacter turner }) turner.SetRotation(Rot(e.f));
@@ -1441,6 +1482,15 @@ public sealed class ReplayScript : IFightScript
         {
             rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
             if (e.a != null) castTarget[e.a] = (Now + e.s + 1.5f, e.id, aimed.Slot);
+        }
+        // Baited: it turns to the party (or away from them) as the cast starts, and goes off that way.
+        if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var baited) && baited.Bait.Length > 0
+            && H.Party().Where(p => p.Alive).ToList() is { Count: > 0 } baiters)
+        {
+            var middleOf = new Vector3(baiters.Average(p => p.Position.X), Middle.Y, baiters.Average(p => p.Position.Z));
+            var from = caster.Position + Middle;
+            if (Vector2.DistanceSquared(Flat(from), Flat(middleOf)) > 0.04f)
+                rotation = Shapes.Toward(from, middleOf) + (baited.Bait == "away" ? MathF.PI : 0f);
         }
         // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
         if (Directional(e.id))
@@ -1590,7 +1640,7 @@ public sealed class ReplayScript : IFightScript
         if (file.Strat is { } plan && e.id == plan.Puddle && Now - lastPuddleSet > 2f) { puddleSets++; lastPuddleSet = Now; }
         // A tower too few stood in: it goes off on everyone.
         var forced = 0f;
-        if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && caught.Count < soak.Count)
+        if (file.Soaks.TryGetValue(e.id.ToString(), out var soak) && (caught.Count < soak.Count || soak.Max > 0 && caught.Count > soak.Max))
         {
             caught = alive;
             forced = soak.Unsoaked;
@@ -1667,6 +1717,8 @@ public sealed class ReplayScript : IFightScript
                     if (left == 0) member.Die(e.id, cause);
                 }
             });
+        // A copy that jumped onto its target stays where it landed.
+        if (info.Lands && main is { } landedOn) caster.SetPosition(new Placement(landedOn.Position - Middle, Shapes.Toward(caster.Position + Middle, landedOn.Position)));
         // What it leaves on those it caught, as the recording has it (each kind once).
         if (e.gives is { Length: > 0 } gives && caught.Count > 0)
         {
@@ -1831,6 +1883,7 @@ public sealed class ReplayScript : IFightScript
             // Its part. If something about to land covers the spot (a stack spot on the edge of the ice), it
             // stands just clear of it, on the nearest safe side, instead.
             var firstThreats = heldFor.TryGetValue(bot.Slot, out var holdingFor) ? threats.Where(t => t.Due <= holdingFor + 0.3f).ToList() : threats;
+            if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
             if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
             {
                 dropAt = Around(bot.Position, safeSpot, floor);
@@ -2233,7 +2286,7 @@ public sealed class ReplayScript : IFightScript
         if (!rangedOf.ContainsKey(e))
         {
             var from = rule.From == "caster" ? caster.Position + Middle : (ctx.Boss() is { IsActive: true } b ? b.Position + Middle : Middle);
-            var burst = now.Events.Where(x => x.k == "act" && x.id == e.id && MathF.Abs(x.t - e.t) < 0.4f).ToList();
+            var burst = now.Events.Where(x => x.k == "act" && (x.id == e.id || rule.With.Contains(x.id)) && MathF.Abs(x.t - e.t) < 0.4f).OrderBy(x => x.t).ToList();
             var byDistance = H.Party().Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(from))).Select(p => p.Slot).ToList();
             var used = new HashSet<string>();
             for (var i = 0; i < burst.Count; i++)

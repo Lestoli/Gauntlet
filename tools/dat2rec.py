@@ -80,6 +80,7 @@ def main():
     stood = {}
     have = {}       # (target, status, source) -> seen, so a refresh is not written twice
     objects = {}    # entity -> (EObj id, x, z): arena objects (puddles, neurolinks)
+    object_extra = {}   # entity -> the rest of its spawn: height, layout, director, timeline state, rotation
 
     def P(x, z): return f"{x + off[0]:.2f},{z + off[1]:.2f}"
     def who(e):
@@ -107,7 +108,7 @@ def main():
         if weather[0][0]: line(t, f"weather {weather[0][0]} 0.00")
         for e, p in pc.items(): line(t, f'present {who(e)} job {job_of(e) or p["job"]} lv 100 hp {p["hp"]}/{max(p["max"], p["hp"])} at {P(p["x"], p["z"])}')
         for ent, (eobj, ox, oz) in objects.items():
-            if eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(ox, oz)}")
+            if eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(ox, oz)}{object_extra.get(ent, '')}")
         for e, n in npc.items():
             if not (n["alive"] and hostile(e)): continue
             if n["targetable"] and n["max"] > 1000: line(t, f'present {who(e)} job 0 lv 100 hp {n["hp"]}/{n["max"]} at {P(n["x"], n["z"])}')
@@ -139,7 +140,9 @@ def main():
             eobj = struct.unpack_from("<I", b, 4)[0]; ent = struct.unpack_from("<I", b, 8)[0]
             x, y, z = struct.unpack_from("<fff", b, 52)
             objects[ent] = (eobj, x, z)
-            if fighting and eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(x, z)}")
+            lay, ev = struct.unpack_from("<II", b, 12); rot = struct.unpack_from("<H", b, 34)[0]; tl = struct.unpack_from("<H", b, 44)[0]
+            object_extra[ent] = f" y {y:.2f} layout {lay:X} event {ev:X} timeline {tl} targetable {b[2]} rot {rot}"
+            if fighting and eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(x, z)}{object_extra[ent]}")
         elif kind == "free" and len(b) >= 8:
             e = struct.unpack_from("<I", b, 4)[0]
             if e in objects:
@@ -240,6 +243,9 @@ def main():
             if fighting: line(t, f"mapeffect index {index} (0x{index:02X}) state 0x{state:04X} timeline 0x{timeline:04X} => 0x{timeline:04X}{state:04X}")
         elif kind in ("control", "controlself", "controltarget") and len(b) >= 20:
             cat = struct.unpack_from("<H", b, 0)[0]; p1, p2, p3, p4 = struct.unpack_from("<IIII", b, 4)
+            if obj in objects and objects[obj][0] > 2000000 and fighting and kind == "control":
+                line(t, f"objctl {obj:X} {objects[obj][0]} category {cat} {p1} {p2} {p3} {p4}")
+                continue
             if kind == "controlself":
                 if cat == 0x6D:
                     if p2 in (0x40000001, 0x40000006): armed = True

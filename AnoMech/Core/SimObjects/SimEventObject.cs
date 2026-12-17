@@ -83,6 +83,9 @@ public class SimEventObject : ISimObject, IPositioned
 
     public void PlayBeat(uint state, uint bitmask) => obj?.ActorControl(413, state, bitmask);
 
+    // Any other ActorControl the server sends this object, as recorded.
+    public void Control(uint category, uint arg1, uint arg2, uint arg3, uint arg4) => obj?.ActorControl(category, arg1, arg2, arg3, arg4);
+
     public virtual void Tick(float deltaSeconds)
     {
         if (obj == null || SpawnConfig.Lifetime <= 0) return;

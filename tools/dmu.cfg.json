@@ -57,5 +57,47 @@
  "Gates": {
   "4C34": 4192,
   "4C35": 4194
+ },
+ "Picks": {
+  "47784": [
+   [
+    "T1",
+    "T2",
+    "H1",
+    "H2"
+   ],
+   [
+    "D1",
+    "D2",
+    "D3",
+    "D4"
+   ]
+  ]
+ },
+ "Soaks": {
+  "47786": {
+   "Count": 1,
+   "Unsoaked": 300,
+   "SameGroup": true
+  }
+ },
+ "KnockOff": [
+  47792
+ ],
+ "Detonate": {
+  "47792": [
+   2015266
+  ]
+ },
+ "Actions": {
+  "47784": {
+   "Kind": "rect",
+   "AimFirst": true
+  },
+  "47786": {
+   "Kind": "circle",
+   "Centre": "caster",
+   "Radius": 4.0
+  }
  }
 }

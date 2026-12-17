@@ -46,7 +46,8 @@ R = {
  "state": re.compile(WHO.format("a") + r" model (\d+) anim (\d+)/(\d+)"),
  "status+": re.compile(WHO.format("a") + r' (\d+) "([^"]*)" (-?[0-9.]+)s param (\d+) from ' + WHO.format("b")),
  "status-": re.compile(WHO.format("a") + r' (\d+) "([^"]*)" after'),
- "object": re.compile(r"(\d+) ([0-9A-F]+) at ([-0-9.]+),([-0-9.]+)"),
+ "object": re.compile(r"(\d+) ([0-9A-F]+) at ([-0-9.]+),([-0-9.]+)(?: y ([-0-9.]+) layout ([0-9A-F]+) event ([0-9A-F]+) timeline (\d+) targetable (\d+) rot (\d+))?"),
+ "objctl": re.compile(r"([0-9A-F]+) (\d+) category (\d+) (\d+) (\d+) (\d+) (\d+)"),
  "object-": re.compile(r"(\d+) ([0-9A-F]+)"),
  "stands": re.compile(WHO.format("a") + r" at ([-0-9.]+),([-0-9.]+)"),
  "say": re.compile(WHO.format("a") + r' (\w+) (\d+) "(.*)"$'),
@@ -203,6 +204,11 @@ def main():
     if cfg.get("Rules"):
         positional = {n for n, r in json.load(open(cfg["Rules"])).items() if r.get("Rule")}
 
+    def extra(m):
+        """What else the spawn said: height, the layout instance it belongs to, the director, its starting state."""
+        if not m.group(5): return {}
+        return dict(y=float(m.group(5)), lay=int(m.group(6), 16), ev=int(m.group(7), 16), tl=int(m.group(8)), tgt=int(m.group(9)), rot=int(m.group(10)))
+
     def convert(chosen, t_from, t_to, opening, tag):
         seat_up(chosen)
         ev_out, actors, lastpos = [], {}, {}
@@ -210,7 +216,7 @@ def main():
         before, objs_before = {}, {}
         for ev in chosen:
             if ev[0] >= t_from: break
-            if ev[1] == "object": objs_before[ev[2].group(2)] = (int(ev[2].group(1)), float(ev[2].group(3)), float(ev[2].group(4)))
+            if ev[1] == "object": objs_before[ev[2].group(2)] = (int(ev[2].group(1)), float(ev[2].group(3)), float(ev[2].group(4)), extra(ev[2]))
             elif ev[1] == "object-": objs_before.pop(ev[2].group(2), None)
             if ev[1] not in ("present", "appears", "moves", "cast", "action", "targetable", "gone"): continue
             w = who(ev[2], "a")
@@ -378,7 +384,10 @@ def main():
                     if t < active.pop((r, sid)) - 1.0: E(t, "unstatus", who=r, id=sid)
             elif kind == "object":
                 if int(m.group(1)) not in skip_objects:
-                    E(t, "obj", a=tag + m.group(2), id=int(m.group(1)), x=float(m.group(3)), z=float(m.group(4)))
+                    E(t, "obj", a=tag + m.group(2), id=int(m.group(1)), x=float(m.group(3)), z=float(m.group(4)), **extra(m))
+            elif kind == "objctl":
+                if int(m.group(2)) not in skip_objects:
+                    E(t, "octl", a=tag + m.group(1), c=int(m.group(3)), p=[int(m.group(i)) for i in (4, 5, 6, 7)])
             elif kind == "object-":
                 E(t, "unobj", a=tag + m.group(2), id=int(m.group(1)))
             elif kind == "stands":
@@ -400,8 +409,8 @@ def main():
             ev_out[:] = [e for e in ev_out if e.get("a") not in idle]
             for k in idle: actors.pop(k, None)
         if not opening:
-            for ent, (eobj, ox, oz) in objs_before.items():
-                if eobj not in skip_objects: E(t_from, "obj", a=tag + ent, id=eobj, x=ox, z=oz)
+            for ent, (eobj, ox, oz, more) in objs_before.items():
+                if eobj not in skip_objects: E(t_from, "obj", a=tag + ent, id=eobj, x=ox, z=oz, **more)
         # An actor the game brings in unseen and reveals later (how is not in the recording) is put in
         # just before the first thing it does instead.
         first_use = {}
@@ -586,7 +595,8 @@ def main():
         for name, r in json.load(open(cfg["Rules"])).items():
             if r.get("Rule"): rules[name] = {"Rule": r["Rule"], "Source": r["Source"]}
     replay = {"Key": key, "Center": [cx, cz], "End": round(end, 2), "Segments": segments, "Actions": acts, "Rules": rules,
-              "Gates": cfg.get("Gates", {}), "HpScale": cfg.get("HpScale", 1.0), "Auras": cfg.get("Auras", {})}
+              "Gates": cfg.get("Gates", {}), "HpScale": cfg.get("HpScale", 1.0), "Auras": cfg.get("Auras", {}),
+              "Picks": cfg.get("Picks", {}), "Soaks": cfg.get("Soaks", {}), "KnockOff": cfg.get("KnockOff", []), "Detonate": cfg.get("Detonate", {})}
     json.dump(replay, open(cfg["ReplayOut"], "w"), separators=(",", ":"))
 
     b = first["Actors"][first["Boss"]]

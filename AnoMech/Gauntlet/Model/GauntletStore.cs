@@ -59,6 +59,8 @@ public sealed class GauntletStore
     public bool ShowPartyOrder;
     // Scales every hit on the party: 100 = as the fight is written.
     public float DamageTakenPercent = 100f;
+    // Fights played back from a recording: hit the seats the recording has hit, wherever anyone stands.
+    public bool ReplayHitsAsRecorded;
     public Dictionary<string, FightStats> Stats = new();
     // A Firebase Realtime Database address (or anything speaking the same REST) the group shares.
     // Empty = statistics stay on this PC.

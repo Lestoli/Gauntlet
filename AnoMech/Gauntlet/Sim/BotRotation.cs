@@ -143,6 +143,8 @@ public static class BotRotation
 
     public static Engine.MechanicRunner? Runner;
     public static Func<int> AggroSeat = () => -1;
+    // Hits a fight script deals itself, which the mechanic list does not know of.
+    public static Func<float, IEnumerable<(float Lands, Gauntlet.Model.MechanicDef Hit)>>? ExtraUpcoming;
 
     private static float partyHitIn = float.MaxValue, tankHitIn = float.MaxValue, sinceLook = 1f;
     private static float partyHitSize;
@@ -157,7 +159,7 @@ public static class BotRotation
         partyHitSize = 0f;
         tankHitSeat = -1;
         if (Runner is not { } runner) return;
-        foreach (var (lands, m) in runner.Upcoming(6f))
+        foreach (var (lands, m) in runner.Upcoming(6f).Concat(ExtraUpcoming?.Invoke(6f) ?? []))
         {
             var names = m.PlayerNames.Select(n => n.Trim().ToUpperInvariant()).ToList();
             var onTank = names.Count > 0 && names.All(n => n is "MT" or "OT" or "T1" or "T2");
@@ -257,6 +259,7 @@ public static class BotRotation
 
     public static void Reset()
     {
+        ExtraUpcoming = null;
         for (var i = 0; i < 8; i++)
         {
             var s = seats[i];

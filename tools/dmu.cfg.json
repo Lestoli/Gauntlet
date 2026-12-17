@@ -1,0 +1,47 @@
+{
+ "Key": "dmu",
+ "Name": "Dancing Mad (Ultimate) - recorded to 11:25",
+ "TerritoryId": 1363,
+ "Center": [
+  100.0,
+  100.0
+ ],
+ "ArenaRadius": 20.0,
+ "Recordings": [
+  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-191251.log",
+  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
+  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
+  "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log"
+ ],
+ "Follow": {
+  "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
+  "Pull": 3
+ },
+ "Seats": {
+  "Manana Banana": "T1",
+  "Shiro Stormblessed": "T2",
+  "Luna Aster": "H1",
+  "Fleur Brandkast": "H2",
+  "Kiyo Ko": "D1",
+  "Burnt Poptart": "D2",
+  "Anne Maisuta": "D3",
+  "Samer Black": "D4"
+ },
+ "DamageTakenByStatus": {
+  "2941": 10.0
+ },
+ "ReplayOut": "/home/claude/Gauntlet/AnoMech/Gauntlet/Replays/dmu.json",
+ "FightOut": "/home/claude/Gauntlet/AnoMech/Gauntlet/Fights/dmu.json",
+ "Actors": {
+  "4C32": {
+   "HpMillions": 48.0
+  },
+  "4C34": {
+   "HpMillions": 70.0
+  },
+  "4C35": {
+   "HpMillions": 70.0
+  }
+ },
+ "ActionSheet": "/home/claude/datamine/Action.csv"
+}

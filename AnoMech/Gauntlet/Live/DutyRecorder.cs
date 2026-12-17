@@ -8,6 +8,8 @@ using AnoMech;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.Text;
+using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Hooking;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using GameObjectId = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId;
@@ -49,10 +51,12 @@ public sealed unsafe class DutyRecorder : IDisposable
             controlHook.Enable();
         }
         catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] recorder: no actor control hook: {e.Message}"); }
+        Plugin.ChatGui.ChatMessage += OnChat;
     }
 
     public void Dispose()
     {
+        Plugin.ChatGui.ChatMessage -= OnChat;
         effectHook?.Dispose();
         controlHook?.Dispose();
         Close();
@@ -61,7 +65,58 @@ public sealed unsafe class DutyRecorder : IDisposable
 
     private bool Active => writer != null;
 
-    private static bool InRealDuty => !GauntletCore.InSim && (Plugin.Condition[ConditionFlag.BoundByDuty] || Plugin.Condition[ConditionFlag.BoundByDuty56]);
+    // A duty being played back from the game's own duty recorder is written down like a live one.
+    private static bool Playback => Plugin.Condition[ConditionFlag.DutyRecorderPlayback];
+    private static bool InRealDuty => !GauntletCore.InSim && (Plugin.Condition[ConditionFlag.BoundByDuty] || Plugin.Condition[ConditionFlag.BoundByDuty56] || Playback);
+
+    // UNVERIFIED: whether the client raises its own in-combat condition during playback. If it does
+    // not, any player shown as in combat counts.
+    private static bool Fighting()
+    {
+        if (Plugin.Condition[ConditionFlag.InCombat]) return true;
+        if (!Playback) return false;
+        foreach (var o in Plugin.ObjectTable)
+            if (o is IBattleChara { ObjectKind: ObjectKind.Pc } c && (c.StatusFlags & StatusFlags.InCombat) != 0) return true;
+        return false;
+    }
+
+    private readonly Dictionary<ulong, Vector3> stood = new();
+
+    // What an enemy says: the battle-talk box and the lines that go to chat. The row it comes from is
+    // looked up by its words, so a replayed fight can have the game say the real line, voice and all.
+    private void OnChat(Dalamud.Game.Chat.IHandleableChatMessage chat)
+    {
+        try
+        {
+            if (!Active || chat.LogKind is not (XivChatType.NPCDialogue or XivChatType.NPCDialogueAnnouncements)) return;
+            var words = chat.Message.TextValue;
+            var name = chat.Sender.TextValue;
+            var speaker = Plugin.ObjectTable.FirstOrDefault(o => o is IBattleNpc && o.Name.TextValue == name);
+            var (sheet, row) = TextRow(words);
+            var text = words.Replace("\r", " ").Replace("\n", " ").Replace("\"", "'");
+            Line($"say {(speaker != null ? Who(speaker) : $"\"{name}\"/0")} {sheet} {row} \"{text}\"");
+        }
+        catch (Exception) { }
+    }
+
+    private static readonly Dictionary<string, (string, uint)> textRows = new();
+    private static (string Sheet, uint Row) TextRow(string text)
+    {
+        if (textRows.TryGetValue(text, out var known)) return known;
+        (string, uint) found = ("none", 0);
+        try
+        {
+            var talk = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.InstanceContentTextData>().FirstOrDefault(r => r.Text.ExtractText() == text);
+            if (talk.RowId != 0) found = ("InstanceContentTextData", talk.RowId);
+            else
+            {
+                var yell = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.NpcYell>().FirstOrDefault(r => r.Text.ExtractText() == text);
+                if (yell.RowId != 0) found = ("NpcYell", yell.RowId);
+            }
+        }
+        catch (Exception) { }
+        return textRows[text] = found;
+    }
 
     private void Close()
     {
@@ -126,7 +181,7 @@ public sealed unsafe class DutyRecorder : IDisposable
         if (!Active) Open();
         if (!Active) return;
 
-        var fighting = Plugin.Condition[ConditionFlag.InCombat];
+        var fighting = Fighting();
         if (fighting && !inCombat)
         {
             combatStart = DateTime.Now;
@@ -150,6 +205,12 @@ public sealed unsafe class DutyRecorder : IDisposable
             if (o.ObjectKind is not (ObjectKind.BattleNpc or ObjectKind.EventObj or ObjectKind.Pc)) continue;
             present.Add(o.GameObjectId);
             var isEnemy = o.ObjectKind != ObjectKind.Pc;
+            // Where each player is, whenever they have gone a step from where they were last written.
+            if (!isEnemy && inCombat && (!stood.TryGetValue(o.GameObjectId, out var stoodAt) || Vector3.DistanceSquared(stoodAt, o.Position) > 1f))
+            {
+                stood[o.GameObjectId] = o.Position;
+                Line($"stands {Who(o)} at {P(o.Position)}");
+            }
             byte model = 0, a0 = 0, a1 = 0;
             if (o is ICharacter && o.Address != IntPtr.Zero)
             {

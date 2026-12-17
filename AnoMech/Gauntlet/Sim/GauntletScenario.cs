@@ -95,9 +95,20 @@ public sealed class GauntletScenario : IScenario
             {
                 World = world, Host = host, Runner = runner, Bots = bots, Boss = () => boss, Fight = fight,
                 Aggro = () => aggroSeat >= 0 ? Slots[aggroSeat] : null, HoldBoss = seconds => bossHeld = seconds,
+                AdoptBoss = (enemy, hpMillions, final) =>
+                {
+                    boss = enemy;
+                    adoptedFinal = final;
+                    adopted = true;
+                    following = false;
+                    var hp = hpMillions * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
+                    GauntletCore.Training.Arm((uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), asHost: true, enemy.BNpcBaseId);
+                },
+                End = cleared => Finish(cleared),
             });
         }
         else script = null;
+        adopted = adoptedFinal = false;
         bossHeld = 0f;
         socialIn = 1.5f;
         StartPhase(0);
@@ -170,6 +181,12 @@ public sealed class GauntletScenario : IScenario
     private void OnBossKilled()
     {
         if (over || phase >= phases.Count) return;
+        // One of a script's own bosses, with more of the fight to come: it stays down until the script moves on.
+        if (adopted && !adoptedFinal)
+        {
+            world.Announce($"{boss?.DisplayName ?? "Boss"} is out of health; the fight goes on as recorded.");
+            return;
+        }
         var training = GauntletCore.Training;
         var seconds = MathF.Max(1f, training.Elapsed);
         world.Announce($"{(phases[phase].Name.Length > 0 ? phases[phase].Name : "Boss")} down in {(int)seconds / 60}:{(int)seconds % 60:00} - party {training.MaxHp / seconds:N0} dps.");
@@ -278,6 +295,7 @@ public sealed class GauntletScenario : IScenario
 
     private static readonly string[] Slots = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"];
     private SimCharacter? aimedAt;
+    private bool adopted, adoptedFinal;
     private Vector3? fallenAt;
     private Vector3? bossHeading;
     private float socialIn;

@@ -22,6 +22,10 @@ public sealed class ScriptContext
     public required Func<string?> Aggro;
     // The script is moving the boss itself for this long: the scenario leaves it alone.
     public required Action<float> HoldBoss;
+    // A script that brings in its own bosses: this one is now the one the party fights, with this
+    // much health. final: its death clears the run.
+    public Action<SimEnemy, float, bool>? AdoptBoss;
+    public Action<bool>? End;
 }
 
 public interface IFightScript
@@ -34,6 +38,7 @@ public static class FightScripts
     public static IFightScript? Create(string name, ScriptContext context) => name.ToLowerInvariant() switch
     {
         "p9s" => new P9SScript(context),
+        var replay when replay.StartsWith("replay:", StringComparison.Ordinal) => new ReplayScript(context, name["replay:".Length..]),
         _ => null,
     };
 }

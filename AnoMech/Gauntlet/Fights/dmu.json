@@ -1,0 +1,46 @@
+{
+ "Name": "Dancing Mad (Ultimate) - recorded to 11:25",
+ "TerritoryId": 1363,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "BotsDodge": false,
+ "Phases": [
+  {
+   "Name": "Kefka",
+   "BossBaseId": 19504,
+   "BossName": "Kefka",
+   "HpMillions": 56.33,
+   "TankSeat": "T1",
+   "BossX": 0.0,
+   "BossZ": -10.0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": true,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:dmu",
+ "DamageTakenByStatus": {
+  "2941": 10.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the recording",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 715.22,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

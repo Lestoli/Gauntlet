@@ -309,6 +309,7 @@ public sealed class GauntletScenario : IScenario
     private float runSeconds;
     private float facedAt;
     private bool madeTargetable;
+    private readonly float[] upFor = new float[2];
     private bool following;
 
     // A bot tank's Provoke: the boss turns to it at once, and the two tanks trade places.
@@ -342,7 +343,20 @@ public sealed class GauntletScenario : IScenario
             if (next >= 0 && aggroSeat >= 0) bots?.TakeOver(aggroSeat, next);
             aggroSeat = next;
         }
-        // A player's Provoke turns the boss by itself (it is provokable); follow where it went.
+        // A bot tank back on its feet with the boss on someone who isn't a tank provokes it back, once it
+        // has got up.
+        for (var seat = 0; seat < 2; seat++)
+        {
+            var member = world.Party.Get(seat);
+            if (member is not SimPartyNpc tankBot || !tankBot.IsAlive()) { upFor[seat] = 0f; continue; }
+            upFor[seat] += delta;
+            if (aggroSeat >= 2 && upFor[seat] >= 1.5f)
+            {
+                ProvokeBy(seat);
+                break;
+            }
+        }
+                // A player's Provoke turns the boss by itself (it is provokable); follow where it went.
         if (boss.Target != null && boss.Target != aimedAt && boss.Target.IsAlive())
             for (var i = 0; i < 8; i++)
                 if (world.Party.Get(i) == boss.Target && i != aggroSeat)

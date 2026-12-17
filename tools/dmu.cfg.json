@@ -141,9 +141,10 @@
    "Kind": "cone"
   },
   "47837": {
-   "Bait": "away",
+   "Bait": "toward",
    "HalfAngle": 90,
-   "Kind": "cone"
+   "Kind": "cone",
+   "Behind": true
   },
   "47810": {
    "HalfAngle": 45

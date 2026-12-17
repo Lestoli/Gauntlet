@@ -45,6 +45,8 @@ public sealed class ReplayScript : IFightScript
         public string Bait = "";
         // The caster lands where it hit (a copy jumping onto a player).
         public bool Lands;
+        // A cleave out of the caster's back: it faces one way and hits the other.
+        public bool Behind;
     }
 
     public sealed class Event
@@ -1488,8 +1490,8 @@ public sealed class ReplayScript : IFightScript
             rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
             if (e.a != null) castTarget[e.a] = (Now + e.s + 1.5f, e.id, aimed.Slot);
         }
-        // Baited: it picks someone at random as the cast starts and turns to them (or away from them),
-        // going off that way.
+        // Baited: it picks someone at random as the cast starts and turns to face them; the cleave goes
+        // out its front, or (Behind) out its back.
         if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var baited) && baited.Bait.Length > 0
             && H.Party().Where(p => p.Alive).ToList() is { Count: > 0 } baiters)
         {
@@ -1566,6 +1568,7 @@ public sealed class ReplayScript : IFightScript
                  && Vector2.DistanceSquared(Flat(spotThen), Flat(at)) > 0.25f
                  && MathF.Abs(Turn(Shapes.Toward(at, spotThen) - rotation)) < 25f * MathF.PI / 180f)
             area = area with { Rotation = Shapes.Toward(at, main.Position) };
+        if (info.Behind && area.Kind is "cone" or "rect") area = area with { Rotation = area.Rotation + MathF.PI };
         if (info.Centre == "caster") area = area with { At = at };
         else if (info.Centre == "target") area = area with { At = onTarget };
         else if (info.Centre == "aimed" && aimed is { } spot) area = area with { At = spot };
@@ -1624,8 +1627,9 @@ public sealed class ReplayScript : IFightScript
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
         if (!info.Auto && main == null && retargeted.TryGetValue(e, out var none) && none == null) return;
         var area = AreaOf(e, info, caster, main);
-        // A cone or a line goes out the way its caster faces: turn it that way first.
-        if (area.Kind is "cone" or "rect" or "rect2" or "cross") caster.SetRotation(area.Rotation);
+        // A cone or a line goes out the way its caster faces: turn it that way first (a back cleave: its back that way).
+        var facing = info.Behind ? area.Rotation + MathF.PI : area.Rotation;
+        if (area.Kind is "cone" or "rect" or "rect2" or "cross") caster.SetRotation(facing);
         var alive = H.Party().Where(p => p.Alive).ToList();
         List<Actor> caught;
         if (GauntletCore.Store.ReplayHitsAsRecorded && !file.Written) caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true || info.Auto && p.Slot == main?.Slot).ToList();
@@ -1720,7 +1724,7 @@ public sealed class ReplayScript : IFightScript
         aimUsed.RemoveWhere(x => Now - x.At > 5f);
         var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-            rotation: area.Rotation, position: shownAt, animationTargetId: shownOn, targets: targets);
+            rotation: facing, position: shownAt, animationTargetId: shownOn, targets: targets);
 
         var cause = info.Name.Length > 0 ? info.Name : $"action {e.id}";
         if (results.Count > 0)

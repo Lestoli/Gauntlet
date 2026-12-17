@@ -152,7 +152,7 @@ public sealed class GauntletWindow : Window, IDisposable
         if (auditNote.Length > 0) { ImGui.SameLine(); ImGui.TextUnformatted(auditNote); }
         var botHeal = Store.BotHealPercent;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Healer bots: % of health each heals every 2.5s (one member, or two thirds of it on everyone hurt)##gauntletbotheal", ref botHeal)) { Store.BotHealPercent = Math.Clamp(botHeal, 0f, 100f); changed = true; }
+        if (ImGui.InputFloat("Healer bots: % of health each heals every 2.5s (one member, or a third of it on everyone hurt)##gauntletbotheal", ref botHeal)) { Store.BotHealPercent = Math.Clamp(botHeal, 0f, 100f); changed = true; }
         var raise = Store.RaiseAfterSeconds;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Bots raise the dead (0 = never, otherwise how many seconds until they notice, 2 at most)##gauntletraise", ref raise)) { Store.RaiseAfterSeconds = Math.Clamp(raise, 0f, 120f); changed = true; }

@@ -113,8 +113,12 @@ public static unsafe class PartyHealth
             {
                 foreach (var member in hurt)
                     if (Of(member) is var each && each != null)
-                        each->Health = (uint)Math.Min(each->MaxHealth, each->Health + each->MaxHealth * (double)store.BotHealPercent / 150.0);
+                        each->Health = (uint)Math.Min(each->MaxHealth, each->Health + each->MaxHealth * (double)store.BotHealPercent / 300.0);
                 healer.PlayAction(healer.ClassJob switch { 24 => 133u, 28 => 186u, 33 => 3600u, 40 => 24286u, _ => 133u });
+                // A group heal is the slower cast: the next heal waits longer, and the two healers take turns.
+                healIn[seat] = 4f;
+                var other = seat == (int)PartyRole.RegenHealer ? (int)PartyRole.ShieldHealer : (int)PartyRole.RegenHealer;
+                if (healIn[other] < 2f) healIn[other] = 2f;
                 AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] healer bot (seat {seat}) healed the {hurt.Count} hurt.");
                 continue;
             }

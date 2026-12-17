@@ -276,6 +276,52 @@ public static class BotRotation
         lastClock = 0f;
         partyHitIn = tankHitIn = float.MaxValue;
         tankHitSeat = -1;
+        Array.Fill(farSince, -1f);
+        warnedFar = false;
+    }
+
+    private static readonly Dictionary<uint, float> ranges = new();
+
+    // Whether the bot can reach the boss with this action from where it stands: the action's own
+    // range (3y for a melee attack) from the edge of the boss's hitbox, or its radius when it is
+    // centred on the user. Out of reach it is not pressed, as the game would refuse it.
+    private static readonly float[] farSince = [-1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f];
+    private static bool warnedFar;
+
+    private static bool InReach(SimPartyNpc bot, SimEnemy boss, uint action)
+    {
+        var seat = Array.IndexOf(seats, SeatOf(bot));
+        var near = Near(bot, boss, action);
+        if (seat < 0) return near;
+        if (near) { farSince[seat] = -1f; return true; }
+        if (farSince[seat] < 0f) farSince[seat] = lastClock;
+        // Kept out of range this long, the fight gives the bot nowhere in range to stand (no plan
+        // for it, or a spot set too far out): it attacks from where it is and the log says so.
+        if (lastClock - farSince[seat] < 10f) return false;
+        if (!warnedFar) { warnedFar = true; AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] bot in seat {seat} has been out of range of the boss for 10s; letting it attack from there."); }
+        return true;
+    }
+
+    private static Seat? SeatOf(SimPartyNpc bot)
+    {
+        if (Plugin.Game?.World.Party is not { } party) return null;
+        for (var i = 0; i < 8; i++) if (ReferenceEquals(party.Get(i), bot)) return seats[i];
+        return null;
+    }
+
+    private static bool Near(SimPartyNpc bot, SimEnemy boss, uint action)
+    {
+        if (!ranges.TryGetValue(action, out var range))
+        {
+            var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(action);
+            range = row is not { } found ? 25f : !found.CanTargetHostile ? (found.EffectRange > 0 ? found.EffectRange : 100f) : found.Range < 0 ? 3f : found.Range == 0 ? 100f : found.Range;
+            ranges[action] = range;
+        }
+        if (range >= 100f) return true;
+        var dx = boss.Position.X - bot.Position.X;
+        var dz = boss.Position.Z - bot.Position.Z;
+        var reach = range + (boss.Proxy?.HitboxRadius ?? 0f) + 0.5f;
+        return dx * dx + dz * dz <= reach * reach;
     }
 
     // The action of this name the job really has: its own button first, then what a button turns into.
@@ -323,7 +369,15 @@ public static class BotRotation
                 var pressed = 0;
                 while (s.Index < logged.Length && logged[s.Index].At <= s.Clock && pressed < 2)
                 {
-                    var id = logged[s.Index++].Id;
+                    var id = logged[s.Index].Id;
+                    // Too far to hit (a melee pulled away by a mechanic): the rotation waits where
+                    // it is and picks up from the same button once back in range.
+                    if (Natives.Data.Action(id) is not null && GauntletCore.Training.BotPotency(id, job) > 0 && !InReach(bot, boss, id))
+                    {
+                        s.Clock = logged[s.Index].At;
+                        break;
+                    }
+                    s.Index++;
                     if (Natives.Data.Action(id) is null) continue;
                     var named = Natives.Data.ActionName(id);
                     // Its mitigation and heals are pressed for what is coming, not when the log's fight needed them.
@@ -341,7 +395,7 @@ public static class BotRotation
                 s.NextWeave = phaseSeconds + 0.75f;
                 if (Brace(world, boss, bot, seat, s, phaseSeconds)) continue;
                 if (Healing.TryGetValue(job, out var heals) && HealAbility(world, boss, bot, s, heals, phaseSeconds)) continue;
-                if (canHit && NextTimed(job, plan, s, phaseSeconds, ability: true) is { } weave) Use(world, boss, bot, seat, s, weave.Id, boss.GameObjectId, phaseSeconds);
+                if (canHit && NextTimed(job, plan, s, phaseSeconds, ability: true) is { } weave && InReach(bot, boss, weave.Id)) Use(world, boss, bot, seat, s, weave.Id, boss.GameObjectId, phaseSeconds);
                 continue;
             }
             if (phaseSeconds < s.NextGcd) continue;
@@ -358,11 +412,12 @@ public static class BotRotation
             }
             if (Healing.TryGetValue(job, out var mending) && HealSpell(world, boss, bot, s, mending, phaseSeconds)) continue;
             if (!canHit) continue;
-            if (NextTimed(job, plan, s, phaseSeconds, ability: false) is { } timed) { Use(world, boss, bot, seat, s, timed.Id, boss.GameObjectId, phaseSeconds); continue; }
+            if (NextTimed(job, plan, s, phaseSeconds, ability: false) is { } timed && InReach(bot, boss, timed.Id)) { Use(world, boss, bot, seat, s, timed.Id, boss.GameObjectId, phaseSeconds); continue; }
             for (var tries = 0; tries < plan.Filler.Length; tries++)
             {
                 var id = Id(job, plan.Filler[s.Step++ % plan.Filler.Length]);
                 if (id == 0) continue;
+                if (!InReach(bot, boss, id)) break;
                 Use(world, boss, bot, seat, s, id, boss.GameObjectId, phaseSeconds);
                 break;
             }

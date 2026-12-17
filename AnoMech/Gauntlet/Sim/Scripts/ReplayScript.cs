@@ -143,6 +143,8 @@ public sealed class ReplayScript : IFightScript
         // Attacks that go to whoever is nearest their caster: these seats stand at the caster to take them.
         public List<uint> Bait = [];
         public LineInfo? Line;
+        // The way the main tank holds the boss facing (compass degrees, 0 north); null to hold it wherever it faces.
+        public float? TankFacing;
         public string[] Baiters = [];
     }
 
@@ -1559,7 +1561,7 @@ public sealed class ReplayScript : IFightScript
         var (sides, drops) = Strategy(party);
         var boss = ctx.Boss();
         var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
-        var facing = boss is { IsActive: true } ? boss.Rotation : 0f;
+        var facing = file.Strat?.TankFacing is { } held ? Rot(held) : boss is { IsActive: true } ? boss.Rotation : 0f;
         var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
         var arena = MathF.Max(8f, ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) - 1f;
         var aggro = ctx.Aggro() ?? "T1";
@@ -1584,7 +1586,9 @@ public sealed class ReplayScript : IFightScript
             var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
             if (assigned) home = dropAt;
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
-            if (flex.TryGetValue(bot.Slot, out var steps))
+            if (flex.TryGetValue(bot.Slot, out var steps) && flexTaken.TryGetValue(bot.Slot, out var kept) && steps.Any(c => Vector3.DistanceSquared(c, kept) < 0.01f))
+                home = kept;
+            else if (flex.TryGetValue(bot.Slot, out steps))
             {
                 var others = flexTaken.Where(kv => kv.Key != bot.Slot).Select(kv => kv.Value).ToList();
                 var open = steps.Where(c => others.All(o => Vector2.Distance(Flat(o), Flat(c)) > 4f)).ToList();
@@ -1706,7 +1710,6 @@ public sealed class ReplayScript : IFightScript
         }
         // A line for the beams, west to east.
         flex.Clear();
-        flexTaken.Clear();
         if (plan.Line is { } line && line.Order.Length > 0)
         {
             float? lineDue = null, beforeDue = null, spreadDue = null;
@@ -1745,6 +1748,8 @@ public sealed class ReplayScript : IFightScript
             baitAt = at;
             break;
         }
+        // A spot picked for a spread is kept until the spread is over, so the bot does not flip between them.
+        if (flex.Count == 0) flexTaken.Clear();
         if (puddlers.Count + rocks.Count == 0) return (sides, drops);
         // The first set of puddles goes on the cardinals, the second on the intercardinals; rocks take the other.
         var firstSet = puddleSets % 2 == 0;
@@ -1800,6 +1805,7 @@ public sealed class ReplayScript : IFightScript
         var from = bot.Position;
         if (threats.Count == 0 && knocks.Count == 0 && side == 0 && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
         var candidates = new List<Vector3> { from, home };
+        if (assigned) for (var a = 0; a < 360; a += 45) candidates.Add(home + Shapes.Direction(a * Shapes.Deg) * 1.5f);
         for (var r = 2f; r <= arena; r += 2f)
             for (var a = 0; a < 360; a += 15)
                 candidates.Add(Middle + Shapes.Direction(a * Shapes.Deg) * r);
@@ -1808,6 +1814,9 @@ public sealed class ReplayScript : IFightScript
             if (t.Main != null && t.Wanted.Contains(bot.Slot) && t.Main.Slot != bot.Slot) candidates.Add(t.Main.Position);
             else if (t.Wanted.Contains(bot.Slot) && t.Area.Kind == "circle") candidates.Add(t.Area.At);
 
+        // A bot with a part to play (a tower, a spot in the line) is not pulled about by uptime or sides.
+        var hasPart = assigned || threats.Any(t => t.Wanted.Contains(bot.Slot) && t.Main?.Slot != bot.Slot && t.Area.Kind == "circle" && t.Area.Radius < 40f);
+        if (hasPart) side = 0;
         var best = home;
         var bestScore = float.MaxValue;
         foreach (var p in candidates)
@@ -1828,16 +1837,17 @@ public sealed class ReplayScript : IFightScript
             foreach (var t in threats)
             {
                 var weight = 1f / (0.6f + t.Due);
+                if (t.Wanted.Contains(bot.Slot)) weight = MathF.Max(weight, 0.6f);
                 var at = p;
                 foreach (var (due, thrown) in throws) if (t.Due > due) at = thrown;
                 if (!Fine(t, bot, party, at)) score += 100f * weight;
                 else if (walk / BotRun > t.Due + 0.2f) score += 40f * weight;
             }
             if (side != 0 && MathF.Sign(p.X - Middle.X) != side) score += 30f;
-            score += (assigned ? 1.5f : 0.12f) * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
+            score += (assigned ? 5f : 0.12f) * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
             // Out of reach of the boss it stands idle: melee want to stay at its edge, the rest within 20y.
             var melee = bot.Slot is "T1" or "T2" or "D1" or "D2";
-            score += 1.5f * MathF.Max(0f, Vector2.Distance(Flat(p), Flat(bossAt)) - (melee ? reach + 2.5f : 20f));
+            if (!hasPart) score += 1.5f * MathF.Max(0f, Vector2.Distance(Flat(p), Flat(bossAt)) - (melee ? reach + 2.5f : 20f));
             foreach (var (at, radius) in avoid) if (Vector2.Distance(Flat(at), Flat(p)) < radius) score += 60f;
             if (score < bestScore - 0.01f) { bestScore = score; best = p; }
         }

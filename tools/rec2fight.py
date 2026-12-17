@@ -199,7 +199,8 @@ def main():
     # ---- pass 2: one stretch of one pull, as timed events
     auras = {int(k): v for k, v in cfg.get("Auras", {}).items()}
     aura_statuses = {v["Status"] for v in auras.values()}
-    skip_objects = set(cfg.get("SkipObjects", []))
+    # The duty's own exit and its like are not part of the fight.
+    skip_objects = set(cfg.get("SkipObjects", [])) | {2000139, 2000182}
     positional = set()
     if cfg.get("Rules"):
         positional = {n for n, r in json.load(open(cfg["Rules"])).items() if r.get("Rule")}

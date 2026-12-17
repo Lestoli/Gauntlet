@@ -99,6 +99,14 @@
   },
   "47851": {
    "AimFirst": true
+  },
+  "50179": {
+   "AimFirst": true,
+   "HalfAngle": 45
+  },
+  "50401": {
+   "AimFirst": true,
+   "HalfAngle": 45
   }
  },
  "Knockbacks": {

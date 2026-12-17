@@ -1668,6 +1668,8 @@ public sealed class ReplayScript : IFightScript
         foreach (var (at, slot) in leftBy) if (Now - at < 10f) droppers.Add(slot);
         if (soak.InOrder)
         {
+            // Not decided until every tower has dropped where its beam landed: the beams pick who is free.
+            if (burst.Any(x => x.a == null || !follows.ContainsKey(x.a))) return [];
             // Towers west to east to those who were not hit, in party list order (lower number west).
             var free = party.Where(p => p.Alive && !droppers.Contains(p.Slot)).OrderBy(p => Array.IndexOf(Seats, p.Slot)).ToList();
             var n = 0;

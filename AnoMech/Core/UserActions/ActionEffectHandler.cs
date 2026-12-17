@@ -55,7 +55,7 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
             AnimationTarget: target,
             Targets: WithHeals(entries.Count == 0 ? new ActionEffectTarget(struck) : new ActionEffectTarget(struck, entries), healed),
             SourceSequence: am->LastUsedActionSequence));
-        if (hit.Amount > 0) Gauntlet.GauntletCore.Training.Landed(sequence, hit.Amount);
+        if (hit.Amount > 0) Gauntlet.GauntletCore.Training.Landed(sequence, hit.Amount, actionId);
         if (hit.Amount > 0 && Plugin.Game is { } game && Plugin.Multiplayer is not { GauntletIsPeer: true }) Gauntlet.Sim.PlayerKit.OnDamageDealt(game.World, hit.Amount);
     }
 

@@ -31,7 +31,7 @@ public sealed unsafe class TrainingBoss
     private readonly System.Collections.Generic.Dictionary<uint, (bool Rear, int Base, int Combo)> positionals = new();
     private const ushort TrueNorth = 1250;
     private const float ConfirmDelay = 0.6f;
-    private readonly System.Collections.Generic.Queue<(float At, uint Sequence, uint After)> confirmations = new();
+    private readonly System.Collections.Generic.Queue<(float At, uint Sequence, uint After, byte Index)> confirmations = new();
     private readonly System.Collections.Generic.HashSet<uint> explained = new();
     // The local player's damage over time on the boss, by the action that applied it. The server
     // ticks every 3 seconds; so does this.
@@ -92,9 +92,9 @@ public sealed unsafe class TrainingBoss
         }
         while (confirmations.Count > 0 && confirmations.Peek().At <= Elapsed)
         {
-            var (_, sequence, after) = confirmations.Dequeue();
+            var (_, sequence, after, index) = confirmations.Dequeue();
             if (Boss() is { } confirmed && SlotOf(confirmed.Address) is >= 0 and var slot)
-                BattleCharaProxy.ForSlot(slot).ReceiveEffectResult(sequence, 0, Math.Min(after, Hp));
+                BattleCharaProxy.ForSlot(slot).ReceiveEffectResult(sequence, index, Math.Min(after, Hp));
         }
         TickDots(deltaSeconds);
         if (!host) return;
@@ -263,6 +263,26 @@ public sealed unsafe class TrainingBoss
         return RollPotency((int)MathF.Round((ranged ? 80 : 90) * Math.Clamp(weaponDelay, 1f, 5f) / 3f));
     }
 
+    // What the player's last few actions did, for the host to show on their seat (a peer's client).
+    private readonly System.Collections.Generic.List<(uint Action, uint Amount, byte Flags)> landed = new();
+    private (bool Crit, bool Direct) lastRoll;
+
+    public (uint Amount, byte Flags) TakeLanded(uint actionId)
+    {
+        var i = landed.FindIndex(l => l.Action == actionId);
+        if (i < 0) return default;
+        var hit = landed[i];
+        landed.RemoveAt(i);
+        return (hit.Amount, hit.Flags);
+    }
+
+    // A peer's hit, shown on the host: confirmed on the boss like the host's own.
+    public void ConfirmPeerHit(uint sequence, byte index)
+    {
+        if (!Armed || sequence == 0) return;
+        confirmations.Enqueue((Elapsed + ConfirmDelay, sequence, Hp, index));
+    }
+
     private (uint Amount, bool Crit, bool Direct) RollPotency(int potency, bool forcedCrit = false)
     {
         if (potency <= 0) return default;
@@ -275,21 +295,27 @@ public sealed unsafe class TrainingBoss
         if (Plugin.Game?.World.Party.Player is { } self) amount *= PartyHealth.WeaknessFactor(self);
         if (crit) amount *= 1.58;
         if (direct) amount *= 1.25;
+        lastRoll = (crit, direct);
         return ((uint)Math.Clamp(amount, 1, 9_999_999), crit, direct);
     }
 
     // The hit just went out in the player's own ActionEffect: confirm it on the boss, as the
     // server's EffectResult would, which is what makes the number pop and the bar move.
-    public void Landed(uint globalSequence, uint amount)
+    public void Landed(uint globalSequence, uint amount, uint actionId = 0)
     {
         if (!Armed || Boss() is not { } boss) return;
+        if (!host && actionId != 0)
+        {
+            if (landed.Count > 8) landed.RemoveAt(0);
+            landed.Add((actionId, amount, (byte)((lastRoll.Crit ? 0x20 : 0) | (lastRoll.Direct ? 0x40 : 0))));
+        }
         started = true;
         MyDamage += amount;
         var after = Hp > amount ? Hp - amount : 0;
         // The boss's place in the character manager's own list, which is not its object-table index.
         // Confirmed a beat later, as the server's result arrives after the action and not with
         // it: confirming in the same frame made the boss react to every hit twice over.
-        confirmations.Enqueue((Elapsed + ConfirmDelay, globalSequence, after));
+        confirmations.Enqueue((Elapsed + ConfirmDelay, globalSequence, after, 0));
         if (host) Take(amount);
         else
         {

@@ -77,7 +77,7 @@ internal sealed unsafe class AutoAttackHandler : IUserActionHandler
             actionId, ActionType.Action, SwingLock, (ushort)actionId, (byte)(swingCount++ % 3), 0, player.Rotation, player.Position,
             AnimationTarget: enemy.GameObjectId,
             Targets: [target]));
-        if (hit.Amount > 0) Gauntlet.GauntletCore.Training.Landed(sequence, hit.Amount);
+        if (hit.Amount > 0) Gauntlet.GauntletCore.Training.Landed(sequence, hit.Amount, actionId);
     }
 
     // The swing is delivered to the enemy, so it must resolve through CharacterManager.

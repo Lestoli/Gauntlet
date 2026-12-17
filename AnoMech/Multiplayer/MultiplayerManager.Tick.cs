@@ -249,6 +249,7 @@ public sealed partial class MultiplayerManager
     {
         if (!running) return;
         TrackOwnVelocity(deltaSeconds);
+        SendHeldActions();
 
         if (IsHost)
         {

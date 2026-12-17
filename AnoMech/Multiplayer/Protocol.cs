@@ -364,7 +364,10 @@ public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> R
 
 // Peer -> host: a step of this player's own action (IUserActions.Acted), which the host shows on
 // the peer's seat for the rest of the party. Target names an actor as a GamePacket does.
-public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds) : MpMessage, IPeerMessage;
+// Gauntlet: Damage is what the action did to the training boss on its player's own client (0 for
+// none), HitFlags 0x20 a critical hit and 0x40 a direct hit, so the host can show the number.
+public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds,
+    uint Damage = 0, byte HitFlags = 0) : MpMessage, IPeerMessage;
 
 public sealed record DsrP3NidhoggAiReplayStateMessage(
     Dictionary<PartyRole, int> Order, Dictionary<PartyRole, JumpKind> Jump, int[] OrdersWithArrows,

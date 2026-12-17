@@ -375,7 +375,12 @@ public sealed class P9SScript : FightScriptBase
         After(0.45f, () => H.Strike(33150, Pt(bearing, Radius - 1f), facing, true, [], "Kick"));
         var orb = k < orbs.Length ? orbs[k] : null;
         // One push the length of the arena, as a knockback moves an actor: the client slides it across.
-        After(0.5f, () => { if (orb is { IsActive: true }) orb.Push(Shapes.GroundRotation(bearing + 180f), OrbOut + TowerOut, 0.3f); });
+        // It flies the length of the arena: walked there at speed, as the boss's own dashes are.
+        After(0.5f, () =>
+        {
+            Log($"orb {k}: kicked, present {orb != null}, active {orb?.IsActive}");
+            orb?.MoveTo(Pt(bearing + 180f, TowerOut) - Middle, 90f);
+        });
     }
 
     // Where it hits the wall it bursts, and leaves a tower.
@@ -387,7 +392,12 @@ public sealed class P9SScript : FightScriptBase
         // The burst is the orb's own action, where it ended up; it is gone a moment after.
         if (orb is { IsActive: true }) H.NextSource = orb;
         Blast(Circle("Shock", 6f, 160f), 33151, spot, 0f);
-        After(1f, () => { if (orb is { IsActive: true }) orb.Despawn(); });
+        After(0.6f, () =>
+        {
+            Log($"orb {k}: burst, removing (present {orb != null}, active {orb?.IsActive})");
+            try { orb?.Despawn(); } catch (Exception e) { Log($"orb {k}: could not be removed: {e.Message}"); }
+            if (k < orbs.Length) orbs[k] = null;
+        });
         Telegraph(Circle("Shock tower", 3f, 0f), spot, 0f, 3.3f, 33153);
     }
 

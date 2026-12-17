@@ -923,7 +923,8 @@
    ],
    "Positions": [],
    "AoeSize": 0.01,
-   "LockonId": 218
+   "LockonId": 218,
+   "RandomPlayersTag": "fist1"
   },
   {
    "Enabled": true,
@@ -944,6 +945,7 @@
     "MT"
    ],
    "Positions": [],
+   "RandomPlayersTag": "fist1",
    "RealtimePosition": true,
    "AoeSize": 0.01,
    "FromBoss": true,
@@ -1662,7 +1664,8 @@
    ],
    "Positions": [],
    "AoeSize": 0.01,
-   "LockonId": 218
+   "LockonId": 218,
+   "RandomPlayersTag": "fist2"
   },
   {
    "Enabled": true,
@@ -1683,6 +1686,7 @@
     "MT"
    ],
    "Positions": [],
+   "RandomPlayersTag": "fist2",
    "RealtimePosition": true,
    "AoeSize": 0.01,
    "FromBoss": true,

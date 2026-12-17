@@ -30,7 +30,25 @@ public sealed partial class MultiplayerManager
             if (hostScenarioStarted) ShowAction(seat, action.Step, action.ActionId, ObjectIdOf(action.TargetId), action.CastSeconds);
         }
         else if (peerRunStarted && replay is { } r)
-            _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds));
+        {
+            // A finished action waits a frame: its damage is rolled just after this, and goes with it.
+            if (action.Step == PlayerActionStep.Resolved) heldActions.Add(action);
+            else _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds));
+        }
+    }
+
+    private readonly System.Collections.Generic.List<PlayerAction> heldActions = new();
+
+    private void SendHeldActions()
+    {
+        if (heldActions.Count == 0) return;
+        if (!IsHost && running && replay is { } r)
+            foreach (var action in heldActions)
+            {
+                var (damage, flags) = Gauntlet.GauntletCore.Training.TakeLanded(action.ActionId);
+                _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds, damage, flags));
+            }
+        heldActions.Clear();
     }
 
     // Its own seat only, a player's action only.
@@ -60,8 +78,9 @@ public sealed partial class MultiplayerManager
             catch (Exception e) { DiagnosticLog.Warn($"[Multiplayer] {Session.NameOf(acted.PeerId)}'s action {acted.ActionId}: its heals and cooldowns could not be applied: {e}"); }
         }
         if (acted.Step == PlayerActionStep.Resolved)
-            DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(acted.PeerId)} ({seat}) used {acted.ActionId} on actor {acted.Target:X}; healed {healed?.Count ?? 0}.");
-        ShowAction(seat, acted.Step, acted.ActionId, HostObjectOf(acted.Target), NetGuard.Clamp(acted.CastSeconds, 0f, NetGuard.MaxPlayerCastSeconds), healed);
+            DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(acted.PeerId)} ({seat}) used {acted.ActionId} on actor {acted.Target:X}; healed {healed?.Count ?? 0}, damage {acted.Damage}.");
+        ShowAction(seat, acted.Step, acted.ActionId, HostObjectOf(acted.Target), NetGuard.Clamp(acted.CastSeconds, 0f, NetGuard.MaxPlayerCastSeconds), healed,
+            Math.Min(acted.Damage, 2_000_000u), acted.HitFlags);
         // The party has one gauge, the host's, which every client shows: a peer's own client only
         // emptied its copy.
         if (acted.Step == PlayerActionStep.Resolved && LimitBreakHandler.IsLimitBreak(acted.ActionId))
@@ -79,7 +98,7 @@ public sealed partial class MultiplayerManager
     // As the server shows a seat's own action to the party: its cast bar, the cast's cancel, the
     // action. The seat's own client has shown it already (PacketRecorder.ShownBy).
     private void ShowAction(PartyRole seat, PlayerActionStep step, uint actionId, GameObjectId? target, float castSeconds,
-        System.Collections.Generic.List<(SimCharacter Member, uint Amount)>? healed = null)
+        System.Collections.Generic.List<(SimCharacter Member, uint Amount)>? healed = null, uint damage = 0, byte hitFlags = 0)
     {
         if (recorder is not { } r || Plugin.Game.World.Party.Get(seat) is not { } member) return;
         r.ShownBy(seat, () =>
@@ -103,8 +122,21 @@ public sealed partial class MultiplayerManager
                         if (reached.GameObjectId == at) { targets[0] = new ActionEffectTarget(at, [heal]); confirmed.Add((reached, 0)); }
                         else { targets.Add(new ActionEffectTarget(reached.GameObjectId, [heal])); confirmed.Add((reached, (byte)(targets.Count - 1))); }
                     }
+                    // Gauntlet: what it did to the training boss, so the number shows here and for
+                    // everyone watching, and a damage meter credits its player.
+                    byte? struck = null;
+                    if (damage > 0 && Gauntlet.GauntletCore.Training.BossObjectId is var bossId and not 0)
+                    {
+                        var kind = Gauntlet.Sim.TrainingBoss.DamageTypeOf(actionId);
+                        var hit = ActionEffectEntry.Damage(damage, kind.AttackType, kind.Aspect) with { Param0 = (byte)(hitFlags & 0x60) };
+                        var index = targets.FindIndex(t => (ulong)t.Id == bossId);
+                        if (index >= 0) targets[index] = new ActionEffectTarget(targets[index].Id, [hit]);
+                        else if (ObjectIdOf(bossId) is { } bossObject && targets.Count < 8) { targets.Add(new ActionEffectTarget(bossObject, [hit])); index = targets.Count - 1; }
+                        if (index >= 0) struck = (byte)index;
+                    }
                     var sequence = member.Casting.NativeActionEffect(actionId, animationLock, (ushort)actionId, 0, ActionType.Action, 0,
                         animationTargetId: at, targets: targets);
+                    if (struck is { } boss) Gauntlet.GauntletCore.Training.ConfirmPeerHit(sequence, boss);
                     if (sequence != 0)
                         foreach (var (reached, index) in confirmed)
                             reached.Proxy?.ReceiveEffectResult(sequence, index, Gauntlet.Sim.PartyHealth.Read(reached).Health);

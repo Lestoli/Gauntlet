@@ -445,6 +445,9 @@ public sealed partial class MultiplayerManager
             case GauntletVitalsMessage vitals when PeerInRun:
                 Gauntlet.Sim.PartyHealth.OnHostVitals(Plugin.Game.World, vitals.Health, vitals.MaxHealth, vitals.Shield);
                 break;
+            case GauntletRaisedMessage raised when PeerInRun:
+                Gauntlet.Sim.PartyHealth.OnHostRaised(Plugin.Game.World, raised.Seat);
+                break;
             case GauntletRaiseOfferMessage offer when PeerInRun:
                 if (MyClaimedRole is { } mine && (int)mine == offer.Seat)
                     Gauntlet.Sim.PartyHealth.OnHostOffer(NetGuard.Clean(offer.By), NetGuard.Clean(offer.With), NetGuard.Clamp(offer.Seconds, 0f, 120f));

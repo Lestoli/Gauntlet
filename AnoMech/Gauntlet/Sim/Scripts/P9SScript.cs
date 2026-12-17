@@ -41,6 +41,7 @@ public sealed class P9SScript : FightScriptBase
     protected override void Reset()
     {
         foreach (var orb in orbs) if (orb is { IsActive: true }) orb.Despawn();
+        DismissEcho();
         foreach (var rock in rocks) if (rock.Npc is { IsActive: true }) rock.Npc.Despawn();
         orbs = [];
         rocks.Clear();
@@ -312,6 +313,7 @@ public sealed class P9SScript : FightScriptBase
             for (var k = 0; k < fireOrder.Count; k++)
                 if (Seat(fireOrder[k]) is { } who) H.Lockon(who, (uint)(80 + 2 * k));
             MarkIce(0);
+            SummonEcho();
             Log($"limit cut: fire {string.Join(" ", fireOrder)}, ice {string.Join(" ", iceOrder)}, orbs {string.Join(" ", orbBearing.Select(b => b.ToString("0")))}");
             PlanLevinRound(0);
         });
@@ -330,11 +332,13 @@ public sealed class P9SScript : FightScriptBase
             At(shock, () => Shock(k));
             At(shock + 0.2f, () => { if (k < orbBearing.Length && Soaker(k) is { } s) Go(s, Pt(orbBearing[k] + 180f, TowerOut)); });
             At(fire, () => Firemeld(k));
+            At(fire - 0.3f, () => PlaceEcho(k, iceOrder));
             At(fire + 0.2f, () => Icemeld(k, iceOrder, true));
             At(fire + 1.0f, () => Tower(k));
             if (k < 3) At(fire + 1.1f, () => PlanLevinRound(k + 1));
         }
         At(256.5f, () => DashBoss(Middle, Shapes.GroundRotation(0f), 0.5f));
+        At(258.5f, DismissEcho);
         At(258.1f, () =>
         {
             Boss?.SetTargetable(true);
@@ -397,11 +401,40 @@ public sealed class P9SScript : FightScriptBase
             Mark(caught, magicVuln, 6f, "Firemeld");
     }
 
+    // Kokytos's Echo, the copy of the boss that delivers each ice: brought in ahead of time (a new
+    // actor takes a couple of seconds to draw) and kept out of sight until it is needed.
+    private SimEnemy? echo;
+    private Vector3 EchoRest => Pt(0f, 70f);
+
+    private void SummonEcho()
+    {
+        if (echo is { IsActive: true }) return;
+        echo = World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: 0x3ED8, Level: 90, Targetable: false, EnemyList: EnemyListMode.Never,
+            Placement: new Placement(EchoRest - Middle, 0f)));
+    }
+
+    private void DismissEcho()
+    {
+        if (echo is { IsActive: true }) echo.Despawn();
+        echo = null;
+    }
+
+    // It appears on the marked player half a second before it strikes.
+    private void PlaceEcho(int k, List<string> order)
+    {
+        if (echo is not { IsActive: true } || k >= order.Count || Seat(order[k]) is not { Alive: true } target) return;
+        echo.SetPosition(new Placement(target.Position - Middle, Shapes.Toward(target.Position, Middle)));
+    }
+
     private void Icemeld(int k, List<string> order, bool markNext)
     {
         if (k < order.Count && Seat(order[k]) is { Alive: true } target)
+        {
+            if (echo is { IsActive: true }) H.NextSource = echo;
             foreach (var caught in Blast(Circle("Icemeld", 20f, 45f), IceAction[Math.Min(k, 3)], target.Position, 0f))
                 Mark(caught, magicVuln, 6f, "Icemeld");
+            After(1.6f, () => { if (echo is { IsActive: true }) echo.SetPosition(new Placement(EchoRest - Middle, 0f)); });
+        }
         if (markNext) MarkIce(k + 1, order);
     }
 
@@ -685,6 +718,7 @@ public sealed class P9SScript : FightScriptBase
             for (var k = 0; k < numbered.Count; k++)
                 if (Seat(numbered[k]) is { } who) H.Lockon(who, (uint)(79 + k));
             Log($"chimeric numbers: {string.Join(" ", numbered)}");
+            SummonEcho();
             // 1 and 3 take theirs at the west wall, 2 and 4 at the east, each waiting out of reach
             // of the one before; the rest wait south for the boss to land on them.
             for (var k = 0; k < numbered.Count; k++)
@@ -694,6 +728,7 @@ public sealed class P9SScript : FightScriptBase
         for (var round = 0; round < 4; round++)
         {
             var k = round;
+            At(ChimericIce[k] - 0.5f, () => PlaceEcho(k, numbered));
             At(ChimericIce[k], () =>
             {
                 Icemeld(k, numbered, false);
@@ -750,6 +785,7 @@ public sealed class P9SScript : FightScriptBase
             });
         });
         At(461.8f, () => DashBoss(Middle, Shapes.GroundRotation(0f), 0.5f));
+        At(462.5f, DismissEcho);
     }
 
     // Pulled back inside the arena if it fell outside.

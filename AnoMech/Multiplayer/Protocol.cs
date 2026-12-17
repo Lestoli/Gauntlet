@@ -77,6 +77,7 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(GauntletVitalsMessage), "gauntletVitals")]
 [JsonDerivedType(typeof(GauntletRaiseOfferMessage), "gauntletRaiseOffer")]
 [JsonDerivedType(typeof(GauntletRaiseAnswerMessage), "gauntletRaiseAnswer")]
+[JsonDerivedType(typeof(GauntletRaisedMessage), "gauntletRaised")]
 [JsonDerivedType(typeof(GauntletBossDamageMessage), "gauntletBossDamage")]
 public abstract record MpMessage
 {
@@ -392,6 +393,10 @@ public sealed record GauntletVitalsMessage(uint[] Health, uint[] MaxHealth, byte
 
 // Gauntlet: the player in this seat has been offered a raise (By empty = the offer is over).
 public sealed record GauntletRaiseOfferMessage(int Seat, string By, string With, float Seconds) : MpMessage, IHostOnlyMessage;
+
+// Gauntlet: the member in this seat was raised. Every other client still holds them as dead
+// (a death is final in the simulator's own scenarios) until it is told otherwise.
+public sealed record GauntletRaisedMessage(int Seat) : MpMessage, IHostOnlyMessage;
 
 // Gauntlet: a peer's answer to the raise it was offered.
 public sealed record GauntletRaiseAnswerMessage(Guid PeerId, bool Accept) : MpMessage, IPeerMessage;

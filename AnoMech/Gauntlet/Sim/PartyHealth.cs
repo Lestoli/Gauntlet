@@ -173,6 +173,16 @@ public static unsafe class PartyHealth
         if (seat is >= 0 and < 8 && acceptIn[seat] >= 0f) answers[seat] = accept;
     }
 
+    // On another player's client: the host raised the member in this seat (this client's own
+    // player included). Without this the seat stays dead here and stands still for good.
+    public static void OnHostRaised(SimWorld world, int seat)
+    {
+        if (seat is < 0 or > 7 || world.Party.Get(seat) is not { } member) return;
+        AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] seat {seat} raised by the host (dead here: {member.Dead}).");
+        if (member.Dead) member.RaiseUp();
+        if (member == world.Party.Player) EndOffer();
+    }
+
     // On the offered player's own client: the host says a raise is waiting (or no longer is).
     public static void OnHostOffer(string by, string with, float seconds)
     {
@@ -411,6 +421,8 @@ public static unsafe class PartyHealth
         if (raisedAt[seat] is { } beside) fallen.TeleportTo(new AnoMech.Core.Game.Placement(beside, fallen.Rotation));
         raisedAt[seat] = null;
         fallen.RaiseUp();
+        // Every other client holds them as dead until told: a dead seat stops following its player.
+        Plugin.Multiplayer?.GauntletBroadcast(new AnoMech.Multiplayer.GauntletRaisedMessage(seat));
         // Again once they are up: taken off the dead, the client can be left still showing it.
         Strip(fallen, RaiseOffered);
         deadFor[seat] = 0f;

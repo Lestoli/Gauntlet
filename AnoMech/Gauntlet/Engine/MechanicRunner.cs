@@ -96,6 +96,22 @@ public sealed class MechanicRunner
         }
     }
 
+    // Damage on this phase's timeline that lands within the next while: what the party mitigates
+    // ahead of. (Either variant of a random group is listed; a mitigation spent on the one that
+    // didn't come is a small loss.)
+    public IEnumerable<(float In, MechanicDef Mechanic)> Upcoming(float within)
+    {
+        foreach (var m in fight.Mechanics)
+        {
+            if (!m.Enabled || m.Phase != Phase || m.TriggerType != 0 || m.MechanicType is 9 or 10) continue;
+            foreach (var part in m.IsCombo ? (m.Combo ?? []).Where(c => c is { Enabled: true, IsCombo: false }) : [m])
+            {
+                var lands = m.MechanicDelay + m.GlobalDelay + (m.IsCombo ? part.GlobalDelay : 0f) + part.AttackDelay;
+                if (part.DamagePercent > 0f && lands > elapsed && lands <= elapsed + within) yield return (lands - elapsed, part);
+            }
+        }
+    }
+
     public void Tick(float deltaSeconds)
     {
         elapsed += deltaSeconds;

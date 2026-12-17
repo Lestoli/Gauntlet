@@ -156,6 +156,9 @@ public static unsafe class PlayerKit
         lifesteals.Clear();
     }
 
+    // Whether the action heals, shields or mitigates by Gauntlet's reading of it.
+    public static bool HasKit(uint actionId) => KitOf(actionId) != null;
+
     public static string Describe(uint actionId)
         => KitOf(actionId) is { } k
             ? $"heal {k.Cure}/{k.HealScope} hot {k.HotCure}x{k.HotSeconds}s mit {k.All:0.##}/{k.Physical:0.##}/{k.Magic:0.##} {k.MitSeconds}s {k.MitScope} boss {k.EnemyPhysical:0.##}/{k.EnemyMagic:0.##} {k.EnemySeconds}s shield {k.ShieldOfMaxHp:0.##}max/{k.ShieldOfHeal:0.##}heal/{k.ShieldPotency}pot {k.ShieldSeconds}s steal {k.Lifesteal:0.##}{(k.HealDone + k.HealReceived > 0f ? $" healing +{k.HealDone:0.##}done{(k.HealDoneParty ? "(party)" : "")}/+{k.HealReceived:0.##}received {k.HealBuffSeconds}s" : "")}{(TriggerKits.ContainsKey(k.Name) ? " waits" : "")}"

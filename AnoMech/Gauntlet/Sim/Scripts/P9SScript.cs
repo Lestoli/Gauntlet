@@ -53,6 +53,14 @@ public sealed class P9SScript : FightScriptBase
     {
         // Walls go up over the eleven seconds from each of these Ravening casts starting, and come
         // down with the raidwide that follows the mechanic they are for.
+        // The arena as the duty leaves it before a pull. Loaded outside the duty its pieces sit in
+        // their built-in state, where the Rockbreaker walls are not drawn but still block the way
+        // (south and south-east); the duty itself sends these as the fight resets.
+        At(0.1f, () =>
+        {
+            foreach (var (state, index) in new[] { (0x00080004u, (byte)1), (0x00040004u, (byte)0), (0x00040004u, (byte)2), (0x00040004u, (byte)3) })
+                try { World.Map.AddEffect(state, index); } catch (Exception) { }
+        });
         // The arena's edge lights up as the first Gluttony's Augur lands (map effect 1, from a real pull).
         At(12.1f, () => { try { World.Map.AddEffect(0x00020001u, 1); } catch (Exception) { } });
         Walls(110.2f, 176.3f);

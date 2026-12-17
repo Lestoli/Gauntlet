@@ -113,10 +113,134 @@ public static class BotRotation
         ["Living Shadow"] = 1930, ["Automaton Queen"] = 1995, ["Summon Solar Bahamut"] = 640, ["Summon Bahamut"] = 600, ["Summon Phoenix"] = 600, ["Wildfire"] = 1440,
     };
 
+    // ---- Mitigation, kept for when damage is about to land and never burned on cooldown.
+    private static readonly Dictionary<byte, (string Name, float Every)[]> PartyMit = new()
+    {
+        [19] = T("Reprisal", 60, "Divine Veil", 90), [21] = T("Reprisal", 60, "Shake It Off", 90), [32] = T("Reprisal", 60, "Dark Missionary", 90), [37] = T("Reprisal", 60, "Heart of Light", 90),
+        [20] = T("Feint", 90), [22] = T("Feint", 90), [30] = T("Feint", 90), [34] = T("Feint", 90), [39] = T("Feint", 90), [41] = T("Feint", 90),
+        [23] = T("Troubadour", 90), [31] = T("Tactician", 90), [38] = T("Shield Samba", 90),
+        [25] = T("Addle", 90), [27] = T("Addle", 90), [35] = T("Addle", 90, "Magick Barrier", 120), [42] = T("Addle", 90),
+        [24] = T("Temperance", 120, "Plenary Indulgence", 60, "Asylum", 90), [28] = T("Sacred Soil", 30, "Expedient", 120, "Fey Illumination", 120),
+        [33] = T("Collective Unconscious", 60, "Neutral Sect", 120, "Sun Sign", 120), [40] = T("Kerachole", 30, "Holos", 120, "Panhaima", 120),
+    };
+    // A tank's own: the short one first, then one of the long ones.
+    private static readonly Dictionary<byte, (string Name, float Every)[]> TankMit = new()
+    {
+        [19] = T("Holy Sheltron", 25, "Rampart", 90, "Guardian", 120, "Bulwark", 90),
+        [21] = T("Bloodwhetting", 25, "Rampart", 90, "Damnation", 120, "Thrill of Battle", 90),
+        [32] = T("The Blackest Night", 15, "Rampart", 90, "Shadowed Vigil", 120, "Dark Mind", 60),
+        [37] = T("Heart of Corundum", 25, "Rampart", 90, "Great Nebula", 120, "Camouflage", 90),
+    };
+    // What a healer puts on the tank about to be hit.
+    private static readonly Dictionary<byte, (string Name, float Every)[]> OnTank = new()
+    {
+        [24] = T("Aquaveil", 60, "Divine Benison", 30), [28] = T("Protraction", 60, "Excogitation", 45), [33] = T("Exaltation", 60, "Celestial Intersection", 30), [40] = T("Taurochole", 45, "Haima", 120),
+    };
+    // The spell a barrier healer casts on everyone just before a raidwide.
+    private static readonly Dictionary<byte, string[]> Shielding = new() { [28] = ["Concitation", "Succor"], [40] = ["Eukrasian Prognosis II", "Eukrasian Prognosis"] };
+    private static readonly HashSet<string> Reserved = new(
+        PartyMit.Values.Concat(TankMit.Values).Concat(OnTank.Values).SelectMany(l => l.Select(x => x.Name)), StringComparer.OrdinalIgnoreCase);
+
+    public static Engine.MechanicRunner? Runner;
+    public static Func<int> AggroSeat = () => -1;
+
+    private static float partyHitIn = float.MaxValue, tankHitIn = float.MaxValue, sinceLook = 1f;
+    private static float partyHitSize;
+    private static int tankHitSeat = -1;
+
+    // What is about to land, from the fight's own timeline: a hit on the whole party, or on a tank.
+    private static void LookAhead(float delta)
+    {
+        if ((sinceLook += delta) < 0.4f) return;
+        sinceLook = 0f;
+        partyHitIn = tankHitIn = float.MaxValue;
+        partyHitSize = 0f;
+        tankHitSeat = -1;
+        if (Runner is not { } runner) return;
+        foreach (var (lands, m) in runner.Upcoming(6f))
+        {
+            var names = m.PlayerNames.Select(n => n.Trim().ToUpperInvariant()).ToList();
+            var onTank = names.Count > 0 && names.All(n => n is "MT" or "OT" or "T1" or "T2");
+            if (onTank)
+            {
+                var worth = m.TankDamagePercent > 0f ? m.TankDamagePercent : m.DamagePercent;
+                if (worth < 40f || lands >= tankHitIn) continue;
+                tankHitIn = lands;
+                var holder = AggroSeat();
+                tankHitSeat = names[0] switch { "T1" => 0, "T2" => 1, "OT" => holder == 0 ? 1 : 0, _ => holder is 0 or 1 ? holder : 0 };
+            }
+            else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && m.DamagePercent >= 20f && lands < partyHitIn)
+            {
+                partyHitIn = lands;
+                partyHitSize = m.DamagePercent;
+            }
+        }
+    }
+
+    // One piece of mitigation for what is coming, if this bot has one back. True when it pressed something.
+    private static bool Brace(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, float now)
+    {
+        var job = bot.ClassJob;
+        if (seat == tankHitSeat && tankHitIn is > 0.4f and < 4f && s.BracedTank < 2 && TankMit.TryGetValue(job, out var own) && Ready(job, own, s, now) is { } mine)
+        {
+            s.BracedTank++;
+            Use(world, boss, bot, seat, s, mine, bot.GameObjectId, now);
+            return true;
+        }
+        if (tankHitIn is > 0.4f and < 4f && tankHitSeat >= 0 && s.BracedTank < 1 && OnTank.TryGetValue(job, out var gift) && world.Party.Get(tankHitSeat) is { } tank && tank.IsAlive()
+            && Ready(job, gift, s, now) is { } given)
+        {
+            s.BracedTank++;
+            Use(world, boss, bot, seat, s, given, tank.GameObjectId, now);
+            return true;
+        }
+        if (partyHitIn is > 0.4f and < 4.5f && s.BracedParty < 1 && PartyMit.TryGetValue(job, out var shared) && Ready(job, shared, s, now) is { } wide)
+        {
+            s.BracedParty++;
+            var named = Natives.Data.ActionName(wide);
+            // Reprisal, Feint and Addle weaken the boss; the rest are cast on the party.
+            var onBoss = named is "Reprisal" or "Feint" or "Addle" && boss.Targetable;
+            Use(world, boss, bot, seat, s, wide, onBoss ? boss.GameObjectId : bot.GameObjectId, now);
+            return true;
+        }
+        if (tankHitIn > 5.5f) s.BracedTank = 0;
+        if (partyHitIn > 5.5f) s.BracedParty = 0;
+        return false;
+    }
+
+    // ---- Rotations taken from top-ranked logs: each job's casts in order with their times, as
+    // one of the best players of that job pressed them in a real kill. A bot presses the same
+    // actions at the same pace, pausing whenever the boss can't be hit, and repeats the later
+    // part if the fight outlasts the log. Being a real player's casts, the order already respects
+    // the job's gauges, charges and cooldowns.
+    private static Dictionary<byte, (float At, uint Id)[]>? sequences;
+
+    private static Dictionary<byte, (float At, uint Id)[]> Sequences()
+    {
+        if (sequences != null) return sequences;
+        sequences = new();
+        try
+        {
+            using var stream = typeof(BotRotation).Assembly.GetManifestResourceStream("GauntletRotations.rotations.json");
+            if (stream != null)
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(stream);
+                foreach (var job in doc.RootElement.EnumerateObject())
+                    if (byte.TryParse(job.Name, out var id))
+                        sequences[id] = job.Value.EnumerateArray().Select(e => (e[0].GetSingle(), e[1].GetUInt32())).ToArray();
+            }
+        }
+        catch (Exception e) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] bot rotations could not be read: {e.Message}"); }
+        return sequences;
+    }
+
     private sealed class Seat
     {
         public float NextGcd, NextWeave;
         public int Step;
+        public int BracedTank, BracedParty;
+        public float Clock, Shielded = -100f;
+        public int Index;
         public readonly Dictionary<string, float> Ready = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, (float Factor, float Until)> Buffs = new();
         public readonly Dictionary<uint, (double PerTick, float Until)> Dots = new();
@@ -139,6 +263,10 @@ public static class BotRotation
             s.NextGcd = 2f + i * 0.31f;
             s.NextWeave = s.NextGcd + 0.8f;
             s.Step = 0;
+            s.BracedTank = s.BracedParty = 0;
+            s.Clock = 0f;
+            s.Shielded = -100f;
+            s.Index = 0;
             s.Ready.Clear();
             s.Buffs.Clear();
             s.Dots.Clear();
@@ -146,6 +274,8 @@ public static class BotRotation
         sponge = null;
         sinceDots = 0f;
         lastClock = 0f;
+        partyHitIn = tankHitIn = float.MaxValue;
+        tankHitSeat = -1;
     }
 
     // The action of this name the job really has: its own button first, then what a button turns into.
@@ -170,18 +300,46 @@ public static class BotRotation
         var delta = Math.Clamp(phaseSeconds - lastClock, 0f, 1f);
         lastClock = phaseSeconds;
         TickDots(delta);
+        LookAhead(delta);
         for (var seat = 0; seat < 8; seat++)
         {
             if (world.Party.Get(seat) is not SimPartyNpc bot || !bot.IsAlive() || PartyHealth.IsRaising(seat)) continue;
             var s = seats[seat];
             var job = bot.ClassJob;
-            if (!Plans.TryGetValue(job, out var plan)) { Fallback(world, boss, bot, seat, phaseSeconds); continue; }
             var canHit = boss.Targetable && GauntletCore.Training.Hp > 0;
+            // A logged rotation, where the job has one (healers heal by need instead).
+            if (!Healing.ContainsKey(job) && Sequences().TryGetValue(job, out var logged) && logged.Length > 0)
+            {
+                if (phaseSeconds >= s.NextWeave) { s.NextWeave = phaseSeconds + 0.7f; if (Brace(world, boss, bot, seat, s, phaseSeconds)) continue; }
+                if (!canHit) continue;
+                s.Clock += delta;
+                if (s.Index >= logged.Length)
+                {
+                    // Out of log: back to the two-minute mark, where every job's cycle starts over.
+                    var restart = Array.FindIndex(logged, e => e.At >= 120f);
+                    s.Index = restart < 0 ? 0 : restart;
+                    s.Clock = logged[s.Index].At;
+                }
+                var pressed = 0;
+                while (s.Index < logged.Length && logged[s.Index].At <= s.Clock && pressed < 2)
+                {
+                    var id = logged[s.Index++].Id;
+                    if (Natives.Data.Action(id) is null) continue;
+                    var named = Natives.Data.ActionName(id);
+                    // Its mitigation and heals are pressed for what is coming, not when the log's fight needed them.
+                    if (Reserved.Contains(named) || PlayerKit.HasKit(id) && GauntletCore.Training.BotPotency(id, job) == 0 && TrainingBoss.BuffsOf(id).Count == 0) continue;
+                    Use(world, boss, bot, seat, s, id, boss.GameObjectId, phaseSeconds);
+                    pressed++;
+                }
+                continue;
+            }
+            if (!Plans.TryGetValue(job, out var plan)) { Fallback(world, boss, bot, seat, phaseSeconds); continue; }
 
             // Between global cooldowns: one ability that has come back.
             if (phaseSeconds >= s.NextWeave && phaseSeconds < s.NextGcd)
             {
                 s.NextWeave = phaseSeconds + 0.75f;
+                if (Brace(world, boss, bot, seat, s, phaseSeconds)) continue;
                 if (Healing.TryGetValue(job, out var heals) && HealAbility(world, boss, bot, s, heals, phaseSeconds)) continue;
                 if (canHit && NextTimed(job, plan, s, phaseSeconds, ability: true) is { } weave) Use(world, boss, bot, seat, s, weave.Id, boss.GameObjectId, phaseSeconds);
                 continue;
@@ -190,6 +348,14 @@ public static class BotRotation
             s.NextGcd = phaseSeconds + 2.5f;
             s.NextWeave = phaseSeconds + 0.75f;
 
+            // A barrier on everyone just before a raidwide, from the healers whose job that is.
+            if (partyHitIn is > 1.5f and < 4.5f && partyHitSize >= 25f && s.Shielded < partyHitIn - 0.01f + phaseSeconds - 8f && Shielding.TryGetValue(job, out var barriers)
+                && barriers.Select(n => Id(job, n)).FirstOrDefault(x => x != 0) is var barrier and not 0)
+            {
+                s.Shielded = phaseSeconds + partyHitIn;
+                Use(world, boss, bot, -1, s, barrier, bot.GameObjectId, phaseSeconds);
+                continue;
+            }
             if (Healing.TryGetValue(job, out var mending) && HealSpell(world, boss, bot, s, mending, phaseSeconds)) continue;
             if (!canHit) continue;
             if (NextTimed(job, plan, s, phaseSeconds, ability: false) is { } timed) { Use(world, boss, bot, seat, s, timed.Id, boss.GameObjectId, phaseSeconds); continue; }
@@ -208,7 +374,7 @@ public static class BotRotation
     {
         foreach (var (name, every) in plan.Timed)
         {
-            if (s.Ready.TryGetValue(name, out var at) && now < at) continue;
+            if (Reserved.Contains(name) || s.Ready.TryGetValue(name, out var at) && now < at) continue;
             var id = Id(job, name);
             if (id == 0) { s.Ready[name] = float.MaxValue; continue; }
             var isAbility = Natives.Data.Action(id) is not { ActionCategory: 2 or 3 };
@@ -238,8 +404,8 @@ public static class BotRotation
         var hurt = Hurt(world);
         if (hurt.Count == 0) return false;
         var many = hurt.Count(m => m.Share < 0.8) >= 3;
-        if (many && Ready(bot.ClassJob, heals.PartyAbility, s, now) is { } wide) { Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now); return true; }
-        if (hurt[0].Share < 0.75 && Ready(bot.ClassJob, heals.SingleAbility, s, now) is { } one) { Use(world, boss, bot, -1, s, one, hurt[0].Member.GameObjectId, now); return true; }
+        if (many && Ready(bot.ClassJob, heals.PartyAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } wide) { Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now); return true; }
+        if (hurt[0].Share < 0.75 && Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } one) { Use(world, boss, bot, -1, s, one, hurt[0].Member.GameObjectId, now); return true; }
         return false;
     }
 

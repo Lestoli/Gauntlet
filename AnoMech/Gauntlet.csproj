@@ -17,6 +17,7 @@
     <ProjectReference Include="../AnoMech.Relay/AnoMech.Relay.csproj" />
     <AdditionalFiles Include="BannedSymbols.txt" />
     <EmbeddedResource Include="Gauntlet\Fights\*.json" LogicalName="GauntletFights.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Gauntlet\Rotations\*.json" LogicalName="GauntletRotations.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

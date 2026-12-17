@@ -114,6 +114,8 @@ public sealed class GauntletScenario : IScenario
         {
             runner?.Markers.Clear();
             BotRotation.Reset();
+            BotRotation.Runner = runner;
+            BotRotation.AggroSeat = () => aggroSeat;
             PartyHealth.Reset();
         }
         if (index < phases.Count && phases[index].SameBoss && index > 0 && boss is { IsActive: true })

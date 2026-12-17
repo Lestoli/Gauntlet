@@ -52,7 +52,7 @@ Then add the built `Gauntlet.dll` (the build output names its path) under
 ## Multiplayer
 
 Everyone needs the same built DLL (the session checks a hash of it). Sessions go through a relay; the
-plugin's default is the AnoMech project's public one. To run your own, see `AnoMech.Relay.Host/README.md`
+plugin's default is kiyo's own (it is only up while his PC is running it). To run your own, see `AnoMech.Relay.Host/README.md`
 and put its address in the simulator's settings.
 
 ## Fights with phases, bots and statistics

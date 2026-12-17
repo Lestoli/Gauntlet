@@ -109,7 +109,10 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
         if (explicitScheme is not null)
         {
             var mapped = explicitScheme switch { "https" => "wss", "http" => "ws", _ => explicitScheme };
-            return [BuildUri($"{mapped}://{trimmed[(idx + 3)..]}", path)];
+            var named = BuildUri($"{mapped}://{trimmed[(idx + 3)..]}", path);
+            // Gauntlet: on the PC that runs the default relay, reach it at home first. Many
+            // routers won't carry a connection from inside the house back in by its public address.
+            return RelayRunsHere(trimmed) ? [BuildUri($"ws://127.0.0.1:{LocalRelayPort}", path), named] : [named];
         }
 
         var (host, explicitPort) = SplitHostPort(trimmed);
@@ -130,6 +133,22 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
 
     private static Uri BuildUri(string baseUrl, string path) => new($"{baseUrl.TrimEnd('/')}/{path}");
 
+    private const int LocalRelayPort = 49004;
+
+    // The address is the default relay's and something on this PC is listening on its port: this
+    // is the PC the relay runs on. Read from the system's list of open ports; nothing is dialed.
+    private static bool RelayRunsHere(string relayUrl)
+    {
+        try
+        {
+            if (!relayUrl.Contains(DefaultRelay.Address, StringComparison.OrdinalIgnoreCase)) return false;
+            foreach (var listener in System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners())
+                if (listener.Port == LocalRelayPort) return true;
+        }
+        catch (Exception) { }
+        return false;
+    }
+
     // Same host/port resolution mapped to https/http; /info lives on the same host:port as the
     // WS endpoint.
     private static IReadOnlyList<Uri> ResolveInfoCandidateUris(string relayUrl)
@@ -141,7 +160,8 @@ public sealed class RelayClient(string peerSecret) : IRelayConnection
         if (explicitScheme is not null)
         {
             var mapped = explicitScheme switch { "wss" => "https", "ws" => "http", _ => explicitScheme };
-            return [BuildUri($"{mapped}://{trimmed[(idx + 3)..]}", "info")];
+            var named = BuildUri($"{mapped}://{trimmed[(idx + 3)..]}", "info");
+            return RelayRunsHere(trimmed) ? [BuildUri($"http://127.0.0.1:{LocalRelayPort}", "info"), named] : [named];
         }
         var (host, explicitPort) = SplitHostPort(trimmed);
         return

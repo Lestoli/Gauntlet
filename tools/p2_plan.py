@@ -194,7 +194,7 @@ def even_set(holders, soakers, tl, tr, rng):
     return pos, bad, jumps
 
 
-def bait(towers, future, r=13.0):
+def bait(towers, future, r=15.5):
     """Where the party stands as the copies start their half-rooms."""
     m = ((towers[0][0] + towers[1][0]) / 2, (towers[0][1] + towers[1][1]) / 2)
     d = norm(m)
@@ -205,15 +205,17 @@ def bait(towers, future, r=13.0):
     spots = {}
     for i, s in enumerate(SEATS):
         row, col = divmod(i, 4)
-        spots[s] = add(add(c, t, (col - 1.5) * 1.3), d, (row - 0.5) * 1.3)
+        spots[s] = add(add(c, t, (col - 1.5) * 0.7), d, (row - 0.5) * 0.7)
     return spots, c
 
 
-def cleaves_from(origins, centroid, future):
+def cleaves_from(origins, baiters, future):
+    """Each copy turns to one of the baiters at random: every way it could turn has to miss the towers."""
     out = []
     for o in origins:
-        d = norm(sub(centroid, o))
-        if not future:
-            d = (-d[0], -d[1])
-        out.append((o, d))
+        for b in baiters:
+            d = norm(sub(b, o))
+            if not future:
+                d = (-d[0], -d[1])
+            out.append((o, d))
     return out

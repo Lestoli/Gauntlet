@@ -1488,14 +1488,16 @@ public sealed class ReplayScript : IFightScript
             rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
             if (e.a != null) castTarget[e.a] = (Now + e.s + 1.5f, e.id, aimed.Slot);
         }
-        // Baited: it turns to the party (or away from them) as the cast starts, and goes off that way.
+        // Baited: it picks someone at random as the cast starts and turns to them (or away from them),
+        // going off that way.
         if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var baited) && baited.Bait.Length > 0
             && H.Party().Where(p => p.Alive).ToList() is { Count: > 0 } baiters)
         {
-            var middleOf = new Vector3(baiters.Average(p => p.Position.X), Middle.Y, baiters.Average(p => p.Position.Z));
+            var picked = baiters[H.Random(baiters.Count)];
             var from = caster.Position + Middle;
-            if (Vector2.DistanceSquared(Flat(from), Flat(middleOf)) > 0.04f)
-                rotation = Shapes.Toward(from, middleOf) + (baited.Bait == "away" ? MathF.PI : 0f);
+            if (Vector2.DistanceSquared(Flat(from), Flat(picked.Position)) > 0.04f)
+                rotation = Shapes.Toward(from, picked.Position) + (baited.Bait == "away" ? MathF.PI : 0f);
+            Log($"{Name(e.id)} from ({from.X - Middle.X:0.#},{from.Z - Middle.Z:0.#}) baited by {picked.Slot} ({baited.Bait})");
         }
         // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
         if (Directional(e.id))

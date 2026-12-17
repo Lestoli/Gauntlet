@@ -484,7 +484,7 @@ class Pull2(Pull):
                         future = ends[fe]
                         ct = fe + 12.7
                         bait, centroid = P2.bait((tl, tr), future)
-                        cleaves = P2.cleaves_from(list(jumped) + [(0.0, 0.0)], centroid, future)
+                        cleaves = P2.cleaves_from(list(jumped) + [(0.0, 0.0)], list(bait.values()), future)
                     pos, bad, _, _ = P2.odd_set(held, soakers, tl, tr, rng, cleaves=cleaves)
                     jumps_now = None
                 else:

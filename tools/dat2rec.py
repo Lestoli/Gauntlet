@@ -245,7 +245,7 @@ def main():
             elif cat in (407, 62, 63, 49, 48, 503, 36, 39) and hostile(obj): line(t, f"control {who(obj)} category {cat} {p1} {p2} {p3} {p4}")
         elif kind == "yell" and len(b) >= 16 and fighting:
             actor, _, name, text = struct.unpack_from("<IIII", b, 0)
-            words = (yell.get(text) or talk.get(text) or "").replace('"', "'")
+            words = " ".join((yell.get(text) or talk.get(text) or "").replace('"', "'").split())
             line(t, f'say {who(actor)} {"NpcYell" if text in yell else "InstanceContentTextData"} {text} "{words}"')
     end(t)
     out.close()

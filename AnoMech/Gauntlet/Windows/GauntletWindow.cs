@@ -143,7 +143,7 @@ public sealed class GauntletWindow : Window, IDisposable
         if (ImGui.InputFloat("Bot damage per second (a DPS seat; tanks 65%, healers 50%)##gauntletbotdps", ref botDps)) { Store.BotDps = Math.Clamp(botDps, 0f, 200000f); changed = true; }
         var regen = Store.RegenPercentPerSecond;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Healing: % of health everyone regains per second while a healer lives##gauntletregen", ref regen)) { Store.RegenPercentPerSecond = Math.Clamp(regen, 0f, 100f); changed = true; }
+        if (ImGui.InputFloat("Healing: % of health everyone regains per second from healer bots (half with one, none when players heal)##gauntletregen", ref regen)) { Store.RegenPercentPerSecond = Math.Clamp(regen, 0f, 100f); changed = true; }
         var botHeal = Store.BotHealPercent;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Healer bots: % of health each heals on the lowest member every 2.5s##gauntletbotheal", ref botHeal)) { Store.BotHealPercent = Math.Clamp(botHeal, 0f, 100f); changed = true; }

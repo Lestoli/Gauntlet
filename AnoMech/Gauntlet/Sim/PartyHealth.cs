@@ -439,9 +439,12 @@ public static unsafe class PartyHealth
 
     public static void Regenerate(SimWorld world, float deltaSeconds)
     {
-        var healerAlive = world.Party.Get(PartyRole.RegenHealer).IsAlive() || world.Party.Get(PartyRole.ShieldHealer).IsAlive();
-        if (!healerAlive) return;
-        var share = Math.Clamp(GauntletCore.Store.RegenPercentPerSecond, 0f, 100f) / 100f * deltaSeconds;
+        // It stands in for what healer bots would be casting between their plain heals, so only
+        // bots give it: a healer seat a real player sits in heals with that player's own spells,
+        // and with both healers played there is none.
+        var bots = new[] { PartyRole.RegenHealer, PartyRole.ShieldHealer }.Count(r => world.Party.Get(r) is SimPartyNpc bot && bot.IsAlive());
+        if (bots == 0) return;
+        var share = Math.Clamp(GauntletCore.Store.RegenPercentPerSecond, 0f, 100f) / 100f * deltaSeconds * bots / 2f;
         for (var i = 0; i < 8; i++)
         {
             if (world.Party.Get(i) is not { } member || !member.IsAlive()) continue;

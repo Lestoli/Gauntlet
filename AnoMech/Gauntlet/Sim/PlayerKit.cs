@@ -54,6 +54,7 @@ public static unsafe class PlayerKit
 
     public static void Reset()
     {
+        kardia.Clear();
         effects.Clear(); shields.Clear(); hots.Clear(); onBoss.Clear();
         clock = sinceTick = 0f;
         lifesteals.Clear();
@@ -127,6 +128,8 @@ public static unsafe class PlayerKit
 
     // The player pressed something. Returns who was healed and for how much, for the numbers shown.
     // actor: whose action it is when that is not this client's own player (on the host, another player's seat).
+    private static readonly Dictionary<SimCharacter, SimCharacter> kardia = new();
+
     public static List<(SimCharacter Member, uint Amount)> OnAction(SimWorld world, SimEnemy? boss, uint actionId, ulong targetObjectId, SimCharacter? actor = null)
     {
         var healed = new List<(SimCharacter, uint)>();
@@ -141,7 +144,20 @@ public static unsafe class PlayerKit
             _ => [me],
         };
 
-        foreach (var member in Reached(kit.HealScope))
+        // Kardia heals nothing when it is placed: it names who the sage's attacks will heal.
+        if (kit.Name == "Kardia")
+        {
+            if (aimed != null) kardia[me] = aimed; else kardia.Remove(me);
+            return healed;
+        }
+        // An attack that also heals: its user ("restores own HP"), or a sage's Kardia partner.
+        IEnumerable<SimCharacter> healReach = Reached(kit.HealScope);
+        if (Natives.Data.Action(actionId) is { CanTargetHostile: true })
+            healReach = TrainingBoss.Tooltip(actionId).Contains("Kardi", StringComparison.OrdinalIgnoreCase)
+                ? (kardia.TryGetValue(me, out var partner) && partner.IsAlive() ? [partner] : [])
+                : [me];
+
+        foreach (var member in healReach)
         {
             var chara = Of(member);
             if (chara == null || chara->Health == 0) continue;

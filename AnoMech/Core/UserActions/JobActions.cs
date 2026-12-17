@@ -752,8 +752,13 @@ internal static unsafe class JobActions
             LimitBreakHandler.Resolve(party, caster, actionId);
         if (!Actions.TryGetValue(actionId, out var effects)) return;
         var ctx = new ActionContext(actionId, targetId, caster, rng);
+        // Out of combat (a pull's countdown) Meditation opens all five chakra at once, as in the game.
+        if (actionId is 36940 or 36941 or 36942 or 36943 && OutOfCombat?.Invoke() == true) effects = [Gauge(MnkChakra, 5)];
         foreach (var effect in effects) effect.Apply(ctx);
     }
+
+    // Set by whatever runs the pull (a countdown before it is engaged): true while the party is out of combat.
+    public static System.Func<bool>? OutOfCombat;
 
     // Only the cleanse the action makes, for a copy of the world that holds the statuses but
     // didn't see the rest of the press.

@@ -149,6 +149,11 @@
    "Distance": 10,
    "From": "main",
    "Delay": 0.4
+  },
+  "47792": {
+   "Distance": 10,
+   "From": "main",
+   "Delay": 0.4
   }
  },
  "Puddles": {
@@ -315,7 +320,8 @@
   },
   "Trap": 47783,
   "TrapOut": 3.0,
-  "TrapIn": 1.5
+  "TrapIn": 1.5,
+  "RockIn": 7.5
  },
  "Ranged": {
   "47823": {

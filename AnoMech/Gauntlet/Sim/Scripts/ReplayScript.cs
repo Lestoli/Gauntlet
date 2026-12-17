@@ -408,6 +408,16 @@ public sealed class ReplayScript : IFightScript
         }
         BotRotation.HeldUntil = pullAt;
         BotRotation.HeldClock = () => Now;
+        // Out of combat until the pull (Meditation fills the chakra, as it does before a real pull).
+        var pulling = pullAt;
+        AnoMech.Core.UserActions.JobActions.OutOfCombat = () => Now < pulling;
+        foreach (var member in H.Party())
+            if (member.IsLocal && member.Handle is SimCharacter self) self.ActorControl.SetInCombat(false);
+        After(CountdownSeconds, () =>
+        {
+            foreach (var member in H.Party())
+                if (member.IsLocal && member.Handle is SimCharacter self) self.ActorControl.SetInCombat(true);
+        });
         if (GameCountdown.Start(CountdownSeconds)) return;
         for (var n = (int)CountdownSeconds; n >= 1; n--)
         {
@@ -433,6 +443,7 @@ public sealed class ReplayScript : IFightScript
         planned.Clear();
         braced.Clear();
         tracking.Clear();
+        castTarget.Clear();
         marks.Clear();
         stretchBoss = null;
         picked.Clear();
@@ -724,6 +735,9 @@ public sealed class ReplayScript : IFightScript
 
     private Actor? Aimed(Event e)
     {
+        // Whoever it was cast at (the marked tank) is who it goes on, even if the other tank provokes mid-cast.
+        if (e.a != null && e.k is "act" or "cast" && castTarget.TryGetValue(e.a, out var locked) && locked.Id == e.id && Now <= locked.Until
+            && H.Party().FirstOrDefault(p => p.Slot == locked.Slot) is { Alive: true } chosen) return chosen;
         var target = MainOf(e);
         if (target == null) return null;
         return retargeted.TryGetValue(e, out var live) ? H.Party().FirstOrDefault(p => p.Slot == live) : Seat(target);
@@ -1424,7 +1438,10 @@ public sealed class ReplayScript : IFightScript
         var target = Anyone(e.on);
         var rotation = Rot(e.f);
         if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var castInfo) && castInfo.AimFirst && Aimed(e) is { } aimed)
+        {
             rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
+            if (e.a != null) castTarget[e.a] = (Now + e.s + 1.5f, e.id, aimed.Slot);
+        }
         // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
         if (Directional(e.id))
         {
@@ -1580,9 +1597,8 @@ public sealed class ReplayScript : IFightScript
             World.Announce($"{Name(e.id)} was not soaked.");
         }
         // Landing on something it sets off (a puddle under a rock): the whole party goes.
-        // A rock sets off a puddle whose middle it lands within a step or so of (the strat's rock spots,
-        // inside the wall puddles, stay clear).
-        float Edge(uint id) => file.Puddles.TryGetValue(id.ToString(), out var pd) ? MathF.Min(pd.Radius, 1.5f) : 0.5f;
+        // A rock touching a puddle at all sets it off.
+        float Edge(uint id) => file.Puddles.TryGetValue(id.ToString(), out var pd) ? pd.Radius : 0.5f;
         if (file.Detonate.TryGetValue(e.id.ToString(), out var sets) && objects.Values.Any(o => sets.Contains(o.Id) && Inside(Grown(area) with { Radius = area.Radius + Edge(o.Id) }, o.At)))
         {
             World.Announce($"{Name(e.id)} set off a puddle.");
@@ -1694,6 +1710,7 @@ public sealed class ReplayScript : IFightScript
 
     private readonly Dictionary<string, float> braced = new();
     private readonly Dictionary<string, (float Until, Event Cast)> tracking = new();
+    private readonly Dictionary<string, (float Until, uint Id, string Slot)> castTarget = new();
 
     private void Track()
     {
@@ -2100,11 +2117,25 @@ public sealed class ReplayScript : IFightScript
             foreach (var rock in rocks.Distinct())
             {
                 if (!plan.Colors.TryGetValue(rock, out var c) || hard.Contains(rock)) continue;
-                drops[rock] = set % 2 == 0 ? At(intercard[c], plan.Wall) : At(cardinal[c], plan.RockIn);
+                // Out along its colour's line, as far from every puddle lying (a rock touching one sets it off)
+                // and from the party in the middle as it can be.
+                var compass = set % 2 == 0 ? intercard[c] : cardinal[c];
+                var rockSize = file.Actions.TryGetValue(plan.Rock.ToString(), out var rockInfo) && rockInfo.Radius > 0f ? rockInfo.Radius : 5f;
+                var lying = objects.Where(o => !spent.Contains(o.Key) && file.Puddles.ContainsKey(o.Value.Id.ToString()))
+                    .Select(o => (At: Flat(o.Value.At), Reach: file.Puddles[o.Value.Id.ToString()].Radius)).ToList();
+                var best = set % 2 == 0 ? At(compass, plan.Wall) : At(compass, plan.RockIn);
+                var bestRoom = float.MinValue;
+                for (var r = 4f; r <= plan.Wall + 0.01f; r += 0.5f)
+                {
+                    var spot = At(compass, r);
+                    var room = MathF.Min(r - rockSize - 2f, lying.Count == 0 ? 99f : lying.Min(l => Vector2.Distance(l.At, Flat(spot)) - rockSize - l.Reach));
+                    if (room > bestRoom + 0.01f) { bestRoom = room; best = spot; }
+                }
+                drops[rock] = best;
                 hard.Add(rock);
             }
             foreach (var p in party)
-                if (!drops.ContainsKey(p.Slot) && !hard.Contains(p.Slot)) { drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1.5f; hard.Add(p.Slot); }
+                if (!drops.ContainsKey(p.Slot) && !hard.Contains(p.Slot)) { drops[p.Slot] = Middle + Shapes.Direction(Array.IndexOf(Seats, p.Slot) * 45f * Shapes.Deg) * 1f; hard.Add(p.Slot); }
         }
         return (sides, drops);
     }

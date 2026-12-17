@@ -133,6 +133,9 @@ public sealed class ReplayScript : IFightScript
         // rocks to the wall spots the puddles don't use; everyone else to the middle.
         public uint Puddle, Rock;
         public float Wall = 18f;
+        // Attacks that go to whoever is nearest their caster: these seats stand at the caster to take them.
+        public List<uint> Bait = [];
+        public string[] Baiters = [];
     }
 
     public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
@@ -1401,6 +1404,8 @@ public sealed class ReplayScript : IFightScript
         }
         foreach (var enemy in live.Values)
             if (enemy.IsActive && file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var deadly)) floor.Add((enemy.Position + Middle, deadly + 1f, 0u));
+        // Everyone but the baiters keeps well away from what they are baiting.
+        if (baitAt is { } baiting) floor.Add((baiting, 7f, 0u));
         foreach (var bot in party)
         {
             if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;
@@ -1415,7 +1420,8 @@ public sealed class ReplayScript : IFightScript
             if (Vector2.Distance(Flat(bot.Position), Flat(home)) < (assigned ? 1f : 3f) && myKnocks.Count == 0 && mine.All(t => Fine(t, bot, party, bot.Position))
                 && (side == 0 || MathF.Sign(bot.Position.X - Middle.X) == side) && floor.All(f => Vector2.Distance(Flat(f.At), Flat(bot.Position)) > f.Radius)) continue;
             var intoPuddle = threats.Any(t => t.Wanted.Contains(bot.Slot) && file.Puddles.Values.Any(pd => t.Area.Kind == "circle" && floor.Any(f => f.Id != 0 && Vector2.Distance(Flat(f.At), Flat(t.Area.At)) < 3f)));
-            var avoid = floor.Where(f => !(intoPuddle && file.Puddles.ContainsKey(f.Id.ToString()))).Select(f => (f.At, f.Radius)).ToList();
+            var baiter = file.Strat?.Baiters.Contains(bot.Slot) == true && baitAt != null;
+            var avoid = floor.Where(f => !(intoPuddle && file.Puddles.ContainsKey(f.Id.ToString())) && !(baiter && f.At == baitAt)).Select(f => (f.At, f.Radius)).ToList();
             var spot = Choose(bot, party, mine, home, arena, bossAt, reach, avoid, myKnocks, side, assigned);
             var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
             if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
@@ -1490,6 +1496,7 @@ public sealed class ReplayScript : IFightScript
     private (bool Sides, Dictionary<string, Vector3> Drops) Strategy(List<Actor> party)
     {
         var drops = new Dictionary<string, Vector3>();
+        baitAt = null;
         if (file?.Strat is not { } plan || now == null) return (false, drops);
         var sides = false;
         var puddlers = new List<string>();
@@ -1507,6 +1514,20 @@ public sealed class ReplayScript : IFightScript
                 if (who == null) continue;
                 (e.id == plan.Puddle ? puddlers : rocks).Add(who);
             }
+        }
+        // Baiters stand by the caster of what is coming (a crystal), side by side, facing in.
+        for (var i = next; i < now.Events.Count; i++)
+        {
+            var e = now.Events[i];
+            if (baseAt + e.t - Now > 8f) break;
+            if (e.k != "act" || !plan.Bait.Contains(e.id) || Enemy(e.a) is not { } bait) continue;
+            var at = bait.Position + Middle;
+            var inward = Vector3.Normalize(new Vector3(Middle.X - at.X, 0f, Middle.Z - at.Z) + new Vector3(0.001f, 0f, 0f));
+            var across = new Vector3(-inward.Z, 0f, inward.X);
+            for (var b = 0; b < plan.Baiters.Length; b++)
+                drops[plan.Baiters[b]] = at + inward * 1.5f + across * (b - (plan.Baiters.Length - 1) / 2f) * 1.2f;
+            baitAt = at;
+            break;
         }
         if (puddlers.Count + rocks.Count == 0) return (sides, drops);
         // The first set of puddles goes on the cardinals, the second on the intercardinals; rocks take the other.
@@ -1551,6 +1572,7 @@ public sealed class ReplayScript : IFightScript
     }
 
     private int puddleSets;
+    private Vector3? baitAt;
     private float lastPuddleSet = -99f;
 
     private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f };

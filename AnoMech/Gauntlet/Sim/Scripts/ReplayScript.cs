@@ -24,7 +24,8 @@ namespace Gauntlet.Sim.Scripts;
 //     name for a cone's angle. Who it catches is then decided by where everyone stands, so a
 //     mechanic has to be dodged; the setting ReplayHitsAsRecorded hits the recorded seats instead.
 //   - its damage: the converter's estimate from the health it was seen to take (see rec2fight.py).
-// Bots walk between the places each seat's real player was standing whenever they were hit.
+// Bots are not walked along the recorded players' paths: they pick their own spots from what is
+// about to land (Plan), taking the part their seat plays in it from who the recording had it hit.
 public sealed class ReplayScript : IFightScript
 {
     public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; }
@@ -66,6 +67,9 @@ public sealed class ReplayScript : IFightScript
         public string Source = "";
         public string? Boss;
         public float End, Length;
+        // The stretch's boss lost this much health (millions) in it, and was killed in it.
+        public float BossLost;
+        public bool Killed;
         public Dictionary<string, ActorInfo> Actors = new();
         public List<Event> Events = [];
     }
@@ -103,8 +107,22 @@ public sealed class ReplayScript : IFightScript
     private readonly File? file;
     private readonly Dictionary<string, SimEnemy> live = new();
     private readonly Dictionary<string, float> movedAt = new();
+    // Where each recorded seat's player stood (recorded seats, not the ones playing them).
     private readonly Dictionary<string, List<(float T, Vector3 Spot)>> stands = new();
-    private readonly Dictionary<string, int> standNext = new();
+    // Spawns go out a few a frame: the game drops a spawn sent in too big a burst.
+    private const int SpawnsPerTick = 5;
+    private readonly List<Event> toSpawn = [];
+    private readonly Dictionary<string, Event> spawnOf = new();
+    private readonly Dictionary<string, int> respawns = new();
+    private readonly Dictionary<string, (Vector3 At, float Rotation)> respawnAt = new();
+    private float sinceRetry;
+    // An action aimed at a player that this run puts somewhere else than the recording: what it leaves
+    // on the ground goes where it landed now.
+    private readonly List<(float At, Vector3 Recorded, Vector3 Live)> aims = [];
+    private SimEnemy? stretchBoss;
+    private bool pushOnKill;
+    private float sincePlan;
+    private readonly Dictionary<string, Vector3> planned = new();
     private readonly List<(float At, Action Run)> later = [];
     private readonly HashSet<uint> described = [];
     private readonly Dictionary<string, uint> names = new(StringComparer.OrdinalIgnoreCase);
@@ -176,7 +194,10 @@ public sealed class ReplayScript : IFightScript
             try { run(); }
             catch (Exception x) { Log($"a delayed step threw: {x.Message}"); }
         }
-        Walk();
+        FlushSpawns(SpawnsPerTick);
+        Retry(delta);
+        Push();
+        Plan(delta);
         Auras(delta);
         if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
         {
@@ -194,6 +215,13 @@ public sealed class ReplayScript : IFightScript
         movedAt.Clear();
         later.Clear();
         ClearObjects();
+        toSpawn.Clear();
+        spawnOf.Clear();
+        respawns.Clear();
+        respawnAt.Clear();
+        aims.Clear();
+        planned.Clear();
+        stretchBoss = null;
         segment = -1;
         now = null;
         next = 0;
@@ -211,11 +239,20 @@ public sealed class ReplayScript : IFightScript
         live.Clear();
         movedAt.Clear();
         dealt.Clear();
+        toSpawn.Clear();
+        spawnOf.Clear();
+        respawns.Clear();
+        respawnAt.Clear();
+        aims.Clear();
+        planned.Clear();
+        stretchBoss = null;
         gated.RemoveAll(g => !g.IsActive);
         segment = index;
         baseAt = start;
         var versions = file!.Segments[index].Variants;
         now = versions.Count == 0 ? null : versions[H.Random(versions.Count)];
+        // Most pulls that got through this stretch killed its boss in it: killing it moves the fight on.
+        pushOnKill = versions.Count > 0 && versions.Count(v => v.Killed) * 2 >= versions.Count;
         next = 0;
         endsAt = now?.End ?? 0f;
 
@@ -255,6 +292,16 @@ public sealed class ReplayScript : IFightScript
         Log($"stretch {index} ({file.Segments[index].Name}) at {start:0.0}s: pull {now.Source}, {now.Length:0}s, parts {string.Join(" ", part.Select(kv => $"{kv.Key}>{kv.Value}"))}");
     }
 
+    // The stretch's boss killed: the fight moves on to the next stretch now, as the real one pushes.
+    private void Push()
+    {
+        if (!pushOnKill || file == null || segment + 1 >= file.Segments.Count || stretchBoss == null || Now - baseAt < 3f) return;
+        var training = GauntletCore.Training;
+        if (!training.Armed || training.HpOf(stretchBoss.BNpcBaseId) > 0) return;
+        Log($"stretch {segment} ({file.Segments[segment].Name}): its boss is down at {Now - baseAt:0.0}s; moving on");
+        Begin(segment + 1, Now);
+    }
+
     private void ClearObjects()
     {
         foreach (var (handle, _, _) in objects.Values)
@@ -282,18 +329,24 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
-    // Where each seat walks: the path of the recorded player whose part it plays.
     private void Paths()
     {
         stands.Clear();
-        standNext.Clear();
         if (now == null) return;
         foreach (var e in now.Events.Where(e => e.k == "pos" && e.seat != null))
         {
-            var seat = Part(e.seat!);
-            if (!stands.TryGetValue(seat, out var list)) stands[seat] = list = [];
-            list.Add((baseAt + e.t, World3(e.x, e.z)));
+            if (!stands.TryGetValue(e.seat!, out var list)) stands[e.seat!] = list = [];
+            list.Add((e.t, World3(e.x, e.z)));
         }
+    }
+
+    private Vector3? RecordedSpot(string? seat, float t)
+    {
+        if (seat == null || !stands.TryGetValue(seat, out var list) || list.Count == 0) return null;
+        var best = list[0];
+        foreach (var x in list)
+            if (MathF.Abs(x.T - t) < MathF.Abs(best.T - t)) best = x;
+        return MathF.Abs(best.T - t) < 3f ? best.Spot : null;
     }
 
     // ---- a handout the game decides by where everyone stands (the four nearest Chaos): decided again
@@ -370,8 +423,9 @@ public sealed class ReplayScript : IFightScript
             gated.Add(enemy);
             return;
         }
-        if (ctx.Boss() == enemy) return;
-        ctx.AdoptBoss?.Invoke(enemy, hp, false);
+        if (ctx.Boss() == enemy && stretchBoss == enemy) return;
+        stretchBoss = enemy;
+        ctx.AdoptBoss?.Invoke(enemy, hp, segment >= file.Segments.Count - 1);
     }
 
     private string Part(string recorded) => part.GetValueOrDefault(recorded, recorded);
@@ -392,7 +446,18 @@ public sealed class ReplayScript : IFightScript
         return H.Party().FirstOrDefault(p => p.Slot == slot);
     }
 
-    private SimEnemy? Enemy(string? key) => key != null && live.TryGetValue(key, out var e) && e.IsActive ? e : null;
+    private SimEnemy? Enemy(string? key)
+    {
+        if (key == null) return null;
+        if (live.TryGetValue(key, out var e) && e.IsActive) return e;
+        // Still waiting its turn to spawn: it is needed now.
+        var waiting = toSpawn.FindIndex(x => x.a == key);
+        if (waiting < 0) return null;
+        var spawn = toSpawn[waiting];
+        toSpawn.RemoveAt(waiting);
+        SpawnNow(spawn);
+        return live.TryGetValue(key, out e) && e.IsActive ? e : null;
+    }
 
     private SimCharacter? Anyone(string? reference)
         => reference == null ? null : Enemy(reference) ?? Seat(reference)?.Handle as SimCharacter;
@@ -416,10 +481,16 @@ public sealed class ReplayScript : IFightScript
         {
             case "spawn": Spawn(e); break;
             case "gone":
-                if (Enemy(e.a) is { } leaving) { leaving.Despawn(); live.Remove(e.a!); }
+                toSpawn.RemoveAll(x => x.a == e.a);
+                spawnOf.Remove(e.a ?? "");
+                if (e.a != null && live.TryGetValue(e.a, out var leaving)) { if (leaving.IsActive) leaving.Despawn(); live.Remove(e.a); }
                 break;
             case "put":
-                Enemy(e.a)?.SetPosition(new Placement(Local(e.x, e.z), Rot(e.f)));
+                if (e.a != null && toSpawn.FindIndex(x => x.a == e.a) is >= 0 and var queued) toSpawn[queued] = Moved(toSpawn[queued], e);
+                else Enemy(e.a)?.SetPosition(new Placement(Local(e.x, e.z), Rot(e.f)));
+                break;
+            case "weather":
+                if (e.id is > 0 and <= byte.MaxValue) World.Map.SetWeather((byte)e.id, MathF.Max(0f, e.d));
                 break;
             case "move":
                 if (Enemy(e.a) is { } mover)
@@ -473,13 +544,24 @@ public sealed class ReplayScript : IFightScript
             case "say": Say(e); break;
             case "obj":
                 if (e.a != null && !objects.ContainsKey(e.a))
-                    objects[e.a] = (H.SpawnObject(e.id, World3(e.x, e.z), 0f), e.id, World3(e.x, e.z));
+                {
+                    var at = World3(e.x, e.z);
+                    // Left by an attack on a player who stands somewhere else this run: it goes where that attack landed.
+                    foreach (var (when, recorded, landed) in aims)
+                        if (Now - when < 3f && Vector2.Distance(new(recorded.X, recorded.Z), new(at.X, at.Z)) < 3f) { at = landed + (at - recorded); break; }
+                    objects[e.a] = (H.SpawnObject(e.id, at, 0f), e.id, at);
+                }
                 break;
             case "unobj":
                 if (e.a != null && objects.Remove(e.a, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
                 break;
         }
     }
+
+    private static Event Moved(Event e, Event to) => new()
+    {
+        t = e.t, k = e.k, a = e.a, x = to.x, z = to.z, f = to.f, tg = e.tg, hid = e.hid, boss = e.boss, list = e.list, df = e.df, model = e.model, anim = e.anim,
+    };
 
     private void Spawn(Event e)
     {
@@ -488,8 +570,44 @@ public sealed class ReplayScript : IFightScript
         if (e.boss && ctx.Boss() is { IsActive: true } first)
         {
             live[e.a] = first;
+            Adopt(first, info);
             return;
         }
+        spawnOf[e.a] = e;
+        if (toSpawn.All(x => x.a != e.a)) toSpawn.Add(e);
+    }
+
+    private void FlushSpawns(int most)
+    {
+        for (var n = 0; n < most && toSpawn.Count > 0; n++)
+        {
+            var e = toSpawn[0];
+            toSpawn.RemoveAt(0);
+            SpawnNow(e);
+        }
+    }
+
+    // A spawn the game dropped (it never arrived) is sent again, where the actor should be by now.
+    private void Retry(float delta)
+    {
+        if ((sinceRetry += delta) < 0.5f) return;
+        sinceRetry = 0f;
+        foreach (var (key, enemy) in live.ToList())
+        {
+            if (enemy.IsActive || !spawnOf.TryGetValue(key, out var spawn) || respawns.GetValueOrDefault(key) >= 4) continue;
+            respawns[key] = respawns.GetValueOrDefault(key) + 1;
+            respawnAt[key] = (enemy.Position, enemy.Rotation);
+            live.Remove(key);
+            try { enemy.Despawn(); } catch (Exception) { }
+            Log($"{key} ({Info(key)?.Name}) never arrived; sending it again");
+            toSpawn.Add(spawn);
+        }
+    }
+
+    private void SpawnNow(Event e)
+    {
+        if (e.a == null || Info(e.a) is not { } info || live.ContainsKey(e.a)) return;
+        var placement = respawnAt.Remove(e.a, out var again) ? new Placement(again.At, again.Rotation) : new Placement(Local(e.x, e.z), Rot(e.f));
         var spawned = World.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: info.Base,
             NameId: NameId(info.Name),
@@ -497,7 +615,7 @@ public sealed class ReplayScript : IFightScript
             Targetable: e.tg,
             EnemyList: e.tg || e.list ? EnemyListMode.Always : EnemyListMode.Never,
             Visibility: e.hid ? SpawnVisibility.InvisibleHelper : SpawnVisibility.Visible,
-            Placement: new Placement(Local(e.x, e.z), Rot(e.f)),
+            Placement: placement,
             DisplayFlags: e.df != 0 ? e.df : null,
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
@@ -629,8 +747,13 @@ public sealed class ReplayScript : IFightScript
         }
         var shownOn = (main?.Handle as SimCharacter)?.GameObjectId ?? (caught.FirstOrDefault()?.Handle as SimCharacter)?.GameObjectId ?? caster.GameObjectId;
         if (targets.Count == 0) targets.Add(new ActionEffectTarget(shownOn));
+        // Centred on the player it is aimed at: it goes off where that player is now, not where the recorded one stood.
+        var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;
+        if (onPlayer && RecordedSpot(e.on, e.t) is { } recordedSpot) aims.Add((Now, recordedSpot, area.At));
+        aims.RemoveAll(x => Now - x.At > 5f);
+        var shownAt = onPlayer ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-            rotation: Rot(e.f), position: e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z), animationTargetId: shownOn, targets: targets);
+            rotation: Rot(e.f), position: shownAt, animationTargetId: shownOn, targets: targets);
 
         var cause = info.Name.Length > 0 ? info.Name : $"action {e.id}";
         if (results.Count > 0)
@@ -671,24 +794,127 @@ public sealed class ReplayScript : IFightScript
         Plugin.ChatGui.Print(new Dalamud.Game.Text.XivChatEntry { Type = Dalamud.Game.Text.XivChatType.NPCDialogueAnnouncements, Name = name, Message = e.text });
     }
 
-    // ---- bots: each stands where its seat's real player was the next time they were hit, leaving
-    // the last such place only when it has to in order to get there.
-    private void Walk()
+    // ---- bots: each picks its own spot from what is about to land. Its part in each hit (be in it -
+    // a tower, a stack - or keep out) is the part of the recorded player it plays; where to stand for it
+    // is worked out from the area as it will be this run, around its usual place by the boss.
+    private const float Horizon = 5.5f;
+    private const float BotRun = 6.5f;
+
+    private readonly record struct Threat(float Due, Area Area, Actor? Main, bool OnPlayer, HashSet<string> Wanted, bool Split);
+
+    private void Plan(float delta)
     {
-        if (ctx.Bots == null) return;
-        foreach (var (seat, list) in stands)
+        if (ctx.Bots == null || now == null || file == null) return;
+        if ((sincePlan += delta) < 0.25f) return;
+        sincePlan = 0f;
+        var party = H.Party().ToList();
+        var threats = new List<Threat>();
+        for (var i = next; i < now.Events.Count; i++)
         {
-            var i = standNext.GetValueOrDefault(seat);
-            while (i < list.Count && list[i].T <= Now) i++;
-            if (i >= list.Count) { standNext[seat] = i; continue; }
-            if (H.Party().FirstOrDefault(p => p.Slot == seat) is not { Alive: true, IsLocal: false } bot) { standNext[seat] = i; continue; }
-            var (due, spot) = list[i];
-            var gap = Vector3.Distance(bot.Position, spot);
-            if (gap < 0.4f || due - Now > gap / 6f + 1.5f) { standNext[seat] = i; continue; }
-            var speed = Math.Clamp(gap / MathF.Max(0.3f, due - Now - 0.4f), 6.3f, 14f);
-            ctx.Bots.Order(seat, spot, speed);
-            standNext[seat] = i;
+            var e = now.Events[i];
+            var due = baseAt + e.t - Now;
+            if (due > Horizon) break;
+            if (e.k != "act" || due < -0.1f) continue;
+            var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
+            if (info.Auto || Enemy(e.a) is not { } caster) continue;
+            var main = Seat(e.on);
+            Area area;
+            try { area = AreaOf(e, info, caster, main); }
+            catch (Exception) { continue; }
+            if (area.Kind is "single" or "none" or "listed") continue;
+            var wanted = new HashSet<string>((e.hits ?? []).Select(Part));
+            // Anything that hurts nobody it was seen to catch is only kept clear of if it does damage.
+            var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;
+            threats.Add(new Threat(MathF.Max(0f, due), area, main, onPlayer, wanted, info.Split));
         }
+
+        var boss = ctx.Boss();
+        var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
+        var facing = boss is { IsActive: true } ? boss.Rotation : 0f;
+        var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
+        var arena = MathF.Max(8f, ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) - 1f;
+        var aggro = ctx.Aggro() ?? "T1";
+
+        foreach (var bot in party)
+        {
+            if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;
+            var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
+            var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
+            var spot = Choose(bot, party, mine, home, arena);
+            var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
+            if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
+            planned[bot.Slot] = spot;
+            var soonest = mine.Where(t => !Fine(t, bot, party, spot)).Select(t => t.Due).DefaultIfEmpty(9f).Min();
+            ctx.Bots.Order(bot.Slot, spot, soonest < 4f ? 7f : 6f);
+        }
+    }
+
+    // Where a seat stands when nothing is coming: tanks in front, melee at the flanks, the rest a few
+    // steps back behind the boss.
+    private Vector3 Home(string slot, string aggro, Vector3 bossAt, float facing, float reach, float arena)
+    {
+        float angle, distance;
+        if (slot == aggro) { angle = 0f; distance = reach + 1f; }
+        else if (slot is "T1" or "T2") { angle = 35f; distance = reach + 1.5f; }
+        else if (slot == "D1") { angle = 135f; distance = reach + 1.2f; }
+        else if (slot == "D2") { angle = -135f; distance = reach + 1.2f; }
+        else if (slot == "D3") { angle = 160f; distance = reach + 8f; }
+        else if (slot == "D4") { angle = -160f; distance = reach + 8f; }
+        else if (slot == "H1") { angle = 150f; distance = reach + 6f; }
+        else { angle = -150f; distance = reach + 6f; }
+        var spot = bossAt + Shapes.Direction(facing + angle * Shapes.Deg) * distance;
+        var off = spot - Middle;
+        if (off.Length() > arena) spot = Middle + Vector3.Normalize(off) * arena;
+        return spot;
+    }
+
+    private bool Fine(Threat t, Actor bot, List<Actor> party, Vector3 p)
+    {
+        var mine = t.Wanted.Contains(bot.Slot);
+        if (t.OnPlayer && t.Main != null)
+        {
+            if (t.Main.Slot == bot.Slot)
+                // Marked: nobody who was not also caught by it in the recording near enough to share it.
+                return party.All(o => o.Slot == bot.Slot || !o.Alive || t.Wanted.Contains(o.Slot) || Vector2.Distance(Flat(o.Position), Flat(p)) > t.Area.Radius + 0.5f);
+            var near = Vector2.Distance(Flat(t.Main.Position), Flat(p));
+            return mine ? near < MathF.Max(1f, t.Area.Radius - 1f) : near > t.Area.Radius + 0.8f;
+        }
+        var inside = Inside(t.Area, p);
+        return mine ? inside && Inside(t.Area with { Radius = MathF.Max(0.5f, t.Area.Radius - 0.7f), HalfWidth = MathF.Max(0.3f, t.Area.HalfWidth - 0.5f) }, p) : !inside && !Inside(Grown(t.Area), p);
+    }
+
+    private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f };
+    private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
+
+    private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena)
+    {
+        var from = bot.Position;
+        if (threats.Count == 0) return home;
+        var candidates = new List<Vector3> { from, home };
+        for (var r = 2f; r <= arena; r += 2f)
+            for (var a = 0; a < 360; a += 15)
+                candidates.Add(Middle + Shapes.Direction(a * Shapes.Deg) * r);
+        candidates.Add(Middle);
+        foreach (var t in threats)
+            if (t.Main != null && t.Wanted.Contains(bot.Slot) && t.Main.Slot != bot.Slot) candidates.Add(t.Main.Position);
+            else if (t.Wanted.Contains(bot.Slot) && t.Area.Kind == "circle") candidates.Add(t.Area.At);
+
+        var best = home;
+        var bestScore = float.MaxValue;
+        foreach (var p in candidates)
+        {
+            var score = 0f;
+            var walk = Vector2.Distance(Flat(from), Flat(p));
+            foreach (var t in threats)
+            {
+                var weight = 1f / (0.6f + t.Due);
+                if (!Fine(t, bot, party, p)) score += 100f * weight;
+                else if (walk / BotRun > t.Due + 0.2f) score += 40f * weight;
+            }
+            score += 0.12f * Vector2.Distance(Flat(p), Flat(home)) + 0.2f * walk;
+            if (score < bestScore - 0.01f) { bestScore = score; best = p; }
+        }
+        return best;
     }
 
     // ---- what is about to land, for the bots' mitigation (BotRotation.LookAhead)

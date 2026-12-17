@@ -50,6 +50,8 @@ R = {
  "object-": re.compile(r"(\d+) ([0-9A-F]+)"),
  "stands": re.compile(WHO.format("a") + r" at ([-0-9.]+),([-0-9.]+)"),
  "say": re.compile(WHO.format("a") + r' (\w+) (\d+) "(.*)"$'),
+ "weather": re.compile(r"(\d+) ([0-9.]+)$"),
+ "health": re.compile(WHO.format("a") + r" (\d+)/(\d+)$"),
 }
 HIT = re.compile(r"^-> " + WHO.format("a") + r": (.*?)(?: \| job (\d+) lv \d+ hp (\d+)/(\d+) shield (\d+)% at ([-0-9.]+),([-0-9.]+).*)?$")
 
@@ -354,6 +356,8 @@ def main():
                     e = tethers.pop(a["ent"]); e["d"] = round(max(0.5, t - e["t"]), 2)
             elif kind == "mapeffect":
                 E(t, "map", i=int(m.group(1)), val=int(m.group(2), 16))
+            elif kind == "weather":
+                E(t, "weather", id=int(m.group(1)), d=float(m.group(2)))
             elif kind == "control":
                 w = who(m, "a")
                 if is_enemy(w) and tag + w["ent"] in actors: E(t, "ctl", a=tag + w["ent"], c=int(m.group(6)), p=[int(m.group(i)) for i in (7, 8, 9, 10)])
@@ -384,6 +388,17 @@ def main():
                 w = who(m, "a")
                 E(t, "say", a=tag + w["ent"] if is_enemy(w) and tag + w["ent"] in actors else None, sheet=m.group(6), id=int(m.group(7)), text=m.group(8))
         for k in unplaced: E(t_from, "spawn", a=k, x=cx, z=cz, f=0, tg=False, hid=True)
+        sky = [ev for ev in chosen if ev[1] == "weather" and 0 <= ev[0] <= t_from + 0.05]
+        if sky and not any(e["k"] == "weather" and e["t"] <= t_from + 0.05 for e in ev_out):
+            E(t_from, "weather", id=int(sky[-1][2].group(1)), d=0.0)
+        # A hidden helper that never casts, acts, tethers or marks anyone is left out: the game drops
+        # spawns past a few dozen at once, and these would crowd out the ones that do something.
+        busy = {e.get("a") for e in ev_out if e["k"] in ("cast", "act", "ctl", "state", "say", "tg")}
+        busy |= {e.get("b") for e in ev_out if e["k"] == "tether"} | {e.get("who") for e in ev_out if e["k"] in ("icon", "status", "unstatus")}
+        idle = {k for k, a in actors.items() if a.get("Hidden") and k not in busy and k != boss_key}
+        if idle:
+            ev_out[:] = [e for e in ev_out if e.get("a") not in idle]
+            for k in idle: actors.pop(k, None)
         if not opening:
             for ent, (eobj, ox, oz) in objs_before.items():
                 if eobj not in skip_objects: E(t_from, "obj", a=tag + ent, id=eobj, x=ox, z=oz)
@@ -417,7 +432,23 @@ def main():
             if e["k"] == "spawn" and e["a"] in listed: e["list"] = True
         ev_out.sort(key=lambda e: e["t"])
         for k, a in actors.items(): a.update(cfg.get("Actors", {}).get(f"{a['Base']:X}", {}))
-        return {"Boss": boss_key, "End": round(min(end, t_to), 2), "Actors": actors, "Events": ev_out}
+        # How much health the stretch's boss lost in it: killing that much moves the fight on, as the
+        # real one pushes to its next phase on health.
+        lost, killed = None, False
+        if boss_key or ev_out:
+            bk = boss_key or next((e["a"] for e in ev_out if e["k"] == "spawn" and e.get("tg") or e["k"] == "tg" and e.get("v")), None)
+            ent = bk.split(":", 1)[1] if bk else None
+            hps = [(ev[0], int(ev[2].group(6)), int(ev[2].group(7))) for ev in chosen
+                    if ev[1] == "health" and who(ev[2], "a") and who(ev[2], "a")["ent"] == ent]
+            inside = [h for h in hps if t_from - 0.5 <= h[0] <= t_to + 0.5]
+            if ent and inside:
+                first = max([h for h in hps if h[0] <= t_from + 0.5] or inside[:1], key=lambda h: h[0])
+                lost = round(max(0, first[1] - inside[-1][1]) / 1e6, 3)
+                killed = inside[-1][1] <= inside[-1][2] * 0.01
+        out = {"Boss": boss_key, "End": round(min(end, t_to), 2), "Actors": actors, "Events": ev_out}
+        if lost: out["BossLost"] = lost
+        if killed: out["Killed"] = True
+        return out
 
 
     sheet = {}

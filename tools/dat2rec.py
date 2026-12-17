@@ -13,7 +13,7 @@ from collections import defaultdict, Counter
 
 DATA = "/home/claude/datamine/"
 KINDS = {842: "effect1", 872: "effect8", 700: "effect16", 804: "cast", 373: "control", 846: "controlself", 639: "controltarget",
-         962: "move", 939: "setpos", 300: "npc", 209: "npc", 805: "free", 605: "result", 568: "object", 157: "statuslist", 525: "hp", 294: "hpafter", 185: "yell", 334: "mapeffect"}
+         962: "move", 939: "setpos", 300: "npc", 209: "npc", 805: "free", 605: "result", 568: "object", 157: "statuslist", 525: "hp", 294: "hpafter", 185: "yell", 334: "mapeffect", 313: "weather"}
 PETS = {"Carbuncle", "Eos", "Selene", "Seraph", "Earthly Star", "Solar Bahamut", "Emerald Garuda", "Topaz Titan", "Ruby Ifrit", "Emerald Carbuncle",
         "Topaz Carbuncle", "Ruby Carbuncle", "Demi-Phoenix", "Demi-Bahamut", "Automaton Queen", "Rook Autoturret", "Living Shadow", "Esteem", "Bunshin",
         "Liturgic Bell", "Garuda-Egi", "Titan-Egi", "Ifrit-Egi"}
@@ -90,11 +90,21 @@ def main():
     def line(t, text): out.write(f"{(t - t0) if fighting else -1:8.2f} {text}\n")
     pets = {p.lower() for p in PETS}
     def hostile(e): return e in npc and npc[e]["name"].lower() not in pets and npc[e]["name"] != ""
+    weather = [(0, 0.0)]
+    told_hp = {}
+    def boss_hp(t, e):
+        """A big enemy's health, each time it has moved by half a percent."""
+        n = npc[e]
+        if not fighting or n["max"] < 1000000 or not hostile(e): return
+        if abs(told_hp.get(e, -1e12) - n["hp"]) < n["max"] * 0.005 and n["hp"] != 0: return
+        told_hp[e] = n["hp"]
+        line(t, f'health {who(e)} {n["hp"]}/{n["max"]}')
     def begin(t):
         nonlocal fighting, t0, pulls
         fighting, t0 = True, t; pulls += 1
         stood.clear(); have.clear()
         line(t, "combat begins")
+        if weather[0][0]: line(t, f"weather {weather[0][0]} 0.00")
         for e, p in pc.items(): line(t, f'present {who(e)} job {job_of(e) or p["job"]} lv 100 hp {p["hp"]}/{max(p["max"], p["hp"])} at {P(p["x"], p["z"])}')
         for ent, (eobj, ox, oz) in objects.items():
             if eobj > 2000000: line(t, f"object {eobj} {ent:X} at {P(ox, oz)}")
@@ -159,7 +169,7 @@ def main():
             elif obj >> 24 == 0x10: pc.setdefault(obj, dict(job=0, hp=0, max=0, x=x, z=z)).update(x=x, z=z)
         elif kind == "hp" and len(b) >= 4:
             hp = struct.unpack_from("<I", b, 0)[0]
-            if obj in npc and obj >> 24 != 0x10: npc[obj]["hp"] = hp
+            if obj in npc and obj >> 24 != 0x10: npc[obj]["hp"] = hp; boss_hp(t, obj)
             elif obj >> 24 == 0x10: pc.setdefault(obj, dict(job=0, hp=0, max=0, x=0.0, z=0.0))["hp"] = hp
         elif kind == "cast" and len(b) >= 30:
             aid = struct.unpack_from("<I", b, 4)[0] or struct.unpack_from("<H", b, 0)[0]
@@ -220,8 +230,11 @@ def main():
                 line(t, f'status+ {who(obj)} {sid} "{statuses.get(sid, "")}" {abs(dur):.2f}s param {par} from {who(source)}')
         elif kind == "hpafter" and len(b) >= 16:
             actor, hp = struct.unpack_from("<II", b, 8)
-            if actor in npc: npc[actor]["hp"] = hp
+            if actor in npc: npc[actor]["hp"] = hp; boss_hp(t, actor)
             elif actor in pc: pc[actor]["hp"] = hp
+        elif kind == "weather" and len(b) >= 8:
+            weather[0] = (b[0], struct.unpack_from("<f", b, 4)[0])
+            if fighting: line(t, f"weather {b[0]} {weather[0][1]:.2f}")
         elif kind == "mapeffect" and len(b) >= 9:
             state, timeline = struct.unpack_from("<HH", b, 4); index = b[8]
             if fighting: line(t, f"mapeffect index {index} (0x{index:02X}) state 0x{state:04X} timeline 0x{timeline:04X} => 0x{timeline:04X}{state:04X}")

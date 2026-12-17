@@ -28,6 +28,8 @@ public sealed class ScriptContext
     // A second boss fought alongside the first: its own health, and the status needed to hurt it (0 = none).
     public Action<SimEnemy, float, ushort>? AddBoss;
     public Action<bool>? End;
+    // A bot in that seat provokes the boss.
+    public Action<string>? Provoke;
 }
 
 public interface IFightScript

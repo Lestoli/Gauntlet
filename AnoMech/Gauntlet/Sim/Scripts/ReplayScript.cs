@@ -593,6 +593,12 @@ public sealed class ReplayScript : IFightScript
     {
         if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) is not { } row) return;
         var info = file!.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
+        // The boss's swings follow who it was hitting in the pull: when that moves to a bot tank, the bot
+        // provokes it (from where the recorded tank stood, so the boss does not turn). A player tank
+        // takes it over only by provoking themselves.
+        if (info.Auto && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
+            && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
+            ctx.Provoke?.Invoke(swinger.Slot);
         var main = Seat(info.Auto ? "MT" : e.on);
         var area = AreaOf(e, info, caster, main);
         var alive = H.Party().Where(p => p.Alive).ToList();

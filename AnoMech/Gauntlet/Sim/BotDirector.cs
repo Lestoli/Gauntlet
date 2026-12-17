@@ -31,6 +31,11 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
     private readonly float[] speed = [6f, 6f, 6f, 6f, 6f, 6f, 6f, 6f];
     private readonly bool[] dodging = new bool[8];
     private readonly int[] following = [-1, -1, -1, -1, -1, -1, -1, -1];
+    // A tank swap under way: the new tank walks into the old one's spot in front of the boss first
+    // and only then provokes, so the boss never has to turn.
+    private int swapTaker = -1;
+    private float swapLeft;
+    private Vector3? swapHome;
     private float lastElapsed;
     private readonly HashSet<BotStepDef> done = [];
     private float sinceDecision;
@@ -50,6 +55,21 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
         foreach (var step in fight.BotPlan)
             if (step.Phase == phase && step.Time <= runner.Elapsed && done.Add(step))
                 Apply(step);
+
+        if (swapTaker >= 0)
+        {
+            swapLeft -= deltaSeconds;
+            var taker = world.Party.Get(swapTaker);
+            var holder = Array.IndexOf(Slots, aggro() ?? "");
+            var there = holder >= 0 && taker != null && Vector3.Distance(taker.Position, world.Party.Get(holder).Position) < 1.2f;
+            if (taker == null || !taker.IsAlive() || Slots[swapTaker] == aggro()) swapTaker = -1;
+            else if (there || swapLeft <= 0f)
+            {
+                var seat = swapTaker;
+                swapTaker = -1;
+                takeAggro(seat);
+            }
+        }
 
         sinceDecision += deltaSeconds;
         if (sinceDecision < 0.2f) return;
@@ -93,7 +113,9 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
     {
         if (fromSeat is < 0 or > 7 || toSeat is < 0 or > 7) return;
         // They trade places: the new tank to the tanking spot, the old one to where the new one stood.
-        (planned[toSeat], planned[fromSeat]) = (planned[fromSeat] ?? planned[toSeat], planned[toSeat] ?? planned[fromSeat]);
+        var home = swapHome;
+        swapHome = null;
+        (planned[toSeat], planned[fromSeat]) = (planned[fromSeat] ?? planned[toSeat], home ?? planned[toSeat] ?? planned[fromSeat]);
         following[toSeat] = -1;
         following[fromSeat] = -1;
     }
@@ -130,7 +152,15 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
         if (step.TakeAggro)
         {
             var taker = seats.FirstOrDefault(s => world.Party.Get(s) is SimPartyNpc npc && npc.IsAlive() && Slots[s] != aggro(), -1);
-            if (taker >= 0) takeAggro(taker);
+            if (taker < 0) return;
+            var holder = Array.IndexOf(Slots, aggro() ?? "");
+            if (holder < 0 || world.Party.Get(holder) is not { } mt || !mt.IsAlive()) { takeAggro(taker); return; }
+            swapTaker = taker;
+            swapLeft = 2.5f;
+            swapHome = planned[taker] ?? ToFight(world.Party.Get(taker).Position);
+            planned[taker] = ToFight(mt.Position);
+            speed[taker] = AiManager.RunSpeed;
+            following[taker] = -1;
             return;
         }
 

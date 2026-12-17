@@ -110,6 +110,7 @@ public sealed class GauntletScenario : IScenario
                     GauntletCore.Training.AddBoss(enemy.BNpcBaseId, (uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), gate);
                 },
                 End = cleared => Finish(cleared),
+                Provoke = slot => { var seat = Array.IndexOf(Slots, slot); if (seat >= 0) ProvokeBy(seat); },
             });
         }
         else script = null;
@@ -380,13 +381,19 @@ public sealed class GauntletScenario : IScenario
         // Back round to its tank a moment after turning away to aim at the ground, and otherwise
         // only now and then: turning it every frame fights with whatever it is animating.
         runSeconds += delta;
-        if (GauntletCore.Store.BossFollowsTank && !def.BossKeepsFacing && tank != null && !boss.IsCasting && simHost != null && runSeconds - simHost.TurnedAwayAt > 1.1f && runSeconds - facedAt > 1.5f
+        // Tanks swap by standing where the boss already faces, so it turns only when its tank has
+        // been well off to one side for a while, not for a provoke or a few steps.
+        if (GauntletCore.Store.BossFollowsTank && !def.BossKeepsFacing && tank != null && !boss.IsCasting && simHost != null && runSeconds - simHost.TurnedAwayAt > 1.1f
             && Vector3.DistanceSquared(boss.Position, tank.Position) > 1f)
         {
-            facedAt = runSeconds;
             var want = MathF.Atan2(tank.Position.X - boss.Position.X, tank.Position.Z - boss.Position.Z);
             var off = MathF.Abs(MathF.IEEERemainder(want - boss.Rotation, 2 * MathF.PI));
-            if (off > 0.35f) boss.Face(tank.Position);
+            if (off <= 50f * MathF.PI / 180f) facedAt = runSeconds;
+            else if (runSeconds - facedAt > 2.5f)
+            {
+                facedAt = runSeconds;
+                boss.Face(tank.Position);
+            }
         }
         sinceAuto += delta;
         // Coming out of a cast the boss takes a moment before it swings again: the gap a tank swap happens in.
@@ -402,7 +409,7 @@ public sealed class GauntletScenario : IScenario
                 var amount = PartyHealth.Amount(tank, def.AutoAttackDamagePercent, magic: false);
                 var left = PartyHealth.Lose(tank, amount);
                 var sequence = boss.Casting.NativeActionEffect(def.AutoAttackId, 0.3f, (ushort)def.AutoAttackId, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-                    animationTargetId: tank.GameObjectId, targets: [new ActionEffectTarget(tank.GameObjectId, [ActionEffectEntry.Damage(amount, 1, 0)])]);
+                    rotation: boss.Rotation, animationTargetId: tank.GameObjectId, targets: [new ActionEffectTarget(tank.GameObjectId, [ActionEffectEntry.Damage(amount, 1, 0)])]);
                 if (sequence != 0) tank.Proxy?.ReceiveEffectResult(sequence, 0, left);
                 if (left == 0) tank.Die(def.AutoAttackId, "auto-attacks");
             }

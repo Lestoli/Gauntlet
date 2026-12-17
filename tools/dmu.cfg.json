@@ -1,6 +1,6 @@
 {
  "Key": "dmu",
- "Name": "Dancing Mad (Ultimate) - recorded to 11:25",
+ "Name": "Dancing Mad (Ultimate) - to 11:25",
  "TerritoryId": 1363,
  "Center": [
   100.0,
@@ -13,10 +13,6 @@
   "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
   "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log"
  ],
- "Follow": {
-  "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
-  "Pull": 3
- },
  "Seats": {
   "Manana Banana": "T1",
   "Shiro Stormblessed": "T2",
@@ -43,5 +39,69 @@
    "HpMillions": 70.0
   }
  },
- "ActionSheet": "/home/claude/datamine/Action.csv"
+ "ActionSheet": "/home/claude/datamine/Action.csv",
+ "Segments": [
+  {
+   "From": -5.0,
+   "To": 200.0,
+   "Pulls": [
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
+     "Pull": 3
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
+     "Pull": 0
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
+     "Pull": 4
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
+     "Pull": 2
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
+     "Pull": 1
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-201243.log",
+     "Pull": 2
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-191251.log",
+     "Pull": 4
+    }
+   ]
+  },
+  {
+   "From": 200.0,
+   "To": 380.5,
+   "Pulls": [
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
+     "Pull": 3
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
+     "Pull": 0
+    },
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-193243.log",
+     "Pull": 4
+    }
+   ]
+  },
+  {
+   "From": 380.5,
+   "To": 9999.0,
+   "Pulls": [
+    {
+     "File": "/mnt/user-data/uploads/Gauntlet/gauntlet-logs/record-1363-20261216-203835.log",
+     "Pull": 3
+    }
+   ]
+  }
+ ]
 }

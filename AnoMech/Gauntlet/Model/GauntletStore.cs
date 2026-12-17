@@ -61,6 +61,8 @@ public sealed class GauntletStore
     public float DamageTakenPercent = 100f;
     // Fights played back from a recording: hit the seats the recording has hit, wherever anyone stands.
     public bool ReplayHitsAsRecorded;
+    // Fights played back from a recording: who plays whose part is redrawn within each role every phase.
+    public bool ReplayShuffleSeats = true;
     public Dictionary<string, FightStats> Stats = new();
     // A Firebase Realtime Database address (or anything speaking the same REST) the group shares.
     // Empty = statistics stay on this PC.

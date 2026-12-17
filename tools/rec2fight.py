@@ -86,10 +86,10 @@ def main():
 
     # ---- pass 1, every pull of every recording: what each action was seen to do
     seen = defaultdict(lambda: {"n": 0, "name": "", "share": [], "tank": [], "ang": 0.0, "far": 0.0, "near": 999.0, "counts": [], "casted": 0, "killed": 0, "gives": {}, "absorbed": 0, "devs": [], "devs1": [], "safe": [], "farfirst": 0.0, "hidden": 0})
-    chosen = None
+    every = {}
     for path in cfg["Recordings"]:
         for i, pull in enumerate(pulls(path)):
-            if path == cfg["Follow"]["File"] and i == cfg["Follow"]["Pull"]: chosen = pull
+            every[(path, i)] = pull
             job = {}
             for ev in pull:
                 if ev[1] == "present" and ev[2].group("ab") is None: job[ev[2].group("an")] = int(ev[2].group(5 + 0)) if False else None
@@ -146,7 +146,6 @@ def main():
                     bearing = math.degrees(math.atan2(px - fx, -(pz - fz))) % 360
                     s["safe"].append((d, abs((bearing - facing + 180) % 360 - 180)))
                 s["counts"].append(hit_players)
-    if chosen is None: sys.exit("the pull to follow was not found")
 
     def percent(shares, killed, auto=False):
         """The raw hit as a share of maximum health. Upper quartile of what it was seen to take (most
@@ -158,159 +157,168 @@ def main():
         if auto: return round(statistics.median(ordered) / 0.8 * 100, 0)
         return round(min(380.0, ordered[min(len(ordered) - 1, int(len(ordered) * 0.75))] / ASSUMED_MIT * 100), 0)
 
-    # ---- pass 2, the pull to follow: its events
-    T0 = 0.0
-    ev_out, actors, lastpos = [], {}, {}
-    def E(t, k, **kw): ev_out.append(dict(t=round(t, 2), k=k, **kw))
-    def seat_of(w): return seats.get(w["name"]) if w and w["base"] == 0 else None
-    def ref(w):
-        """A seat, an enemy actor key, or None."""
-        if w is None: return None
-        if w["base"] == 0: return seats.get(w["name"])
-        return w["ent"] if is_enemy(w) else None
-    HELPER_BASES = set(cfg.get("HelperBases", [0x233C]))
-    unplaced = set()
-    def actor(w, t, x=None, z=None, f=None):
-        """An enemy first heard of mid-fight without having been seen to appear was there from the
-        start: it is put in at 0 where it is first known to stand."""
-        k = w["ent"]
-        if k not in actors:
-            actors[k] = {"Base": w["base"], "Name": w["name"], "Hidden": w["base"] in HELPER_BASES, "First": 0.0}
-            unplaced.add(k)
-        if k in unplaced and x is not None:
-            unplaced.discard(k)
-            E(0.0, "spawn", a=k, x=x, z=z, f=f or 0, tg=False, hid=actors[k]["Hidden"])
-            lastpos[k] = (x, z, f or 0)
-        return k
-    def place(k, t, x, z, f, lead=0.3):
-        old = lastpos.get(k)
-        if old is None or math.hypot(old[0] - x, old[1] - z) > 0.3 or abs((old[2] - f + 180) % 360 - 180) > 3:
-            E(t - lead, "put", a=k, x=x, z=z, f=f)
-        lastpos[k] = (x, z, f)
-
-    status_dur = {}     # (target ref, status id) -> [(t, seconds, param, source)]
-    for ev in chosen:
-        if ev[1] == "status+":
-            m = ev[2]; tw = who(m, "a")
-            status_dur.setdefault((ref(tw) if tw else None, int(m.group(6))), []).append((ev[0], abs(float(m.group(8))), int(m.group(9))))
-    given = set()       # (target ref, status id, time bucket) handled by an action
-    active = {}         # (target ref, status id) -> when it would run out by itself
-    tethers = {}
-    boss_key, mt, last_auto = None, None, {}
     autos = {aid for aid, s in seen.items() if s["casted"] == 0 and s["n"] >= 20 and s["counts"] and max(s["counts"]) == 1 and s["name"] == ""}
-    end = 0.0
-    for ev in chosen:
-        t, kind = ev[0], ev[1]
-        if t < 0 and kind != "end": continue          # lines logged after the wipe carry -1
-        end = max(end, t)
-        m = ev[2] if kind != "end" else None
-        if kind == "present":
-            w = who(m, "a")
-            if is_enemy(w):
-                k = w["ent"]; actors[k] = {"Base": w["base"], "Name": w["name"], "Hidden": False, "First": 0.0, "HpMillions": round(int(m.group(8)) / 1e6, 2)}
-                x, z = float(m.group(9)), float(m.group(10))
-                E(0.0, "spawn", a=k, x=x, z=z, f=180, tg=True, hid=False, boss=boss_key is None)
-                lastpos[k] = (x, z, 180); boss_key = boss_key or k
-        elif kind == "appears":
-            w = who(m, "a")
-            if not is_enemy(w) or m.group(6) != "BattleNpc": continue
-            k = w["ent"]; x, z, f = float(m.group(7)), float(m.group(8)), float(m.group(9))
-            actors[k] = {"Base": w["base"], "Name": w["name"], "Hidden": False, "First": round(t, 2), "Radius": float(m.group(10))}
-            E(t, "spawn", a=k, x=x, z=z, f=f, tg=m.group(11) == "True", hid=False, model=int(m.group(12)), anim=[int(m.group(13)), int(m.group(14))])
+
+    # ---- pass 2: one stretch of one pull, as timed events
+    def convert(chosen, t_from, t_to, opening, tag):
+        ev_out, actors, lastpos = [], {}, {}
+        def E(t, k, **kw): ev_out.append(dict(t=round(max(t, t_from - 1.0) if k in ("put", "spawn") else t, 2), k=k, **kw))
+        def seat_of(w): return seats.get(w["name"]) if w and w["base"] == 0 else None
+        def ref(w):
+            """A seat, an enemy actor key, or None."""
+            if w is None: return None
+            if w["base"] == 0: return seats.get(w["name"])
+            return tag + w["ent"] if is_enemy(w) else None
+        HELPER_BASES = set(cfg.get("HelperBases", [0x233C]))
+        unplaced = set()
+        def actor(w, t, x=None, z=None, f=None):
+            """An enemy first heard of mid-fight without having been seen to appear was there from the
+            start: it is put in at 0 where it is first known to stand."""
+            k = tag + w["ent"]
+            if k not in actors:
+                actors[k] = {"Base": w["base"], "Name": w["name"], "Hidden": w["base"] in HELPER_BASES, "First": 0.0}
+                unplaced.add(k)
+            if k in unplaced and x is not None:
+                unplaced.discard(k)
+                E(t_from, "spawn", a=k, x=x, z=z, f=f or 0, tg=False, hid=actors[k]["Hidden"])
+                lastpos[k] = (x, z, f or 0)
+            return k
+        def place(k, t, x, z, f, lead=0.3):
+            old = lastpos.get(k)
+            if old is None or math.hypot(old[0] - x, old[1] - z) > 0.3 or abs((old[2] - f + 180) % 360 - 180) > 3:
+                E(t - lead, "put", a=k, x=x, z=z, f=f)
             lastpos[k] = (x, z, f)
-        elif kind == "gone":
-            w = who(m, "a")
-            if is_enemy(w) and w["ent"] in actors: E(t, "gone", a=w["ent"])
-        elif kind == "moves":
-            w = who(m, "a")
-            if is_enemy(w):
-                x, z, f = float(m.group(6)), float(m.group(7)), float(m.group(8))
-                fresh = w["ent"] not in actors or w["ent"] in unplaced
-                actor(w, t, x, z, f)
-                if not fresh: E(t, "move", a=w["ent"], x=x, z=z, f=f)
-                lastpos[w["ent"]] = (x, z, f)
-        elif kind == "targetable":
-            w = who(m, "a")
-            if is_enemy(w) and w["ent"] in actors: E(t, "tg", a=w["ent"], v=m.group(6) == "True")
-        elif kind == "cast":
-            w = who(m, "a")
-            if not is_enemy(w): continue
-            x, z, f = float(m.group(9)), float(m.group(10)), float(m.group(11))
-            k = actor(w, t, x, z, f); place(k, t, x, z, f)
-            on = who(m, "b")
-            E(t, "cast", a=k, id=int(m.group(6)), s=float(m.group(8)), f=f, on=ref(on) if on and on["ent"] != w["ent"] else None)
-        elif kind == "action":
-            w = who(m, "a")
-            if not is_enemy(w): continue
-            aid = int(m.group(6)); x, z, f = float(m.group(8)), float(m.group(9)), float(m.group(10))
-            ax, az = float(m.group(11)), float(m.group(12))
-            k = actor(w, t, x, z, f); place(k, t, x, z, f, lead=0.25)
-            hits, gives, main, stand = [], [], None, {}
-            for h in ev[3]:
-                tw = who(h, "a"); r = ref(tw)
-                if r is None: continue
-                if main is None: main = r
-                if tw["base"] == 0:
-                    hits.append(r)
-                    if h.group(11): stand[r] = (float(h.group(11)), float(h.group(12)))
-                    for st in re.finditer(r'gives (\d+) "', h.group(6)):
-                        sid = int(st.group(1))
-                        cand = [c for c in status_dur.get((r, sid), []) if -0.2 <= c[0] - t <= 1.5]
-                        dur, par = (cand[0][1], cand[0][2]) if cand else (10.0, 0)
-                        gives.append([r, sid, dur, par])
-                        if cand: given.add((r, sid, cand[0][0]))
-                        active[(r, sid)] = t + dur
-                        seen[aid]["gives"][sid] = max(seen[aid]["gives"].get(sid, 0.0), dur)
-            for r, (px, pz) in stand.items(): E(t, "pos", seat=r, x=px, z=pz)
-            target = main
-            if aid in autos and hits:
-                mt = hits[0]; target = "MT"
-            elif main in ("T1", "T2") and len(hits) == 1 and mt is not None:
-                target = "MT" if main == mt else "OT"
-            e = dict(a=k, id=aid, x=x, z=z, f=f, on=target, hits=hits)
-            if abs(ax) > 1 or abs(az) > 1: e["ax"], e["az"] = ax, az
-            if gives: e["gives"] = gives
-            E(t, "act", **e)
-        elif kind == "icon":
-            r = ref(who(m, "a"))
-            if r: E(t, "icon", who=r, id=int(m.group(6)))
-        elif kind == "tether":
-            a, b = who(m, "a"), who(m, "b"); ra, rb = ref(a), ref(b)
-            if ra and rb:
-                if a["base"] != 0: actor(a, t)
-                if b["base"] != 0: actor(b, t)
-                e = dict(t=round(t, 2), k="tether", a=ra, b=rb, id=int(m.group(6)), d=20.0); ev_out.append(e); tethers[a["ent"]] = e
-        elif kind == "tether-":
-            a = who(m, "a")
-            if a and a["ent"] in tethers:
-                e = tethers.pop(a["ent"]); e["d"] = round(max(0.5, t - e["t"]), 2)
-        elif kind == "mapeffect":
-            E(t, "map", i=int(m.group(1)), val=int(m.group(2), 16))
-        elif kind == "control":
-            w = who(m, "a")
-            if is_enemy(w) and w["ent"] in actors: E(t, "ctl", a=w["ent"], c=int(m.group(6)), p=[int(m.group(i)) for i in (7, 8, 9, 10)])
-        elif kind == "state":
-            w = who(m, "a")
-            if is_enemy(w) and w["ent"] in actors: E(t, "state", a=w["ent"], model=int(m.group(6)), anim=[int(m.group(7)), int(m.group(8))])
-        elif kind == "status+":
-            tw, sw = who(m, "a"), who(m, "b"); sid = int(m.group(6)); r = ref(tw)
-            if r is None or sid in SKIP_STATUS or t < 0.05: continue
-            from_enemy = is_enemy(sw); from_none = sw is None
-            if not (from_enemy or from_none): continue
-            if tw["base"] != 0 and not from_enemy: continue            # an enemy's own state from nowhere: leave it
-            if (r, sid, t) in given: continue
-            E(t, "status", who=r, id=sid, d=abs(float(m.group(8))), par=int(m.group(9)), n=m.group(7)); active[(r, sid)] = t + abs(float(m.group(8)))
-        elif kind == "status-":
-            r = ref(who(m, "a")); sid = int(m.group(6))
-            if r and (r, sid) in active:
-                if t < active.pop((r, sid)) - 1.0: E(t, "unstatus", who=r, id=sid)
-        elif kind == "stands":
-            r = seat_of(who(m, "a"))
-            if r: E(t, "pos", seat=r, x=float(m.group(6)), z=float(m.group(7)))
-        elif kind == "say":
-            w = who(m, "a")
-            E(t, "say", a=w["ent"] if is_enemy(w) and w["ent"] in actors else None, sheet=m.group(6), id=int(m.group(7)), text=m.group(8))
-    for k in unplaced: E(0.0, "spawn", a=k, x=cx, z=cz, f=0, tg=False, hid=True)
+
+        status_dur = {}     # (target ref, status id) -> [(t, seconds, param, source)]
+        for ev in chosen:
+            if ev[1] == "status+":
+                m = ev[2]; tw = who(m, "a")
+                status_dur.setdefault((ref(tw) if tw else None, int(m.group(6))), []).append((ev[0], abs(float(m.group(8))), int(m.group(9))))
+        given = set()       # (target ref, status id, time bucket) handled by an action
+        active = {}         # (target ref, status id) -> when it would run out by itself
+        tethers = {}
+        boss_key, mt, last_auto = None, None, {}
+        end = 0.0
+        for ev in chosen:
+            t, kind = ev[0], ev[1]
+            if t < 0 and kind != "end": continue          # lines logged after the wipe carry -1
+            if kind != "end" and not (t_from <= t < t_to): continue
+            end = max(end, t)
+            m = ev[2] if kind != "end" else None
+            if kind == "present":
+                w = who(m, "a")
+                if is_enemy(w) and opening:
+                    k = tag + w["ent"]; actors[k] = {"Base": w["base"], "Name": w["name"], "Hidden": False, "First": 0.0, "HpMillions": round(int(m.group(8)) / 1e6, 2)}
+                    x, z = float(m.group(9)), float(m.group(10))
+                    E(0.0, "spawn", a=k, x=x, z=z, f=180, tg=True, hid=False, boss=boss_key is None)
+                    lastpos[k] = (x, z, 180); boss_key = boss_key or k
+            elif kind == "appears":
+                w = who(m, "a")
+                if not is_enemy(w) or m.group(6) != "BattleNpc": continue
+                k = tag + w["ent"]; x, z, f = float(m.group(7)), float(m.group(8)), float(m.group(9))
+                actors[k] = {"Base": w["base"], "Name": w["name"], "Hidden": False, "First": round(t, 2), "Radius": float(m.group(10))}
+                E(t, "spawn", a=k, x=x, z=z, f=f, tg=m.group(11) == "True", hid=False, model=int(m.group(12)), anim=[int(m.group(13)), int(m.group(14))])
+                lastpos[k] = (x, z, f)
+            elif kind == "gone":
+                w = who(m, "a")
+                if is_enemy(w) and tag + w["ent"] in actors: E(t, "gone", a=tag + w["ent"])
+            elif kind == "moves":
+                w = who(m, "a")
+                if is_enemy(w):
+                    x, z, f = float(m.group(6)), float(m.group(7)), float(m.group(8))
+                    fresh = tag + w["ent"] not in actors or tag + w["ent"] in unplaced
+                    actor(w, t, x, z, f)
+                    if not fresh: E(t, "move", a=tag + w["ent"], x=x, z=z, f=f)
+                    lastpos[tag + w["ent"]] = (x, z, f)
+            elif kind == "targetable":
+                w = who(m, "a")
+                if is_enemy(w) and tag + w["ent"] in actors: E(t, "tg", a=tag + w["ent"], v=m.group(6) == "True")
+            elif kind == "cast":
+                w = who(m, "a")
+                if not is_enemy(w): continue
+                x, z, f = float(m.group(9)), float(m.group(10)), float(m.group(11))
+                k = actor(w, t, x, z, f); place(k, t, x, z, f)
+                on = who(m, "b")
+                E(t, "cast", a=k, id=int(m.group(6)), s=float(m.group(8)), f=f, on=ref(on) if on and on["ent"] != w["ent"] else None)
+            elif kind == "action":
+                w = who(m, "a")
+                if not is_enemy(w): continue
+                aid = int(m.group(6)); x, z, f = float(m.group(8)), float(m.group(9)), float(m.group(10))
+                ax, az = float(m.group(11)), float(m.group(12))
+                k = actor(w, t, x, z, f); place(k, t, x, z, f, lead=0.25)
+                hits, gives, main, stand = [], [], None, {}
+                for h in ev[3]:
+                    tw = who(h, "a"); r = ref(tw)
+                    if r is None: continue
+                    if main is None: main = r
+                    if tw["base"] == 0:
+                        hits.append(r)
+                        if h.group(11): stand[r] = (float(h.group(11)), float(h.group(12)))
+                        for st in re.finditer(r'gives (\d+) "', h.group(6)):
+                            sid = int(st.group(1))
+                            cand = [c for c in status_dur.get((r, sid), []) if -0.2 <= c[0] - t <= 1.5]
+                            dur, par = (cand[0][1], cand[0][2]) if cand else (10.0, 0)
+                            gives.append([r, sid, dur, par])
+                            if cand: given.add((r, sid, cand[0][0]))
+                            active[(r, sid)] = t + dur
+                            seen[aid]["gives"][sid] = max(seen[aid]["gives"].get(sid, 0.0), dur)
+                for r, (px, pz) in stand.items(): E(t, "pos", seat=r, x=px, z=pz)
+                target = main
+                if aid in autos and hits:
+                    mt = hits[0]; target = "MT"
+                elif main in ("T1", "T2") and len(hits) == 1 and mt is not None:
+                    target = "MT" if main == mt else "OT"
+                e = dict(a=k, id=aid, x=x, z=z, f=f, on=target, hits=hits)
+                if abs(ax) > 1 or abs(az) > 1: e["ax"], e["az"] = ax, az
+                if gives: e["gives"] = gives
+                E(t, "act", **e)
+            elif kind == "icon":
+                r = ref(who(m, "a"))
+                if r: E(t, "icon", who=r, id=int(m.group(6)))
+            elif kind == "tether":
+                a, b = who(m, "a"), who(m, "b"); ra, rb = ref(a), ref(b)
+                if ra and rb:
+                    if a["base"] != 0: actor(a, t)
+                    if b["base"] != 0: actor(b, t)
+                    e = dict(t=round(t, 2), k="tether", a=ra, b=rb, id=int(m.group(6)), d=20.0); ev_out.append(e); tethers[a["ent"]] = e
+            elif kind == "tether-":
+                a = who(m, "a")
+                if a and a["ent"] in tethers:
+                    e = tethers.pop(a["ent"]); e["d"] = round(max(0.5, t - e["t"]), 2)
+            elif kind == "mapeffect":
+                E(t, "map", i=int(m.group(1)), val=int(m.group(2), 16))
+            elif kind == "control":
+                w = who(m, "a")
+                if is_enemy(w) and tag + w["ent"] in actors: E(t, "ctl", a=tag + w["ent"], c=int(m.group(6)), p=[int(m.group(i)) for i in (7, 8, 9, 10)])
+            elif kind == "state":
+                w = who(m, "a")
+                if is_enemy(w) and tag + w["ent"] in actors: E(t, "state", a=tag + w["ent"], model=int(m.group(6)), anim=[int(m.group(7)), int(m.group(8))])
+            elif kind == "status+":
+                tw, sw = who(m, "a"), who(m, "b"); sid = int(m.group(6)); r = ref(tw)
+                if r is None or sid in SKIP_STATUS or t < 0.05: continue
+                from_enemy = is_enemy(sw); from_none = sw is None
+                if not (from_enemy or from_none): continue
+                if tw["base"] != 0 and not from_enemy: continue            # an enemy's own state from nowhere: leave it
+                if (r, sid, t) in given: continue
+                E(t, "status", who=r, id=sid, d=abs(float(m.group(8))), par=int(m.group(9)), n=m.group(7)); active[(r, sid)] = t + abs(float(m.group(8)))
+            elif kind == "status-":
+                r = ref(who(m, "a")); sid = int(m.group(6))
+                if r and (r, sid) in active:
+                    if t < active.pop((r, sid)) - 1.0: E(t, "unstatus", who=r, id=sid)
+            elif kind == "stands":
+                r = seat_of(who(m, "a"))
+                if r: E(t, "pos", seat=r, x=float(m.group(6)), z=float(m.group(7)))
+            elif kind == "say":
+                w = who(m, "a")
+                E(t, "say", a=tag + w["ent"] if is_enemy(w) and tag + w["ent"] in actors else None, sheet=m.group(6), id=int(m.group(7)), text=m.group(8))
+        for k in unplaced: E(t_from, "spawn", a=k, x=cx, z=cz, f=0, tg=False, hid=True)
+        listed = {e["a"] for e in ev_out if e["k"] == "tg" and e["v"]}
+        for e in ev_out:
+            if e["k"] == "spawn" and e["a"] in listed: e["list"] = True
+        ev_out.sort(key=lambda e: e["t"])
+        for k, a in actors.items(): a.update(cfg.get("Actors", {}).get(f"{a['Base']:X}", {}))
+        return {"Boss": boss_key, "End": round(min(end, t_to), 2), "Actors": actors, "Events": ev_out}
+
 
     sheet = {}
     if cfg.get("ActionSheet"):
@@ -374,16 +382,28 @@ def main():
         acts[str(aid)] = a
     for aid, o in cfg.get("Actions", {}).items(): acts.setdefault(aid, {}).update(o)
 
-    listed = {e["a"] for e in ev_out if e["k"] == "tg" and e["v"]}
-    for e in ev_out:
-        if e["k"] == "spawn" and e["a"] in listed: e["list"] = True
-    ev_out.sort(key=lambda e: e["t"])
-    for k, a in actors.items(): a.update(cfg.get("Actors", {}).get(f"{a['Base']:X}", {}))
-    replay = {"Key": key, "Center": [cx, cz], "End": round(end, 2), "Boss": boss_key, "Actors": actors, "Actions": acts, "Events": ev_out}
+
+    segments, last_end, first = [], 0.0, None
+    for seg in cfg["Segments"]:
+        variants = []
+        for src in seg["Pulls"]:
+            pull = every.get((src["File"], src["Pull"]))
+            if pull is None: sys.exit(f"pull not found: {src}")
+            v = convert(pull, seg["From"], seg["To"], seg["From"] <= 0, f"{len(segments)}.{len(variants)}:")
+            v["Source"] = src["File"][-10:-4] + "/" + str(src["Pull"])
+            variants.append(v)
+            if first is None: first = v
+            last_end = max(last_end, v["End"])
+            kinds = defaultdict(int)
+            for e in v["Events"]: kinds[e["k"]] += 1
+            print(f"  {seg['From']:.0f}-{seg['To']:.0f} {v['Source']}: {len(v['Events'])} events, {len(v['Actors'])} actors", dict(kinds))
+        segments.append({"Start": seg["From"], "Variants": variants})
+    end = last_end
+    replay = {"Key": key, "Center": [cx, cz], "End": round(end, 2), "Segments": segments, "Actions": acts}
     json.dump(replay, open(cfg["ReplayOut"], "w"), separators=(",", ":"))
 
-    b = actors[boss_key]
-    bx, bz, _ = next((e["x"], e["z"], 0) for e in ev_out if e["k"] == "spawn" and e["a"] == boss_key)
+    b = first["Actors"][first["Boss"]]
+    bx, bz, _ = next((e["x"], e["z"], 0) for e in first["Events"] if e["k"] == "spawn" and e["a"] == first["Boss"])
     fight = {
         "Name": cfg["Name"], "TerritoryId": cfg["TerritoryId"], "Center": {"X": cx, "Y": 0.0, "Z": cz}, "ArenaRadius": cfg.get("ArenaRadius", 20.0), "BotsDodge": False,
         "Phases": [dict(Name=b["Name"], BossBaseId=b["Base"], BossName=b["Name"], HpMillions=b.get("HpMillions", 50.0), TankSeat="T1",
@@ -395,9 +415,6 @@ def main():
         "BotPlan": [], "PositionLists": [],
     }
     json.dump(fight, open(cfg["FightOut"], "w"), indent=1)
-    kinds = defaultdict(int)
-    for e in ev_out: kinds[e["k"]] += 1
-    print(f"{len(ev_out)} events to {end:.1f}s:", dict(kinds))
-    print(f"{len(actors)} actors, {len(acts)} actions, autos {sorted(autos)}")
+    print(f"{len(segments)} stretches to {end:.1f}s, {len(acts)} actions, autos {sorted(autos)}")
 
 if __name__ == "__main__": main()

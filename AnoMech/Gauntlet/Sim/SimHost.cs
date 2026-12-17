@@ -212,6 +212,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         // From the boss when it is the boss's own attack; otherwise from an unseen helper of ours
         // standing on the spot, so the boss doesn't act out a puddle or an orb bursting.
         // Something the boss throws at a spot on the ground, it turns to throw.
+        var effectRotation = rotation;
         if (fromBoss) BossActedAt = clock();
         if (fromBoss && b != null && row?.TargetArea == true) { b.Face(ToLocal(position)); TurnedAwayAt = clock(); }
         // Anything else of its own it turns into first: toward the player it is on, or, for a
@@ -219,7 +220,11 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         else if (fromBoss && b != null)
         {
             var at = ToLocal(position);
-            b.Face(Vector3.DistanceSquared(at, b.Position) > 1f ? at : b.Position + Shapes.Direction(rotation) * 5f);
+            var behind = MathF.Abs(MathF.IEEERemainder(rotation - b.Rotation, 2f * MathF.PI)) > 100f * Shapes.Deg;
+            // A cleave out of its back (a rear kick) is its own rear attack: it keeps facing the way it
+            // does, and the attack's animation goes out behind it.
+            if (Vector3.DistanceSquared(at, b.Position) <= 1f && behind) effectRotation = b.Rotation;
+            else b.Face(Vector3.DistanceSquared(at, b.Position) > 1f ? at : b.Position + Shapes.Direction(rotation) * 5f);
         }
         var burst = fromBoss ? null : OrbAt(ToLocal(position));
         var ready = true;
@@ -230,7 +235,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         {
             var sequence = source is { IsActive: true }
                 ? source.Casting.NativeActionEffect(shown, 0.3f, (ushort)shown, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-                    rotation: rotation, position: ToLocal(position), animationTargetId: results[0].Member.GameObjectId, targets: targets)
+                    rotation: source == b ? effectRotation : rotation, position: ToLocal(position), animationTargetId: results[0].Member.GameObjectId, targets: targets)
                 : 0u;
             // The action goes out now; the health goes, and anyone it kills falls, when the blow
             // is seen to land, as the game holds a hit's result back for its animation.

@@ -101,6 +101,9 @@ public sealed class GauntletScenario : IScenario
                     adoptedFinal = final;
                     adopted = true;
                     following = false;
+                    // A boss that holds its spot holds it through provokes too (a provoke keeps whatever
+                    // following the last target set asked for, and a new enemy starts out following).
+                    if (phase < phases.Count && !phases[phase].BossFollowsTank) enemy.SetTarget(enemy.Target, follow: false);
                     var hp = hpMillions * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
                     GauntletCore.Training.Arm((uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), asHost: true, enemy.BNpcBaseId);
                 },

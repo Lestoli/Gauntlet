@@ -123,6 +123,19 @@ public static class StatusShow
         return barriers[actionName] = found;
     }
 
+    // Where the tooltip's status is the user's own and the party gets another of the same name (or an old
+    // one the game no longer gives): what the user and everyone else really get.
+    private static readonly Dictionary<ushort, (ushort[] User, ushort[] Others)> Swapped = new()
+    {
+        [2722] = ([2722, 2964], [2964]),   // Radiant Finale: the bard plays; everyone's damage is up
+        [865] = ([2216], [2216]),          // the Wanderer's Minuet: critical hit rate up
+        [135] = ([2217], [2217]),          // Mage's Ballad: damage up
+        [137] = ([2218], [2218]),          // Army's Paeon: direct hit rate up
+        [1239] = ([1239, 1297], [1297]),   // Embolden: the red mage's own, the party's
+        [298] = ([299], [299]),            // Sacred Soil: damage taken down for those in it
+        [739] = ([1912], [1912]),          // Asylum: healing received up
+    };
+
     // A status the user wears whose party gets another of the same name (Temperance: the wings on the
     // white mage, "damage taken is reduced" on everyone else).
     private static readonly Dictionary<ushort, ushort?> partyVariant = new();
@@ -162,13 +175,17 @@ public static class StatusShow
             foreach (var who in on)
             {
                 if (byLocal && ReferenceEquals(who, local)) continue;
-                var id = g.Scope == Scope.Party && !ReferenceEquals(who, user) && PartyVariant(g.Id) is { } shared ? shared : g.Id;
-                try
-                {
-                    if (who.HasStatus(id)) who.RemoveStatus(id);
-                    who.AddStatus(id, g.Seconds);
-                }
-                catch (Exception) { }
+                // The statuses the game really puts on this one: the user keeps its own (Radiant Finale's
+                // playing), everyone else (and often the user too) gets the party's (its damage up).
+                ushort[] ids = Swapped.TryGetValue(g.Id, out var swap) ? (ReferenceEquals(who, user) ? swap.User : swap.Others)
+                    : [g.Scope == Scope.Party && !ReferenceEquals(who, user) && PartyVariant(g.Id) is { } shared ? shared : g.Id];
+                foreach (var id in ids)
+                    try
+                    {
+                        if (who.HasStatus(id)) who.RemoveStatus(id);
+                        who.AddStatus(id, g.Seconds);
+                    }
+                    catch (Exception) { }
             }
         }
     }

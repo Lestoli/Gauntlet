@@ -128,11 +128,11 @@ def penalty(pos, soak_l, soak_r, tl, tr, stacks=(), balls=(), cones=(), jumps=No
     return bad
 
 
-def settle(pos, score, rng, steps=12000):
-    """Nudges seats about until every rule holds (or it can do no better)."""
+def settle(pos, score, rng, steps=12000, fixed=()):
+    """Nudges seats about until every rule holds (or it can do no better). Fixed seats stay put."""
     pos = dict(pos)
     best = score(pos)
-    seats = list(pos)
+    seats = [s for s in pos if s not in fixed]
     for n in range(steps):
         if best <= 1e-9:
             break
@@ -181,16 +181,17 @@ def even_set(holders, soakers, tl, tr, rng):
     ul, vl = frame(tl)
     ur, vr = frame(tr)
     jumps = (cones[0], cones[1], jumpers[0], jumpers[1])
-    pos = {cones[0]: add(tl, ul, -3.0), cones[1]: add(tr, ur, -3.0), balls[0]: add(tl, ul, 3.0), balls[1]: add(tr, ur, 3.0)}
-    for j, t in zip(jumpers, (tl, tr)):
-        o = norm((-t[0], -t[1]))
-        pos[j] = (o[0] * 4.0, o[1] * 4.0)
+    # The jumps are taken in a box round Kefka: the two tower cones on the towers' inner edges, the
+    # other two straight across the middle from them.
+    pos = {cones[0]: add(tl, ul, -3.4), cones[1]: add(tr, ur, -3.4), balls[0]: add(tl, ul, 3.4), balls[1]: add(tr, ur, 3.4)}
+    for j, c in zip(jumpers, (cones[1], cones[0])):
+        pos[j] = (-pos[c][0], -pos[c][1])
     for c, bt, t in zip(cones, baiters, (tl, tr)):
         u, v = frame(t)
         pos[bt] = add(add(pos[c], v, 5.8), u, 1.0)
     score = lambda p: penalty(p, (cones[0], balls[0]), (cones[1], balls[1]), tl, tr, balls=balls,
                               cones=list(zip(cones, baiters)), jumps=jumps)
-    pos, bad = settle(pos, score, rng)
+    pos, bad = settle(pos, score, rng, fixed=set(jumps) | set(balls))
     return pos, bad, jumps
 
 

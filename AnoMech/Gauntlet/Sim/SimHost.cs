@@ -342,9 +342,9 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
 
     // Every helper spawned ahead of the fight: one spawned on the spot is still arriving when its first
     // effect plays, and the effect turns to wherever it turns up facing (a cone flipping round).
-    public void WarmUp()
+    public void WarmUp(int count)
     {
-        for (var i = 0; i < strikers.Length; i++)
+        for (var i = 0; i < Math.Min(count, strikers.Length); i++)
             if (strikers[i] is not { IsActive: true })
                 strikers[i] = world.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId: CustomZone.Instance.DutyInitData.HelperPool.BNpcBaseId, Level: 1,
                     EnemyList: EnemyListMode.Never, Visibility: SpawnVisibility.InvisibleHelper));

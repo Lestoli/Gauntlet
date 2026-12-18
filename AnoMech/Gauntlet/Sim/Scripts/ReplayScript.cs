@@ -412,7 +412,6 @@ public sealed class ReplayScript : IFightScript
     // A pull starts as the real one does: everyone at the south edge and a five second countdown.
     private void Countdown()
     {
-        try { H.WarmUp(); } catch (Exception) { }
         var row = 0;
         foreach (var member in H.Party())
         {
@@ -546,6 +545,10 @@ public sealed class ReplayScript : IFightScript
         }
         Paths();
         if (now == null) return;
+        // A stretch whose markers go off together (Forsaken's shapes): their effect helpers are made
+        // now, so the first ones are in place when they fire. Only here: the arena has few spare actors.
+        if (file.Markers is { } shapes && now.Events.Any(x => x.k == "status" && shapes.Statuses.ContainsKey(x.id.ToString())))
+            try { H.WarmUp(shapes.Fire.Count + 1); } catch (Exception) { }
         Log($"stretch {index} ({file.Segments[index].Name}) at {start:0.0}s: pull {now.Source}, {now.Length:0}s, parts {string.Join(" ", part.Select(kv => $"{kv.Key}>{kv.Value}"))}");
     }
 

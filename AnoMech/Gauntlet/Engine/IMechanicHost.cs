@@ -42,7 +42,7 @@ public interface IMechanicHost
     void RemoveObject(int handle);
 
     // Gets whatever the host plays effects from ready before the fight starts.
-    void WarmUp() { }
+    void WarmUp(int count) { }
     void Chaser(uint baseId, uint nameId, uint layoutId, string targetSlot, float seconds);
     // Whether the chaser sent at this player has touched them.
     bool ChaserReached(string targetSlot);

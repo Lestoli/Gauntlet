@@ -412,6 +412,7 @@ public sealed class ReplayScript : IFightScript
     // A pull starts as the real one does: everyone at the south edge and a five second countdown.
     private void Countdown()
     {
+        try { H.WarmUp(); } catch (Exception) { }
         var row = 0;
         foreach (var member in H.Party())
         {

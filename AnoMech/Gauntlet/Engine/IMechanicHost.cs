@@ -40,6 +40,9 @@ public interface IMechanicHost
     // Returns a handle for RemoveObject (0 = nothing spawned).
     int SpawnObject(uint objectId, Vector3 position, float seconds);
     void RemoveObject(int handle);
+
+    // Gets whatever the host plays effects from ready before the fight starts.
+    void WarmUp() { }
     void Chaser(uint baseId, uint nameId, uint layoutId, string targetSlot, float seconds);
     // Whether the chaser sent at this player has touched them.
     bool ChaserReached(string targetSlot);

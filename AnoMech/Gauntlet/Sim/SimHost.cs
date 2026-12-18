@@ -231,11 +231,15 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         SimEnemy? source = fromBoss ? b : burst ?? HelperAt(ToLocal(position), rotation, out ready);
         source ??= b;
         var placed = !fromBoss && burst == null && source != null && source != b && !ready;
+        // A cone or a line from a helper standing on the spot: its aim point is out in front of it, not
+        // the spot itself (aimed at where it stands, the effect turns to face some default way once it starts).
+        var directional = row != null && (int)row.CastType is 3 or 4 or 8 or 11 or 12 or 13;
+        var aimAt = directional && source != b ? ToLocal(position) + Shapes.Direction(rotation) * 10f : ToLocal(position);
         void Send()
         {
             var sequence = source is { IsActive: true }
                 ? source.Casting.NativeActionEffect(shown, 0.3f, (ushort)shown, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-                    rotation: source == b ? effectRotation : rotation, position: ToLocal(position), animationTargetId: results[0].Member.GameObjectId, targets: targets)
+                    rotation: source == b ? effectRotation : rotation, position: aimAt, animationTargetId: results[0].Member.GameObjectId, targets: targets)
                 : 0u;
             // The action goes out now; the health goes, and anyone it kills falls, when the blow
             // is seen to land, as the game holds a hit's result back for its animation.

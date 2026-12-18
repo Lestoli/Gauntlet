@@ -231,10 +231,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         SimEnemy? source = fromBoss ? b : burst ?? HelperAt(ToLocal(position), rotation, out ready);
         source ??= b;
         var placed = !fromBoss && burst == null && source != null && source != b && !ready;
-        // A cone or a line from a helper standing on the spot: its aim point is out in front of it, not
-        // the spot itself (aimed at where it stands, the effect turns to face some default way once it starts).
-        var directional = row != null && (int)row.CastType is 3 or 4 or 8 or 11 or 12 or 13;
-        var aimAt = directional && source != b ? ToLocal(position) + Shapes.Direction(rotation) * 10f : ToLocal(position);
+        var aimAt = ToLocal(position);
         void Send()
         {
             var sequence = source is { IsActive: true }

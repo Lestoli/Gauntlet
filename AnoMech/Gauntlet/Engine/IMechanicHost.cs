@@ -43,6 +43,9 @@ public interface IMechanicHost
 
     // Gets whatever the host plays effects from ready before the fight starts.
     void WarmUp(int count) { }
+
+    // A helper put on a spot and turned ahead of a hit from there (see Strike), so its effect points right.
+    void Aim(System.Numerics.Vector3 position, float rotation) { }
     void Chaser(uint baseId, uint nameId, uint layoutId, string targetSlot, float seconds);
     // Whether the chaser sent at this player has touched them.
     bool ChaserReached(string targetSlot);

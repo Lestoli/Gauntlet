@@ -1007,6 +1007,9 @@ public sealed class ReplayScript : IFightScript
             towerSet++;
             towerSoakers.Clear();
             var set = towerSet;
+            // Where each shape will go off from and which way, worked out now and a helper put there
+            // turned that way, so the effect starts out facing where it fires.
+            After(0.25f, AimShapes);
             After(0.6f, () => ResolveTowers(set));
         }
         towerAt = Now;
@@ -1031,6 +1034,28 @@ public sealed class ReplayScript : IFightScript
         for (var i = 0; i < soakers.Count && i < handout.Count; i++) SetMarker(soakers[i], handout[i]);
     }
 
+    private readonly Dictionary<string, (Vector3 At, float Rotation)> shapeAim = new();
+
+    private void AimShapes()
+    {
+        shapeAim.Clear();
+        foreach (var slot in towerSoakers)
+        {
+            if (!marker.TryGetValue(slot, out var kind) || H.Party().FirstOrDefault(p => p.Slot == slot) is not { Alive: true } who) continue;
+            var aim = ShapeAim(slot, kind, who);
+            shapeAim[slot] = (who.Position, aim);
+            H.Aim(who.Position, aim);
+        }
+    }
+
+    private float ShapeAim(string slot, string kind, Actor who)
+    {
+        var outward = Shapes.Toward(Middle, who.Position);
+        if (kind == "cone" && H.Party().Where(p => p.Alive && p.Slot != slot).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(who.Position))).FirstOrDefault() is { } nearest)
+            outward = Shapes.Toward(who.Position, nearest.Position);
+        return outward;
+    }
+
     // A marker going off where its holder stands: a shared stack, a ball on everyone near, or a cone outward.
     private void Fire(string slot)
     {
@@ -1041,14 +1066,14 @@ public sealed class ReplayScript : IFightScript
         var info = file.Actions.TryGetValue(action.ToString(), out var known) ? known : new ActionInfo();
         var percent = info.Percent > 0f ? info.Percent : 80f;
         var alive = H.Party().Where(p => p.Alive).ToList();
-        var outward = Shapes.Toward(Middle, who.Position);
-        // A cone goes at whoever stands nearest its holder.
-        if (kind == "cone" && alive.Where(p => p.Slot != slot).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(who.Position))).FirstOrDefault() is { } nearest)
-            outward = Shapes.Toward(who.Position, nearest.Position);
+        // A cone goes at whoever stands nearest its holder: as aimed a moment ago, from where the holder stood then.
+        var from = who.Position;
+        var outward = ShapeAim(slot, kind, who);
+        if (shapeAim.Remove(slot, out var aimed)) (from, outward) = aimed;
         var size = info.Radius > 0f ? info.Radius : 5f;
         List<Actor> hit = kind switch
         {
-            "cone" => alive.Where(p => p.Slot != slot && Inside(new Area("cone", who.Position, outward, 0f, 0f, 40f, 0f, info.HalfAngle > 0f ? info.HalfAngle : 45f), p.Position)).ToList(),
+            "cone" => alive.Where(p => p.Slot != slot && Inside(new Area("cone", from, outward, 0f, 0f, 40f, 0f, info.HalfAngle > 0f ? info.HalfAngle : 45f), p.Position)).ToList(),
             "ball" => alive.Where(p => Vector2.Distance(Flat(p.Position), Flat(who.Position)) < size).ToList(),
             _ => alive.Where(p => Vector2.Distance(Flat(p.Position), Flat(who.Position)) < size).ToList(),
         };
@@ -1056,7 +1081,7 @@ public sealed class ReplayScript : IFightScript
         var each = kind == "stack" ? hit.Count == 3 ? percent : 400f : percent;
         if (kind == "stack" && hit.Count != 3) World.Announce($"{Name(action)} on {slot} took {hit.Count}, not 3.");
         Log($"marker {kind} on {slot} hits [{string.Join(",", hit.Select(h => h.Slot))}]");
-        H.Strike((int)action, who.Position, outward, false, hit.Select(p => (p, each)).ToList(), Name(action));
+        H.Strike((int)action, from, outward, false, hit.Select(p => (p, each)).ToList(), Name(action));
     }
 
     // Arm's Length and Surecast stop a knockback.

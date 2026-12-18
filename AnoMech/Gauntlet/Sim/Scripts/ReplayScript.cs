@@ -1012,10 +1012,8 @@ public sealed class ReplayScript : IFightScript
             foreach (var c in caught)
                 if (c.Handle is SimCharacter soaker && soaker.FindStatus((ushort)stacked.Stacks) is { } trouble)
                 {
-                    // Stacks only ever add on when a status is given again: take it off and give back one fewer.
-                    var left = trouble.Stacks - 1;
-                    H.RemoveStatus(c, stacked.Stacks);
-                    if (left > 0) H.ApplyStatus(c, stacked.Stacks, (uint)left, 0f, "the Path of Light");
+                    // One stack off, quietly (the last one takes the status off).
+                    soaker.RemoveStatus((ushort)stacked.Stacks, 1);
                 }
     }
 

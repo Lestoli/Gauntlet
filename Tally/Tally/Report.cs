@@ -160,6 +160,12 @@ let scale = 14, current = 0;
 document.getElementById('title').textContent = D.title;
 document.getElementById('sub').textContent = `${D.start} · ${time(D.seconds)} · every GCD and oGCD each player pressed`;
 const nav = document.getElementById('nav');
+{
+  const b = document.createElement('button');
+  b.innerHTML = `<span class="job">ALL</span><span>Everyone</span><span class="dps">${fmt(D.players.reduce((a, p) => a + p.dps, 0))}</span>`;
+  b.onclick = () => showAll();
+  nav.appendChild(b);
+}
 D.players.forEach((p, i) => {
   const b = document.createElement('button');
   b.innerHTML = `<span class="job">${p.job}</span><span>${p.name}</span><span class="dps">${fmt(p.dps)}</span>`;
@@ -168,7 +174,7 @@ D.players.forEach((p, i) => {
 });
 function show(i) {
   current = i;
-  [...nav.children].forEach((b, j) => b.classList.toggle('on', i === j));
+  [...nav.children].forEach((b, j) => b.classList.toggle('on', i + 1 === j));
   const p = D.players[i], mins = Math.max(D.seconds / 60, 1 / 60);
   const counts = {};
   p.uses.forEach(([t, id, g]) => { (counts[id] ??= { id, gcd: !!g, n: 0, times: [] }).n++; counts[id].times.push(t); });
@@ -209,6 +215,35 @@ function show(i) {
   document.getElementById('main').innerHTML = html;
   drawTimeline();
 }
+// Everyone's timelines stacked on one shared time axis: a GCD row and an oGCD row per player.
+function showAll() {
+  current = -1;
+  [...nav.children].forEach((b, j) => b.classList.toggle('on', j === 0));
+  document.getElementById('main').innerHTML = `<h2>Everyone <span class="legend"><i style="background:var(--gcd)"></i>GCD<i style="background:var(--cast)"></i>cast GCD (at cast start)<i style="background:var(--ogcd)"></i>oGCD</span>
+    <span class="legend" style="float:right">zoom <input type="range" min="5" max="40" value="${scale}" oninput="scale=+this.value;drawAll()"></span></h2>
+    <div class="timeline" id="tl"></div>`;
+  drawAll();
+}
+function drawAll() {
+  const tl = document.getElementById('tl'), rowH = 64, left = 150;
+  const width = Math.ceil(D.seconds * scale) + left + 20, height = D.players.length * rowH + 22;
+  let h = `<div class="tl-inner" style="width:${width}px;height:${height}px">`;
+  for (let s = 0; s <= D.seconds; s += 10) h += `<div class="tick" style="left:${left + s * scale}px">${time(s)}</div>`;
+  D.players.forEach((p, i) => {
+    const top = 22 + i * rowH;
+    h += `<div class="lane" style="top:${top}px"></div>`;
+    h += `<div class="lane-label" style="position:absolute;top:${top + 4}px;width:${left - 8}px;z-index:3;cursor:pointer" onclick="show(${i})" title="Open ${p.name}">
+      <b style="color:var(--text)">${p.job}</b> ${p.name}<br><span style="font-size:10px">${fmt(p.dps)} dps</span></div>`;
+    let lastO = -9, row = 0;
+    p.uses.forEach(([t, id, g, c]) => {
+      const a = D.actions[id] || { name: `Action ${id}`, icon: 0 };
+      let y = g ? top + 4 : top + 34;
+      if (!g) { row = (t - lastO) * scale < 20 ? (row + 1) % 2 : 0; lastO = t; y += row * 12; }
+      h += `<div class="use ${g ? '' : 'ogcd'} ${c ? 'cast' : ''}" style="left:${left + t * scale}px;top:${y}px;${g ? 'width:24px;height:24px' : 'width:18px;height:18px'}" title="${p.name} · ${time(t)} (${t.toFixed(1)}s) — ${a.name}">${img(a.icon, a.name)}</div>`;
+    });
+  });
+  tl.innerHTML = h + '</div>';
+}
 function drawTimeline() {
   const p = D.players[current], tl = document.getElementById('tl');
   const width = Math.ceil(D.seconds * scale) + 80;
@@ -226,7 +261,7 @@ function drawTimeline() {
   });
   tl.innerHTML = h + '</div>';
 }
-if (D.players.length) show(0); else document.getElementById('main').textContent = 'Nobody did anything this pull.';
+if (D.players.length) showAll(); else document.getElementById('main').textContent = 'Nobody did anything this pull.';
 </script>
 </body>
 </html>

@@ -503,7 +503,8 @@ class Pull2(Pull):
                     self.spot(free_from, seat, bait[seat][0], bait[seat][1], ct + 0.4, hold=True, by=ct - 0.3)
                 tower_from = ct + 0.4
             for seat in ALL:
-                self.spot(tower_from, seat, pos[seat][0], pos[seat][1], t + 0.7, hold=True, by=t - 0.5)
+                # Held a while past the soak, so nobody walks off while the shapes are still going off.
+                self.spot(tower_from, seat, pos[seat][0], pos[seat][1], t + 3.0, hold=True, by=t - 0.5)
             self.worst = max(getattr(self, "worst", 0.0), bad)
             jumped = jumps_now if jumps_now is not None else jumped
             # The soakers' shapes go off; each gets a new one.
@@ -513,7 +514,7 @@ class Pull2(Pull):
                 held[seat] = kind
                 if n < 8:
                     self.E(t + 0.75, "status", who=seat, id=shape_status[kind], d=0.0, par=0)
-            free_from = t + 0.8
+            free_from = t + 2.2
 
     def second(self):
         r = self.r

@@ -355,10 +355,10 @@ class Pull:
             r.shuffle(dirs)
             for seat, a in zip(half, dirs):
                 if half is short_half:
-                    # The short half holds one (7s), and the same one again for the second arrow once it has
-                    # dropped the first (2.96s), as every recorded pull has it.
+                    # The short half holds the same arrow twice at once, two icons with their own timers (7s
+                    # and 10s); a recording sees the first, and the second once the first runs out.
                     self.E(153.62, "status", who=seat, id=4876 + a, d=7.0, par=0, n="Tele-portent")
-                    self.E(160.63, "status", who=seat, id=4876 + a, d=2.96, par=0, n="Tele-portent")
+                    self.E(153.62, "status", who=seat, id=4876 + a, d=10.0, par=0, n="Tele-portent", inst=1)
                     ways[seat] = (a, a)
                     continue
                 pair = [(4876 + a, a), (5079 + cw[a], cw[a])]

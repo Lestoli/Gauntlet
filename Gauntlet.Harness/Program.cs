@@ -38,6 +38,7 @@ public static class Program
         var data = Arg("--data", Environment.GetEnvironmentVariable("GAUNTLET_DATAMINE") ?? "datamine");
         var outPath = Arg("--out", "trace.json");
         verbose = args.Contains("--log");
+        HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
         HealAfter = float.Parse(Arg("--heal-after", "2"), System.Globalization.CultureInfo.InvariantCulture);
         HealRate = float.Parse(Arg("--heal-rate", "0.2"), System.Globalization.CultureInfo.InvariantCulture);
@@ -220,6 +221,8 @@ public static class Program
 
     // --jobs 19,21,...: the class job of each seat in order (T1 T2 H1 H2 D1 D2 D3 D4).
     public static byte[]? Jobs;
+    // Enemy hitboxes scaled (--hitbox-scale): a fight's spots must not lean on the sheet's exact radius.
+    public static float HitboxScale = 1f;
 
     // ---- installing the stand-ins
     private static void SetStatic(Type t, string name, object? value)

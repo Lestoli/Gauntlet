@@ -74,3 +74,8 @@ that neither hit nor buff). Score 0: every bot plays its log as the log does.
 
 Run the reference through it as a self-test when changing the checker: a log fed in as the bot's own
 presses has to score 0.
+
+`--hitbox-scale X` scales every enemy's hitbox. Spots that only work at the sheet's exact radius
+(the game's can differ from ModelChara x Scale) show up at 0.7 or 1.3. In the harness, T1 is the
+local player, walked by the sim's debug control rather than the strat, so it stands in for a person:
+mechanics the bots plan around a player's position get exercised there.

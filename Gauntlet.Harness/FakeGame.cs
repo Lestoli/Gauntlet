@@ -117,7 +117,9 @@ public sealed class FakeChara : IBattleCharaProxy
         Health = health;
         Mana = mana;
         var now = new Dictionary<ushort, StatusSlot>();
-        foreach (var s in statuses) if (s.StatusId != 0) now[s.StatusId] = s;
+        // Two of the same status at once (Tele-portent twice): the first in the list, as a recording of the
+        // game sees it; the other shows once that one runs out.
+        foreach (var s in statuses) if (s.StatusId != 0) now.TryAdd(s.StatusId, s);
         // New, or given again (its end moved by more than half a second): a list is only sent on a change,
         // so a refresh is told apart by when the status now runs out, not by the time left.
         var at = Trace.Clock().At;
@@ -171,7 +173,7 @@ public sealed class FakeBattleCharas : IBattleCharas
             TargetableStatus = (byte)(config.Targetable ? 1 : 0),
             // The game's own hitbox: the model's radius at the BNpc's scale (Kefka: 2 x 3 = 6 yalms).
             HitboxRadius = Natives.Data.BNpcBase(config.BNpcBaseId) is { } b
-                && Natives.Data.ModelChara(config.ModelCharaId != 0 ? config.ModelCharaId : b.ModelChara) is { Radius: > 0f } m ? m.Radius * MathF.Max(0.1f, b.Scale) : 0.5f,
+                && Natives.Data.ModelChara(config.ModelCharaId != 0 ? config.ModelCharaId : b.ModelChara) is { Radius: > 0f } m ? m.Radius * MathF.Max(0.1f, b.Scale) * Program.HitboxScale : 0.5f,
         };
         Register(c);
         Trace.Spawned(c);

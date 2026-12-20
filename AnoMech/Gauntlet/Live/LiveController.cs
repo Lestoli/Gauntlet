@@ -25,6 +25,7 @@ public sealed class LiveController : IDisposable
         public uint EntityId;
         public bool Local;
         public uint StatusId;
+        public int Instance;
         public uint Param;
         public float Remaining;
         public string Source = "";
@@ -154,10 +155,10 @@ public sealed class LiveController : IDisposable
 
     internal bool HasFake(uint entityId, uint statusId) => statuses.Any(s => s.EntityId == entityId && s.StatusId == statusId);
 
-    internal void AddFake(uint entityId, bool local, uint statusId, uint param, float seconds, string source)
+    internal void AddFake(uint entityId, bool local, uint statusId, uint param, float seconds, string source, int instance = 0)
     {
-        var existing = statuses.FirstOrDefault(s => s.EntityId == entityId && s.StatusId == statusId);
-        if (existing == null) statuses.Add(existing = new FakeStatus { EntityId = entityId, Local = local, StatusId = statusId });
+        var existing = statuses.FirstOrDefault(s => s.EntityId == entityId && s.StatusId == statusId && s.Instance == instance);
+        if (existing == null) statuses.Add(existing = new FakeStatus { EntityId = entityId, Local = local, StatusId = statusId, Instance = instance });
         existing.Param = param;
         existing.Remaining = seconds <= 0f ? 9999f : seconds;
         existing.Source = source;

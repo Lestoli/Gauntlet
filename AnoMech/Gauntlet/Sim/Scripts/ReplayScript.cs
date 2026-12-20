@@ -76,6 +76,8 @@ public sealed class ReplayScript : IFightScript
         public bool tg, hid, boss, v, list;
         public uint id, val, par, df;
         public int i, c, model;
+        // A status event's copy number: a second copy of a status held at once, with its own timer.
+        public int inst;
         public int? deal;
         public int[]? anim;
         public long[]? p;
@@ -1345,7 +1347,7 @@ public sealed class ReplayScript : IFightScript
                         else if (!markersDealt) DealMarkers();
                         break;
                     }
-                    H.ApplyStatus(target, e.id, e.par, e.d, "recording");
+                    H.ApplyStatus(target, e.id, e.par, e.d, "recording", e.inst);
                     if (file.Holders.ContainsValue(e.id)) given.Add((Now, target.Slot, e.id));
                     if (e.id == ConfusedStatus) Confuse(target, e.d);
                 }
@@ -2441,11 +2443,24 @@ public sealed class ReplayScript : IFightScript
             if (info.TankBait)
             {
                 var front = plan.TankFacing is { } way ? Rot(way) : boss is { IsActive: true } ? boss.Rotation : MathF.PI;
+                // A player tanking takes it where they stand: the line out from the boss runs their way,
+                // so the bots line up behind the boss from them, not from where the boss happens to face.
+                if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Alive && p.IsLocal) is { } playerTank
+                    && Flat(playerTank.Position - bossAt) is var off && off.Length() > 0.5f)
+                    front = MathF.Atan2(off.X, off.Y);
                 var tanks = party.Where(p => p.Slot is "T1" or "T2" && p.Alive && !p.IsLocal).ToList();
                 var mainTank = ctx.Aggro() ?? "T1";
+                // Clear of the near tank's circle whatever the boss's hitbox: the circle reaches its radius
+                // out from a tank 1.5 in front, and the party stands at least that and 3 more behind.
+                var behind = MathF.Max(reach + 4f, info.Radius + 3f);
+                // The far one has to be the farthest by a clear margin, or the farthest is someone behind:
+                // a player tank standing short of that pulls the party in nearer than them.
+                var far = MathF.Max(18.5f, behind + 6f);
+                if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != mainTank && p.Alive && p.IsLocal) is { } farPlayer)
+                    behind = MathF.Max(reach + 1f, MathF.Min(behind, Vector2.Distance(Flat(farPlayer.Position), Flat(bossAt)) - 4f));
                 foreach (var t in tanks)
                 {
-                    drops[t.Slot] = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : 18.5f);
+                    drops[t.Slot] = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : far);
                     hard.Add(t.Slot);
                 }
                 // The rest behind the boss, spread across, nearer than the far tank and farther than the near one.
@@ -2453,7 +2468,7 @@ public sealed class ReplayScript : IFightScript
                 for (var k = 0; k < rest.Count; k++)
                 {
                     var across = (k - (rest.Count - 1) / 2f) * 14f * Shapes.Deg;
-                    drops[rest[k].Slot] = bossAt + Shapes.Direction(front + MathF.PI + across) * (reach + 4f);
+                    drops[rest[k].Slot] = bossAt + Shapes.Direction(front + MathF.PI + across) * behind;
                     hard.Add(rest[k].Slot);
                 }
                 return;

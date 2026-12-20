@@ -154,8 +154,17 @@ def odd_set(holders, soakers, tl, tr, rng, cleaves=None):
     k = [s for s in soakers if holders[s] == "cone"][0]
     b = [s for s in soakers if holders[s] == "ball"][0]
     rest = [s for s in SEATS if s not in soakers]
-    cones = sorted([s for s in rest if holders[s] == "cone"], key=ORDER.get)
-    balls = sorted([s for s in rest if holders[s] == "ball"], key=ORDER.get)
+    # Who goes where is by role, not shape (every recorded pull): the tank not soaking joins the stack that
+    # hits the soaking cone, the two damage dealers not soaking take the other stack, and the healer not
+    # soaking baits the soaking cone. (Named cones/balls below for the spots they take.)
+    tank = [s for s in rest if s in ("T1", "T2")]
+    healer = [s for s in rest if s in ("H1", "H2")]
+    dps = sorted([s for s in rest if s.startswith("D")], key=ORDER.get)
+    if len(tank) == 1 and len(healer) == 1 and len(dps) == 2:
+        cones, balls = [tank[0], healer[0]], dps
+    else:
+        cones = sorted([s for s in rest if holders[s] == "cone"], key=ORDER.get)
+        balls = sorted([s for s in rest if holders[s] == "ball"], key=ORDER.get)
     sl, sr = stacks[0], stacks[1]
     ul, vl = frame(tl)
     ur, vr = frame(tr)
@@ -177,7 +186,12 @@ def even_set(holders, soakers, tl, tr, rng):
     cones = sorted([s for s in soakers if holders[s] == "cone"], key=ORDER.get)
     balls = sorted([s for s in soakers if holders[s] == "ball"], key=ORDER.get)
     rest = sorted([s for s in SEATS if s not in soakers], key=ORDER.get)
-    jumpers, baiters = rest[:2], rest[2:]
+    # The tank and the lower-numbered damage dealer take the other two jumps; the healer and the
+    # higher-numbered one bait the cones (every recorded pull).
+    if [s[0] for s in rest] == ["T", "H", "D", "D"]:
+        jumpers, baiters = [rest[0], rest[2]], [rest[1], rest[3]]
+    else:
+        jumpers, baiters = rest[:2], rest[2:]
     ul, vl = frame(tl)
     ur, vr = frame(tr)
     jumps = (cones[0], cones[1], jumpers[0], jumpers[1])

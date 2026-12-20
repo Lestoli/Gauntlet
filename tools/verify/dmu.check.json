@@ -5,7 +5,10 @@
  ],
  "IgnoreActions": [],
  "IgnoreKeys": [
-  "obj 2000182"
+  "obj 2000182",
+  "hit 47785",
+  "hit 47802",
+  "hit 47806"
  ],
  "_rolled": "Rolled: statuses and markers handed out by what the fight rolls (who soaked which tower decides who gets which shape); the recordings are too few to pin who gets them, so only when and whether they come is checked. 2518 Bind: one per arrow ride, and how many rides there are depends on where the rolled arrows point.",
  "Rolled": [
@@ -15,6 +18,12 @@
   715,
   716,
   717,
-  2518
- ]
+  2518,
+  47830,
+  47831,
+  47832,
+  47833
+ ],
+ "_rolled_jumps": "Future's End / Past's End jumps: which of the four nearest Kefka himself jumps on is random; who the four are is still checked (hit counts).",
+ "_hits_no_damage": "Pulse Wave, Tele-trouncing and the Path of Light deal no damage: the sim sends no hit for them (their knockback and statuses are checked on their own)."
 }

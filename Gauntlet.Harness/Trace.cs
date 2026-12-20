@@ -81,7 +81,9 @@ public static class Trace
             var hurt = false;
             foreach (var x in target.Effects ?? [])
             {
-                if (x.Type is 0x03 or 0x36) hurt = true;
+                // Hit: any effect on them (damage, or a status a no-damage hit like a tower hands out), as a
+                // recording lists it.
+                if (x.Type != 0) hurt = true;
             }
             if (hurt) hits.Add(seat);
         }

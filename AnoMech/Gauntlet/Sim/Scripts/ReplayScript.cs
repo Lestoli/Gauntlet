@@ -55,6 +55,9 @@ public sealed class ReplayScript : IFightScript
         // Goes on whoever is nearest and farthest (Ranged), and the tanks take both (Wings of Destruction's
         // busters): the main tank close in front, the other far out the same way, everyone else behind.
         public bool TankBait;
+        // A follow-up hit that goes on whoever the named action was cast at (Revolting Ruin III's second
+        // cleave lands on the tank who took the first, not on whoever has the boss's attention by then).
+        public uint SameTargetAs;
     }
 
     public sealed class Event
@@ -152,7 +155,9 @@ public sealed class ReplayScript : IFightScript
         public Dictionary<string, RangeInfo> Ranged = new();
     }
 
-    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; public uint[] With = []; }
+    // Shuffle: who of those picked gets which hit is random (Future's End: Kefka's own jump is on any of the
+    // four nearest, the copies' on the rest).
+    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; public uint[] With = []; public bool Shuffle; }
 
     // Where the bots go for a fight's mechanics, as the party plays them.
     public sealed class StratInfo
@@ -478,6 +483,7 @@ public sealed class ReplayScript : IFightScript
         braced.Clear();
         tracking.Clear();
         castTarget.Clear();
+        pullSeed = Random.Shared.Next();
         marks.Clear();
         stretchBoss = null;
         picked.Clear();
@@ -774,7 +780,8 @@ public sealed class ReplayScript : IFightScript
     private Actor? Aimed(Event e)
     {
         // Whoever it was cast at (the marked tank) is who it goes on, even if the other tank provokes mid-cast.
-        if (e.a != null && e.k is "act" or "cast" && castTarget.TryGetValue(e.a, out var locked) && locked.Id == e.id && Now <= locked.Until
+        if (e.a != null && e.k is "act" or "cast" && castTarget.TryGetValue(e.a, out var locked)
+            && (locked.Id == e.id || file?.Actions.TryGetValue(e.id.ToString(), out var follow) == true && follow!.SameTargetAs == locked.Id) && Now <= locked.Until + 4f
             && H.Party().FirstOrDefault(p => p.Slot == locked.Slot) is { Alive: true } chosen) return chosen;
         var target = MainOf(e);
         if (target == null) return null;
@@ -2476,6 +2483,9 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
+    // Changes every pull, so the shuffles above differ from pull to pull.
+    private int pullSeed = Environment.TickCount;
+
     private Actor? RangedTarget(Event e, SimEnemy caster)
     {
         if (file == null || now == null || !file.Ranged.TryGetValue(e.id.ToString(), out var rule) || rule.Order.Length == 0) return null;
@@ -2485,13 +2495,21 @@ public sealed class ReplayScript : IFightScript
             var burst = now.Events.Where(x => x.k == "act" && (x.id == e.id || rule.With.Contains(x.id)) && MathF.Abs(x.t - e.t) < 0.4f).OrderBy(x => x.t).ToList();
             var byDistance = H.Party().Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(from))).Select(p => p.Slot).ToList();
             var used = new HashSet<string>();
+            var picks = new List<string?>();
             for (var i = 0; i < burst.Count; i++)
             {
                 var want = rule.Order[Math.Min(i, rule.Order.Length - 1)];
                 var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl));
                 if (pick != null) used.Add(pick);
-                rangedOf[burst[i]] = pick;
+                picks.Add(pick);
             }
+            // The same shuffle every time it is worked out (planning ahead, then as each lands): seeded by the burst.
+            if (rule.Shuffle)
+            {
+                var roll = new Random(HashCode.Combine(pullSeed, (int)(burst[0].t * 100f)));
+                picks = picks.OrderBy(_ => roll.Next()).ToList();
+            }
+            for (var i = 0; i < burst.Count; i++) rangedOf[burst[i]] = picks[i];
         }
         // Planning ahead it is only a guess: who is nearest now. It is fixed when it lands.
         var slot = rangedOf.GetValueOrDefault(e);

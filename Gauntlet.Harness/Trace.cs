@@ -63,7 +63,7 @@ public static class Trace
 
     private static string? Who(ulong entity) => entity != 0 && FakeChara.ByEntity.TryGetValue((uint)entity, out var c) && c.IsParty ? SeatOf(c.EntityId) : null;
 
-    public static void Spawned(FakeChara c) => Add("spawn", new() { ["a"] = Name(c), ["hid"] = c.Helper });
+    public static void Spawned(FakeChara c) { c.SpawnedAt = Clock().At; Add("spawn", new() { ["a"] = Name(c), ["hid"] = c.Helper }); }
 
     public static void Gone(FakeChara c) { if (!c.IsParty) Add("gone", new() { ["a"] = Name(c) }); }
 
@@ -101,7 +101,8 @@ public static class Trace
 
     public static void Icon(FakeChara c, uint id)
     {
-        if (c.IsParty && SeatOf(c.EntityId) is { } seat) Add("icon", new() { ["who"] = seat, ["id"] = id });
+        if (c.IsParty) { if (SeatOf(c.EntityId) is { } seat) Add("icon", new() { ["who"] = seat, ["id"] = id }); }
+        else Add("icon", new() { ["who"] = Name(c), ["id"] = id });
     }
 
     private static readonly Dictionary<uint, Dictionary<string, object?>> openTethers = new();
@@ -126,12 +127,15 @@ public static class Trace
 
     // Engine housekeeping every actor gets (weapon drawn, combat state, effect on/off, model and
     // sub-mesh state, pop-in, zone-in): not the fight's own, and not in the recordings either.
-    private static readonly HashSet<uint> Housekeeping = [0x00, 0x02, 0x04, 0x14, 0x15, 0x24, 0x30, 0x31, 0x3F, 0x3E, 0xC8, 0x62];
+    private static readonly HashSet<uint> Housekeeping = [0x00, 0x02, 0x04, 0x14, 0x15, 0x24, 0x30, 0x31, 0xC8, 0x62];
+    // Model and animation states are the fight's own when sent later on, the engine's when sent as the actor appears.
+    private static readonly HashSet<uint> AtSpawn = [0x3F, 0x3E];
 
     public static void Targetable(FakeChara c, bool on) { if (!c.IsParty) Add("tg", new() { ["a"] = Name(c), ["v"] = on }); }
 
     public static void Control(FakeChara c, uint category, uint a1, uint a2, uint a3, uint a4)
     {
+        if (AtSpawn.Contains(category) && Clock().At - c.SpawnedAt < 0.5f) return;
         if (!Housekeeping.Contains(category)) Add("ctl", new() { ["a"] = Name(c), ["c"] = category, ["p"] = new[] { a1, a2, a3, a4 } });
     }
 
@@ -149,7 +153,7 @@ public static class Trace
 
     public static void Map(byte index, uint flags) => Add("map", new() { ["i"] = index, ["val"] = flags });
 
-    public static void Object(FakeEventObject o) => Add("obj", new() { ["id"] = o.ObjectId, ["a"] = $"obj:{o.EntityId:X}" });
+    public static void Object(FakeEventObject o) => Add("obj", new() { ["id"] = o.ObjectId, ["a"] = $"obj:{o.EntityId:X}", ["x"] = MathF.Round(o.Position.X, 1), ["z"] = MathF.Round(o.Position.Z, 1) });
 
     public static void ObjectGone(FakeEventObject o) => Add("unobj", new() { ["id"] = o.ObjectId });
 

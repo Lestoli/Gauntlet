@@ -128,22 +128,30 @@ class Pull:
                     self.E(lands, "act", a=H(helper), id=aid, x=x, z=z, f=f)
                     helper += 1
             elif kind == "fire":
-                icons.append(674)
-                if self.r.random() < 0.5:
-                    # Two stacks, a support's and a damage dealer's, each shared by its half of the party.
-                    s, d = self.one_each()
+                # The players' markers (128: a stack on a healer and a damage dealer; 127: a spread on everyone)
+                # and Kefka's fire (674 as marked, 673 the other way round), all rolled: stacks go off if the
+                # markers are stacks and the fire is plain, or spreads and the fire is turned (every recorded pull).
+                stack_marks = self.r.random() < 0.5
+                turned = self.r.random() < 0.5
+                icons.append(673 if turned else 674)
+                if stack_marks:
+                    s, d = self.r.choice(["H1", "H2"]), self.r.choice(DPS)
                     self.E(t - 0.1, "icon", who=s, id=128)
                     self.E(t - 0.1, "icon", who=d, id=128)
+                else:
+                    s, d = self.r.choice(["H1", "H2"]), self.r.choice(DPS)
+                    for seat in ALL: self.E(t - 0.1, "icon", who=seat, id=127)
+                if stack_marks != turned:
+                    # Two stacks, a healer's and a damage dealer's, each shared by its half of the party.
                     for on, grp in ((s, SUP), (d, DPS)):
                         self.put_on(lands + 0.7, H(helper), on)
                         self.E(lands + 0.78, "act", a=H(helper), id=47779, x=C, z=C, f=180.0, on=on, hits=list(grp),
                                gives=[[g, 2941, 0.96, 0] for g in grp])
                         helper += 1
                 else:
-                    # Spreads on everyone.
+                    # Spreads on everyone, each leaving its own short vulnerability.
                     for on in ALL:
                         self.put_on(lands + 0.7, H(helper % 8 + 1), on)
-                        # Each spread leaves its own short vulnerability, as the stacks do (every recorded pull).
                         self.E(lands + 0.78, "act", a=H(helper % 8 + 1), id=47778, x=C, z=C, f=180.0, on=on, hits=[on],
                                gives=[[on, 2941, 0.96, 0]])
                         helper += 1
@@ -263,7 +271,8 @@ class Pull:
         first = self.group()
         second = [s for s in ALL if s not in first]
         self.tether_from(82.27, (102.5, 27.0), first, 6.4)
-        self.tether_from(82.27, (126.0, 41.5), second, 6.4)
+        # The rock statue's tethers run until its rocks land (10.35s), the Gravitas statue's until its drops.
+        self.tether_from(82.27, (126.0, 41.5), second, 10.35)
         self.anim(82.27, FX(102.5, 27.0), 1, 2)
         self.anim(82.27, FX(126.0, 41.5), 1, 2)
         self.boss_cast(83.57, 47765, 4.7)
@@ -285,7 +294,7 @@ class Pull:
         self.E(93.47, "icon", who="MT", id=218)
         self.E(98.56, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"])
         self.tether_from(98.67, (102.5, 27.0), second, 8.38)
-        self.tether_from(98.67, (126.0, 41.5), first, 8.38)
+        self.tether_from(98.67, (126.0, 41.5), first, 12.44)
         self.boss_act(101.68, 50401, on="OT", hits=["OT"])
         # The two statues' cones, from the middle, in either order; each statue lights up before its own.
         wills = [(47793, 270.0, (92.0, 27.0)), (47794, 90.0, (116.0, 43.0))]
@@ -394,7 +403,7 @@ class Pull:
             ux, uz = (x / 12.0, z / 12.0)
             # Far enough apart (8 yalms, the arrow between them) that the confused one's swing can't reach
             # the other: it walks at its partner and runs over the arrow instead.
-            self.spot(169.3, pair[0], x - ux * 4.0, z - uz * 4.0, 174.7)
+            self.spot(169.3, pair[0], x - ux * 2.2, z - uz * 2.2, 174.7)
             if len(pair) > 1:
                 # Out through the gap beside the arrow, not over it.
                 px, pz = -uz * 3.0, ux * 3.0
@@ -426,6 +435,12 @@ class Pull:
         # Light of Judgment brings the next form.
         self.E(199.03, "tg", a=BOSS, v=False)
         self.boss_cast(199.14, 47803, 4.7)
+        # The actor effects the game plays on Kefka (as recorded).
+        self.E(143.09, "ctl", a=BOSS, c=407, p=[3210, 0, 0, 0])
+        self.E(170.93, "ctl", a=BOSS, c=63, p=[4, 0, 0, 0])
+        self.E(179.88, "ctl", a=BOSS, c=63, p=[0, 0, 0, 0])
+        self.E(190.86, "ctl", a=BOSS, c=407, p=[3210, 0, 0, 0])
+        self.E(199.05, "ctl", a=BOSS, c=407, p=[7737, 0, 0, 0])
         self.autos(3.0, 199.0)
         self.ev.sort(key=lambda e: e["t"])
 
@@ -521,9 +536,18 @@ class Pull2(Pull):
             r.shuffle(handout)
             for seat, kind in zip(soakers, handout):
                 held[seat] = kind
-                if n < 8:
-                    self.E(t + 0.75, "status", who=seat, id=shape_status[kind], d=0.0, par=0)
+                # A new shape half a second after the soak, for the first six sets (none after the seventh).
+                if n < 7:
+                    self.E(t + 0.9, "status", who=seat, id=shape_status[kind], d=0.0, par=0)
             free_from = t + 2.2
+        # The last ending comes after the last set: the party baits it the same way, from where the last towers were.
+        if len(fe_times) > 3:
+            fe = fe_times[3]
+            ct = fe + 12.7
+            tl, tr = P2.left_right(P2.tower_at(pairs[-1][0]), P2.tower_at(pairs[-1][1]))
+            bait, _ = P2.bait((tl, tr), ends[fe])
+            for seat in ALL:
+                self.spot(free_from, seat, bait[seat][0], bait[seat][1], ct + 0.4, hold=True, by=ct - 0.3)
 
     def second(self):
         r = self.r
@@ -564,12 +588,13 @@ class Pull2(Pull):
             for i, seat in enumerate(order):
                 holders[seat] = "stack" if i == 0 else kind
         for seat in ALL:
-            self.E(37.6, "status", who=seat, id=5083, d=0.0, par=4, n="Spell's Trouble")
+            self.E(37.6, "status", who=seat, id=5083, d=30.0, par=4, n="Spell's Trouble")
             self.E(37.6, "status", who=seat, id=shape_status[holders[seat]], d=0.0, par=0)
 
         # The Path of Light: eight sets of two towers a quarter turn apart, the pair stepping round by one spot each set.
         start, step = r.randint(1, 8), r.choice([1, -1])
-        towers = [49.2, 59.2, 70.3, 80.2, 91.3, 101.4, 112.3, 122.4]
+        # When each set goes off (the recordings' middle).
+        towers = [48.76, 58.85, 69.81, 79.84, 90.84, 100.88, 111.91, 121.98]
         pairs = []
         for n, t in enumerate(towers):
             a = (start - 1 + n * step) % 8 + 1
@@ -587,16 +612,16 @@ class Pull2(Pull):
         # copies' half-rooms: Future's End turns them to the party, Past's End away from it.
         for i in range(1, 4): self.E(58.1, "spawn", a=CL(i), x=C, z=C, f=180.0, tg=False, hid=False)
         ends = {}
-        for t in (52.2, 73.1, 94.0, 115.1):
+        for t in (51.72, 72.9, 93.95, 114.92):
             future = r.random() < 0.5
             ends[t] = future
             cast_id, kefka_jump, copy_jump, ending = (47826, 47830, 47832, 47836) if future else (47827, 47831, 47833, 47837)
             self.boss_cast(t, cast_id, 6.1)
             self.boss_act(t + 6.35, cast_id, on=B2)
             marked = r.sample(ALL, 4)
-            self.boss_act(t + 6.75, kefka_jump, on=marked[0], hits=[marked[0]])
+            self.E(t + 6.75, "act", a=B2, id=kefka_jump, x=C, z=C, f=0.0, on=marked[0], hits=[marked[0]], gives=[[marked[0], 2941, 1.96, 0]])
             for i, seat in enumerate(marked[1:]):
-                self.E(t + 6.8 + 0.05 * i, "act", a=CL(1 + i), id=copy_jump, x=C, z=C, f=180.0, on=seat, hits=[seat])
+                self.E(t + 6.8 + 0.05 * i, "act", a=CL(1 + i), id=copy_jump, x=C, z=C, f=180.0, on=seat, hits=[seat], gives=[[seat, 2941, 1.96, 0]])
             ct = t + 12.7
             for i in range(3):
                 self.E(ct + 0.1 * i, "cast", a=CL(1 + i), id=ending, s=4.7, f=0.0)
@@ -606,7 +631,7 @@ class Pull2(Pull):
 
         # Where everyone stands for each set, worked out to resolve cleanly (see p2_plan).
         self.plan_towers(holders, pairs, towers, ends, shape_status)
-        for i in range(1, 4): self.E(135.0, "gone", a=CL(i))
+        for i in range(1, 4): self.E(136.6, "gone", a=CL(i))
 
         self.boss_cast(137.2, 47805, 4.7)
         self.boss_act(142.1, 47805, hits=list(ALL))
@@ -620,7 +645,7 @@ class Pull2(Pull):
         r.shuffle(order)
         waves = [order[:3], order[3:4], order[4:]]
         h = 1
-        for w, (shown, lands) in enumerate(zip((154.5, 156.5, 158.5), (166.3, 168.3, 170.3))):
+        for w, (shown, lands) in enumerate(zip((154.24, 156.25, 158.24), (166.3, 168.3, 170.3))):
             for x, z, kind in waves[w]:
                 kind = kind or r.choice([4, 5])
                 key = f"1.0:T{w}{x}"
@@ -638,18 +663,27 @@ class Pull2(Pull):
         # Wings of Destruction: half the room from one side, then the nearest and farthest take the wings.
         west = r.random() < 0.5
         wx, wz, wid, wf = (82.78, 141.25, 47821, 356.0) if west else (120.01, 139.97, 47822, 0.0)
-        self.put(156.3, H2(12), wx, wz, wf)
-        self.E(156.5, "cast", a=H2(12), id=wid, s=3.7, f=wf)
-        self.E(160.5, "act", a=H2(12), id=wid, x=wx, z=wz, f=wf)
+        # Kefka casts it (as in every recording); the half it covers is set by where the act says it goes from.
+        self.E(156.5, "cast", a=B2, id=wid, s=3.7, f=wf)
+        self.E(160.5, "act", a=B2, id=wid, x=wx, z=wz, f=wf)
         self.boss_cast(166.7, 50311, 3.7)
         self.boss_act(170.7, 50311, on=B2)
         self.put(170.6, H2(11), C, C)
         for seat in ("MT", "OT"):
-            self.E(170.8, "act", a=H2(11), id=47823, x=C, z=C, f=180.0, on=seat, hits=[seat])
+            self.E(170.8, "act", a=H2(11), id=47823, x=C, z=C, f=180.0, on=seat, hits=[seat], gives=[[seat, 2941, 0.95, 0]])
 
         self.boss_cast(172.8, 49740, 4.7, on="MT")
         self.E(172.8, "icon", who="MT", id=259)
         self.boss_act(177.8, 49740, on="MT", hits=["MT", "OT"])
+        # The actor effects the game plays (as recorded): Kefka's entrance, the copies leaving after each
+        # ending, Kefka's wing pose for each Wings of Destruction.
+        self.E(5.2, "ctl", a=B2, c=407, p=[4565, 0, 0, 0])
+        for t in (51.72, 72.9, 93.95, 114.92):
+            for i in range(3): self.E(t + 21.0 + 0.2 * i, "ctl", a=CL(1 + i), c=407, p=[7737, 0, 0, 0])
+        self.E(156.5, "ctl", a=B2, c=62, p=[0, 2 if west else 1, 0, 0])
+        self.E(163.55, "ctl", a=B2, c=62, p=[0, 0, 0, 0])
+        self.E(166.7, "ctl", a=B2, c=62, p=[0, 3, 0, 0])
+        self.E(172.6, "ctl", a=B2, c=62, p=[0, 0, 0, 0])
         self.autos(9.0, 180.0)
         self.ev.sort(key=lambda e: e["t"])
 
@@ -690,6 +724,15 @@ def main():
     d["Actions"]["49740"]["Share"] = "tanks"
     # Wings of Destruction's two busters on the nearest and the farthest: the tanks take them (every recorded pull).
     d["Actions"]["47823"]["TankBait"] = True
+    # Each shape leaves a 1.96s vulnerability on those it hit (every recorded pull).
+    d["Markers"]["LeavesStatus"] = 2941
+    d["Markers"]["LeavesSeconds"] = 1.96
+    # Indolent Will's damage was estimated from only 20 hits as 116% (the largest share seen); every recorded pull
+    # that has it lands Flagrant Fire on the same players 0.7s later and nobody dies, so the two together fit in
+    # a health bar. Set to what makes that true with the usual mitigation (about a third of a bar).
+    d["Actions"]["47796"]["Percent"] = 45.0
+    # An arrow takes whoever is on it for a fifth of a second, not someone thrown across it mid-flight.
+    d["Teleporters"]["2015267"]["Grace"] = 0.2
     json.dump(d, open(path, "w"), separators=(",", ":"))
     print(f"Kefka phases 1 and 2: {len(variants)} + {len(second)} written pulls")
 

@@ -43,6 +43,10 @@ What it doesn't check: where anyone stood, where the boss went, or where an atta
 
 The check also works on a written fight's file directly (`Replays/<key>.json`), but some things are only added while the fight plays (markers drawn from debuffs, puddles going off), so the harness trace is the real test.
 
+`dmu.check.json` lists, with reasons, the few things the check leaves out or only checks for timing. For
+example, `Rolled` covers handouts that depend on what the fight rolls, where the recordings are too few to pin
+who gets them. Anything added there should say why.
+
 `why.py trace.json "<stretch>" <seconds> [seat] [--all]` prints what touched a seat in the seconds before, with positions.
 
 ## The loop

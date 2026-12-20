@@ -29,6 +29,7 @@ public sealed class FakeChara : IBattleCharaProxy
     public bool Helper { get; init; }
     public bool IsLocal { get; init; }
     public bool IsParty { get; init; }
+    public float SpawnedAt;
     public Vector3 Position { get; set; }
     public float Rotation { get; set; }
     public float HitboxRadius { get; set; } = 0.5f;
@@ -98,8 +99,8 @@ public sealed class FakeChara : IBattleCharaProxy
             case 0x22: Trace.Icon(this, a1); break;                                   // head marker
             case 0x23: tethers[0] = (ushort)a2; Trace.Tether(this, a2, a3); break;     // tether on
             case 0x2F: tethers[0] = 0; Trace.TetherOff(this); break;
-            case 0x36: TargetableStatus = (byte)a1; Trace.Targetable(this, a1 != 0); break;
-            case 0x3F: ModelState = (byte)a1; break;
+            case 0x36: if ((TargetableStatus != 0) != (a1 != 0)) Trace.Targetable(this, a1 != 0); TargetableStatus = (byte)a1; break;
+            case 0x3F: ModelState = (byte)a1; Trace.Control(this, category, a1, a2, a3, a4); break;
             case 0x0E: case 0x50: Trace.Died(this); break;                           // death animation / wall death
             default: if (!IsParty) Trace.Control(this, category, a1, a2, a3, a4); break;
         }

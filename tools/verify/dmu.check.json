@@ -1,6 +1,20 @@
 {
  "_": "What the DMU check leaves out. IgnoreStatuses: 364 Reduced Rates is the duty's own start-of-fight status, not a mechanic.",
- "IgnoreStatuses": [364],
+ "IgnoreStatuses": [
+  364
+ ],
  "IgnoreActions": [],
- "IgnoreKeys": ["obj 2000182"]
+ "IgnoreKeys": [
+  "obj 2000182"
+ ],
+ "_rolled": "Rolled: statuses and markers handed out by what the fight rolls (who soaked which tower decides who gets which shape); the recordings are too few to pin who gets them, so only when and whether they come is checked. 2518 Bind: one per arrow ride, and how many rides there are depends on where the rolled arrows point.",
+ "Rolled": [
+  5084,
+  5085,
+  5086,
+  715,
+  716,
+  717,
+  2518
+ ]
 }

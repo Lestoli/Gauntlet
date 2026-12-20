@@ -135,6 +135,8 @@ public static class Program
     {
         clock += dt;
         if (HealAfter > 0f) TopUp();
+        // Everyone's position twice a second, for reading a run afterwards (never compared).
+        if ((int)(clock * 2f) != (int)((clock - dt) * 2f)) Trace.Note("pos", new() { ["ps"] = Trace.Positions() });
         foreach (var c in ((FakeBattleCharas)Natives.BattleCharas).All) c.Tick(dt);
         ((FakeInput)Natives.PlayerInput).Tick(dt);
         var due = scheduled.Where(s => s.At <= clock).ToList();

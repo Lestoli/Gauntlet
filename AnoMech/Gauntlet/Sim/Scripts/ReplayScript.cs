@@ -206,6 +206,9 @@ public sealed class ReplayScript : IFightScript
         public bool Scripted;
         // A status of stacks that each tower soaked takes one off (Spell's Trouble).
         public uint Stacks;
+        // What a shape leaves on each it hit (a short vulnerability), and for how long.
+        public uint LeavesStatus;
+        public float LeavesSeconds;
     }
 
     // A: the cast that brings ACast's hit, one on a single player that the party shares (a stack).
@@ -235,6 +238,7 @@ public sealed class ReplayScript : IFightScript
     // A hit nobody in any recorded pull was ever caught by: its damage is unknown, so it is made to hurt.
     private const float UnseenPercent = 150f;
     private const float HitLands = 0.7f;
+    private const uint BindStatus = 2518;
     private static readonly string[] Seats = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"];
 
     private readonly ScriptContext ctx;
@@ -286,6 +290,8 @@ public sealed class ReplayScript : IFightScript
     private readonly List<(float At, string Slot)> leftBy = [];
     // Line spots a bot may step to instead (north or south) when a spread is due.
     private readonly Dictionary<string, Vector3[]> flex = new();
+    // When the spread the flex spots are for goes off.
+    private float flexAt = float.MaxValue;
     private readonly Dictionary<string, Vector3> flexTaken = new();
     // Spots a bot goes straight to (its part in a mechanic), not weighed against anything else.
     private readonly HashSet<string> hard = [];
@@ -299,6 +305,9 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, float> spotBy = new();
     // A shared buster's meeting point, by the hit (id and when).
     private readonly Dictionary<string, Vector3> sharedAt = new();
+    // This plan's coming throws and the arrows on the floor (for keeping a throw from landing on one).
+    private List<Knock> planKnocks = [];
+    private List<Vector2> planArrows = [];
     private float lastPlanLog;
     // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
     private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
@@ -780,13 +789,11 @@ public sealed class ReplayScript : IFightScript
     // A puddle going off, as the game plays it: lit, then burst, then gone.
     private void Burst(int handle)
     {
-        H.ObjectControl(handle, 413, 16, 32, 0, 0);
-        After(0.15f, () =>
-        {
-            H.ObjectControl(handle, 413, 4, 8, 0, 0);
-            H.ObjectControl(handle, 409, 4, 0x80050570, 0, 0);
-        });
-        After(2.2f, () => H.RemoveObject(handle));
+        // As the recordings have it: the burst state and its effect at once, the burst state again 3s on.
+        H.ObjectControl(handle, 413, 4, 8, 0, 0);
+        H.ObjectControl(handle, 409, 4, 0x80050570, 0, 0);
+        After(3.08f, () => H.ObjectControl(handle, 413, 4, 8, 0, 0));
+        After(3.6f, () => H.RemoveObject(handle));
     }
 
     private void PopAll(uint objectId)
@@ -800,7 +807,8 @@ public sealed class ReplayScript : IFightScript
             if (o.Id != objectId || spent.Contains(key)) continue;
             spent.Add(key);
             var hit = party.Where(p => Vector2.Distance(Flat(p.Position), Flat(o.At)) < radius).ToList();
-            if (hit.Count > 0) H.Strike((int)puddle.Action, o.At, 0f, false, hit.Select(p => (p, info.Percent > 0f ? info.Percent : 30f)).ToList(), Name(puddle.Action));
+            // Every puddle goes off (its own animation), whether or not anyone stands in it.
+            H.Strike((int)puddle.Action, o.At, 0f, false, hit.Select(p => (p, info.Percent > 0f ? info.Percent : 30f)).ToList(), Name(puddle.Action));
             if (o.Handle == 0) continue;
             Burst(o.Handle);
         }
@@ -924,7 +932,7 @@ public sealed class ReplayScript : IFightScript
             var rot = objectRotation.GetValueOrDefault(key);
             foreach (var p in party)
             {
-                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > tele.Reach || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 1.1f)
+                if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) > tele.Reach || Now - carriedAt.GetValueOrDefault(p.Slot, -9f) < 0.78f)
                 {
                     onArrow.Remove((key, p.Slot));
                     continue;
@@ -940,6 +948,9 @@ public sealed class ReplayScript : IFightScript
                 if (c.ActorControl.Confused) c.HoldConfusedChase(12f);
                 c.CarryTo(new Vector3(to.X - Middle.X, 0f, to.Z - Middle.Z));
                 carriedAt[p.Slot] = Now;
+                // As the game does: the arrow plays its launch and the player is bound for the second it carries them.
+                H.ApplyStatus(p, BindStatus, 0, 1f, "an arrow");
+                if (handle != 0) H.ObjectControl(handle, 106, 7, 0, 0, 0);
                 spent.Add(key);
                 if (handle != 0) After(0.4f, () => H.RemoveObject(handle));
                 break;
@@ -1093,6 +1104,15 @@ public sealed class ReplayScript : IFightScript
         if (kind == "stack" && hit.Count != 3) World.Announce($"{Name(action)} on {slot} took {hit.Count}, not 3.");
         Log($"marker {kind} on {slot} hits [{string.Join(",", hit.Select(h => h.Slot))}]");
         H.Strike((int)action, from, outward, false, hit.Select(p => (p, each)).ToList(), Name(action));
+        if (mk.LeavesStatus != 0 && hit.Count > 0)
+        {
+            var leaves = hit.Select(h => h.Slot).ToList();
+            After(0.25f, () =>
+            {
+                foreach (var seat in leaves)
+                    if (H.Party().FirstOrDefault(p => p.Slot == seat) is { Alive: true } still) H.ApplyStatus(still, mk.LeavesStatus, 0, mk.LeavesSeconds, Name(action));
+            });
+        }
     }
 
     // Arm's Length and Surecast stop a knockback.
@@ -1914,13 +1934,15 @@ public sealed class ReplayScript : IFightScript
         foreach (var (key, o) in objects)
         {
             if (spent.Contains(key)) continue;
-            if (file.Teleporters.ContainsKey(o.Id.ToString())) floor.Add((o.At, 1.3f, o.Id));
+            if (file.Teleporters.TryGetValue(o.Id.ToString(), out var arrow)) floor.Add((o.At, arrow.Reach + 0.8f, o.Id));
             else if (file.Puddles.TryGetValue(o.Id.ToString(), out var pd)) floor.Add((o.At, pd.Radius + 0.8f, o.Id));
         }
         foreach (var enemy in live.Values)
             if (enemy.IsActive && file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var deadly)) floor.Add((enemy.Position + Middle, deadly + 1f, 0u));
         // Everyone but the baiters keeps well away from what they are baiting.
         if (baitAt is { } baiting) floor.Add((baiting, 7f, 0u));
+        planKnocks = knocks;
+        planArrows = floor.Where(f => file.Teleporters.ContainsKey(f.Id.ToString())).Select(f => Flat(f.At)).ToList();
         foreach (var bot in party)
         {
             if (!bot.Alive || bot.IsLocal || bot.Handle is not SimPartyNpc) continue;
@@ -1935,18 +1957,27 @@ public sealed class ReplayScript : IFightScript
             var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
             if (assigned) home = dropAt;
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
-            if (flex.TryGetValue(bot.Slot, out var steps) && flexTaken.TryGetValue(bot.Slot, out var kept) && steps.Any(c => Vector3.DistanceSquared(c, kept) < 0.01f))
+            // (Kept, unless something that has come into view since lands on it: then picked again.)
+            if (flex.TryGetValue(bot.Slot, out var steps) && flexTaken.TryGetValue(bot.Slot, out var kept) && steps.Any(c => Vector3.DistanceSquared(c, kept) < 0.01f)
+                && threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && t.Due <= flexAt - Now + 0.3f && !t.OnPlayer).All(t => Fine(t, bot, party, kept)))
             {
                 home = ThrownOnto(bot.Slot, kept, file.Strat?.Wall ?? 18f);
                 dropAt = home;
                 assigned = true;
             }
-            else if (flex.TryGetValue(bot.Slot, out steps))
+            // Picked only once everything landing before the spread is in view (so the pick can't be
+            // caught out by an attack cast after it).
+            else if (flex.TryGetValue(bot.Slot, out steps) && flexAt - Now <= Horizon)
             {
                 var others = flexTaken.Where(kv => kv.Key != bot.Slot).Select(kv => kv.Value).ToList();
                 var open = steps.Where(c => others.All(o => Vector2.Distance(Flat(o), Flat(c)) > 4f)).ToList();
                 if (open.Count == 0) open = steps.ToList();
-                home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).All(t => Fine(t, bot, party, c)), open[0]);
+                // The strat's spread spots are already apart from each other: only what lands on the floor
+                // (a cone, a puddle) decides between them, not where the others happen to stand right now.
+                bool FineThere(Threat t, Vector3 c) => t.OnPlayer || Fine(t, bot, party, c);
+                // Only what lands before the spread is over counts: after it the bot is back on its line spot.
+                var spreadIn = flexAt - Now + 0.3f;
+                home = open.FirstOrDefault(c => threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && t.Due <= spreadIn).All(t => FineThere(t, c)), open[0]);
                 flexTaken[bot.Slot] = home;
                 home = ThrownOnto(bot.Slot, home, file.Strat?.Wall ?? 18f);
                 drops[bot.Slot] = home;
@@ -2046,7 +2077,15 @@ public sealed class ReplayScript : IFightScript
     private Vector3? SafeNear(Actor bot, List<Actor> party, List<Threat> threats, Vector3 spot, float arena)
     {
         var danger = threats.Where(t => t.Due < 4f && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && !t.Wanted.Contains(bot.Slot)).ToList();
-        bool Safe(Vector3 p) => Vector2.Distance(Flat(p), Flat(Middle)) <= arena && danger.All(t => Fine(t, bot, party, p));
+        // A throw coming for it must not land it on an arrow (which would carry it off).
+        var throws = planKnocks.Where(k => k.Due < 4f && (k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, spot))).ToList();
+        bool Lands(Vector3 p) => throws.All(k =>
+        {
+            var away = Flat(p) - Flat(k.From);
+            var to = Flat(p) + (away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX) * k.Distance;
+            return planArrows.All(a => Vector2.Distance(a, to) > 2.2f);
+        });
+        bool Safe(Vector3 p) => Vector2.Distance(Flat(p), Flat(Middle)) <= arena && danger.All(t => Fine(t, bot, party, p)) && Lands(p);
         if (Safe(spot)) return spot;
         for (var r = 0.5f; r <= 4f; r += 0.5f)
         {
@@ -2169,6 +2208,7 @@ public sealed class ReplayScript : IFightScript
                     var at = Middle + new Vector3(line.X[k], 0f, line.Z);
                     drops[line.Order[k]] = ThrownOnto(line.Order[k], at, plan.Wall);
                     hard.Add(line.Order[k]);
+                    if (spreadDue != null) flexAt = Now + spreadDue.Value;
                     if (spreadDue != null && !line.Stay.Contains(line.Order[k]))
                         flex[line.Order[k]] = line.Spots.TryGetValue(line.Order[k], out var spots) && spots.Length > 0
                             ? spots.Where(c => c.Length >= 2).Select(c => Middle + new Vector3(c[0], 0f, c[1])).ToArray()
@@ -2343,10 +2383,22 @@ public sealed class ReplayScript : IFightScript
                 var side = Shapes.Direction(Rot(west ? 270f : 90f));
                 if (!trapped.IsLocal) { drops[trapped.Slot] = bossAt + side * (reach + plan.TrapOut); hard.Add(trapped.Slot); }
                 var mates = party.Where(p => p.Slot != trapped.Slot && (p.Slot is "T1" or "T2" or "H1" or "H2") == west && !p.IsLocal).ToList();
+                // Where the throw lands each mate: kept off the arrows on the floor (landing on one sends them off).
+                var holdAt = bossAt + side * (reach + plan.TrapOut);
+                var arrowsDown = objects.Where(o => !spent.Contains(o.Key) && file.Teleporters.ContainsKey(o.Value.Id.ToString())).Select(o => Flat(o.Value.At)).ToList();
+                var throwBy = file.Knockbacks.TryGetValue(plan.Trap.ToString(), out var trapKb) ? trapKb.Distance : 12f;
                 for (var m = 0; m < mates.Count; m++)
                 {
-                    var across = new Vector3(0f, 0f, (m - (mates.Count - 1) / 2f) * 0.9f);
-                    drops[mates[m].Slot] = bossAt + side * (reach + plan.TrapIn) + across;
+                    var baseSpot = bossAt + side * (reach + plan.TrapIn);
+                    var chosen = baseSpot + new Vector3(0f, 0f, (m - (mates.Count - 1) / 2f) * 0.9f);
+                    foreach (var nudge in new[] { 0f, 1f, -1f, 2f, -2f, 3f, -3f })
+                    {
+                        var at = baseSpot + new Vector3(0f, 0f, (m - (mates.Count - 1) / 2f) * 0.9f + nudge);
+                        var away = Flat(at) - Flat(holdAt);
+                        var lands = Flat(at) + (away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX) * throwBy;
+                        if (arrowsDown.All(a => Vector2.Distance(a, lands) > 2.2f)) { chosen = at; break; }
+                    }
+                    drops[mates[m].Slot] = chosen;
                     hard.Add(mates[m].Slot);
                 }
             }

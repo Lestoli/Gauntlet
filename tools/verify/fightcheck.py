@@ -145,6 +145,47 @@ def make_slots(pulls_bursts, npulls):
     return slots
 
 
+def family(key):
+    """Keys that stand for the same thing in a different place: a map effect's state at any index (which
+    tower lights is rolled, and the recordings have seen only some of the rolls)."""
+    if key[0] == "map": return ("map", "*=" + str(key[1]).split("=")[1])
+    if key[0] == "obj" and key[1] in TRINE_KINDS: return ("obj", "trine")
+    return key
+
+
+# Objects that are one of two kinds at random (DMU's trines point one way or the other).
+TRINE_KINDS = {2015154, 2015155}
+
+
+def alternatives(slots, npulls):
+    """Events the fight picks between at random at the same moment (Future's End or Past's End, which towers
+    light, which trine kind): slots of one kind, near in time, none always there. Returns a list of groups:
+    {"kind", "keys", "lo", "hi", "counts": (min, max) of how many of them a pull had, "members": set of (key, slot index)}."""
+    loose = []
+    for key, ss in slots.items():
+        for si, sl in enumerate(ss):
+            if sl["seen"] < 0.95: loose.append((sl["mid"], key, si, sl))
+    groups = []
+    for kind in {k[0] for _, k, _, _ in loose}:
+        items = sorted((x for x in loose if x[1][0] == kind), key=lambda x: x[0])
+        cur = []
+        for it in items:
+            if cur and it[0] - cur[-1][0] > 1.2:
+                groups.append(cur); cur = []
+            cur.append(it)
+        if cur: groups.append(cur)
+    out = []
+    for g in groups:
+        if len({k for _, k, _, _ in g}) < 2: continue
+        per = [0] * npulls
+        for _, _, _, sl in g:
+            for p in sl["pulls"]: per[p] += 1
+        if sum(1 for x in per if x > 0) < 0.9 * npulls: continue
+        out.append({"kind": g[0][1][0], "keys": {k for _, k, _, _ in g}, "lo": min(sl["lo"] for *_, sl in g), "hi": max(sl["hi"] for *_, sl in g),
+                    "counts": (min(per), max(per)), "members": {(k, si) for _, k, si, _ in g}})
+    return out
+
+
 def name_of(key, actions, names):
     k, i = key
     if k in ("cast", "act"):
@@ -155,10 +196,15 @@ def name_of(key, actions, names):
     return f"{k} {i}"
 
 
-def check_pull(cand_b, slots, actions, names):
+def check_pull(cand_b, slots, actions, names, alts=(), rolled=frozenset()):
     """Issues for one candidate pull: list of (severity, t, key, text). Severity 3 = wrong, 2 = off, 1 = note."""
     issues = []
     used = defaultdict(set)
+    in_alt = defaultdict(int)
+    def alt_for(key, t):
+        for gi, g in enumerate(alts):
+            if g["kind"] == key[0] and (key in g["keys"] or family(key) in {family(k) for k in g["keys"]}) and g["lo"] - 1.5 <= t <= g["hi"] + 1.5: return gi
+        return None
     for key, bs in cand_b.items():
         ss = slots.get(key)
         nm = name_of(key, actions, names)
@@ -173,6 +219,17 @@ def check_pull(cand_b, slots, actions, names):
                 tol = max(1.5, (s["hi"] - s["lo"]) / 2 + 1.5)
                 d = abs(b["t"] - s["mid"])
                 if d <= tol and d < bd: best, bd = si, d
+            if best is not None:
+                for gi, g in enumerate(alts):
+                    if (key, best) in g["members"]: in_alt[gi] += 1
+            gi = alt_for(key, b["t"]) if best is None else None
+            if gi is not None:
+                # one of the things the fight picks between here: right if it is one of them, at their time
+                in_alt[gi] += 1
+                g = alts[gi]
+                if b["t"] < g["lo"] - 0.4 or b["t"] > g["hi"] + 0.4:
+                    issues.append((2, b["t"], key, f"{nm}: at {b['t']:.2f}s, real {g['lo']:.2f}-{g['hi']:.2f}s"))
+                continue
             if best is None:
                 near = min(ss, key=lambda s: abs(s["mid"] - b["t"]))
                 issues.append((3, b["t"], key, f"{nm}: at {b['t']:.1f}s, but the real fight has it at "
@@ -180,8 +237,15 @@ def check_pull(cand_b, slots, actions, names):
                 continue
             used[key].add(best)
             s = ss[best]
-            # timing: inside what the recordings did, give or take a little
-            if b["t"] < s["lo"] - 0.4 or b["t"] > s["hi"] + 0.4:
+            # timing: inside what the recordings did, give or take a little (for a rolled form, the timings of
+            # every form of it at that moment: a tower seen lit at one index only once)
+            lo, hi = s["lo"], s["hi"]
+            if family(key) != key:
+                for k2, ss2 in slots.items():
+                    if family(k2) == family(key):
+                        for s2 in ss2:
+                            if abs(s2["mid"] - s["mid"]) < 1.5: lo, hi = min(lo, s2["lo"]), max(hi, s2["hi"])
+            if b["t"] < lo - 0.4 or b["t"] > hi + 0.4:
                 issues.append((2, b["t"], key, f"{nm}: at {b['t']:.2f}s, real {s['lo']:.2f}-{s['hi']:.2f}s (middle {s['mid']:.2f})"))
             ref = s["b"]
             if key[0] == "cast" and b["s"] is not None:
@@ -192,7 +256,7 @@ def check_pull(cand_b, slots, actions, names):
                 rf = {x["from"] for x in ref}
                 if b["from"] not in rf and b["from"] not in ("?",):
                     issues.append((1, b["t"], key, f"{nm}: comes from actor {b['from']}, real from {', '.join(sorted(rf))}"))
-            if key[0] in ("status", "icon", "tether"):
+            if key[0] in ("status", "icon", "tether") and key[1] not in rolled:
                 rn = {x["n"] for x in ref}
                 if b["n"] not in rn:
                     issues.append((3, b["t"], key, f"{nm}: on {b['n']} players, real {'/'.join(map(str, sorted(rn)))}"))
@@ -205,11 +269,21 @@ def check_pull(cand_b, slots, actions, names):
                     # some durations are rolled (one of two timers): any length the recordings had is right
                     if all(abs(b["d"] - x) > 0.6 for x in rd):
                         issues.append((3, b["t"], key, f"{nm}: lasts {b['d']}s, real {md}s"))
+    for gi, g in enumerate(alts):
+        lo, hi = g["counts"]
+        if all(k[1] in rolled for k in g["keys"]): continue
+        if not lo <= in_alt[gi] <= hi:
+            names_ = ", ".join(sorted(name_of(k, actions, names) for k in g["keys"]))[:120]
+            issues.append((3, g["lo"], (g["kind"], "alt"), f"{g['kind']} at {g['lo']:.1f}-{g['hi']:.1f}s: {in_alt[gi]} of [{names_}], real {lo}-{hi}"))
     # what the real fight always does and this pull doesn't
+    alt_members = {m for g in alts for m in g["members"]}
     for key, ss in slots.items():
         nm = name_of(key, actions, names)
         for si, s in enumerate(ss):
-            if si in used[key] or s["seen"] < 0.75: continue
+            if si in used[key] or s["seen"] < 0.75 or (key, si) in alt_members: continue
+            # the same thing in another rolled form (another tower, the other trine) at that moment
+            if any(family(k) == family(key) and any(s["lo"] - 0.6 <= b["t"] <= s["hi"] + 0.6 for b in cb)
+                   for k, cb in cand_b.items() if k != key): continue
             issues.append((3, s["mid"], key, f"{nm}: missing (real fight has it at {s['mid']:.1f}s in {s['seen']:.0%} of pulls)"))
     return issues
 
@@ -251,9 +325,11 @@ def cmd_check(ref_path, cand_path, cfg_path, out_md, out_json, only):
         scfg = {**cfg, **cfg.get("Segments", {}).get(sname, {})}
         rb = [bursts(mech_events(v, actions, scfg)) for v in rvs]
         slots = make_slots(rb, len(rb))
+        alts = alternatives(slots, len(rb))
+        rolled = frozenset(scfg.get("Rolled", []))
         agg = defaultdict(lambda: {"n": 0, "sev": 0, "t": 0.0, "ex": ""})
         for v in cvs:
-            iss = check_pull(bursts(mech_events(v, actions, scfg)), slots, actions, names)
+            iss = check_pull(bursts(mech_events(v, actions, scfg)), slots, actions, names, alts, rolled)
             seen = set()
             for sev, t, key, text in iss:
                 # the same problem in many rolls is one problem: keyed by the event and its rough time

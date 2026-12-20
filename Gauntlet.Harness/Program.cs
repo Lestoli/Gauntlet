@@ -38,6 +38,7 @@ public static class Program
         var data = Arg("--data", Environment.GetEnvironmentVariable("GAUNTLET_DATAMINE") ?? "datamine");
         var outPath = Arg("--out", "trace.json");
         verbose = args.Contains("--log");
+        if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
         HealAfter = float.Parse(Arg("--heal-after", "2"), System.Globalization.CultureInfo.InvariantCulture);
         HealRate = float.Parse(Arg("--heal-rate", "0.2"), System.Globalization.CultureInfo.InvariantCulture);
         ConfigDir.Create();
@@ -57,6 +58,16 @@ public static class Program
         foreach (var resource in Gauntlet.Model.GauntletStore.BundledNames())
             try { if (Gauntlet.Model.GauntletStore.Import(Gauntlet.Model.GauntletStore.ReadBundled(resource)).Fight is { } f && store.Fights.All(x => x.Name != f.Name)) store.Fights.Add(f); }
             catch (Exception e) { Say($"bundled {resource}: {e.Message}"); }
+        // "none": the training boss alone (the rotation check), in a duty arena with no mechanics.
+        if (fightName == "none")
+        {
+            store.SelectedFight = "";
+            store.Settings.Boss = true;
+            store.Settings.Arena = -1;
+            store.Settings.TerritoryId = uint.Parse(Arg("--territory", "1148"));
+            store.DamageTakenPercent = 0f;
+            return RunPulls(Plugin.Game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First(), "training", pulls, seed, maxSeconds, outPath);
+        }
         var fight = store.Fights.FirstOrDefault(f => f.Name == fightName)
                     ?? store.Fights.FirstOrDefault(f => f.Script.Equals("replay:" + fightName, StringComparison.OrdinalIgnoreCase))
                     ?? store.Fights.FirstOrDefault(f => f.Name.Contains(fightName, StringComparison.OrdinalIgnoreCase));
@@ -73,9 +84,14 @@ public static class Program
         DebugBotControl.Enabled = true;
         Plugin.Game.GodMode = true;
 
+        var scenario0 = Plugin.Game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First();
+        var key0 = fight.Script.StartsWith("replay:") ? fight.Script["replay:".Length..] : fight.Name;
+        return RunPulls(scenario0, key0, pulls, seed, maxSeconds, outPath);
+    }
+
+    private static int RunPulls(Gauntlet.Sim.GauntletScenario scenario, string key, int pulls, int seed, float maxSeconds, string outPath)
+    {
         var game = Plugin.Game;
-        var scenario = game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First();
-        var key = fight.Script.StartsWith("replay:") ? fight.Script["replay:".Length..] : fight.Name;
 
         for (var pull = 0; pull < pulls; pull++)
         {
@@ -197,8 +213,13 @@ public static class Program
     private sealed record AllBots : IPartyProvider
     {
         public IReadOnlyList<PartySlot?> Roster(uint playerJob)
-            => Enum.GetValues<PartyRole>().Select(role => (PartySlot?)new BotSlot(PartyPresets.Standard[(int)role])).ToList();
+            => Enum.GetValues<PartyRole>().Select(role => (PartySlot?)new BotSlot(Jobs is { } jobs && (int)role < jobs.Length
+                ? PartyPresets.Standard[(int)role] with { ClassJob = jobs[(int)role] }
+                : PartyPresets.Standard[(int)role])).ToList();
     }
+
+    // --jobs 19,21,...: the class job of each seat in order (T1 T2 H1 H2 D1 D2 D3 D4).
+    public static byte[]? Jobs;
 
     // ---- installing the stand-ins
     private static void SetStatic(Type t, string name, object? value)

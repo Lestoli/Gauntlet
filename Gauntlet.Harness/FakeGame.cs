@@ -77,12 +77,14 @@ public sealed class FakeChara : IBattleCharaProxy
         CastActionId = cast.ActionId;
         TotalCastTime = castLeft = cast.CastTime;
         if (!IsParty) Trace.Cast(this, cast);
+        else Trace.Press(this, cast.ActionId);
     }
 
     public uint ReceiveActionEffect(ActionEffectData effect)
     {
         castLeft = 0f;
         if (!IsParty) Trace.Act(this, effect);
+        else Trace.Use(this, effect);
         return ++sequence;
     }
 

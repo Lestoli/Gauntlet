@@ -1,3 +1,4 @@
+using System.Linq;
 using AnoMech.Core.Native.Interfaces;
 using Lumina.Excel;
 using LuminaAction = Lumina.Excel.Sheets.Action;
@@ -18,8 +19,21 @@ namespace AnoMech.Core.Native.Implementations;
 internal sealed class GameData : IGameData
 {
     public ActionRow? Action(uint actionId)
+        => Plugin.DataManager.GetExcelSheet<LuminaAction>().TryGetRow(actionId, out var row) ? Row(actionId, row) : null;
+
+    private System.Collections.Generic.List<ActionRow>? all;
+    public System.Collections.Generic.IEnumerable<ActionRow> Actions()
+        => all ??= Plugin.DataManager.GetExcelSheet<LuminaAction>().Select(r => Row(r.RowId, r)).ToList();
+
+    public string ActionTooltip(uint actionId)
     {
-        if (!Plugin.DataManager.GetExcelSheet<LuminaAction>().TryGetRow(actionId, out var row)) return null;
+        if (Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.ActionTransient>(Dalamud.Game.ClientLanguage.English)?.GetRowOrDefault(actionId) is not { } row) return "";
+        try { return Plugin.SeStringEvaluator.Evaluate(row.Description, default, Dalamud.Game.ClientLanguage.English).ExtractText(); }
+        catch (System.Exception) { return row.Description.ExtractText(); }
+    }
+
+    private static ActionRow Row(uint actionId, LuminaAction row)
+    {
         return new ActionRow(
             actionId,
             row.Name.ExtractText(),
@@ -37,7 +51,13 @@ internal sealed class GameData : IGameData
             row.TargetArea,
             row.IsPlayerAction,
             row.ClassJobLevel,
-            row.ClassJobCategory.RowId);
+            row.ClassJobCategory.RowId,
+            row.Recast100ms / 10f,
+            row.ActionCombo.RowId,
+            row.CanTargetHostile,
+            row.Range,
+            row.IsPvP,
+            (int)row.ClassJob.RowId == 255 ? -1 : (int)row.ClassJob.RowId);
     }
 
     public KnockbackRow? Knockback(uint knockbackId)

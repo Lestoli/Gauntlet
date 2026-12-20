@@ -77,6 +77,22 @@ public sealed class GauntletWindow : Window, IDisposable
             if (ImGui.Selectable("(none - boss only)", Store.SelectedFight.Length == 0)) { Store.SelectedFight = ""; changed = true; }
             foreach (var fight in Store.Fights)
                 if (ImGui.Selectable(fight.Name, fight.Name == Store.SelectedFight)) { SelectFight(fight); changed = true; }
+            // The fights built into the plugin that aren't on the list yet: picking one adds it.
+            foreach (var (resource, name) in BundledTitles())
+            {
+                if (Store.Fights.Any(f => f.Name == name)) continue;
+                if (!ImGui.Selectable($"{name} (built in)##bundled{resource}")) continue;
+                try
+                {
+                    if (GauntletStore.Import(ReadBundled(resource)).Fight is { } added)
+                    {
+                        Store.Fights.Add(added);
+                        SelectFight(added);
+                        changed = true;
+                    }
+                }
+                catch (Exception e) { message = e.Message; }
+            }
             ImGui.EndCombo();
         }
 
@@ -268,6 +284,21 @@ public sealed class GauntletWindow : Window, IDisposable
 
     private const string BundledPrefix = GauntletStore.BundledPrefix;
     private static IEnumerable<string> BundledFights() => GauntletStore.BundledNames();
+
+    // Each built-in fight's name, read once (the Fight list offers those not added yet).
+    private static List<(string Resource, string Name)>? bundledTitles;
+    private static List<(string Resource, string Name)> BundledTitles()
+    {
+        if (bundledTitles != null) return bundledTitles;
+        bundledTitles = [];
+        foreach (var resource in BundledFights())
+            try
+            {
+                if (GauntletStore.Import(ReadBundled(resource)).Fight is { } f) bundledTitles.Add((resource, f.Name));
+            }
+            catch (Exception) { }
+        return bundledTitles;
+    }
     private static string ReadBundled(string resource) => GauntletStore.ReadBundled(resource);
 
     private static string Clock(double seconds) => seconds >= 3600 ? $"{(int)seconds / 3600}h {(int)seconds % 3600 / 60:00}m" : $"{(int)seconds / 60}:{(int)seconds % 60:00}";

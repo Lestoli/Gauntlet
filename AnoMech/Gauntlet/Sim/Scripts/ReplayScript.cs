@@ -715,6 +715,18 @@ public sealed class ReplayScript : IFightScript
         ctx.AdoptBoss?.Invoke(enemy, hp, segment >= file.Segments.Count - 1);
     }
 
+    // A written fight's hit list says "MT" / "OT" for the tanks: whoever it goes on (the main tank's hit
+    // follows its target, so a provoke or a locked cast decides it), and the other tank. Left as the
+    // bare words, the tank it was aimed at read the hit as someone else's and walked out of it, turning
+    // a cleave aimed at it with it.
+    private string TankPart(string recorded, Event e, Actor? main)
+    {
+        if (recorded is not ("MT" or "OT")) return Part(recorded);
+        var mt = main is { Slot: "T1" or "T2" } && e.on is "MT" or null ? main.Slot : ctx.Aggro() ?? "T1";
+        if (main is { Slot: "T1" or "T2" } && e.on == "OT") mt = main.Slot == "T1" ? "T2" : "T1";
+        return recorded == "MT" ? mt : mt == "T1" ? "T2" : "T1";
+    }
+
     private string Part(string recorded)
         => Now < pickedUntil && picked.TryGetValue(recorded, out var drawn) ? drawn : part.GetValueOrDefault(recorded, recorded);
 
@@ -1907,7 +1919,7 @@ public sealed class ReplayScript : IFightScript
             // harmless, and its hit takes UnseenPercent: avoided like any other.
             if (info.Percent <= 0f && info.TankPercent <= 0f && info.Most > 0 && (e.gives == null || e.gives.Length == 0) && !file.Soaks.ContainsKey(e.id.ToString())
                 && !file.Detonate.ContainsKey(e.id.ToString())) continue;
-            var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
+            var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(h => TankPart(h, e, main)));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
             if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null)
             {
@@ -2368,7 +2380,24 @@ public sealed class ReplayScript : IFightScript
                 // The other tank (carrying the last hit's vulnerability, or waiting to swap) stays out of it, to the side.
                 if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != tank.Slot) is { IsLocal: false, Alive: true } other)
                 {
-                    drops[other.Slot] = bossAt + Shapes.Direction(Rot(held - 90f)) * (reach + 3f);
+                    // The side nothing coming right after covers (Gravitational Wave sweeps one half of the room
+                    // under a second after the second cleave: no time to walk out of it then).
+                    var sideways = held - 90f;
+                    foreach (var way in new[] { held - 90f, held + 90f })
+                    {
+                        var covered = false;
+                        for (var j = next; j < now.Events.Count; j++)
+                        {
+                            var x = now.Events[j];
+                            var xDue = baseAt + x.t - Now;
+                            if (xDue > due + 4f) break;
+                            if (x.k != "act" || xDue < due || !file.Actions.TryGetValue(x.id.ToString(), out var xi) || xi.Kind != "cone" || xi.Centre != "caster" || xi.HalfAngle < 60f) continue;
+                            var off = MathF.Abs(((way - x.f) % 360f + 540f) % 360f - 180f);
+                            if (off < xi.HalfAngle + 15f) covered = true;
+                        }
+                        if (!covered) { sideways = way; break; }
+                    }
+                    drops[other.Slot] = bossAt + Shapes.Direction(Rot(sideways)) * (reach + 3f);
                     hard.Add(other.Slot);
                 }
             }

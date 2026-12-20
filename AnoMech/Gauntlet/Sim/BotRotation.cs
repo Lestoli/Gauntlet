@@ -151,7 +151,16 @@ public static class BotRotation
     // A logged press the bot leaves out: its mitigation and heals are pressed for what is coming, not when
     // the log's fight needed them, and a button that neither hits nor buffs does nothing against the sim's boss.
     internal static bool LeftOut(uint id, byte job) =>
-        Reserved.Contains(Natives.Data.ActionName(id)) || PlayerKit.HasKit(id) && Worth(id, job) == 0 && TrainingBoss.BuffsOf(id).Count == 0;
+        Reserved.Contains(Natives.Data.ActionName(id)) || Moves.Contains(Natives.Data.ActionName(id)) || PlayerKit.HasKit(id) && Worth(id, job) == 0 && TrainingBoss.BuffsOf(id).Count == 0;
+
+    // Buttons that move whoever presses them (a dash to the target, a leap back). A bot's place is the
+    // strat's: a tank dashing through the boss mid-cast turned Revolting Ruin III onto the party.
+    private static readonly HashSet<string> Moves = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Onslaught", "Intervene", "Trajectory", "Shadowstride", "Corps-a-corps", "Displacement", "Winged Glide", "Elusive Jump",
+        "Thunderclap", "Hissatsu: Gyoten", "Hissatsu: Yaten", "Shukuchi", "Hell's Ingress", "Hell's Egress", "Regress", "Slither",
+        "En Avant", "Icarus", "Smudge", "Aetherial Manipulation", "Repelling Shot", "Plunge",
+    };
 
     public static Engine.MechanicRunner? Runner;
     public static Func<int> AggroSeat = () => -1;

@@ -1556,13 +1556,16 @@ public sealed class ReplayScript : IFightScript
         var aimed = e.ax is { } ax && e.az is { } az ? World3(ax, az) : (Vector3?)null;
         byte castType = 1, range = 0, width = 0;
         var omen = "";
+        // The shape from the game's data through Natives (the headless harness answers it too); the
+        // telegraph's file only from the game's own sheet.
+        if (Natives.Data.Action(e.id) is { } shape)
+        {
+            castType = (byte)shape.CastType; range = shape.EffectRange; width = shape.XAxisModifier;
+        }
         try
         {
-            if (Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(e.id) is { } row)
-            {
-                castType = row.CastType; range = row.EffectRange; width = row.XAxisModifier;
-                if (row.Omen.RowId != 0) omen = ctx.Runner.OmenPath?.Invoke(row.Omen.RowId) ?? "";
-            }
+            if (Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(e.id) is { } row && row.Omen.RowId != 0)
+                omen = ctx.Runner.OmenPath?.Invoke(row.Omen.RowId) ?? "";
         }
         catch (Exception) { }
         var hitbox = Info(e.a)?.Radius ?? 0f;

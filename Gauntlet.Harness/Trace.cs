@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AnoMech.Core.Native.Interfaces;
+using Newtonsoft.Json;
+
+namespace Gauntlet.Harness;
+
+// Everything the sim showed the client, written in the replay file's own event format (Replays/*.json:
+// cast, act, status, icon, tether, map, octl, ctl, tg, obj), cut into the fight's stretches, so
+// tools/verify/fightcheck.py compares it with the recorded pulls exactly as it does a written fight.
+// Extra kinds the recordings don't have: death (a party member died, and of what) and late (a bot
+// that reached its spot too early, see Program.WatchBots).
+public static class Trace
+{
+    public sealed class Variant
+    {
+        public string Source = "";
+        public float Length;
+        public Dictionary<string, object> Actors = new();
+        public List<Dictionary<string, object?>> Events = [];
+    }
+
+    public sealed class Segment { public string Name = ""; public List<Variant> Variants = []; }
+
+    public static readonly List<Segment> Segments = [];
+    public static Func<(float At, int Segment, string Name, string Source)> Clock = () => (0f, -1, "", "");
+    public static Func<uint, string?> SeatOf = _ => null;
+    public static int Pull;
+    public static readonly List<string> Deaths = [];
+
+    private static Variant? Current(out float t, out string prefix)
+    {
+        var (at, seg, name, source) = Clock();
+        t = at;
+        prefix = $"{Math.Max(seg, 0)}.{Pull}";
+        if (seg < 0) return null;
+        while (Segments.Count <= seg) Segments.Add(new Segment());
+        var s = Segments[seg];
+        s.Name = name;
+        var v = s.Variants.FirstOrDefault(x => x.Source == $"harness/{Pull}");
+        if (v == null) s.Variants.Add(v = new Variant { Source = $"harness/{Pull}" });
+        v.Length = Math.Max(v.Length, at);
+        if (source.Length > 0 && !v.Actors.ContainsKey("_rolled")) v.Actors["_rolled"] = new { Base = 0, Name = source, Hidden = true };
+        return v;
+    }
+
+    private static void Add(string k, Dictionary<string, object?> f)
+    {
+        if (Current(out var t, out _) is not { } v) return;
+        f["t"] = MathF.Round(t, 2);
+        f["k"] = k;
+        v.Events.Add(f);
+    }
+
+    private static string Name(FakeChara c)
+    {
+        if (Current(out _, out var prefix) is not { } v) return "?";
+        var key = $"{prefix}:{c.EntityId:X}";
+        if (!v.Actors.ContainsKey(key)) v.Actors[key] = new { Base = c.BaseId, Name = c.Name, Hidden = c.Helper };
+        return key;
+    }
+
+    private static string? Who(ulong entity) => entity != 0 && FakeChara.ByEntity.TryGetValue((uint)entity, out var c) && c.IsParty ? SeatOf(c.EntityId) : null;
+
+    public static void Spawned(FakeChara c) => Add("spawn", new() { ["a"] = Name(c), ["hid"] = c.Helper });
+
+    public static void Gone(FakeChara c) { if (!c.IsParty) Add("gone", new() { ["a"] = Name(c) }); }
+
+    public static void Cast(FakeChara c, ActorCastData cast)
+        => Add("cast", new() { ["a"] = Name(c), ["id"] = cast.ActionId, ["s"] = MathF.Round(cast.CastTime, 2), ["on"] = cast.Target is { } g ? Who(g.ObjectId) : null,
+            ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["f"] = MathF.Round(cast.Rotation, 3), ["ps"] = Positions() });
+
+    public static void Act(FakeChara c, ActionEffectData e)
+    {
+        var hits = new List<string>();
+        var gives = new List<object[]>();
+        foreach (var target in e.Targets ?? [])
+        {
+            if (Who(target.Id.ObjectId) is not { } seat) continue;
+            var hurt = false;
+            foreach (var x in target.Effects ?? [])
+            {
+                if (x.Type is 0x03 or 0x36) hurt = true;
+            }
+            if (hurt) hits.Add(seat);
+        }
+        Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["on"] = e.AnimationTarget is { } g ? Who(g.ObjectId) : null, ["hits"] = hits,
+            ["x"] = MathF.Round(e.Position.X, 2), ["z"] = MathF.Round(e.Position.Z, 2), ["f"] = MathF.Round(e.Rotation, 3),
+            ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["ps"] = Positions() });
+    }
+
+    public static void Status(FakeChara c, StatusSlot s)
+    {
+        if (!c.IsParty) return;
+        // A party member's own buffs (and their bots' raid buffs) are not the fight's.
+        if (FakeChara.ByEntity.TryGetValue(s.SourceEntityId, out var from) && from.IsParty) return;
+        if (SeatOf(c.EntityId) is not { } seat) return;
+        Add("status", new() { ["who"] = seat, ["id"] = s.StatusId, ["d"] = MathF.Round(s.RemainingTime, 1), ["par"] = s.Param });
+    }
+
+    public static void Icon(FakeChara c, uint id)
+    {
+        if (c.IsParty && SeatOf(c.EntityId) is { } seat) Add("icon", new() { ["who"] = seat, ["id"] = id });
+    }
+
+    private static readonly Dictionary<uint, Dictionary<string, object?>> openTethers = new();
+
+    public static void TetherOff(FakeChara c)
+    {
+        if (!openTethers.Remove(c.EntityId, out var e)) return;
+        Current(out var t, out _);
+        e["d"] = MathF.Round(MathF.Max(0f, t - Convert.ToSingle(e["t"])), 2);
+    }
+
+    public static void Tether(FakeChara c, uint id, uint target)
+    {
+        var holder = c;
+        var to = FakeChara.ByEntity.TryGetValue(target, out var t) ? t : null;
+        // The recordings name the enemy end as the actor and the player as b.
+        if (c.IsParty && to is { IsParty: false }) (c, to) = (to, c);
+        var e = new Dictionary<string, object?> { ["a"] = Name(c), ["b"] = to is { IsParty: true } ? SeatOf(to.EntityId) : to != null ? Name(to) : null, ["id"] = id };
+        Add("tether", e);
+        openTethers[holder.EntityId] = e;
+    }
+
+    // Engine housekeeping every actor gets (weapon drawn, combat state, effect on/off, model and
+    // sub-mesh state, pop-in, zone-in): not the fight's own, and not in the recordings either.
+    private static readonly HashSet<uint> Housekeeping = [0x00, 0x02, 0x04, 0x14, 0x15, 0x24, 0x30, 0x31, 0x3F, 0x3E, 0xC8, 0x62];
+
+    public static void Targetable(FakeChara c, bool on) { if (!c.IsParty) Add("tg", new() { ["a"] = Name(c), ["v"] = on }); }
+
+    public static void Control(FakeChara c, uint category, uint a1, uint a2, uint a3, uint a4)
+    {
+        if (!Housekeeping.Contains(category)) Add("ctl", new() { ["a"] = Name(c), ["c"] = category, ["p"] = new[] { a1, a2, a3, a4 } });
+    }
+
+    public static void Died(FakeChara c)
+    {
+        if (!c.IsParty || SeatOf(c.EntityId) is not { } seat) return;
+        Add("death", new() { ["who"] = seat });
+        var (at, _, name, _) = Clock();
+        Deaths.Add($"{name} {at:0.0}s {seat}");
+    }
+
+    // Where every seat stands (world x, z): for reading a death or a wrong hit afterwards. The check
+    // never compares positions with the recordings.
+    public static Func<Dictionary<string, float[]>> Positions = () => new();
+
+    public static void Map(byte index, uint flags) => Add("map", new() { ["i"] = index, ["val"] = flags });
+
+    public static void Object(FakeEventObject o) => Add("obj", new() { ["id"] = o.ObjectId, ["a"] = $"obj:{o.EntityId:X}" });
+
+    public static void ObjectGone(FakeEventObject o) => Add("unobj", new() { ["id"] = o.ObjectId });
+
+    public static void ObjectControl(FakeEventObject o, uint category, uint a1, uint a2, uint a3, uint a4)
+        => Add("octl", new() { ["a"] = $"obj:{o.EntityId:X}", ["c"] = category, ["p"] = new[] { a1, a2, a3, a4 } });
+
+    public static void Packet(uint source, string what) => Add("pkt", new() { ["what"] = what });
+
+    public static void Say(uint textId) => Add("say", new() { ["id"] = textId });
+
+    public static void Note(string k, Dictionary<string, object?> f) => Add(k, f);
+
+    public static string Json(string key) => JsonConvert.SerializeObject(new { Key = key, Segments }, Formatting.None);
+}

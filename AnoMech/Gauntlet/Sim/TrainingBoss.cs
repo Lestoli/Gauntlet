@@ -562,6 +562,8 @@ public sealed unsafe class TrainingBoss
                 var name = Natives.Data.StatusName(s.StatusId);
                 if (name.Length > 0) heldBefore[name] = Math.Max(1, s.Stacks);
             }
+        // No player in the party (the headless harness: all eight are bots) means no gauge of theirs to read.
+        if (Plugin.Game?.World.Party.Player is null) return;
         var gauges = FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager.Instance();
         if (gauges == null) return;
         var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;

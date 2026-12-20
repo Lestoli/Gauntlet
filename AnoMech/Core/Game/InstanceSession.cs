@@ -53,8 +53,7 @@ public sealed class InstanceSession
         if (refusal is not null) return null;
         
         // Gauntlet's by-id arena can be left unset; territory 0 is not a place to load.
-        if (zone.TerritoryId == 0 || Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>()?.GetRowOrDefault(zone.TerritoryId) is not { } territoryRow
-            || territoryRow.ContentFinderCondition.RowId == 0)
+        if (zone.TerritoryId == 0 || Natives.Data.TerritoryType(zone.TerritoryId) is not { ContentFinderCondition: not 0 })
         {
             refusal = $"territory {zone.TerritoryId} is not a duty - pick an arena or set the fight's duty territory id";
             return null;

@@ -53,7 +53,7 @@ public static unsafe class PartyHealth
         if (chara == null || chara->MaxHealth == 0 || member.HasStatus(Transcendent)) return 0;
         var scale = Math.Clamp(GauntletCore.Store.DamageTakenPercent, 0f, 1000f) / 100f;
         foreach (var (statusId, times) in DamageByStatus)
-            if (statusId <= ushort.MaxValue && member.HasStatus((ushort)statusId)) scale *= MathF.Max(0f, times);
+            if (statusId <= ushort.MaxValue && member.HasStatus((ushort)statusId) && Applies((ushort)statusId, magic)) scale *= MathF.Max(0f, times);
         // The simulator's own table of tank mitigation, for whatever Gauntlet isn't already
         // counting from the action that gave it (so nothing counts twice).
         foreach (var status in member.ActiveStatuses)
@@ -62,6 +62,16 @@ public static unsafe class PartyHealth
                 scale *= 1f - Math.Clamp(worth.Damage + (magic == true ? worth.Magic : magic == false ? worth.Physical : MathF.Min(worth.Magic, worth.Physical)), 0f, 1f);
         scale *= PlayerKit.Scale(member, magic);
         return (uint)Math.Clamp(chara->MaxHealth * (double)percentOfMax / 100.0 * scale, 0, uint.MaxValue);
+    }
+
+    // A magic vulnerability does nothing to a physical hit (an auto-attack), nor a physical one to a spell,
+    // as in the game; a plain Vulnerability Up takes both.
+    private static bool Applies(ushort statusId, bool? magic)
+    {
+        var name = AnoMech.Core.Native.Interfaces.GameDataExtensions.StatusName(AnoMech.Core.Native.Interfaces.Natives.Data, statusId);
+        if (magic == false && name.StartsWith("Magic Vulnerability", StringComparison.OrdinalIgnoreCase)) return false;
+        if (magic == true && name.StartsWith("Physical Vulnerability", StringComparison.OrdinalIgnoreCase)) return false;
+        return true;
     }
 
     private static readonly float[] healIn = new float[8];

@@ -1,0 +1,330 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using AnoMech;
+using AnoMech.Core.Game;
+using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.SimObjects;
+using Dalamud.IoC;
+
+namespace Gauntlet.Harness;
+
+// Plays a Gauntlet fight with eight bots and no game, as fast as the machine runs it, and writes what
+// happened (Trace) for tools/verify/fightcheck.py.
+//
+//   Gauntlet.Harness --fight "<fight name or replay key>" [--pulls N] [--seed S] [--seconds T] [--from T]
+//                    [--data <datamined csv dir>] [--out trace.json] [--log]
+public static class Program
+{
+    public static DirectoryInfo ConfigDir = new(Path.Combine(Path.GetTempPath(), "gauntlet-harness"));
+    private static bool verbose;
+    private static readonly List<(float At, Delegate Run)> scheduled = [];
+    private static float clock;
+
+    public static int Main(string[] args)
+    {
+        string Arg(string name, string fallback)
+        {
+            var i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
+        }
+        var fightName = Arg("--fight", "dmu");
+        var pulls = int.Parse(Arg("--pulls", "1"));
+        var seed = int.Parse(Arg("--seed", "1"));
+        var maxSeconds = float.Parse(Arg("--seconds", "900"), System.Globalization.CultureInfo.InvariantCulture);
+        var data = Arg("--data", Environment.GetEnvironmentVariable("GAUNTLET_DATAMINE") ?? "datamine");
+        var outPath = Arg("--out", "trace.json");
+        verbose = args.Contains("--log");
+        HealAfter = float.Parse(Arg("--heal-after", "2"), System.Globalization.CultureInfo.InvariantCulture);
+        HealRate = float.Parse(Arg("--heal-rate", "0.2"), System.Globalization.CultureInfo.InvariantCulture);
+        ConfigDir.Create();
+
+        InstallServices();
+        InstallNatives(data);
+        SetStatic(typeof(Plugin), "Config", new Configuration());
+        SetStatic(typeof(Plugin), "Game", new Game());
+        InstallClock();
+        try { SetStatic(typeof(Plugin), "Multiplayer", new AnoMech.Multiplayer.MultiplayerManager()); }
+        catch (Exception e) { Say($"multiplayer stand-in failed: {e.Message}"); }
+        try { GauntletCore.Initialize(); }
+        catch (Exception e) { Say($"GauntletCore.Initialize threw (going on): {e}"); }
+
+        var store = GauntletCore.Store;
+        // The bundled fights, as the window's "add" puts them on the list.
+        foreach (var resource in Gauntlet.Model.GauntletStore.BundledNames())
+            try { if (Gauntlet.Model.GauntletStore.Import(Gauntlet.Model.GauntletStore.ReadBundled(resource)).Fight is { } f && store.Fights.All(x => x.Name != f.Name)) store.Fights.Add(f); }
+            catch (Exception e) { Say($"bundled {resource}: {e.Message}"); }
+        var fight = store.Fights.FirstOrDefault(f => f.Name == fightName)
+                    ?? store.Fights.FirstOrDefault(f => f.Script.Equals("replay:" + fightName, StringComparison.OrdinalIgnoreCase))
+                    ?? store.Fights.FirstOrDefault(f => f.Name.Contains(fightName, StringComparison.OrdinalIgnoreCase));
+        if (fight == null)
+        {
+            Console.Error.WriteLine($"no fight '{fightName}'. Fights: {string.Join(", ", store.Fights.Select(f => f.Name))}");
+            return 2;
+        }
+        store.SelectedFight = fight.Name;
+        // The recorded hits were seen through a party's usual mitigation (rec2fight.py's ASSUMED_MIT);
+        // the harness's bots cast none, so the same share comes off every hit instead.
+        store.DamageTakenPercent = float.Parse(Arg("--taken", "70"), System.Globalization.CultureInfo.InvariantCulture);
+        Say($"fight: {fight.Name} ({fight.Script})");
+        DebugBotControl.Enabled = true;
+        Plugin.Game.GodMode = true;
+
+        var game = Plugin.Game;
+        var scenario = game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First();
+        var key = fight.Script.StartsWith("replay:") ? fight.Script["replay:".Length..] : fight.Name;
+
+        for (var pull = 0; pull < pulls; pull++)
+        {
+            Trace.Pull = pull;
+            clock = 0f;
+            var p = new RunScenarioParams(scenario, new AllBots(), 0, 0, seed + pull);
+            var before = game.LastRun;
+            game.EnterAndStart(p, SessionMode.Local);
+            var dt = 1f / 30f;
+            var ended = false;
+            // Until this pull's run exists (the zone-in and start are deferred a moment).
+            while (clock < 20f && (game.LastRun == null || ReferenceEquals(game.LastRun, before))) Step(dt);
+            if (game.LastRun == null || ReferenceEquals(game.LastRun, before)) { Say($"pull {pull} never started"); continue; }
+            while (clock < maxSeconds && !ended)
+            {
+                Step(dt);
+                ended = game.LastRun is { Ended: true } || ReplayOver(scenario);
+            }
+            var deaths = Trace.Deaths.Count;
+            Say($"pull {pull}: {clock:0.0}s simulated, {deaths} deaths so far, ended={ended}");
+            game.LeaveNow();
+            for (var i = 0; i < 30; i++) Step(dt);
+        }
+
+        File.WriteAllText(outPath, Trace.Json(key));
+        Console.WriteLine($"wrote {outPath}: {Trace.Segments.Sum(s => s.Variants.Count)} stretch pulls, {Trace.Deaths.Count} deaths");
+        foreach (var d in Trace.Deaths.Take(40)) Console.WriteLine($"  death: {d}");
+        if (verbose) Console.WriteLine("services asked for and stubbed: " + string.Join(", ", NullService.Missed.OrderBy(x => x)));
+        return 0;
+    }
+
+    // Healers who never miss: anyone whose health hasn't dropped for HealAfter seconds is back to full.
+    // A death is then a mechanic's doing (a hit worth a whole health bar, a second hit through a
+    // vulnerability, an unsoaked tower), not the harness's bots not healing.
+    public static float HealAfter = 2f;
+    // Share of maximum health healed per second while hurt.
+    public static float HealRate = 0.2f;
+    private const float Step_dt = 1f / 30f;
+    private static readonly Dictionary<uint, (uint Hp, float Since)> lastHp = new();
+
+    private static void TopUp()
+    {
+        foreach (var c in ((FakeBattleCharas)Natives.BattleCharas).All.Where(c => c.IsParty && c.Exists))
+        {
+            var hp = c.Health;
+            var (was, since) = lastHp.GetValueOrDefault(c.EntityId, (hp, clock));
+            if (hp < was) since = clock;
+            // A fatal hit (godmode kept them standing): back to full at once, so the next hit counts on its own.
+            if (hp == 0 || (hp < c.MaxHealth && clock - since >= HealAfter)) { hp = c.Health = c.MaxHealth; since = clock; }
+            // And healing all along, as a party's healers keep a tank up through a string of busters.
+            else if (hp < c.MaxHealth && HealRate > 0f) hp = c.Health = (uint)Math.Min(c.MaxHealth, hp + c.MaxHealth * HealRate * Step_dt);
+            lastHp[c.EntityId] = (hp, since);
+        }
+    }
+
+    private static void Step(float dt)
+    {
+        clock += dt;
+        if (HealAfter > 0f) TopUp();
+        foreach (var c in ((FakeBattleCharas)Natives.BattleCharas).All) c.Tick(dt);
+        ((FakeInput)Natives.PlayerInput).Tick(dt);
+        var due = scheduled.Where(s => s.At <= clock).ToList();
+        foreach (var s in due) { scheduled.Remove(s); try { s.Run.DynamicInvoke(); } catch (Exception e) { Say($"scheduled call threw: {e.InnerException?.Message ?? e.Message}"); } }
+        try { Natives.Tick(dt); } catch (Exception e) { Say($"Natives.Tick: {e.Message}"); }
+        try { GauntletCore.Tick(dt); } catch (Exception e) { Say($"GauntletCore.Tick: {e}"); }
+        try { Plugin.Game.Tick(dt); } catch (Exception e) { Say($"Game.Tick: {e}"); }
+    }
+
+    // ---- the stretch the replay script is in, and its own clock
+    private static object? Script(Gauntlet.Sim.GauntletScenario s)
+        => typeof(Gauntlet.Sim.GauntletScenario).GetField("script", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(s);
+
+    private static T? Field<T>(object o, string name)
+        => o.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(o) is T v ? v : default;
+
+    private static bool ReplayOver(Gauntlet.Sim.GauntletScenario s)
+        => Script(s) is { } r && Field<bool>(r, "ended");
+
+    private static void InstallClock()
+    {
+        var scenario = Plugin.Game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First();
+        Trace.Clock = () =>
+        {
+            if (Script(scenario) is not { } r) return (clock, 0, "", "");
+            var seg = Field<int>(r, "segment");
+            var baseAt = Field<float>(r, "baseAt");
+            var now = scenario.Runner?.Elapsed ?? clock;
+            var file = r.GetType().GetField("file", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(r);
+            var name = "";
+            if (file != null && seg >= 0 && file.GetType().GetField("Segments")?.GetValue(file) is System.Collections.IList segs && seg < segs.Count)
+                name = segs[seg]!.GetType().GetField("Name")!.GetValue(segs[seg]) as string ?? "";
+            var variant = r.GetType().GetField("now", BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(r);
+            var source = variant?.GetType().GetField("Source")?.GetValue(variant) as string ?? "";
+            return (now - baseAt, seg, name, source);
+        };
+        Trace.Positions = () =>
+        {
+            var o = new Dictionary<string, float[]>();
+            var party = Plugin.Game.World.Party;
+            for (var i = 0; i < 8; i++)
+                if (party.Get(i) is { } m && FakeChara.ByEntity.TryGetValue(m.EntityId, out var c))
+                    o[Seats[i]] = [MathF.Round(c.Position.X, 1), MathF.Round(c.Position.Z, 1)];
+            return o;
+        };
+        Trace.SeatOf = entity =>
+        {
+            var party = Plugin.Game.World.Party;
+            for (var i = 0; i < 8; i++)
+                if (party.Get(i) is { } m && m.EntityId == entity) return Seats[i];
+            return null;
+        };
+    }
+
+    private static readonly string[] Seats = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"];
+
+    // Every seat a bot: the harness has no player to steer.
+    private sealed record AllBots : IPartyProvider
+    {
+        public IReadOnlyList<PartySlot?> Roster(uint playerJob)
+            => Enum.GetValues<PartyRole>().Select(role => (PartySlot?)new BotSlot(PartyPresets.Standard[(int)role])).ToList();
+    }
+
+    // ---- installing the stand-ins
+    private static void SetStatic(Type t, string name, object? value)
+    {
+        var p = t.GetProperty(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        if (p != null) { (p.SetMethod ?? p.DeclaringType!.GetProperty(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.SetMethod)!.Invoke(null, [value]); return; }
+        var f = t.GetField($"<{name}>k__BackingField", BindingFlags.Static | BindingFlags.NonPublic) ?? t.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+        f?.SetValue(null, value);
+    }
+
+    private static void InstallServices()
+    {
+        foreach (var p in typeof(Plugin).GetProperties(BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public))
+        {
+            if (p.GetCustomAttribute<PluginServiceAttribute>() == null || !p.PropertyType.IsInterface) continue;
+            if (p.PropertyType == typeof(Dalamud.Plugin.Services.IDataManager)) { SetStatic(typeof(Plugin), p.Name, new NullDataManager()); continue; }
+            var answers = new Dictionary<string, Func<object?[]?, object?>>();
+            switch (p.PropertyType.Name)
+            {
+                case "IPluginLog":
+                    foreach (var level in new[] { "Verbose", "Debug", "Information", "Info", "Warning", "Error", "Fatal" })
+                        answers[level] = a =>
+                        {
+                            var text = Format(a);
+                            if (KillLine.Match(text) is { Success: true } k) { Death(k.Groups[1].Value, k.Groups[2].Value); return null; }
+                            if (verbose || level is "Warning" or "Error" or "Fatal") Say($"[{level}] {text}");
+                            return null;
+                        };
+                    break;
+                case "IDalamudPluginInterface":
+                    answers["get_ConfigDirectory"] = _ => ConfigDir;
+                    answers["GetPluginConfigDirectory"] = _ => ConfigDir.FullName;
+                    answers["get_AssemblyLocation"] = _ => new FileInfo(typeof(Plugin).Assembly.Location);
+                    break;
+                case "IObjectTable":
+                    answers["SearchById"] = a => GameObject(a![0] is ulong u ? (uint)u : 0);
+                    answers["SearchByEntityId"] = a => GameObject(a![0] is uint u ? u : 0);
+                    answers["get_LocalPlayer"] = _ => null;
+                    answers["GetEnumerator"] = _ => Enumerable.Empty<Dalamud.Game.ClientState.Objects.Types.IGameObject>().GetEnumerator();
+                    break;
+                case "IFramework":
+                    answers["RunOnTick"] = a => { Schedule(a); return System.Threading.Tasks.Task.CompletedTask; };
+                    answers["Run"] = a => { (a![0] as Delegate)?.DynamicInvoke(); return System.Threading.Tasks.Task.CompletedTask; };
+                    answers["RunOnFrameworkThread"] = a => { (a![0] as Delegate)?.DynamicInvoke(); return System.Threading.Tasks.Task.CompletedTask; };
+                    answers["get_IsInFrameworkUpdateThread"] = _ => true;
+                    break;
+            }
+            SetStatic(typeof(Plugin), p.Name, NullService.Create(p.PropertyType, answers));
+        }
+    }
+
+    // A game object over a fake character's own memory.
+    private static object? GameObject(uint entity)
+    {
+        if (!FakeChara.ByEntity.TryGetValue(entity, out var c) || !c.Exists) return null;
+        return NullService.Create<Dalamud.Game.ClientState.Objects.Types.IBattleChara>(new()
+        {
+            ["get_Address"] = _ => c.Native,
+            ["get_EntityId"] = _ => c.EntityId,
+            ["get_GameObjectId"] = _ => (ulong)c.EntityId,
+            ["get_CurrentHp"] = _ => c.Health,
+            ["get_MaxHp"] = _ => c.MaxHealth,
+            ["get_IsValid"] = _ => true,
+            ["IsValid"] = _ => true,
+        });
+    }
+
+    // Game.Kill reports every death, godmode or not (the harness plays in godmode so one death
+    // doesn't end the pull and every later mechanic still gets tested).
+    private static readonly System.Text.RegularExpressions.Regex KillLine = new(@"\[Game\] Kill: (\w+) died at .*? -- (.*)$");
+
+    private static void Death(string role, string cause)
+    {
+        if (!Enum.TryParse<PartyRole>(role, out var r)) return;
+        var seat = Seats[(int)r];
+        // Whether one hit did it from (near) full health, or it came on top of earlier damage the
+        // healing hadn't caught up with: the second may be the damage estimate, the first never is.
+        var before = 1f;
+        if (Plugin.Game.World.Party.Get((int)r) is { } m && FakeChara.ByEntity.TryGetValue(m.EntityId, out var c) && lastHp.TryGetValue(c.EntityId, out var was) && c.MaxHealth > 0)
+            before = was.Hp / (float)c.MaxHealth;
+        Trace.Note("death", new() { ["who"] = seat, ["cause"] = cause, ["hp"] = MathF.Round(before * 100f), ["ps"] = Trace.Positions() });
+        var (at, _, name, _) = Trace.Clock();
+        Trace.Deaths.Add($"{name} {at:0.0}s {seat}: {cause}");
+    }
+
+    private static string Format(object?[]? a)
+    {
+        if (a == null || a.Length == 0) return "";
+        if (a[0] is string s && a.Length > 1 && a[1] is object[] rest && rest.Length > 0)
+            try { return string.Format(s.Replace("{", "{{").Replace("}", "}}"), rest); } catch { return s; }
+        return string.Join(" ", a.Where(x => x is not object[] { Length: 0 }));
+    }
+
+    private static void Schedule(object?[]? a)
+    {
+        if (a == null || a.Length == 0 || a[0] is not Delegate d) return;
+        var delay = a.OfType<TimeSpan>().FirstOrDefault();
+        var ticks = a.Skip(1).OfType<int>().FirstOrDefault();
+        scheduled.Add((clock + (float)delay.TotalSeconds + ticks / 30f, d));
+    }
+
+    private static void InstallNatives(string data)
+    {
+        void N(string name, object v) => typeof(Natives).GetProperty(name)!.SetMethod!.Invoke(null, [v]);
+        N("Data", new CsvGameData(data));
+        N("BattleCharas", new FakeBattleCharas());
+        N("EventObjects", new FakeEventObjects());
+        N("PlayerInput", new FakeInput());
+        N("Zone", new FakeZone());
+        N("MapEffects", new FakeMapEffects());
+        N("Director", NullService.Create<IInstanceContentDirector>(new()
+        {
+            ["BattleTalk"] = a => { Trace.Say((uint)a![1]!); return true; },
+            ["ProcessDirectorUpdate"] = _ => true,
+        }));
+        foreach (var name in new[] { "UserActions", "Layout", "Rsv", "Rsf", "PartyHud", "HaterList", "PlayerConditions", "LimitBreak", "Waymarks", "Bgm" })
+        {
+            var prop = typeof(Natives).GetProperty(name)!;
+            N(name, NullService.Create(prop.PropertyType));
+        }
+    }
+
+    private static readonly Dictionary<string, int> said = new();
+    // Each distinct message at most three times (a per-frame failure would drown the rest).
+    public static void Say(string text)
+    {
+        var key = text.Length > 120 ? text[..120] : text;
+        said[key] = said.GetValueOrDefault(key) + 1;
+        if (said[key] <= 3) Console.Error.WriteLine($"[{clock,7:0.00}] {text}");
+    }
+}

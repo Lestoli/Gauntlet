@@ -1,0 +1,6 @@
+{
+ "_": "What the DMU check leaves out. IgnoreStatuses: 364 Reduced Rates is the duty's own start-of-fight status, not a mechanic.",
+ "IgnoreStatuses": [364],
+ "IgnoreActions": [],
+ "IgnoreKeys": ["obj 2000182"]
+}

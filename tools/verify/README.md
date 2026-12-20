@@ -52,3 +52,30 @@ who gets them. Anything added there should say why.
 ## The loop
 
 Change the fight script, rebuild, play 12 pulls, check, read the worst item, fix it, and repeat. In game, the only things left to test are what only a player would notice.
+
+## Rotations: `rotationcheck.py`
+
+The same loop for the bots' job rotations. Every bot that isn't a healer plays a top parse's log
+(`AnoMech/Gauntlet/Rotations/rotations.json`); the harness plays them against the training boss alone,
+so anything the checker finds is the bot's or the rotation file's fault, not a fight's.
+
+    # 8 seats, any jobs (ids: 19 PLD, 21 WAR, 32 DRK, 37 GNB, 20 MNK, 22 DRG, 30 NIN, 34 SAM, 39 RPR,
+    # 41 VPR, 23 BRD, 31 MCH, 38 DNC, 25 BLM, 27 SMN, 35 RDM, 42 PCT; healers 24, 28, 33, 40)
+    dotnet Gauntlet.Harness.dll --data <datamine> --fight none --pulls 1 --seconds 260 --jobs 19,21,20,22,30,34,39,41 --out rot.json
+    python3 rotationcheck.py rot.json --data <datamine> --out rot.md
+
+It lines each bot's presses up with its log (by the typical gap between the same presses) and reports
+missing and extra presses, steps slower than the log's, presses of a button closer together than the
+log ever has them (Action.csv's recasts and charges are pre-trait, so the log is the rule), presses
+with a potency that dealt nothing, and buttons whose tooltip says they hit but whose potency the
+plugin misreads. The trace's `Kit` (written by the harness) says what the plugin makes of each logged
+button: its worth for a bot, and whether the bot leaves it out (mitigation kept for mechanics, buttons
+that neither hit nor buff). Score 0: every bot plays its log as the log does.
+
+Run the reference through it as a self-test when changing the checker: a log fed in as the bot's own
+presses has to score 0.
+
+`--hitbox-scale X` scales every enemy's hitbox. Spots that only work at the sheet's exact radius
+(the game's can differ from ModelChara x Scale) show up at 0.7 or 1.3. In the harness, T1 is the
+local player, walked by the sim's debug control rather than the strat, so it stands in for a person:
+mechanics the bots plan around a player's position get exercised there.

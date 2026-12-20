@@ -215,7 +215,7 @@ class Pull:
         self.E(11.1, "icon", who="MT", id=218)
         # A tank swap: the second goes on the other tank. Neither leaves a vulnerability (none in any recorded pull).
         self.E(16.2, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"])
-        self.boss_act(19.3, 50401, on="OT", hits=["OT"])
+        self.boss_act(19.3, 50401, on="MT", hits=["MT"])  # the same tank again: it doesn't follow the provoke
 
         # Graven Image: the statues wake. Pulse Wave throws one half of the party back from the north statue.
         self.boss_act(25.5, 50173)
@@ -295,7 +295,7 @@ class Pull:
         self.E(98.56, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"])
         self.tether_from(98.67, (102.5, 27.0), second, 8.38)
         self.tether_from(98.67, (126.0, 41.5), first, 12.44)
-        self.boss_act(101.68, 50401, on="OT", hits=["OT"])
+        self.boss_act(101.68, 50401, on="MT", hits=["MT"])  # the same tank again: it doesn't follow the provoke
         # The two statues' cones, from the middle, in either order; each statue lights up before its own.
         wills = [(47793, 270.0, (92.0, 27.0)), (47794, 90.0, (116.0, 43.0))]
         r.shuffle(wills)
@@ -355,10 +355,10 @@ class Pull:
             r.shuffle(dirs)
             for seat, a in zip(half, dirs):
                 if half is short_half:
-                    # The short half holds one (7s), and the same one again for the second arrow once it has
-                    # dropped the first (2.96s), as every recorded pull has it.
+                    # The short half holds the same arrow twice at once, two icons with their own timers (7s
+                    # and 10s); a recording sees the first, and the second once the first runs out.
                     self.E(153.62, "status", who=seat, id=4876 + a, d=7.0, par=0, n="Tele-portent")
-                    self.E(160.63, "status", who=seat, id=4876 + a, d=2.96, par=0, n="Tele-portent")
+                    self.E(153.62, "status", who=seat, id=4876 + a, d=10.0, par=0, n="Tele-portent", inst=1)
                     ways[seat] = (a, a)
                     continue
                 pair = [(4876 + a, a), (5079 + cw[a], cw[a])]
@@ -487,9 +487,10 @@ class Pull2(Pull):
         r = self.r
         rng = random.Random(r.random())
         stacks = [s for s in ALL if holders[s] == "stack"]
-        first_cone = min((s for s in ALL if holders[s] == "cone"), key=ALL.index)
-        first_ball = min((s for s in ALL if holders[s] == "ball"), key=ALL.index)
-        group_a = set(stacks + [first_cone, first_ball])
+        # The stacks soak with their mirror partners (T1-H2, T2-H1, D1-D4, D2-D3), as in the recorded pulls:
+        # each four holds a tank, a healer and two damage dealers.
+        mirror = {"T1": "H2", "H2": "T1", "T2": "H1", "H1": "T2", "D1": "D4", "D4": "D1", "D2": "D3", "D3": "D2"}
+        group_a = set(stacks + [mirror[s] for s in stacks])
         group_b = set(ALL) - group_a
         held = dict(holders)
         jumped = None
@@ -724,6 +725,10 @@ def main():
     d["Actions"]["49740"]["Share"] = "tanks"
     # Wings of Destruction's two busters on the nearest and the farthest: the tanks take them (every recorded pull).
     d["Actions"]["47823"]["TankBait"] = True
+    # Revolting Ruin III's second cleave goes on the tank the first one was cast at, even once the other has provoked.
+    for k in ("47830", "47831", "47832", "47833"):
+        if k in d.get("Ranged", {}): d["Ranged"][k]["Shuffle"] = True
+    d["Actions"]["50401"]["SameTargetAs"] = 50179
     # Each shape leaves a 1.96s vulnerability on those it hit (every recorded pull).
     d["Markers"]["LeavesStatus"] = 2941
     d["Markers"]["LeavesSeconds"] = 1.96

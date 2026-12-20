@@ -64,6 +64,11 @@ def mech_events(variant, actions, cfg):
                     if g[1] not in ign_s:
                         out.append((t, ("status", g[1]), {"who": g[0], "d": round(g[2], 1)}))
             out.append((t, key, attrs))
+            # Who it hit: compared like a status (how many, which roles), so a cleave turned onto the party
+            # shows even where it hands out nothing and kills nobody.
+            if k == "act":
+                for w in e.get("hits") or []:
+                    out.append((t, ("hit", aid), {"who": w}))
         elif k == "status":
             if e.get("id") in ign_s: continue
             out.append((t, ("status", e["id"]), {"who": e.get("who"), "d": round(e.get("d", 0), 1)}))
@@ -256,7 +261,7 @@ def check_pull(cand_b, slots, actions, names, alts=(), rolled=frozenset()):
                 rf = {x["from"] for x in ref}
                 if b["from"] not in rf and b["from"] not in ("?",):
                     issues.append((1, b["t"], key, f"{nm}: comes from actor {b['from']}, real from {', '.join(sorted(rf))}"))
-            if key[0] in ("status", "icon", "tether") and key[1] not in rolled:
+            if key[0] in ("status", "icon", "tether", "hit") and key[1] not in rolled:
                 rn = {x["n"] for x in ref}
                 if b["n"] not in rn:
                     issues.append((3, b["t"], key, f"{nm}: on {b['n']} players, real {'/'.join(map(str, sorted(rn)))}"))

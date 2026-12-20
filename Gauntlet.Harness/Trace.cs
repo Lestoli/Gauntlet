@@ -81,13 +81,33 @@ public static class Trace
             var hurt = false;
             foreach (var x in target.Effects ?? [])
             {
-                if (x.Type is 0x03 or 0x36) hurt = true;
+                // Hit: any effect on them (damage, or a status a no-damage hit like a tower hands out), as a
+                // recording lists it.
+                if (x.Type != 0) hurt = true;
             }
             if (hurt) hits.Add(seat);
         }
         Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["on"] = e.AnimationTarget is { } g ? Who(g.ObjectId) : null, ["hits"] = hits,
             ["x"] = MathF.Round(e.Position.X, 2), ["z"] = MathF.Round(e.Position.Z, 2), ["f"] = MathF.Round(e.Rotation, 3),
             ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["ps"] = Positions() });
+    }
+
+    // A party member starting a cast (the press; its "use" comes when the cast ends).
+    public static void Press(FakeChara c, uint id)
+    {
+        if (SeatOf(c.EntityId) is { } seat) Add("press", new() { ["who"] = seat, ["id"] = id });
+    }
+
+    // A party member's own action going off: what it was and the damage it dealt (for the rotation check).
+    public static void Use(FakeChara c, ActionEffectData e)
+    {
+        if (SeatOf(c.EntityId) is not { } seat) return;
+        Jobs[seat] = c.ClassJob;
+        long dealt = 0;
+        foreach (var target in e.Targets ?? [])
+            foreach (var x in target.Effects ?? [])
+                if (x.Type == 0x03) dealt += x.Value | ((long)x.Param3 << 16);
+        Add("use", new() { ["who"] = seat, ["id"] = e.ActionId, ["dmg"] = dealt });
     }
 
     public static void Status(FakeChara c, StatusSlot s)
@@ -166,5 +186,31 @@ public static class Trace
 
     public static void Note(string k, Dictionary<string, object?> f) => Add(k, f);
 
-    public static string Json(string key) => JsonConvert.SerializeObject(new { Key = key, Segments }, Formatting.None);
+    public static Dictionary<string, int> Jobs = new();
+    // What the plugin makes of each logged button for the jobs that played: its potency for a bot,
+    // whether the bot leaves it out, and whether its tooltip names a potency at all.
+    public static Dictionary<string, Dictionary<string, object>> Kit()
+    {
+        var kit = new Dictionary<string, Dictionary<string, object>>();
+        var seqs = Gauntlet.Sim.BotRotation.Sequences();
+        foreach (var job in Jobs.Values.Distinct())
+        {
+            if (!seqs.TryGetValue((byte)job, out var seq)) continue;
+            var rows = new Dictionary<string, object>();
+            foreach (var id in seq.Select(e => e.Id).Distinct())
+            {
+                var tip = Natives.Data.ActionTooltip(id);
+                rows[id.ToString()] = new
+                {
+                    Potency = Gauntlet.Sim.BotRotation.Worth(id, (byte)job),
+                    LeftOut = Gauntlet.Sim.BotRotation.LeftOut(id, (byte)job),
+                    TipPotency = System.Text.RegularExpressions.Regex.IsMatch(tip, @"Delivers an? [a-z ]*attack|(Deals|dealing) [a-z ]*damage", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
+                };
+            }
+            kit[job.ToString()] = rows;
+        }
+        return kit;
+    }
+
+    public static string Json(string key) => JsonConvert.SerializeObject(new { Key = key, Jobs, Kit = Kit(), Segments }, Formatting.None);
 }

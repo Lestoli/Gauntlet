@@ -380,10 +380,12 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
 
     public bool HasStatus(Actor actor, uint statusId) => (actor.Handle as SimCharacter)?.HasStatus((ushort)statusId) == true;
 
-    public void ApplyStatus(Actor actor, uint statusId, uint param, float seconds, string source)
+    public void ApplyStatus(Actor actor, uint statusId, uint param, float seconds, string source, int instance = 0)
     {
         if (statusId > ushort.MaxValue || actor.Handle is not SimCharacter member || Natives.Data.Status((ushort)statusId) == null) return;
-        member.AddStatus((ushort)statusId, seconds, param == 0 ? null : (ushort)param);
+        // Another copy is told apart by its source (the sim keeps same-id statuses from different sources apart).
+        var from = instance == 0 ? default : (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId)(0xE0000000UL + (ulong)instance);
+        member.AddStatus((ushort)statusId, seconds, param == 0 ? null : (ushort)param, from);
         // The sim shows the icon but nothing marches the player, so the walk is played as a push
         // along the direction the status names, for as long as it lasts.
         if (StatusKinds.MarchOffset(statusId) is { } offset && seconds > 0f)

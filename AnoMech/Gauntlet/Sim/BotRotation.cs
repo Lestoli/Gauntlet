@@ -111,7 +111,14 @@ public static class BotRotation
     private static readonly Dictionary<string, int> Lumps = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Living Shadow"] = 1930, ["Automaton Queen"] = 1995, ["Summon Solar Bahamut"] = 640, ["Summon Bahamut"] = 600, ["Summon Phoenix"] = 600, ["Wildfire"] = 1440,
+        // Its patch ticks 50 for 15s on an enemy standing in it.
+        ["Salted Earth"] = 250,
     };
+
+    // What a bot's press of this action is worth against the boss: its own potency, or what its pet or
+    // ground effect deals over its life.
+    internal static int Worth(uint id, byte job) =>
+        GauntletCore.Training.BotPotency(id, job) + (Lumps.TryGetValue(Natives.Data.ActionName(id), out var lump) ? lump : 0);
 
     // ---- Mitigation, kept for when damage is about to land and never burned on cooldown.
     private static readonly Dictionary<byte, (string Name, float Every)[]> PartyMit = new()
@@ -140,6 +147,20 @@ public static class BotRotation
     private static readonly Dictionary<byte, string[]> Shielding = new() { [28] = ["Concitation", "Succor"], [40] = ["Eukrasian Prognosis II", "Eukrasian Prognosis"] };
     private static readonly HashSet<string> Reserved = new(
         PartyMit.Values.Concat(TankMit.Values).Concat(OnTank.Values).SelectMany(l => l.Select(x => x.Name)), StringComparer.OrdinalIgnoreCase);
+
+    // A logged press the bot leaves out: its mitigation and heals are pressed for what is coming, not when
+    // the log's fight needed them, and a button that neither hits nor buffs does nothing against the sim's boss.
+    internal static bool LeftOut(uint id, byte job) =>
+        Reserved.Contains(Natives.Data.ActionName(id)) || Moves.Contains(Natives.Data.ActionName(id)) || PlayerKit.HasKit(id) && Worth(id, job) == 0 && TrainingBoss.BuffsOf(id).Count == 0;
+
+    // Buttons that move whoever presses them (a dash to the target, a leap back). A bot's place is the
+    // strat's: a tank dashing through the boss mid-cast turned Revolting Ruin III onto the party.
+    private static readonly HashSet<string> Moves = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Onslaught", "Intervene", "Trajectory", "Shadowstride", "Corps-a-corps", "Displacement", "Winged Glide", "Elusive Jump",
+        "Thunderclap", "Hissatsu: Gyoten", "Hissatsu: Yaten", "Shukuchi", "Hell's Ingress", "Hell's Egress", "Regress", "Slither",
+        "En Avant", "Icarus", "Smudge", "Aetherial Manipulation", "Repelling Shot", "Plunge",
+    };
 
     public static Engine.MechanicRunner? Runner;
     public static Func<int> AggroSeat = () => -1;
@@ -217,7 +238,7 @@ public static class BotRotation
     // the job's gauges, charges and cooldowns.
     private static Dictionary<byte, (float At, uint Id)[]>? sequences;
 
-    private static Dictionary<byte, (float At, uint Id)[]> Sequences()
+    internal static Dictionary<byte, (float At, uint Id)[]> Sequences()
     {
         if (sequences != null) return sequences;
         sequences = new();
@@ -325,7 +346,7 @@ public static class BotRotation
     {
         if (!ranges.TryGetValue(action, out var range))
         {
-            var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(action);
+            var row = Natives.Data.Action(action);
             range = row is not { } found ? 25f : !found.CanTargetHostile ? (found.EffectRange > 0 ? found.EffectRange : 100f) : found.Range < 0 ? 3f : found.Range == 0 ? 100f : found.Range;
             ranges[action] = range;
         }
@@ -340,15 +361,10 @@ public static class BotRotation
     private static uint Id(byte job, string name)
     {
         if (ids.TryGetValue((job, name), out var known)) return known;
-        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>();
-        uint found = 0;
-        if (sheet != null)
-        {
-            var named = sheet.Where(a => !a.IsPvP && a.ClassJobLevel <= 100 && a.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase)
-                && (a.ClassJob.RowId == job || Natives.Data.ClassJobCategoryIncludes(a.ClassJobCategory.RowId, job))).ToList();
-            var pick = named.OrderByDescending(a => a.IsPlayerAction).ThenByDescending(a => a.ClassJob.RowId == job).ThenBy(a => a.RowId).FirstOrDefault();
-            found = pick.RowId;
-        }
+        var named = Natives.Data.Actions().Where(a => !a.IsPvP && a.ClassJobLevel <= 100 && a.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+            && (a.ClassJob == job || Natives.Data.ClassJobCategoryIncludes(a.ClassJobCategory, job))).ToList();
+        var pick = named.OrderByDescending(a => a.IsPlayerAction).ThenByDescending(a => a.ClassJob == job).ThenBy(a => a.Id).FirstOrDefault();
+        uint found = pick?.Id ?? 0;
         if (found == 0 && missing.Add($"{job}/{name}")) AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] bot rotation: job {job} has no action named \"{name}\"; skipped.");
         return ids[(job, name)] = found;
     }
@@ -362,7 +378,12 @@ public static class BotRotation
 
     public static void Tick(SimWorld world, SimEnemy mainBoss, float phaseSeconds)
     {
-        if (HeldClock != null && HeldClock() < HeldUntil) { lastClock = phaseSeconds; return; }
+        if (HeldClock != null && HeldClock() < HeldUntil)
+        {
+            lastClock = phaseSeconds;
+            Precast(world, mainBoss, phaseSeconds, HeldUntil - HeldClock());
+            return;
+        }
         var delta = Math.Clamp(phaseSeconds - lastClock, 0f, 1f);
         lastClock = phaseSeconds;
         TickDots(world, delta);
@@ -389,9 +410,11 @@ public static class BotRotation
                     s.Clock = logged[s.Index].At;
                 }
                 var pressed = 0;
-                while (s.Index < logged.Length && logged[s.Index].At <= s.Clock && pressed < 2)
+                var leads = Leads(job, logged);
+                while (s.Index < logged.Length && logged[s.Index].At - leads[s.Index] <= s.Clock && pressed < 2)
                 {
                     var id = logged[s.Index].Id;
+                    var lead = leads[s.Index];
                     // Too far to hit (a melee pulled away by a mechanic): the rotation waits where
                     // it is and picks up from the same button once back in range.
                     if (Natives.Data.Action(id) is not null && GauntletCore.Training.BotPotency(id, job) > 0 && !InReach(bot, boss, id))
@@ -401,10 +424,8 @@ public static class BotRotation
                     }
                     s.Index++;
                     if (Natives.Data.Action(id) is null) continue;
-                    var named = Natives.Data.ActionName(id);
-                    // Its mitigation and heals are pressed for what is coming, not when the log's fight needed them.
-                    if (Reserved.Contains(named) || PlayerKit.HasKit(id) && GauntletCore.Training.BotPotency(id, job) == 0 && TrainingBoss.BuffsOf(id).Count == 0) continue;
-                    Use(world, boss, bot, seat, s, id, boss.GameObjectId, phaseSeconds);
+                    if (LeftOut(id, job)) continue;
+                    Use(world, boss, bot, seat, s, id, boss.GameObjectId, phaseSeconds, lead);
                     pressed++;
                 }
                 continue;
@@ -545,7 +566,7 @@ public static class BotRotation
 
     // One action by a bot: what it heals, shields and buffs (as the same action would for a
     // player), what it deals, and the animation with its numbers.
-    private static void Use(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, uint action, FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId target, float now)
+    private static void Use(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, uint action, FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId target, float now, float? cast = null)
     {
         PartyHealth.Acted(bot);
         List<(SimCharacter Member, uint Amount)> healed = [];
@@ -568,7 +589,7 @@ public static class BotRotation
         if (atBoss && dot > 0 && dotSeconds > 0) s.Dots[action] = (dot * scale * 1.12, now + dotSeconds);
 
         // A spell with a cast time is seen being cast first, and lands when the cast ends.
-        var castSeconds = CastTime(action);
+        var castSeconds = cast ?? CastTime(action);
         if (castSeconds > 0f && bot.MoveDestination == null)
         {
             bot.Casting.NativeCast(action, ActionType.Action, 0f, castSeconds, interruptible: false, rotation: bot.Rotation, position: bot.Position,
@@ -622,13 +643,54 @@ public static class BotRotation
         }
     }
 
+    // A log's opener spell is cast during the countdown and goes off as the pull starts: a bot whose
+    // log opens with one starts it that long before the countdown ends, and its clock starts there.
+    private static void Precast(SimWorld world, SimEnemy mainBoss, float now, float untilPull)
+    {
+        for (var seat = 0; seat < 8; seat++)
+        {
+            if (world.Party.Get(seat) is not SimPartyNpc bot || !bot.IsAlive()) continue;
+            var s = seats[seat];
+            var job = bot.ClassJob;
+            if (s.Index != 0 || s.Clock != 0f || Healing.ContainsKey(job) || !Sequences().TryGetValue(job, out var logged) || logged.Length == 0) continue;
+            var lead = Leads(job, logged)[0];
+            if (lead <= 0f || untilPull > lead || LeftOut(logged[0].Id, job)) continue;
+            var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
+            Use(world, boss, bot, seat, s, logged[0].Id, boss.GameObjectId, now, untilPull);
+            s.Index = 1;
+            s.Clock = logged[0].At - untilPull;
+        }
+    }
+
+    // How long each logged spell was being cast: a log has when a spell went off, so a bot starts it
+    // that much sooner. The base cast, or the time since the press before it where that is shorter (a
+    // hastened cast; nothing is pressed while casting, so a weave marks where the cast can have begun
+    // at the earliest); a spell that went off soon after the last press was cast instantly (Dualcast,
+    // Swiftcast, Acceleration, a proc) and is instant for the bot too.
+    private static readonly Dictionary<byte, float[]> leadsByJob = new();
+
+    private static float[] Leads(byte job, (float At, uint Id)[] logged)
+    {
+        if (leadsByJob.TryGetValue(job, out var known) && known.Length == logged.Length) return known;
+        var leads = new float[logged.Length];
+        for (var i = 0; i < logged.Length; i++)
+        {
+            var row = Natives.Data.Action(logged[i].Id);
+            if (row is not { ActionCategory: 2 or 3 }) continue;
+            var cast = CastTime(logged[i].Id);
+            var since = i == 0 ? float.MaxValue : logged[i].At - logged[i - 1].At;
+            leads[i] = cast <= 0f ? 0f : since < 1.2f ? 0f : Math.Min(cast, since);
+        }
+        return leadsByJob[job] = leads;
+    }
+
     private static readonly Dictionary<uint, float> castTimes = new();
 
     private static float CastTime(uint action)
     {
         if (castTimes.TryGetValue(action, out var known)) return known;
-        var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(action);
-        return castTimes[action] = row is { } found && found.IsPlayerAction ? found.Cast100ms / 10f : 0f;
+        var row = Natives.Data.Action(action);
+        return castTimes[action] = row is { } found && found.IsPlayerAction ? found.CastSeconds : 0f;
     }
 
     private static void TickDots(SimWorld world, float delta)
@@ -685,21 +747,20 @@ public static class BotRotation
     private static uint[] LoopFor(byte job)
     {
         if (loops.TryGetValue(job, out var known)) return known;
-        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>();
-        var mine = sheet == null ? [] : sheet.Where(a => a.IsPlayerAction && !a.IsPvP && a.ClassJobLevel is > 0 and <= 100
-            && a.CanTargetHostile && a.ActionCategory.RowId is 2 or 3
-            && Natives.Data.ClassJobCategoryIncludes(a.ClassJobCategory.RowId, job)).ToList();
+        var mine = Natives.Data.Actions().Where(a => a.IsPlayerAction && !a.IsPvP && a.ClassJobLevel is > 0 and <= 100
+            && a.CanTargetHostile && a.ActionCategory is 2 or 3
+            && Natives.Data.ClassJobCategoryIncludes(a.ClassJobCategory, job)).ToList();
         var chain = new List<uint>();
-        var opener = mine.Where(a => a.ActionCategory.RowId == 3 && a.ActionCombo.RowId == 0 && mine.Any(b => b.ActionCombo.RowId == a.RowId))
+        var opener = mine.Where(a => a.ActionCategory == 3 && a.ComboFrom == 0 && mine.Any(b => b.ComboFrom == a.Id))
             .OrderBy(a => a.ClassJobLevel).FirstOrDefault();
-        if (opener.RowId != 0)
+        if (opener != null)
         {
-            chain.Add(opener.RowId);
-            while (chain.Count < 4 && mine.Where(a => a.ActionCombo.RowId == chain[^1]).OrderByDescending(a => a.ClassJobLevel).FirstOrDefault() is { RowId: not 0 } follow)
-                chain.Add(follow.RowId);
+            chain.Add(opener.Id);
+            while (chain.Count < 4 && mine.Where(a => a.ComboFrom == chain[^1]).OrderByDescending(a => a.ClassJobLevel).FirstOrDefault() is { } follow)
+                chain.Add(follow.Id);
         }
-        else if (mine.OrderBy(a => a.ClassJobLevel).FirstOrDefault() is { RowId: not 0 } any)
-            chain.Add(any.RowId);
+        else if (mine.OrderBy(a => a.ClassJobLevel).FirstOrDefault() is { } any)
+            chain.Add(any.Id);
         return loops[job] = chain.ToArray();
     }
 }

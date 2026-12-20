@@ -137,9 +137,9 @@ public sealed class LiveHost(LiveController owner, Vector3 offset, int seed) : I
         return false;
     }
 
-    public void ApplyStatus(Actor actor, uint statusId, uint param, float seconds, string source)
+    public void ApplyStatus(Actor actor, uint statusId, uint param, float seconds, string source, int instance = 0)
     {
-        if (actor.Handle is IBattleChara chara) owner.AddFake(chara.EntityId, actor.IsLocal, statusId, param, seconds, source);
+        if (actor.Handle is IBattleChara chara) owner.AddFake(chara.EntityId, actor.IsLocal, statusId, param, seconds, source, instance);
     }
 
     public void RemoveStatus(Actor actor, uint statusId)

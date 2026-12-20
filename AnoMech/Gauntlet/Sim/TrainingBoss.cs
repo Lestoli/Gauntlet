@@ -22,7 +22,9 @@ public sealed unsafe class TrainingBoss
     private static readonly Regex PotencyText = new(@"potency of ([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DotText = new(@"damage over time[\s\S]{0,60}?(?<!Cure )Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex GroundText = new(@"dealing (?:\w+ )?damage (?:with a potency of ([\d,]+) )?to any enemies who enter\.?\s*(?:Potency:\s*([\d,]+)\s*)?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex StepText = new(@"(\d) Steps?:\s*([\d,]+)", RegexOptions.Compiled);
+    // A potency table by steps (a dance finish), Repertoire stacks (Pitch Perfect) or Coda (Radiant
+    // Encore); not the same table's damage-bonus rows, which are percentages.
+    private static readonly Regex StepText = new(@"(\d) (?:Steps?|Repertoire Stacks?|Coda):\s*([\d,]+)(?![\d,%])", RegexOptions.Compiled);
     private static readonly Regex ComboText = new(@"Combo Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     // "340 when executed from a target's rear." and "Rear Combo Potency: 440", as the tooltips word positionals.
     private static readonly Regex PositionalText = new(@"([\d,]+)\s+when executed from a target's (rear|flank)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -205,11 +207,10 @@ public sealed unsafe class TrainingBoss
         if (dotPotency > 0 && dotSeconds > 0)
             dots[actionId] = (dotPotency * PerPotency * 1.12f * DamageFactor, dotSeconds);
         var potency = basePotency;
-        if (comboPotency > 0 && Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(actionId) is { } row
-            && row.ActionCombo.RowId != 0)
+        if (comboPotency > 0 && Natives.Data.Action(actionId) is { ComboFrom: not 0 } row)
         {
             var am = ActionManager.Instance();
-            if (am != null && am->Combo.Action == row.ActionCombo.RowId && am->Combo.Timer > 0f) potency = comboPotency;
+            if (am != null && am->Combo.Action == row.ComboFrom && am->Combo.Timer > 0f) potency = comboPotency;
         }
         // A positional met (or True North up) swaps in the better number, alone or in its combo.
         // "Opo-opo's Fury Potency: 460" and its like: the better number while holding that status.
@@ -360,9 +361,8 @@ public sealed unsafe class TrainingBoss
     // text is evaluated for the player; read raw, the potency is simply missing.
     public static string Tooltip(uint actionId)
     {
-        if (Plugin.DataManager.GetExcelSheet<ActionTransient>(Dalamud.Game.ClientLanguage.English)?.GetRowOrDefault(actionId) is not { } row) return "";
-        try { return Plugin.SeStringEvaluator.Evaluate(row.Description, default, Dalamud.Game.ClientLanguage.English).ExtractText(); }
-        catch (Exception) { return row.Description.ExtractText(); }
+        try { return Natives.Data.ActionTooltip(actionId); }
+        catch (Exception) { return ""; }
     }
 
     public ulong BossObjectId => Armed && Boss() is { } boss ? boss.GameObjectId : 0;
@@ -372,8 +372,7 @@ public sealed unsafe class TrainingBoss
     private static bool Reaches(uint actionId, IGameObject boss)
     {
         if (Natives.Data.Action(actionId) is not { EffectRange: > 0 } row || Plugin.ObjectTable.LocalPlayer is not { } me) return false;
-        var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>()?.GetRowOrDefault(actionId);
-        if (sheet is not { CanTargetHostile: false }) return false;
+        if (row.CanTargetHostile) return false;
         var dx = boss.Position.X - me.Position.X;
         var dz = boss.Position.Z - me.Position.Z;
         var reach = row.EffectRange + boss.HitboxRadius;
@@ -885,6 +884,11 @@ public sealed unsafe class TrainingBoss
     {
         if (potencies.TryGetValue(actionId, out var known)) return known;
         var text = Tooltip(actionId);
+        // A second row of the same action with no tooltip of its own (a log can name either): the
+        // tooltip of the one that has it.
+        if (string.IsNullOrWhiteSpace(text) && Natives.Data.Action(actionId) is { IsPlayerAction: true } bare)
+            foreach (var twin in Natives.Data.Actions())
+                if (twin.Id != actionId && twin.IsPlayerAction && !twin.IsPvP && twin.Name == bare.Name && Tooltip(twin.Id) is { Length: > 0 } said) { text = said; break; }
         var dot = DotText.Match(text);
         var result = (Parse(PotencyText.Match(text)), Parse(ComboText.Match(text)), Parse(dot),
             dot.Success && int.TryParse(dot.Groups[2].Value, out var seconds) ? seconds : 0);

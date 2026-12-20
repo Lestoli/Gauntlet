@@ -32,39 +32,42 @@ public sealed class CsvGameData : IGameData
         var path = Path.Combine(dir, name + ".csv");
         if (!File.Exists(path)) return sheets[name] = null;
         s = new Sheet();
-        using var reader = new StreamReader(path);
-        var header = Split(reader.ReadLine() ?? "");
-        for (var i = 0; i < header.Count; i++) s.Col.TryAdd(header[i], i);
-        string? line;
-        while ((line = reader.ReadLine()) != null)
-        {
-            var r = Split(line);
+        var records = Records(File.ReadAllText(path));
+        if (records.Count == 0) return sheets[name] = s;
+        for (var i = 0; i < records[0].Count; i++) s.Col.TryAdd(records[0][i], i);
+        foreach (var r in records.Skip(1))
             if (r.Count > 0 && uint.TryParse(r[0], out var id)) s.Rows[id] = r.ToArray();
-        }
         return sheets[name] = s;
     }
 
-    // CSV with quoted fields that may hold commas, quotes and line breaks are rare in these columns; quotes are handled.
-    private static List<string> Split(string line)
+    // CSV records: quoted fields may hold commas, quotes and line breaks (the tooltips do).
+    private static List<List<string>> Records(string text)
     {
-        var o = new List<string>();
+        var rows = new List<List<string>>();
+        var row = new List<string>();
         var cur = new System.Text.StringBuilder();
         var q = false;
-        for (var i = 0; i < line.Length; i++)
+        for (var i = 0; i < text.Length; i++)
         {
-            var c = line[i];
+            var c = text[i];
             if (q)
             {
-                if (c == '"' && i + 1 < line.Length && line[i + 1] == '"') { cur.Append('"'); i++; }
+                if (c == '"' && i + 1 < text.Length && text[i + 1] == '"') { cur.Append('"'); i++; }
                 else if (c == '"') q = false;
                 else cur.Append(c);
             }
             else if (c == '"') q = true;
-            else if (c == ',') { o.Add(cur.ToString()); cur.Clear(); }
+            else if (c == ',') { row.Add(cur.ToString()); cur.Clear(); }
+            else if (c == '\n' || c == '\r')
+            {
+                if (c == '\r' && i + 1 < text.Length && text[i + 1] == '\n') i++;
+                row.Add(cur.ToString()); cur.Clear();
+                rows.Add(row); row = new List<string>();
+            }
             else cur.Append(c);
         }
-        o.Add(cur.ToString());
-        return o;
+        if (cur.Length > 0 || row.Count > 0) { row.Add(cur.ToString()); rows.Add(row); }
+        return rows;
     }
 
     private string? OmenPath(uint id)
@@ -80,8 +83,16 @@ public sealed class CsvGameData : IGameData
         return new ActionRow(actionId, s.Get(r, "Name"), s.U(r, "Cast100ms") / 10f, (CastType)s.U(r, "CastType"), (byte)s.U(r, "EffectRange"),
             (byte)s.U(r, "XAxisModifier"), OmenPath(s.U(r, "Omen")), OmenPath(s.U(r, "OmenAlt")), s.U(r, "ActionCategory"), s.B(r, "CanTargetSelf"),
             s.B(r, "CanTargetParty"), (sbyte)s.I(r, "AttackType"), (byte)s.U(r, "Aspect"), s.B(r, "TargetArea"), s.B(r, "IsPlayerAction"),
-            (byte)s.U(r, "ClassJobLevel"), s.U(r, "ClassJobCategory"));
+            (byte)s.U(r, "ClassJobLevel"), s.U(r, "ClassJobCategory"), s.U(r, "Recast100ms") / 10f, s.U(r, "ActionCombo"),
+            s.B(r, "CanTargetHostile"), (sbyte)s.I(r, "Range"), s.B(r, "IsPvP"), s.I(r, "ClassJob"));
     }
+
+    private List<ActionRow>? all;
+    public IEnumerable<ActionRow> Actions() => all ??= S("Action") is { } s ? s.Rows.Keys.Select(id => Action(id)!).Where(a => a != null).ToList() : [];
+
+    // The datamined tooltips are the game's text at the top level, with its bold marks as **.
+    public string ActionTooltip(uint actionId)
+        => S("ActionTransient") is { } s && s.Rows.TryGetValue(actionId, out var r) ? s.Get(r, "Description").Replace("**", "") : "";
 
     public KnockbackRow? Knockback(uint id)
         => S("Knockback") is { } s && s.Rows.TryGetValue(id, out var r)

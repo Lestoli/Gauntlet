@@ -6,6 +6,10 @@ namespace AnoMech.Core.Native.Interfaces;
 public interface IGameData
 {
     ActionRow? Action(uint actionId);
+    // Every Action row (the bots' rotations look actions up by name and job).
+    System.Collections.Generic.IEnumerable<ActionRow> Actions();
+    // An action's tooltip as the game shows it to a level-100 player, as plain text.
+    string ActionTooltip(uint actionId);
     KnockbackRow? Knockback(uint knockbackId);
     ClassJobRow? ClassJob(uint classJobId);
     BNpcBaseRow? BNpcBase(uint bnpcBaseId);

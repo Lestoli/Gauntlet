@@ -55,6 +55,9 @@ public sealed class ReplayScript : IFightScript
         // Goes on whoever is nearest and farthest (Ranged), and the tanks take both (Wings of Destruction's
         // busters): the main tank close in front, the other far out the same way, everyone else behind.
         public bool TankBait;
+        // A follow-up hit that goes on whoever the named action was cast at (Revolting Ruin III's second
+        // cleave lands on the tank who took the first, not on whoever has the boss's attention by then).
+        public uint SameTargetAs;
     }
 
     public sealed class Event
@@ -76,6 +79,8 @@ public sealed class ReplayScript : IFightScript
         public bool tg, hid, boss, v, list;
         public uint id, val, par, df;
         public int i, c, model;
+        // A status event's copy number: a second copy of a status held at once, with its own timer.
+        public int inst;
         public int? deal;
         public int[]? anim;
         public long[]? p;
@@ -150,7 +155,9 @@ public sealed class ReplayScript : IFightScript
         public Dictionary<string, RangeInfo> Ranged = new();
     }
 
-    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; public uint[] With = []; }
+    // Shuffle: who of those picked gets which hit is random (Future's End: Kefka's own jump is on any of the
+    // four nearest, the copies' on the rest).
+    public sealed class RangeInfo { public string From = "boss"; public string[] Order = []; public uint[] With = []; public bool Shuffle; }
 
     // Where the bots go for a fight's mechanics, as the party plays them.
     public sealed class StratInfo
@@ -476,6 +483,7 @@ public sealed class ReplayScript : IFightScript
         braced.Clear();
         tracking.Clear();
         castTarget.Clear();
+        pullSeed = Random.Shared.Next();
         marks.Clear();
         stretchBoss = null;
         picked.Clear();
@@ -707,6 +715,18 @@ public sealed class ReplayScript : IFightScript
         ctx.AdoptBoss?.Invoke(enemy, hp, segment >= file.Segments.Count - 1);
     }
 
+    // A written fight's hit list says "MT" / "OT" for the tanks: whoever it goes on (the main tank's hit
+    // follows its target, so a provoke or a locked cast decides it), and the other tank. Left as the
+    // bare words, the tank it was aimed at read the hit as someone else's and walked out of it, turning
+    // a cleave aimed at it with it.
+    private string TankPart(string recorded, Event e, Actor? main)
+    {
+        if (recorded is not ("MT" or "OT")) return Part(recorded);
+        var mt = main is { Slot: "T1" or "T2" } && e.on is "MT" or null ? main.Slot : ctx.Aggro() ?? "T1";
+        if (main is { Slot: "T1" or "T2" } && e.on == "OT") mt = main.Slot == "T1" ? "T2" : "T1";
+        return recorded == "MT" ? mt : mt == "T1" ? "T2" : "T1";
+    }
+
     private string Part(string recorded)
         => Now < pickedUntil && picked.TryGetValue(recorded, out var drawn) ? drawn : part.GetValueOrDefault(recorded, recorded);
 
@@ -772,7 +792,8 @@ public sealed class ReplayScript : IFightScript
     private Actor? Aimed(Event e)
     {
         // Whoever it was cast at (the marked tank) is who it goes on, even if the other tank provokes mid-cast.
-        if (e.a != null && e.k is "act" or "cast" && castTarget.TryGetValue(e.a, out var locked) && locked.Id == e.id && Now <= locked.Until
+        if (e.a != null && e.k is "act" or "cast" && castTarget.TryGetValue(e.a, out var locked)
+            && (locked.Id == e.id || file?.Actions.TryGetValue(e.id.ToString(), out var follow) == true && follow!.SameTargetAs == locked.Id) && Now <= locked.Until + 4f
             && H.Party().FirstOrDefault(p => p.Slot == locked.Slot) is { Alive: true } chosen) return chosen;
         var target = MainOf(e);
         if (target == null) return null;
@@ -1345,7 +1366,7 @@ public sealed class ReplayScript : IFightScript
                         else if (!markersDealt) DealMarkers();
                         break;
                     }
-                    H.ApplyStatus(target, e.id, e.par, e.d, "recording");
+                    H.ApplyStatus(target, e.id, e.par, e.d, "recording", e.inst);
                     if (file.Holders.ContainsValue(e.id)) given.Add((Now, target.Slot, e.id));
                     if (e.id == ConfusedStatus) Confuse(target, e.d);
                 }
@@ -1898,7 +1919,7 @@ public sealed class ReplayScript : IFightScript
             // harmless, and its hit takes UnseenPercent: avoided like any other.
             if (info.Percent <= 0f && info.TankPercent <= 0f && info.Most > 0 && (e.gives == null || e.gives.Length == 0) && !file.Soaks.ContainsKey(e.id.ToString())
                 && !file.Detonate.ContainsKey(e.id.ToString())) continue;
-            var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
+            var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(h => TankPart(h, e, main)));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
             if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null)
             {
@@ -2359,7 +2380,24 @@ public sealed class ReplayScript : IFightScript
                 // The other tank (carrying the last hit's vulnerability, or waiting to swap) stays out of it, to the side.
                 if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != tank.Slot) is { IsLocal: false, Alive: true } other)
                 {
-                    drops[other.Slot] = bossAt + Shapes.Direction(Rot(held - 90f)) * (reach + 3f);
+                    // The side nothing coming right after covers (Gravitational Wave sweeps one half of the room
+                    // under a second after the second cleave: no time to walk out of it then).
+                    var sideways = held - 90f;
+                    foreach (var way in new[] { held - 90f, held + 90f })
+                    {
+                        var covered = false;
+                        for (var j = next; j < now.Events.Count; j++)
+                        {
+                            var x = now.Events[j];
+                            var xDue = baseAt + x.t - Now;
+                            if (xDue > due + 4f) break;
+                            if (x.k != "act" || xDue < due || !file.Actions.TryGetValue(x.id.ToString(), out var xi) || xi.Kind != "cone" || xi.Centre != "caster" || xi.HalfAngle < 60f) continue;
+                            var off = MathF.Abs(((way - x.f) % 360f + 540f) % 360f - 180f);
+                            if (off < xi.HalfAngle + 15f) covered = true;
+                        }
+                        if (!covered) { sideways = way; break; }
+                    }
+                    drops[other.Slot] = bossAt + Shapes.Direction(Rot(sideways)) * (reach + 3f);
                     hard.Add(other.Slot);
                 }
             }
@@ -2441,11 +2479,24 @@ public sealed class ReplayScript : IFightScript
             if (info.TankBait)
             {
                 var front = plan.TankFacing is { } way ? Rot(way) : boss is { IsActive: true } ? boss.Rotation : MathF.PI;
+                // A player tanking takes it where they stand: the line out from the boss runs their way,
+                // so the bots line up behind the boss from them, not from where the boss happens to face.
+                if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Alive && p.IsLocal) is { } playerTank
+                    && Flat(playerTank.Position - bossAt) is var off && off.Length() > 0.5f)
+                    front = MathF.Atan2(off.X, off.Y);
                 var tanks = party.Where(p => p.Slot is "T1" or "T2" && p.Alive && !p.IsLocal).ToList();
                 var mainTank = ctx.Aggro() ?? "T1";
+                // Clear of the near tank's circle whatever the boss's hitbox: the circle reaches its radius
+                // out from a tank 1.5 in front, and the party stands at least that and 3 more behind.
+                var behind = MathF.Max(reach + 4f, info.Radius + 3f);
+                // The far one has to be the farthest by a clear margin, or the farthest is someone behind:
+                // a player tank standing short of that pulls the party in nearer than them.
+                var far = MathF.Max(18.5f, behind + 6f);
+                if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != mainTank && p.Alive && p.IsLocal) is { } farPlayer)
+                    behind = MathF.Max(reach + 1f, MathF.Min(behind, Vector2.Distance(Flat(farPlayer.Position), Flat(bossAt)) - 4f));
                 foreach (var t in tanks)
                 {
-                    drops[t.Slot] = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : 18.5f);
+                    drops[t.Slot] = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : far);
                     hard.Add(t.Slot);
                 }
                 // The rest behind the boss, spread across, nearer than the far tank and farther than the near one.
@@ -2453,13 +2504,16 @@ public sealed class ReplayScript : IFightScript
                 for (var k = 0; k < rest.Count; k++)
                 {
                     var across = (k - (rest.Count - 1) / 2f) * 14f * Shapes.Deg;
-                    drops[rest[k].Slot] = bossAt + Shapes.Direction(front + MathF.PI + across) * (reach + 4f);
+                    drops[rest[k].Slot] = bossAt + Shapes.Direction(front + MathF.PI + across) * behind;
                     hard.Add(rest[k].Slot);
                 }
                 return;
             }
         }
     }
+
+    // Changes every pull, so the shuffles above differ from pull to pull.
+    private int pullSeed = Environment.TickCount;
 
     private Actor? RangedTarget(Event e, SimEnemy caster)
     {
@@ -2470,13 +2524,21 @@ public sealed class ReplayScript : IFightScript
             var burst = now.Events.Where(x => x.k == "act" && (x.id == e.id || rule.With.Contains(x.id)) && MathF.Abs(x.t - e.t) < 0.4f).OrderBy(x => x.t).ToList();
             var byDistance = H.Party().Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(from))).Select(p => p.Slot).ToList();
             var used = new HashSet<string>();
+            var picks = new List<string?>();
             for (var i = 0; i < burst.Count; i++)
             {
                 var want = rule.Order[Math.Min(i, rule.Order.Length - 1)];
                 var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl));
                 if (pick != null) used.Add(pick);
-                rangedOf[burst[i]] = pick;
+                picks.Add(pick);
             }
+            // The same shuffle every time it is worked out (planning ahead, then as each lands): seeded by the burst.
+            if (rule.Shuffle)
+            {
+                var roll = new Random(HashCode.Combine(pullSeed, (int)(burst[0].t * 100f)));
+                picks = picks.OrderBy(_ => roll.Next()).ToList();
+            }
+            for (var i = 0; i < burst.Count; i++) rangedOf[burst[i]] = picks[i];
         }
         // Planning ahead it is only a guess: who is nearest now. It is fixed when it lands.
         var slot = rangedOf.GetValueOrDefault(e);

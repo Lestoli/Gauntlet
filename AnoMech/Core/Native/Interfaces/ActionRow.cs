@@ -20,4 +20,12 @@ public sealed record ActionRow(
     bool TargetArea,
     bool IsPlayerAction,
     byte ClassJobLevel,
-    uint ClassJobCategory);
+    uint ClassJobCategory,
+    // The rest of what the bots' rotations read: recast, the action it continues a combo from, whether
+    // it can be aimed at an enemy and from how far, PvP, its own job.
+    float RecastSeconds = 0f,
+    uint ComboFrom = 0,
+    bool CanTargetHostile = false,
+    sbyte Range = 0,
+    bool IsPvP = false,
+    int ClassJob = -1);

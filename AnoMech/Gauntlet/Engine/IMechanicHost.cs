@@ -55,7 +55,9 @@ public interface IMechanicHost
     void Tether(Actor a, Actor? b, int tetherId, float seconds);
 
     bool HasStatus(Actor actor, uint statusId);
-    void ApplyStatus(Actor actor, uint statusId, uint param, float seconds, string source);
+    // instance: a second (third…) copy of the same status held at once, each with its own timer, as the
+    // game does with Tele-portent; 0 is the usual one, given again on a reapply.
+    void ApplyStatus(Actor actor, uint statusId, uint param, float seconds, string source, int instance = 0);
     void RemoveStatus(Actor actor, uint statusId);
     void Kill(Actor actor, string cause);
     void Knockback(Actor actor, Vector3 from, float distance);

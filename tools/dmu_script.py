@@ -244,7 +244,7 @@ class Pull:
         for grp, m in ((SUP, marked[0]), (DPS, marked[1])):
             h = H(11 if grp is SUP else 12)
             self.put_on(50.5, h, m)
-            self.E(50.61, "act", a=h, id=47783, x=C, z=C, f=180.0, on=m, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])
+            self.E(50.61, "act", a=h, id=47783, x=C, z=C, f=180.0, on=m, hits=[g for g in grp if g != m], gives=[[g, 2941, 0.95, 0] for g in grp if g != m])
         later = self.one_each()
         for m in later: self.E(51.2, "status", who=m, id=5078, d=68.0, par=0)
 
@@ -308,7 +308,7 @@ class Pull:
         # Traps again on a support and a damage dealer.
         for grp, on, h in ((SUP, later[0], H(11)), (DPS, later[1], H(12))):
             self.put_on(119.1, h, on)
-            self.E(119.25, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])
+            self.E(119.25, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=[g for g in grp if g != on], gives=[[g, 2941, 0.95, 0] for g in grp if g != on])
         held = self.one_each()
         for m in held: self.E(119.88, "status", who=m, id=5078, d=49.0, par=0)
 
@@ -345,7 +345,14 @@ class Pull:
             dirs = [0, 1, 2, 3]
             r.shuffle(dirs)
             for seat, a in zip(half, dirs):
-                pair = [(4876 + a, a), (5079 + (cw[a] if half is long_half else a), cw[a] if half is long_half else a)]
+                if half is short_half:
+                    # The short half holds one (7s), and the same one again for the second arrow once it has
+                    # dropped the first (2.96s), as every recorded pull has it.
+                    self.E(153.62, "status", who=seat, id=4876 + a, d=7.0, par=0, n="Tele-portent")
+                    self.E(160.63, "status", who=seat, id=4876 + a, d=2.96, par=0, n="Tele-portent")
+                    ways[seat] = (a, a)
+                    continue
+                pair = [(4876 + a, a), (5079 + cw[a], cw[a])]
                 r.shuffle(pair)
                 (s7, d7), (s10, d10) = pair
                 self.E(153.62, "status", who=seat, id=s7, d=7.0, par=0, n="Tele-portent")
@@ -396,7 +403,7 @@ class Pull:
                 self.spot(172.4, pair[1], x + ux * 4.0, z + uz * 4.0, 174.7)
         for grp, on, h in ((SUP, held[0], H(11)), (DPS, held[1], H(12))):
             self.put_on(168.8, h, on)
-            self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=list(grp), gives=[[g, 2941, 0.95, 0] for g in grp])
+            self.E(168.96, "act", a=h, id=47783, x=C, z=C, f=180.0, on=on, hits=[g for g in grp if g != on], gives=[[g, 2941, 0.95, 0] for g in grp if g != on])
         self.boss_act(170.07, 50516, on=BOSS)
 
         # The statues' wills: one half confused, the other asleep.
@@ -677,6 +684,12 @@ def main():
                        "Killed": True, "Whole": True, "Actors": actors2(), "Events": p.ev})
     d["Segments"][1]["Variants"] = second
     d["Written"] = True
+    # Double-trouble Trap goes off around its marked player without hitting them: only the three beside them.
+    d["Actions"]["47783"]["Spares"] = True
+    # Ultimate Embrace is shared by the two tanks (both hit in every recorded pull).
+    d["Actions"]["49740"]["Share"] = "tanks"
+    # Wings of Destruction's two busters on the nearest and the farthest: the tanks take them (every recorded pull).
+    d["Actions"]["47823"]["TankBait"] = True
     json.dump(d, open(path, "w"), separators=(",", ":"))
     print(f"Kefka phases 1 and 2: {len(variants)} + {len(second)} written pulls")
 

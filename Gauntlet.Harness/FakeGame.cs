@@ -60,6 +60,7 @@ public sealed class FakeChara : IBattleCharaProxy
     public unsafe uint MaxMana { get => C->MaxMana; set => C->MaxMana = value; }
     public byte TargetableStatus { get; set; }
     public readonly Dictionary<ushort, StatusSlot> Statuses = new();
+    private readonly Dictionary<ushort, float> expiry = new();
     private readonly ushort[] tethers = new ushort[2];
     private static uint sequence = 1000;
 
@@ -114,9 +115,16 @@ public sealed class FakeChara : IBattleCharaProxy
         Mana = mana;
         var now = new Dictionary<ushort, StatusSlot>();
         foreach (var s in statuses) if (s.StatusId != 0) now[s.StatusId] = s;
+        // New, or given again (its end moved by more than half a second): a list is only sent on a change,
+        // so a refresh is told apart by when the status now runs out, not by the time left.
+        var at = Trace.Clock().At;
         foreach (var (id, s) in now)
-            if (!Statuses.TryGetValue(id, out var was) || s.RemainingTime > was.RemainingTime + 0.5f)
-                Trace.Status(this, s);
+        {
+            var ends = s.RemainingTime > 0f ? at + s.RemainingTime : float.MaxValue;
+            if (!expiry.TryGetValue(id, out var was) || MathF.Abs(ends - was) > 0.5f) Trace.Status(this, s);
+            expiry[id] = ends;
+        }
+        foreach (var id in expiry.Keys.Where(k => !now.ContainsKey(k)).ToList()) expiry.Remove(id);
         Statuses.Clear();
         foreach (var kv in now) Statuses[kv.Key] = kv.Value;
     }

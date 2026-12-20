@@ -202,7 +202,8 @@ def check_pull(cand_b, slots, actions, names):
                 rd = [x["d"] for x in ref if x["d"] is not None]
                 if b["d"] is not None and rd and key[0] != "icon":
                     md = statistics.median(rd)
-                    if abs(b["d"] - md) > max(0.6, (max(rd) - min(rd)) / 2 + 0.3):
+                    # some durations are rolled (one of two timers): any length the recordings had is right
+                    if all(abs(b["d"] - x) > 0.6 for x in rd):
                         issues.append((3, b["t"], key, f"{nm}: lasts {b['d']}s, real {md}s"))
     # what the real fight always does and this pull doesn't
     for key, ss in slots.items():

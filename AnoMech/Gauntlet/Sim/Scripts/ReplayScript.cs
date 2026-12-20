@@ -47,6 +47,14 @@ public sealed class ReplayScript : IFightScript
         public bool Lands;
         // A cleave out of the caster's back: it faces one way and hits the other.
         public bool Behind;
+        // Centred on its marked player but never hitting them (Double-trouble Trap): only those beside them.
+        public bool Spares;
+        // A hit split with others (Split) that one role shares: "tanks" (Ultimate Embrace), so the other tank
+        // stands in it with the marked one.
+        public string Share = "";
+        // Goes on whoever is nearest and farthest (Ranged), and the tanks take both (Wings of Destruction's
+        // busters): the main tank close in front, the other far out the same way, everyone else behind.
+        public bool TankBait;
     }
 
     public sealed class Event
@@ -289,6 +297,8 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, float> trusted = new();
     // When a held spot must be reached by: the bot stays where it is until it has just time to get there.
     private readonly Dictionary<string, float> spotBy = new();
+    // A shared buster's meeting point, by the hit (id and when).
+    private readonly Dictionary<string, Vector3> sharedAt = new();
     private float lastPlanLog;
     // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
     private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
@@ -812,6 +822,7 @@ public sealed class ReplayScript : IFightScript
         spots.Clear();
         trusted.Clear();
         spotBy.Clear();
+        sharedAt.Clear();
         given.Clear();
         holderOf.Clear();
         objectSpawned.Clear();
@@ -1535,7 +1546,8 @@ public sealed class ReplayScript : IFightScript
             caster.SetRotation(rotation);
             // Aimed at a player (the tank's cleave): it keeps turning to them all through the cast and
             // goes off at wherever they are when it lands. Anything else holds the way it was cast.
-            if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var aimInfo) && aimInfo.AimFirst && e.a != null) tracking[e.a] = (Now + e.s + 0.5f, e);
+            // A baited one (no player it is aimed at) holds the way it turned to its baiter.
+            if (file != null && file.Actions.TryGetValue(e.id.ToString(), out var aimInfo) && aimInfo.AimFirst && aimInfo.Bait.Length == 0 && e.a != null) tracking[e.a] = (Now + e.s + 0.5f, e);
             else if (e.a != null) castAim[e.a] = (Now + e.s + 1f, rotation);
         }
         caster.Casting.NativeCast(e.id, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, e.od, e.s, interruptible: false,
@@ -1669,6 +1681,7 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "listed") caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true).ToList();
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
+        if (info.Spares && main != null) caught.RemoveAll(p => p.Slot == main.Slot);
 
         if (area.Kind is not "none")
         {
@@ -1846,6 +1859,9 @@ public sealed class ReplayScript : IFightScript
             if (e.k != "act" || due < -0.1f) continue;
             var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
             if (info.Auto || Enemy(e.a) is not { } caster) continue;
+            // Tank-baited (nearest and farthest): who it lands on is only decided as it lands, so it isn't
+            // planned around as a threat; the spots in Mechanics put the tanks there.
+            if (info.TankBait) continue;
             var main = RangedTarget(e, caster) ?? Aimed(e);
             Area area;
             try { area = AreaOf(e, info, caster, main); }
@@ -1857,8 +1873,10 @@ public sealed class ReplayScript : IFightScript
                     area.Kind is "single" or "listed" ? main?.Slot : null, kb.All, area.Kind is "single" or "none" or "listed" ? null : area));
             }
             if (area.Kind is "single" or "none" or "listed") continue;
-            // Does no damage (a decoy: the marked ice that is safe to stand in): nothing to avoid.
-            if (info.Percent <= 0f && info.TankPercent <= 0f && (e.gives == null || e.gives.Length == 0) && !file.Soaks.ContainsKey(e.id.ToString())
+            // Does no damage (a decoy: the marked ice that is safe to stand in): nothing to avoid. One never
+            // seen to catch anyone (Most 0: everyone dodged it, Wings of Destruction) is not known to be
+            // harmless, and its hit takes UnseenPercent: avoided like any other.
+            if (info.Percent <= 0f && info.TankPercent <= 0f && info.Most > 0 && (e.gives == null || e.gives.Length == 0) && !file.Soaks.ContainsKey(e.id.ToString())
                 && !file.Detonate.ContainsKey(e.id.ToString())) continue;
             var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(Part));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
@@ -1869,6 +1887,8 @@ public sealed class ReplayScript : IFightScript
                     foreach (var (seat, c) in plan.Colors) if (c == colour) wanted.Add(seat);
             }
             if (file.Ranged.ContainsKey(e.id.ToString()) && main != null) wanted = [main.Slot];
+            // Shared by the tanks: both belong in it, whoever was marked.
+            if (info.Share == "tanks") wanted = ["T1", "T2"];
             var hazards = file.Detonate.TryGetValue(e.id.ToString(), out var sets) ? objects.Values.Where(o => sets.Contains(o.Id)).Select(o => o.At).ToList() : null;
             // Anything that hurts nobody it was seen to catch is only kept clear of if it does damage.
             var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;
@@ -2172,6 +2192,7 @@ public sealed class ReplayScript : IFightScript
         // A spot picked for a spread is kept until the spread is over, so the bot does not flip between them.
         if (flex.Count == 0) flexTaken.Clear();
         Mechanics(plan, party, drops);
+        TankBaits(plan, party, drops);
         foreach (var (seat, (at, until)) in spots.ToList())
         {
             if (Now > until) { spots.Remove(seat); continue; }
@@ -2302,6 +2323,20 @@ public sealed class ReplayScript : IFightScript
                     hard.Add(other.Slot);
                 }
             }
+            // A buster the tanks share: the other tank joins the marked one, at the last moment it can.
+            if (info is { Share: "tanks" } && Aimed(e) is { Slot: "T1" or "T2" } sharedOn
+                && party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != sharedOn.Slot) is { IsLocal: false, Alive: true } partner)
+            {
+                // Where the marked tank stood when this was first planned: both meet there (the marked one, a
+                // bot, holds it), so neither walks after the other.
+                var key = $"{e.id}@{baseAt + e.t:0.00}";
+                if (!sharedAt.TryGetValue(key, out var meet)) sharedAt[key] = meet = sharedOn.Position;
+                var toward = Vector2.Distance(Flat(meet), Flat(bossAt)) > 0.1f ? Vector3.Normalize(bossAt - meet) : Vector3.UnitZ;
+                drops[partner.Slot] = meet + new Vector3(-toward.Z, 0f, toward.X) * 1.0f;
+                hard.Add(partner.Slot);
+                spotBy[partner.Slot] = Now + MathF.Max(0f, due);
+                if (!sharedOn.IsLocal) { drops[sharedOn.Slot] = meet; hard.Add(sharedOn.Slot); }
+            }
             if (plan.Trap != 0 && e.id == plan.Trap && due < 3.5f && Aimed(e) is { } trapped)
             {
                 var west = trapped.Slot is "T1" or "T2" or "H1" or "H2";
@@ -2336,6 +2371,44 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<Event, string?> rangedOf = new();
 
     // Who a nearest/farthest attack goes to: decided once, when it is first looked at, by where everyone stands then.
+    // Tank-baited busters (nearest and farthest, see ActionInfo.TankBait) about to land: the main tank inside
+    // the boss's hitbox in front (nearest whatever else the floor leaves safe), the other far out the same way, everyone else behind the boss. After every other part, so nothing
+    // coming later pulls anyone in nearer than the near tank.
+    private void TankBaits(StratInfo plan, List<Actor> party, Dictionary<string, Vector3> drops)
+    {
+        if (now == null || file == null) return;
+        var boss = ctx.Boss();
+        var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
+        var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
+        for (var i = next; i < now.Events.Count; i++)
+        {
+            var e = now.Events[i];
+            var due = baseAt + e.t - Now;
+            if (due > 5f) break;
+            if (e.k != "act" || due < -0.2f || !file.Actions.TryGetValue(e.id.ToString(), out var info)) continue;
+            if (info.TankBait)
+            {
+                var front = plan.TankFacing is { } way ? Rot(way) : boss is { IsActive: true } ? boss.Rotation : MathF.PI;
+                var tanks = party.Where(p => p.Slot is "T1" or "T2" && p.Alive && !p.IsLocal).ToList();
+                var mainTank = ctx.Aggro() ?? "T1";
+                foreach (var t in tanks)
+                {
+                    drops[t.Slot] = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : 18.5f);
+                    hard.Add(t.Slot);
+                }
+                // The rest behind the boss, spread across, nearer than the far tank and farther than the near one.
+                var rest = party.Where(p => p.Slot is not ("T1" or "T2") && p.Alive && !p.IsLocal).OrderBy(p => Array.IndexOf(Seats, p.Slot)).ToList();
+                for (var k = 0; k < rest.Count; k++)
+                {
+                    var across = (k - (rest.Count - 1) / 2f) * 14f * Shapes.Deg;
+                    drops[rest[k].Slot] = bossAt + Shapes.Direction(front + MathF.PI + across) * (reach + 4f);
+                    hard.Add(rest[k].Slot);
+                }
+                return;
+            }
+        }
+    }
+
     private Actor? RangedTarget(Event e, SimEnemy caster)
     {
         if (file == null || now == null || !file.Ranged.TryGetValue(e.id.ToString(), out var rule) || rule.Order.Length == 0) return null;
@@ -2363,7 +2436,10 @@ public sealed class ReplayScript : IFightScript
     private Vector3? baitAt;
     private float lastPuddleSet = -99f;
 
-    private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f };
+    // A margin all round, cones too: a cone's edge from its caster widens by 12 degrees, since one
+    // turned to face the party at the last moment (a bait) can swing a little from where it was read.
+    private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f,
+        HalfAngle = a.Kind == "cone" ? MathF.Min(180f, a.HalfAngle + 12f) : a.HalfAngle };
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
 
     private Vector3 Choose(Actor bot, List<Actor> party, List<Threat> threats, Vector3 home, float arena, Vector3 bossAt, float reach,

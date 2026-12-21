@@ -92,6 +92,8 @@ public static class Program
         // The recorded hits were seen through a party's usual mitigation (rec2fight.py's ASSUMED_MIT);
         // the harness's bots cast none, so the same share comes off every hit instead.
         store.DamageTakenPercent = float.Parse(Arg("--taken", "70"), System.Globalization.CultureInfo.InvariantCulture);
+        // Start part way in (a later phase), as the window's start slider does.
+        store.ReplayStartAt = float.Parse(Arg("--start", "0"), System.Globalization.CultureInfo.InvariantCulture);
         Say($"fight: {fight.Name} ({fight.Script})");
         DebugBotControl.Enabled = true;
         Plugin.Game.GodMode = true;
@@ -344,6 +346,7 @@ public static class Program
         N("PlayerInput", new FakeInput());
         N("Zone", new FakeZone());
         N("MapEffects", new FakeMapEffects());
+        Gauntlet.Sim.Scripts.ReplayScript.Said = id => Trace.Say(id);
         N("Director", NullService.Create<IInstanceContentDirector>(new()
         {
             ["BattleTalk"] = a => { Trace.Say((uint)a![1]!); return true; },

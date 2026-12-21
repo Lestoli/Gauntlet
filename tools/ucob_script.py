@@ -330,7 +330,377 @@ def actors_tw():
     return a
 
 
-PHASES = {"Twintania": (Twintania, actors_tw, TW)}
+# ---------------------------------------------------------------- Nael deus Darnus
+#
+# The static's strat:
+#   - Nael is tanked on waymark 4 (south), facing in; the party stacks with the tanks just in front of her
+#     (between her and the middle): in for Lunar Dynamo, the same spot for Thermionic Beam ("thermo stacks
+#     behind the boss", the party's side of her), straight out the way of the middle for Iron Chariot.
+#   - Chain Lightning: looking out from 4 to the edge, the lower of the two in the party list takes the
+#     front-left, the other the front-right, both still inside the dynamo; the party stays behind her.
+#   - (Not given, so the plain way: the Doomed stand still for the Wings of Salvation that pick them, the
+#     second Fireball's target takes it alone out of the way of the middle, Raven Dive's target stands
+#     just behind Nael, the Cauterize baits take their dragons round the edge beside them and come back
+#     to the middle as the cast starts, and Meteor Stream spreads round the middle.)
+NAEL = "0.0:ND"
+BAHA = "0.0:B"; BAHA_H = "0.0:BH"
+def NGEM(i): return f"0.0:NG{i}"     # Nael Geminus, seen (Meteor Stream)
+def TWH(i): return f"0.0:L{i}"       # Thunderwing's hidden helpers: Chain Lightning's explosions
+DRAGONS = {"Firehorn": 8163, "Iceclaw": 8164, "Thunderwing": 8165, "Tail of darkness": 8166, "Fang of light": 8167}
+def DRG(name): return "0.0:D" + name.split()[0]
+NAEL_HOME = WM[4]
+QUOTES = {6492: "O hallowed moon, shine you the iron path!", 6493: "O hallowed moon, take fire and scorch my foes!",
+          6494: "Blazing path, lead me to iron rule!", 6495: "Take fire, O hallowed moon!",
+          6496: "From on high I descend, the iron path to walk!", 6497: "From on high I descend, the hallowed moon to call!",
+          6500: "Fleeting light! Amid a rain of stars, exalt you the red moon!", 6501: "Fleeting light! 'Neath the red moon, scorch you the earth!"}
+# What each quote does, after it (seconds from the quote): Dynamo, Chariot, Beam, Dive (Raven Dive).
+QUOTE_DOES = {6492: [(5.05, "dynamo"), (8.2, "chariot")], 6493: [(5.05, "dynamo"), (8.2, "beam")],
+              6494: [(5.1, "beam"), (8.2, "chariot")], 6495: [(5.1, "beam"), (8.2, "dynamo")],
+              6496: [(5.25, "dive"), (8.35, "chariot")], 6497: [(5.25, "dive"), (8.35, "dynamo")]}
+# When Nael goes down (her targetable going off), from the recordings' kill times.
+NAEL_KILLS = [143.6, 143.3, 143.6, 143.4, 143.3, 143.6, 147.9, 150.8, 143.4]
+
+
+class Nael(Pull):
+    IN = at(NAEL_HOME, 0.0, 4.0)        # the party's stack, just in front of her
+    OUT = at(NAEL_HOME, 0.0, 11.5)      # out of Iron Chariot, the way of the middle
+
+    def busy(self, t):
+        return {s for s, a, b in self.jobs if a - 0.3 <= t <= b + 0.3}
+
+    def job(self, seat, a, b):
+        self.jobs.append((seat, a, b))
+
+    def holder_at(self, t):
+        n = sum(1 for s in self.swaps if s <= t)
+        return ["T2", "T1", "T2", "T1"][min(n, 3)]
+
+    def nael_aoe(self, t, kind):
+        if kind == "dynamo":
+            self.E(t, "act", a=NAEL, id=9916, x=0.0, z=0.0, f=0.0, hits=[])
+            self.windows.append((t - 4.0, t + 0.4, self.IN, True))
+        elif kind == "chariot":
+            self.E(t, "act", a=NAEL, id=9915, x=0.0, z=0.0, f=0.0, hits=[])
+            self.windows.append((t - 4.0, t + 0.4, self.OUT, True))
+        elif kind == "beam":
+            target = self.r.choice(ALL)
+            self.E(t, "act", a=NAEL, id=9917, x=0.0, z=0.0, f=0.0, on=target, hits=list(ALL))
+            self.windows.append((t - 3.5, t + 0.3, self.IN, True))
+        elif kind == "dive":
+            # Raven Dive: she leaps on one player; they stand just behind her, by the edge.
+            target = self.r.choice(ALL)
+            spot = at(NAEL_HOME, 180.0, 4.5)
+            self.job(target, t - 4.0, t + 0.3)
+            self.spot(t - 4.0, target, spot, t + 0.3, by=t - 1.0, hold=True)
+            self.E(t, "act", a=NAEL, id=9918, x=0.0, z=0.0, f=0.0, on=target, hits=[target])
+
+    def quote(self, t, qid):
+        self.E(t, "say", a=NAEL, sheet="NpcYell", id=qid, text=QUOTES[qid])
+        for dt, kind in QUOTE_DOES.get(qid, []):
+            self.nael_aoe(t + dt, kind)
+
+    def lightning(self, t):
+        """Chain Lightning on two: Thunderstruck, then each explodes where they stand five seconds on."""
+        pair = self.sorted_seats(self.r.sample(ALL, 2))
+        self.E(t, "act", a=DRG("Thunderwing"), id=9927, x=0.0, z=0.0, f=0.0, on=pair[0], hits=pair)
+        for seat in pair:
+            self.E(t + 1.05, "status", who=seat, id=466, d=5.0, par=0, n="Thunderstruck")
+        boom = t + 6.1
+        for i, (seat, way) in enumerate(zip(pair, (135.0, 225.0))):
+            self.job(seat, t + 0.2, boom + 0.2)
+            self.spot(t + 0.2, seat, at(NAEL_HOME, way, 4.5), boom + 0.2, by=boom - 1.0, hold=True)
+            self.E(boom - 0.1, "put", a=TWH(i + 1), x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(boom, "act", a=TWH(i + 1), id=9928, x=0.0, z=0.0, f=0.0, on=seat, hits=[])
+
+    def fireball(self, tt, solo):
+        target = self.r.choice(ALL)
+        ta = tt + 5.08
+        self.E(tt, "tether", a=DRG("Firehorn"), b=target, id=5, d=5.08)
+        if solo:
+            # Taken alone, out of the way of the middle.
+            self.job(target, tt, ta + 0.3)
+            self.spot(tt, target, self.OUT, ta + 0.3, by=ta - 0.8, hold=True)
+            self.E(ta, "act", a=DRG("Firehorn"), id=9925, x=0.0, z=0.0, f=0.0, on=target, hits=[target], gives=[[target, 464, 60.0, 0]])
+        else:
+            self.windows.append((ta - 3.0, ta + 0.3, self.IN, True))
+            self.E(ta, "act", a=DRG("Firehorn"), id=9925, x=0.0, z=0.0, f=0.0, on=target, hits=list(ALL))
+            order = list(ALL); self.r.shuffle(order)
+            for i, seat in enumerate(order):
+                self.E(ta + (0.02 if i < 4 else 1.6), "status", who=seat, id=464, d=60.0, par=0, n="Firescorched")
+
+    def deathstorm(self, t, n, wings):
+        doomed = self.r.sample(ALL, n)
+        self.E(t, "act", a=DRG("Tail"), id=9929, x=0.0, z=0.0, f=0.0, on=doomed[0], hits=doomed)
+        for i, seat in enumerate(doomed):
+            self.E(t + 1.04, "status", who=seat, id=210, d=[6.0, 10.0, 16.0][i], par=0, n="Doom")
+        fang = DRG("Fang")
+        for i, seat in enumerate(doomed):
+            tc = wings[i]
+            key = f"0.0:S{int(t)}_{i}"
+            # Wings of Salvation picks the doomed where they stand; they wait for its light to come down on them.
+            self.E(tc - 0.3, "mark", a=key, who=seat)
+            self.E(tc - 0.3, "put", a=fang, x=0.0, z=0.0, f=0.0, at=f"mark:{key}")
+            self.E(tc, "cast", a=fang, id=9930, s=2.7, f=0.0)
+            self.E(tc + 2.75, "put", a=fang, x=self.home["Fang of light"][0], z=self.home["Fang of light"][1], f=self.home_f["Fang of light"])
+            self.E(tc + 3.0, "act", a=fang, id=9930, x=0.0, z=0.0, f=0.0, hits=[])
+            self.E(tc + 3.95, "obj", a=key, id=2003412, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+            self.job(seat, tc - 0.3, tc + 5.1)
+            self.E(tc - 0.25, "spot", who=seat, x=0.0, z=0.0, d=5.3, at=f"mark:{key}", rel=1)
+            self.E(tc + 5.0, "unstatus", who=seat, id=210)
+            self.E(tc + 5.0, "octl", a=key, c=106, p=[7, 0, 0, 0])
+            self.E(tc + 5.6, "unobj", a=key)
+
+    def iceballs(self, t0, n, gap):
+        for k in range(n):
+            seat = self.ice[self.icei % 8]
+            self.E(t0 + gap * k, "act", a=DRG("Iceclaw"), id=9926, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat], gives=[[seat, 465, 60.0, 0]])
+            self.icei += 1
+
+    def claws(self, t0):
+        for k in range(5):
+            t = t0 + 0.8 * k
+            self.E(t, "act", a=NAEL, id=9909, x=0.0, z=0.0, f=0.0, on=self.holder_at(t), hits=[self.holder_at(t)])
+        self.busy_boss.append((t0 - 0.5, t0 + 4.0))
+
+    def cauterize(self, waves, icons, ring):
+        """Three waves of dives (two dragons, one, two), each aimed at the player Nael marked for it. The
+        marked take theirs out to the edge, where the dragons' lines run along it clear of the party in the
+        middle and of the next marked player waiting at their own spot, and come back in as the cast starts."""
+        def line_hits(home, bait, p, margin=11.0):
+            dx, dz = bait[0] - home[0], bait[1] - home[1]
+            n = math.hypot(dx, dz) or 1.0
+            ux, uz = dx / n, dz / n
+            along_ = (p[0] - home[0]) * ux + (p[1] - home[1]) * uz
+            if along_ < -1.0 or along_ > 49.0: return False
+            return abs((p[0] - home[0]) * uz - (p[1] - home[1]) * ux) < margin
+        def middle_clear(group, bait):
+            for name in group:
+                h = self.home[name]
+                for k in range(16):
+                    if line_hits(h, bait, at((0.0, 0.0), 22.5 * k, 8.5), 10.3): return False
+                if line_hits(h, bait, (0.0, 0.0)): return False
+            return True
+        baits = []
+        for i, (tc, group) in enumerate(waves):
+            near = [self.bearing[name] for name in group]
+            options = []
+            for k in range(72 * 3):
+                bb = 5.0 * (k % 72)
+                spot = at((0.0, 0.0), bb, (21.5, 19.5, 17.5)[k // 72])
+                if not middle_clear(group, spot): continue
+                # The one marked before stands at theirs while these go off? (No: they've gone.) The one
+                # marked next is out at theirs as these go off, so theirs must be clear of these lines.
+                gapd = min(abs((bb - x + 180.0) % 360.0 - 180.0) for x in near)
+                options.append((gapd, bb, spot))
+            options.sort()
+            baits.append(options)
+        # Pick, wave by wave, the nearest spot to the dragons whose lines miss the next bait, if one can.
+        chosen = [None, None, None]
+        def ok(i, spot_i, spot_next):
+            tc, group = waves[i]
+            return all(not line_hits(self.home[n], spot_i, spot_next, 12.5) for n in group)
+        for o2 in baits[2] or [(0, 0.0, (0.0, -21.5))]:
+            for o1 in baits[1] or [(0, 0.0, (0.0, -21.5))]:
+                if not ok(1, o1[2], o2[2]): continue
+                for o0 in baits[0] or [(0, 0.0, (0.0, -21.5))]:
+                    if not ok(0, o0[2], o1[2]): continue
+                    chosen = [o0[2], o1[2], o2[2]]
+                    break
+                if chosen[0]: break
+            if chosen[0]: break
+        if not chosen[0]:
+            chosen = [(o[0][2] if o else (0.0, -21.5)) for o in baits]
+        leave = [118.0, 121.9, 129.2]
+        for (tc, group), seat, go, bait in zip(waves, icons, leave, chosen):
+            # Out early (the first two take Hypernova out there too), back to the middle as the cast starts.
+            self.job(seat, go, tc + 2.0)
+            self.spot(go, seat, bait, tc + 0.4, hold=True)
+            self.spot(tc + 0.4, seat, ring[seat], 139.0, hold=True)
+            for name in group:
+                d = DRG(name)
+                h = self.home[name]
+                face = (math.degrees(math.atan2(bait[0] - h[0], -(bait[1] - h[1])))) % 360.0
+                aid = 9931 + ["Firehorn", "Iceclaw", "Thunderwing", "Tail of darkness", "Fang of light"].index(name)
+                self.E(tc - 0.3, "put", a=d, x=h[0], z=h[1], f=round(face, 1))
+                self.E(tc, "cast", a=d, id=aid, s=3.7, f=round(face, 1))
+                self.E(tc + 4.0, "act", a=d, id=aid, x=0.0, z=0.0, f=round(face, 1), hits=[])
+
+    def play(self):
+        r = self.r
+        self.jobs = []
+        self.windows = []          # (from, to, where, hold): where the party is for Nael's own attacks
+        self.busy_boss = []
+        self.swaps = [12.2 + r.choice([0.0, 0.0, 0.0, 2.9]), 112.6]
+        self.E(0.0, "weather", id=21, d=0.0)
+        self.arena()
+        self.E(0.0, "spawn", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=0.0, hid=False)
+        self.E(0.05, "walk", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=0.0, s=8.0)
+        self.E(0.0, "spawn", a=TWH(1), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
+        self.E(0.0, "spawn", a=TWH(2), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
+        self.E(0.0, "spawn", a=BAHA, x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=BAHA_H, x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
+        self.E(0.0, "hold", v=True, f=0.0)
+        # The five dragons come in on five of the eight compass points round the edge, facing in.
+        slots = r.sample(range(8), 5)
+        names = list(DRAGONS); r.shuffle(names)
+        self.home, self.home_f, self.bearing = {}, {}, {}
+        for name, slot in zip(names, slots):
+            b = 45.0 * slot
+            p = at((0.0, 0.0), b, 24.0)
+            self.home[name], self.home_f[name], self.bearing[name] = p, (b + 180.0) % 360.0, b
+        # Nael's opening combo, then Bahamut's Favor and the dragons.
+        self.claws(0.25)
+        self.E(6.16, "cast", a=NAEL, id=9922, s=2.7, f=0.0)
+        self.busy_boss.append((6.0, 9.5))
+        for name in names:
+            h = self.home[name]
+            self.E(6.37, "spawn", a=DRG(name), x=h[0], z=h[1], f=self.home_f[name], tg=False, hid=True, model=0, anim=[0, 0])
+            self.E(7.08, "ctl", a=DRG(name), c=36, p=[1, 142, 0, 0])
+            self.E(7.08, "tg", a=DRG(name), v=False)
+        self.E(9.16, "act", a=NAEL, id=9922, x=0.0, z=0.0, f=0.0, on=NAEL, hits=[])
+        self.E(9.96, "status", who=NAEL, id=290, d=0.0, par=0, n="Damage Up")
+        # Iceclaw's Iceballs go round the party in one order all phase.
+        self.ice = list(ALL); r.shuffle(self.ice); self.icei = 0
+        for t0, n, gap in ((19.16, 4, 2.06), (34.47, 4, 2.06), (60.79, 4, 2.05), (82.11, 4, 2.05), (96.39, 8, 1.12)):
+            self.iceballs(t0, n, gap)
+        # Quotes: what Nael says picks what she does.
+        self.quote(17.3, r.choice([6492, 6493, 6493]))
+        self.quote(45.62, r.choice([6494, 6495]))
+        self.quote(78.97, r.choice([6496, 6497]))
+        q4 = r.choice([6500, 6501])
+        # Chain Lightning, four times.
+        for t in (16.18, 41.31, 60.46, 87.56):
+            self.lightning(t)
+        # Fireballs: the party takes the first, third and fourth together, the second its target alone.
+        self.fireball(23.12, False)
+        self.fireball(38.3, True)
+        self.fireball(64.42, False)
+        self.fireball(85.6, False)
+        # Deathstorm and the Wings of Salvation that cleanse it.
+        self.deathstorm(26.18, 2, [26.18, 30.37])
+        self.deathstorm(55.33, 3, [54.52, 58.71, 62.84])
+        self.deathstorm(91.46, 3, [91.03, 95.21, 99.32])
+        self.claws(36.64)
+        self.claws(72.97)
+        # Ravensbeak on the tank, and the swap.
+        self.E(108.43, "cast", a=NAEL, id=9910, s=3.7, f=0.0, on="T1")
+        self.busy_boss.append((108.3, 112.8))
+        self.E(112.41, "act", a=NAEL, id=9910, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"], gives=[["T1", 1435, 45.0, 0]])
+        # The last quote: Hypernova on the first two marked, the dragons' dives on all three marked, then
+        # Meteor Stream with Dalamud Dive, or Dalamud Dive and a last Thermionic Beam.
+        self.E(117.63, "say", a=NAEL, sheet="NpcYell", id=q4, text=QUOTES[q4])
+        icons = r.sample(ALL, 3)
+        for t, seat in zip((117.63, 121.63, 125.6), icons):
+            self.E(t, "icon", who=seat, id=20)
+        for i, t in enumerate((122.72, 124.28, 125.94, 127.54)):
+            seat = icons[i // 2]
+            key = f"0.0:H{i}"
+            self.E(t, "mark", a=key, who=seat)
+            self.E(t, "act", a=NAEL, id=9919, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+            self.E(t + 1.5, "obj", a=key, id=2003393, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(t + 13.15, "octl", a=key, c=106, p=[7, 0, 0, 0])
+            self.E(t + 13.6, "unobj", a=key)
+        # Everyone round the middle (out of the dives' lines), the tank holding Nael on the south of it.
+        ring = {}
+        for kk, seat in enumerate(["T1", "H1", "D1", "D3", "T2", "H2", "D2", "D4"]):
+            ring[seat] = at((0.0, 0.0), (180.0 + 45.0 * kk) % 360.0, 8.0 if kk else 9.0)
+        holder = self.holder_at(130.0)
+        if holder != "T1":
+            ring["T1"], ring["T2"] = ring["T2"], ring["T1"]
+        # The dives go in two, one, two round the circle; the pairs are dragons no more than a quarter turn apart.
+        ring_order = sorted(self.home, key=lambda n: self.bearing[n])
+        starts = []
+        for k in range(5):
+            o = ring_order[k:] + ring_order[:k]
+            gaps = [(self.bearing[o[1]] - self.bearing[o[0]]) % 360.0, (self.bearing[o[4]] - self.bearing[o[3]]) % 360.0]
+            if max(gaps) <= 90.0: starts.append(o)
+        order = r.choice(starts) if starts else ring_order
+        self.cauterize([(124.96, order[:2]), (128.98, order[2:3]), (132.95, order[3:])], icons, ring)
+        for name in order[:2]: self.E(132.35, "gone", a=DRG(name))
+        self.E(136.38, "gone", a=DRG(order[2]))
+        for name in order[3:]: self.E(138.2, "gone", a=DRG(name))
+        self.E(129.18, "ctl", a=NAEL, c=407, p=[7737, 0, 0, 0])
+        for seat in ALL:
+            if seat in icons: continue
+            self.E(118.0, "spot", who=seat, x=ring[seat][0], z=ring[seat][1], d=21.0, s=6.0)
+        if q4 == 6500:
+            gem = r.sample(ALL, 4)
+            for i, seat in enumerate(gem):
+                # Nael's copies, come down on four of the party.
+                self.E(131.2, "spawn", a=NGEM(i + 1), x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
+                self.E(132.0, "put", a=NGEM(i + 1), x=0.0, z=0.0, f=0.0, at=seat)
+                self.E(134.6, "gone", a=NGEM(i + 1))
+                self.E(132.25, "act", a=NGEM(i + 1), id=9920, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+            self.E(134.9, "walk", a=NAEL, x=ring[holder][0], z=ring[holder][1], f=0.0, s=40.0)
+            self.E(135.3, "act", a=NAEL, id=9921, x=0.0, z=0.0, f=0.0, on=holder, hits=[holder])
+        else:
+            self.E(131.9, "walk", a=NAEL, x=ring[holder][0], z=ring[holder][1], f=0.0, s=40.0)
+            self.E(132.29, "act", a=NAEL, id=9921, x=0.0, z=0.0, f=0.0, on=holder, hits=[holder])
+            target = r.choice(ALL)
+            stack = (0.0, 3.0)
+            for seat in ALL:
+                if seat in self.busy(134.5): continue
+                self.spot(132.6, seat, stack, 134.9, by=134.2, hold=True)
+            self.E(134.55, "act", a=NAEL, id=9917, x=0.0, z=0.0, f=0.0, on=target, hits=list(ALL))
+        # Back in on her for the combo; then, as she goes down, Bahamut Prime's arrival.
+        self.claws(139.51)
+        kill = r.choice(NAEL_KILLS)
+        self.E(kill, "tg", a=NAEL, v=False)
+        self.E(kill + 0.1, "ctl", a=NAEL, c=407, p=[7737, 0, 0, 0])
+        self.E(kill + 1.2, "weather", id=30, d=1.0)
+        self.E(kill + 4.4, "ctl", a=BAHA, c=407, p=[4561, 0, 0, 0])
+        self.E(kill + 4.5, "obj", a="0.0:E", id=2009061, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767)
+        self.E(kill + 5.35, "act", a=BAHA_H, id=9937, x=0.0, z=0.0, f=180.0, on=r.choice(ALL), hits=list(ALL))
+        for dt in (8.3, 9.45, 10.55):
+            self.E(kill + dt, "act", a=BAHA_H, id=9938, x=0.0, z=0.0, f=180.0, on=r.choice(ALL), hits=list(ALL))
+        self.E(kill + 13.4, "act", a=BAHA_H, id=9939, x=0.0, z=0.0, f=180.0, on=r.choice(ALL), hits=list(ALL))
+        self.E(kill + 14.35, "octl", a="0.0:E", c=106, p=[7, 0, 0, 0])
+        # Nael's autos on whoever holds her, between her own casts.
+        t = 3.05
+        while t < kill - 0.5:
+            if not any(a <= t <= b for a, b in self.busy_boss):
+                self.E(t, "act", a=NAEL, id=9908, x=0.0, z=0.0, f=0.0, on=self.holder_at(t), hits=[self.holder_at(t)])
+            t += 3.05
+        # Where the party is the rest of the time: stacked in front of her; for her own attacks, as above.
+        self.windows.sort()
+        last = 0.5
+        spans = []
+        for a, b, where, hold in self.windows:
+            a = max(a, last)            # one of Nael's attacks right after another: go once the first is done
+            if a > last + 0.3: spans.append((last, a, self.IN, False))
+            spans.append((a, b, where, hold))
+            last = max(last, b)
+        spans.append((last, 117.5, self.IN, False))
+        for a, b, where, hold in spans:
+            if a >= 117.5: continue
+            b = min(b, 117.9)
+            for seat in ALL:
+                # The parts of the span the seat isn't busy with something of its own.
+                cuts = sorted((ja, jb) for s2, ja, jb in self.jobs if s2 == seat and ja < b and a < jb)
+                free, start = [], a
+                for ja, jb in cuts:
+                    if ja > start: free.append((start, ja))
+                    start = max(start, jb)
+                if start < b: free.append((start, b))
+                for fa, fb in free:
+                    if fb - fa < 0.3: continue
+                    self.spot(fa, seat, where, fb, by=(fb - 0.5) if hold and fb == b else None, hold=hold)
+        self.length = round(kill + 16.3, 2)
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_nael():
+    a = {NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.706}}
+    for name, base in DRAGONS.items():
+        a[DRG(name)] = {"Base": base, "Name": name, "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 1.948}
+    for i in (1, 2): a[TWH(i)] = {"Base": 6358, "Name": "Thunderwing", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    a[BAHA] = {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0}
+    a[BAHA_H] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    for i in range(1, 5): a[NGEM(i)] = {"Base": 8162, "Name": "Nael Geminus", "Hidden": False, "First": 0.0, "Radius": 0.0}
+    return a
+
+
+PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL)}
 
 
 def main():
@@ -356,6 +726,10 @@ def main():
     # Twisters catch whoever is still on one a moment after it drops.
     d["Puddles"]["2001168"] = {"Radius": 1.4, "Action": 9899, "Alone": True, "Arm": 0.45}
     a["9899"]["Percent"] = max(a["9899"].get("Percent", 0.0), 139.0)
+    # Chain Lightning's explosion goes off round its player, not on them.
+    a["9928"]["Spares"] = True
+    # Deathstorm does a sliver of damage (so it shows who it caught).
+    a["9929"]["Percent"] = max(a["9929"].get("Percent", 0.0), 1.0)
     # Heavensfall throws everyone out from the middle.
     d["Knockbacks"]["9912"] = {"Distance": 11.0, "From": "caster", "Delay": 0.3}
     # Meteor Stream's helper lands where it hits.

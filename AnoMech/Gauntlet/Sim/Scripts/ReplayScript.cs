@@ -517,6 +517,8 @@ public sealed class ReplayScript : IFightScript
     private void Begin(int index, float start)
     {
         var old = live.Values.Where(e => e.IsActive).Distinct().ToList();
+        // Which of them were spawned as invisible helpers: one of those never stands in for a visible actor.
+        var wasHidden = live.Where(kv => kv.Value.IsActive && spawnOf.TryGetValue(kv.Key, out var sp) && sp.hid).Select(kv => kv.Value).ToHashSet();
         live.Clear();
         movedAt.Clear();
         dealt.Clear();
@@ -551,6 +553,7 @@ public sealed class ReplayScript : IFightScript
                 var at = Local(e.x, e.z);
                 var same = old.Where(o => !kept.Contains(o) && o.BNpcBaseId == info.Base).OrderBy(o => Vector3.DistanceSquared(o.Position, at)).FirstOrDefault();
                 if (same == null || info.Hidden && Vector3.Distance(same.Position, at) > 3f) continue;
+                if (!info.Hidden && !e.hid && wasHidden.Contains(same)) continue;
                 kept.Add(same);
                 live[e.a!] = same;
                 // A boss carries on from where it is; only scenery is put back.
@@ -1488,7 +1491,9 @@ public sealed class ReplayScript : IFightScript
             case "spot":
                 if (e.who != null)
                 {
-                    spots[Part(e.who)] = (World3(e.x, e.z), Now + MathF.Max(0.1f, e.d));
+                    // A spot can be where a mark was taken (a player held where they stood when something picked them).
+                    var spotAt = e.at != null && e.at.StartsWith("mark:") && marks.TryGetValue(e.at[5..], out var markedAt) ? markedAt : World3(e.x, e.z);
+                    spots[Part(e.who)] = (spotAt, Now + MathF.Max(0.1f, e.d));
                     // Worked out ahead to be safe from what comes (the tower sets): held exactly, not nudged.
                     if (e.rel == 1) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
                     else trusted.Remove(Part(e.who));
@@ -1869,8 +1874,12 @@ public sealed class ReplayScript : IFightScript
 
     // ---- what the bosses say: the real line through the game's own battle talk when the
     // recording has its row, otherwise the words in chat.
+    // Lets a test harness see each line said (it has no chat window).
+    public static Action<uint>? Said;
+
     private void Say(Event e)
     {
+        Said?.Invoke((uint)e.id);
         if (e.sheet == "InstanceContentTextData" && e.id != 0 && Enemy(e.a) is { } speaker) { speaker.BattleTalk(e.id, 5000); return; }
         if (string.IsNullOrEmpty(e.text)) return;
         var name = Info(e.a)?.Name ?? e.n ?? "";

@@ -1,10 +1,27 @@
 {
  "IgnoreStatuses": [
-  344
+  344,
+  464,
+  465
  ],
  "_344": "Standing in a neurolink: the sim gives it while you stand in one (an aura), not as a recorded event.",
  "Rolled": [
   9901
  ],
- "_rolled": "Liquid Hell's target is the game's pick each set (a healer or a damage dealer): who, not how many, varies."
+ "_rolled": "Liquid Hell's target is the game's pick each set (a healer or a damage dealer): who, not how many, varies.",
+ "IgnoreKeys": [
+  "ctl 8163h:36",
+  "ctl 8164h:36",
+  "ctl 8165h:36",
+  "ctl 8166h:36",
+  "ctl 8167h:36",
+  "tg 8163h=False",
+  "tg 8164h=False",
+  "tg 8165h=False",
+  "tg 8166h=False",
+  "tg 8167h=False",
+  "status 290"
+ ],
+ "_keys": "The dragons' spawn-in control (36) is engine housekeeping the harness doesn't log; hidden actors are never targetable there, so turning it off isn't logged; Nael's own buff (290) isn't logged (only the party's statuses are).",
+ "_464": "Firescorched (464) and Icebitten (465): who ends up with them depends on the game's melting one with the other and on refreshes it doesn't log; the sim hands them out plainly. They change nothing for the bots."
 }

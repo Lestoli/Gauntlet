@@ -194,7 +194,8 @@ public sealed class ReplayScript : IFightScript
 
     // A puddle (several arena objects on one spot) that goes off when someone walks into it, its
     // damage shared by everyone standing in it.
-    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; public uint Blowup; }
+    // Alone: it only gets whoever is on it (a twister catching who stood still), Arm seconds after it is dropped.
+    public sealed class PuddleInfo { public float Radius = 2f; public uint Action; public float Total = 200f; public float Merge = 2.5f; public float Everyone = 90f; public uint Blowup; public bool Alone; public float Arm = 3f; }
 
     // An arrow on the floor: stepping on it carries you this far the way it points.
     public sealed class TeleInfo { public float Distance = 6f; public float Grace = 0f; public float Reach = 1.2f; }
@@ -336,6 +337,9 @@ public sealed class ReplayScript : IFightScript
     private bool ended;
     // Recorded seat -> the seat playing its part this stretch (shuffled within tanks, healers and damage dealers).
     private readonly Dictionary<string, string> part = new();
+    // The way the tank holds the boss facing from now on (compass degrees), set by a "hold" event: a fight
+    // whose boss is dragged between spots (Twintania to each neurolink) faces it a new way at each.
+    private float? holdFacing;
 
     private SimHost H => ctx.Host;
     private SimWorld World => ctx.World;
@@ -558,6 +562,7 @@ public sealed class ReplayScript : IFightScript
         ClearObjects();
 
         part.Clear();
+        holdFacing = null;
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
         {
             var order = group.ToList();
@@ -981,8 +986,18 @@ public sealed class ReplayScript : IFightScript
         // Puddles: whoever walks in sets it off, and those standing in it share the blast.
         foreach (var (key, (handle, id, at)) in objects.ToList())
         {
-            if (!file.Puddles.TryGetValue(id.ToString(), out var puddle) || spent.Contains(key) || !forcedPop.Contains(key) && Now - objectSpawned.GetValueOrDefault(key) < 3f) continue;
+            if (!file.Puddles.TryGetValue(id.ToString(), out var puddle) || spent.Contains(key) || !forcedPop.Contains(key) && Now - objectSpawned.GetValueOrDefault(key) < puddle.Arm) continue;
             if (!forcedPop.Contains(key) && !party.Any(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius)) continue;
+            if (puddle.Alone)
+            {
+                var caught = party.Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < puddle.Radius).ToList();
+                var percent = file.Actions.TryGetValue(puddle.Action.ToString(), out var hurt) ? hurt.Percent : puddle.Everyone;
+                Log($"{id} at ({at.X - Middle.X:0.#},{at.Z - Middle.Z:0.#}) caught {string.Join(",", caught.Select(c => c.Slot))}");
+                if (handle != 0) Burst(handle);
+                H.Strike((int)puddle.Action, at, 0f, false, caught.Select(p => (p, percent)).ToList(), "stood on");
+                spent.Add(key);
+                continue;
+            }
             var group = objects.Where(o => o.Value.Id == id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < puddle.Merge).ToList();
             var centre = new Vector3(group.Average(g => g.Value.At.X), Middle.Y, group.Average(g => g.Value.At.Z));
             // Set off by walking into it or dropping another on it: it blows up on the whole party.
@@ -1325,7 +1340,9 @@ public sealed class ReplayScript : IFightScript
                     movedAt[e.a!] = e.t;
                     var gap = Vector3.Distance(mover.Position, to);
                     // Samples a fraction of a second apart are a walk; a lone one is a jump.
-                    if (since < 0.6f && gap < 12f) mover.MoveTo(to, Math.Clamp(gap / MathF.Max(0.1f, since), 3f, 60f), Rot(e.f));
+                    // A written chase (an orb after its player) says its own speed.
+                    if (e.s > 0f) mover.MoveTo(to, e.s, e.at != null && gap > 0.1f ? MathF.Atan2(to.X - mover.Position.X, to.Z - mover.Position.Z) : Rot(e.f));
+                    else if (since < 0.6f && gap < 12f) mover.MoveTo(to, Math.Clamp(gap / MathF.Max(0.1f, since), 3f, 60f), Rot(e.f));
                     else mover.SetPosition(new Placement(to, Rot(e.f)));
                 }
                 break;
@@ -1433,7 +1450,7 @@ public sealed class ReplayScript : IFightScript
                     objectSpawned[e.a] = Now;
                     objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
                     // Two puddles dropped on top of each other blow up at once.
-                    if (file!.Puddles.TryGetValue(e.id.ToString(), out var dropped))
+                    if (file!.Puddles.TryGetValue(e.id.ToString(), out var dropped) && !dropped.Alone)
                     {
                         var droppedOn = objects.Where(o => o.Key != e.a && o.Value.Id == e.id && !spent.Contains(o.Key) && Vector2.Distance(Flat(o.Value.At), Flat(at)) < dropped.Radius * 1.8f).Select(o => o.Key).ToList();
                         if (droppedOn.Count > 0) foreach (var k in droppedOn.Append(e.a)) forcedPop.Add(k);
@@ -1484,6 +1501,9 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "pop":
                 PopAll(e.id);
+                break;
+            case "hold":
+                holdFacing = e.v ? e.f : null;
                 break;
             case "unobj":
                 if (e.a != null && objects.Remove(e.a, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
@@ -1604,7 +1624,8 @@ public sealed class ReplayScript : IFightScript
     private Area AreaOf(Event e, ActionInfo info, SimEnemy caster, Actor? main)
     {
         // A caster put on a player this run acts from where it was put, not where the recorded one stood.
-        var at = e.a != null && follows.ContainsKey(e.a) ? caster.Position + Middle : World3(e.x, e.z);
+        // A written fight's attacks go off from wherever their caster is (a boss dragged between spots).
+        var at = e.a != null && (follows.ContainsKey(e.a) || now?.Source?.StartsWith("written/") == true) ? caster.Position + Middle : World3(e.x, e.z);
         var rotation = Rot(e.f);
         var aimed = e.ax is { } ax && e.az is { } az ? World3(ax, az) : (Vector3?)null;
         byte castType = 1, range = 0, width = 0;
@@ -1945,7 +1966,7 @@ public sealed class ReplayScript : IFightScript
         }
         var boss = ctx.Boss();
         var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
-        var facing = file.Strat?.TankFacing is { } held ? Rot(held) : boss is { IsActive: true } ? boss.Rotation : 0f;
+        var facing = (holdFacing ?? file.Strat?.TankFacing) is { } held ? Rot(held) : boss is { IsActive: true } ? boss.Rotation : 0f;
         var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
         var arena = MathF.Max(8f, ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) - 1f;
         var aggro = ctx.Aggro() ?? "T1";
@@ -2052,7 +2073,8 @@ public sealed class ReplayScript : IFightScript
         var length = path.Length();
         if (length < 0.5f) return to;
         var along = path / length;
-        var arrows = floor.Where(f => file.Teleporters.ContainsKey(f.Id.ToString())).Select(f => Flat(f.At)).ToList();
+        // Walked round: arrows, and what catches whoever steps on it (a twister).
+        var arrows = floor.Where(f => file.Teleporters.ContainsKey(f.Id.ToString()) || file.Puddles.TryGetValue(f.Id.ToString(), out var pd) && pd.Alone).Select(f => Flat(f.At)).ToList();
         Vector2? first = null;
         var firstT = float.MaxValue;
         foreach (var arrow in arrows)
@@ -2371,7 +2393,7 @@ public sealed class ReplayScript : IFightScript
             var info = file.Actions.TryGetValue(e.id.ToString(), out var known) ? known : null;
             // A cleave on the main tank: it holds the boss's front, facing the way the fight wants it. Only the
             // next one counts: the swap's second cleave waits until the first has gone off.
-            if (info is { AimFirst: true } && plan.TankFacing is { } held && Enemy(e.a) is { } caster && caster == boss && !cleaveSeen && Aimed(e) is { IsLocal: false } tank)
+            if (info is { AimFirst: true } && (holdFacing ?? plan.TankFacing) is { } held && Enemy(e.a) is { } caster && caster == boss && !cleaveSeen && Aimed(e) is { IsLocal: false } tank)
             {
                 cleaveSeen = true;
                 drops[tank.Slot] = bossAt + Shapes.Direction(Rot(held)) * (reach + 1.5f);
@@ -2478,7 +2500,7 @@ public sealed class ReplayScript : IFightScript
             if (e.k != "act" || due < -0.2f || !file.Actions.TryGetValue(e.id.ToString(), out var info)) continue;
             if (info.TankBait)
             {
-                var front = plan.TankFacing is { } way ? Rot(way) : boss is { IsActive: true } ? boss.Rotation : MathF.PI;
+                var front = (holdFacing ?? plan.TankFacing) is { } way ? Rot(way) : boss is { IsActive: true } ? boss.Rotation : MathF.PI;
                 // A player tanking takes it where they stand: the line out from the boss runs their way,
                 // so the bots line up behind the boss from them, not from where the boss happens to face.
                 if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Alive && p.IsLocal) is { } playerTank

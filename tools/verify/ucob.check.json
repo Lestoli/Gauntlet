@@ -20,8 +20,13 @@
   "tg 8165h=False",
   "tg 8166h=False",
   "tg 8167h=False",
-  "status 290"
+  "status 290",
+  "tether 4",
+  "tg 8168=True",
+  "tg 8161=True"
  ],
  "_keys": "The dragons' spawn-in control (36) is engine housekeeping the harness doesn't log; hidden actors are never targetable there, so turning it off isn't logged; Nael's own buff (290) isn't logged (only the party's statuses are).",
- "_464": "Firescorched (464) and Icebitten (465): who ends up with them depends on the game's melting one with the other and on refreshes it doesn't log; the sim hands them out plainly. They change nothing for the bots."
+ "_464": "Firescorched (464) and Icebitten (465): who ends up with them depends on the game's melting one with the other and on refreshes it doesn't log; the sim hands them out plainly. They change nothing for the bots.",
+ "_tether4": "Tempest Wing's tether jumps between the nearest players several times a second in the recordings (the game re-picks the nearest); the sim puts it on the two tanks standing nearest.",
+ "_tg8168": "Bahamut Prime and Nael carry on targetable from the stretch before (the recordings start each stretch with them already so); the sim says so as each stretch starts."
 }

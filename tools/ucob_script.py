@@ -533,7 +533,7 @@ class Nael(Pull):
         self.swaps = [12.2 + r.choice([0.0, 0.0, 0.0, 2.9]), 112.6]
         self.E(0.0, "weather", id=21, d=0.0)
         self.arena()
-        self.E(0.0, "spawn", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=0.0, hid=False)
+        self.E(0.0, "spawn", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=0.0, tg=True, hid=False)
         self.E(0.05, "walk", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=0.0, s=8.0)
         self.E(0.0, "spawn", a=TWH(1), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
         self.E(0.0, "spawn", a=TWH(2), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
@@ -700,7 +700,179 @@ def actors_nael():
     return a
 
 
-PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL)}
+# ---------------------------------------------------------------- Bahamut Prime
+#
+# Bahamut is tanked in the middle facing north; the party stands behind him (south) for Flare Breath.
+BP = "0.0:BP"
+def BPH(i): return f"0.0:BH{i}"     # Bahamut Prime's hidden helpers
+BOSS_SPOT = (0.0, 0.0)
+MT_SPOT = (0.0, -3.0)
+BEHIND = (0.0, 4.0)
+
+
+class Baha(Pull):
+    """The short stretch of Bahamut Prime alone before Quickmarch."""
+    def play(self):
+        self.E(0.0, "weather", id=30, d=0.0)
+        self.arena()
+        self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
+        self.E(0.05, "walk", a=BP, x=0.0, z=0.0, f=0.0, s=6.0)
+        self.E(0.0, "hold", v=True, f=0.0)
+        for seat in ALL:
+            self.spot(0.0, seat, MT_SPOT if seat == "T1" else BEHIND, 17.5)
+        for t in (0.0, 3.04, 6.1, 9.2, 16.19):
+            self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.E(6.26, "act", a=BP, id=9940, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.E(10.29, "cast", a=BP, id=9941, s=3.7, f=0.0, on="T1")
+        self.E(14.27, "act", a=BP, id=9941, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.length = 17.45
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_bp():
+    return {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 9.0}}
+
+
+# ---------------------------------------------------------------- Quickmarch Trio
+#
+# The static's strat, facing the way the trio come in from ("north"):
+#   - Earth Shaker goes on both healers and one damage dealer: the healers take theirs east and west, the
+#     damage dealer north; the Megaflare stack is south.
+#   - (Not given, so the plain way: for the dives the supports take the west edge and the damage dealers
+#     the east, clear of the three lanes; the four Megaflares spread round the south half and the healers'
+#     spots; the tanks stand close in by Bahamut on the south side for Tempest Wing's tethers, in the gap
+#     the shakers' cones leave.)
+QM_NAEL = "0.0:QN"; QM_TWIN = "0.0:QT"
+
+
+class Quickmarch(Pull):
+    def rel(self, b, r):
+        return at((0.0, 0.0), (self.B + b) % 360.0, r)
+
+    def play(self):
+        r = self.r
+        self.E(0.0, "weather", id=30, d=0.0)
+        self.arena()
+        # Where the trio come in from: one of the eight compass points.
+        self.B = 45.0 * r.randrange(8)
+        face = (self.B + 180.0) % 360.0
+        self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
+        self.E(0.0, "cast", a=BP, id=9954, s=3.7, f=0.0)
+        self.E(0.0, "spawn", a=QM_TWIN, x=8.0, z=5.0, f=270.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=QM_NAEL, x=2.3, z=2.8, f=130.0, tg=False, hid=False)
+        for i in range(1, 9):
+            self.E(0.0, "spawn", a=BPH(i), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
+        self.E(0.05, "ctl", a=QM_NAEL, c=407, p=[7747, 0, 0, 0])
+        self.E(0.05, "ctl", a=QM_TWIN, c=407, p=[7748, 0, 0, 0])
+        self.E(4.0, "act", a=BP, id=9954, x=0.0, z=0.0, f=0.0, on=BP, hits=[])
+        self.E(6.07, "tg", a=BP, v=False)
+        for a, p in ((BP, 7737), (QM_NAEL, 7737), (QM_TWIN, 7738)):
+            self.E(6.14, "ctl", a=a, c=407, p=[p, 0, 0, 0])
+        # The three dive across from one edge: Bahamut down the middle, Twintania and Nael ten yalms either side.
+        bpos = at((0.0, 0.0), self.B, 22.0)
+        tpos = at(bpos, (face + 90.0) % 360.0, 10.0)
+        npos = at(bpos, (face - 90.0) % 360.0, 10.0)
+        for a, p, c in ((BP, bpos, 7747), (QM_NAEL, npos, 7747), (QM_TWIN, tpos, 7748)):
+            self.E(7.24, "put", a=a, x=p[0], z=p[1], f=face)
+            self.E(7.25, "ctl", a=a, c=407, p=[c, 0, 0, 0])
+        for a, aid in ((BP, 9953), (QM_NAEL, 9923), (QM_TWIN, 9906)):
+            self.E(8.38, "cast", a=a, id=aid, s=3.7, f=face)
+            self.E(12.36, "act", a=a, id=aid, x=0.0, z=0.0, f=face, hits=[])
+        # Out of the lanes: supports on the west edge, the damage dealers on the east.
+        dive_spot = {"T1": 250.0, "T2": 270.0, "H1": 290.0, "H2": 60.0, "D1": 75.0, "D2": 90.0, "D3": 105.0, "D4": 120.0}
+        for seat, b in dive_spot.items():
+            self.spot(5.0, seat, self.rel(b, 19.0), 13.55, by=10.5, hold=True)
+        # Twisting Dive leaves twisters under four.
+        for i, seat in enumerate(r.sample(ALL, 4)):
+            key = f"0.0:QW{i}"
+            self.E(13.5, "mark", a=key, who=seat)
+            self.E(13.72, "obj", a=key, id=2001168, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=4, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(19.46, "octl", a=key, c=106, p=[7, 0, 0, 0])
+            self.E(19.9, "unobj", a=key)
+        # The game's picks: Megaflare on both healers and two damage dealers; three damage dealers marked for
+        # the stack; Earth Shaker on both healers and the fourth damage dealer.
+        stackers = r.sample(DPS, 3)
+        shaker_d = [d for d in DPS if d not in stackers][0]
+        spread = ["H1", "H2"] + r.sample(DPS, 2)
+        # Spread for the Megaflares round the south half (the healers already on their east and west spots).
+        # (all well in from the edge, where the twisters are)
+        pre = {"H1": self.rel(270.0, 13.0), "H2": self.rel(90.0, 13.0),
+               "D1": self.rel(60.0, 11.0), "D2": self.rel(110.0, 13.0), "D3": self.rel(135.0, 13.0), "D4": self.rel(155.0, 16.0),
+               "T1": self.rel(200.0, 2.5), "T2": self.rel(220.0, 2.5)}
+        pre_b = {"H1": 270.0, "H2": 90.0, "D1": 60.0, "D2": 110.0, "D3": 135.0, "D4": 155.0}
+        for seat in ALL:
+            self.spot(13.55, seat, pre[seat], 18.0 if seat in NONTANK else 26.0, hold=True)
+        # Megaflare's puddles are placed under the four as they stand, the hits on them a second later.
+        for i, seat in enumerate(spread):
+            self.E(15.12, "put", a=BPH(5 + i), x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(15.42, "cast", a=BPH(5 + i), id=9949, s=2.7, f=0.0)
+            self.E(16.48, "act", a=BPH(1 + i), id=9948, x=0.0, z=0.0, f=180.0, on=seat, hits=[seat])
+            self.E(18.41, "act", a=BPH(5 + i), id=9949, x=0.0, z=0.0, f=0.0, hits=[])
+        for seat in stackers:
+            self.E(15.32, "icon", who=seat, id=39)
+        self.E(16.48, "walk", a=BP, x=0.0, z=0.0, f=face, s=30.0)
+        self.E(16.59, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
+        self.E(17.68, "tg", a=BP, v=True)
+        for seat in ("H1", "H2", shaker_d):
+            self.E(17.68, "icon", who=seat, id=40)
+        # Off the puddles to the shaker spots and the stack.
+        # The four step straight in off their puddles; once those have gone off, everyone to their spot.
+        for seat in spread:
+            self.spot(16.6, seat, self.rel(pre_b[seat], 8.5 if seat in ("H1", "H2") else 6.5), 18.5, hold=True)
+        shake_at = {"H1": self.rel(270.0, 8.5), "H2": self.rel(90.0, 8.5), shaker_d: self.rel(0.0, 13.0)}
+        for seat, p in shake_at.items():
+            self.spot(18.5, seat, p, 23.2, hold=True)
+        stack = self.rel(165.0, 10.0)
+        for seat in stackers:
+            self.spot(18.5, seat, stack, 23.2, hold=True)
+        # Megaflare's stack, on one of the three.
+        self.E(20.33, "put", a=BPH(8), x=0.0, z=0.0, f=180.0, at=stackers[0])
+        self.E(20.43, "act", a=BPH(8), id=9950, x=0.0, z=0.0, f=180.0, on=stackers[0], hits=list(stackers))
+        # Tempest Wing's tethers: on the two nearest Bahamut, the tanks.
+        self.E(18.69, "tether", a="T1", b=BP, id=4, d=1.74)
+        self.E(18.69, "tether", a="T2", b=BP, id=4, d=1.25)
+        self.E(20.43, "tether", a="T1", b=BP, id=4, d=4.39)
+        self.E(21.04, "tether", a="T2", b=BP, id=4, d=3.78)
+        # Earth Shaker: a cone from Bahamut at each of the three.
+        self.E(22.84, "act", a=BP, id=9945, x=0.0, z=0.0, f=180.0, on=BP, hits=[])
+        for i, seat in enumerate(("H1", "H2", shaker_d)):
+            key = f"0.0:QS{i}"
+            p = shake_at[seat]
+            f = bearing_of(p)
+            self.E(22.74, "put", a=BPH(2 + i), x=0.0, z=0.0, f=round(f, 1))
+            self.E(22.84, "mark", a=key, who=seat)
+            self.E(22.84, "act", a=BPH(2 + i), id=9946, x=0.0, z=0.0, f=round(f, 1), on=seat, hits=[seat], gives=[[seat, 1053, 11.96, 0]])
+            self.E(24.15, "obj", a=key, id=2004579, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(32.92, "octl", a=key, c=106, p=[7, 0, 0, 0])
+            self.E(33.4, "unobj", a=key)
+        self.E(24.82, "act", a=BP, id=9943, x=0.0, z=0.0, f=180.0, on="T1", hits=["T1", "T2"])
+        for i, t in ((4, 26.01), (3, 26.13)):
+            self.E(t - 0.1, "put", a=BPH(i), x=0.0, z=-40.0, f=0.0)
+            self.E(t, "act", a=BPH(i), id=9944, x=0.0, z=0.0, f=0.0, hits=[])
+        # Back on Bahamut: tanked facing north, the party behind.
+        self.E(25.0, "walk", a=BP, x=0.0, z=0.0, f=0.0, s=6.0)
+        self.E(25.0, "hold", v=True, f=0.0)
+        for seat in ALL:
+            self.spot(24.0 if seat in ("T1", "T2") else 23.2, seat, MT_SPOT if seat == "T1" else BEHIND, 41.2)
+        for t in (26.9, 29.89, 32.92, 40.0):
+            self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.E(28.92, "act", a=BP, id=9940, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.E(33.08, "cast", a=BP, id=9941, s=3.7, f=0.0, on="T1")
+        self.E(37.06, "act", a=BP, id=9941, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.length = 41.2
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_qm():
+    a = actors_bp()
+    a[QM_NAEL] = {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0}
+    a[QM_TWIN] = {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0}
+    for i in range(1, 9): a[BPH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
+PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL),
+          "Bahamut Prime": (Baha, actors_bp, BP), "Quickmarch Trio": (Quickmarch, actors_qm, BP)}
 
 
 def main():

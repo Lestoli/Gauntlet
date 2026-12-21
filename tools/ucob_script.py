@@ -983,9 +983,125 @@ def actors_bf():
     return a
 
 
+# ---------------------------------------------------------------- Fellruin Trio
+#
+# The static's strat: spread out; for Aetheric Profusion the party takes the neurolink across from
+# Bahamut, and the tanks the other two: T1 the one on his left looking at Bahamut from the party's
+# neurolink, T2 the other. (Not given, so the plain way: in under Nael for Lunar Dynamo.)
+FR_NAEL = "0.0:RN"; FR_TWIN = "0.0:RT"
+def FR_GEM(i): return f"0.0:RG{i}"
+FR_QUOTES = {6502: "From on high I descend, the moon and stars to bring!", 6503: "From hallowed moon I descend, a rain of stars to bring!"}
+
+
+def neurolinks(pull, t=0.0):
+    """The three neurolinks Twintania left (they stay all fight)."""
+    for n in (1, 2, 3):
+        x, z = WM[n]
+        pull.E(t, "obj", a=f"0.0:NL{n}", id=2001151, x=x, z=z, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767)
+
+
+class Fellruin(Pull):
+    def play(self):
+        r = self.r
+        self.E(0.0, "weather", id=30, d=0.0)
+        self.arena()
+        neurolinks(self)
+        # The trio between the neurolinks: Bahamut, Nael and Twintania, one each.
+        spots = [60.0, 180.0, 300.0]; r.shuffle(spots)
+        B, Nb, Tb = spots
+        bpos, npos, tpos = (at((0.0, 0.0), b, 10.0) for b in spots)
+        self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
+        self.E(0.0, "cast", a=BP, id=9956, s=3.7, f=0.0)
+        self.E(0.0, "spawn", a=FR_TWIN, x=0.0, z=-24.0, f=180.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=FR_NAEL, x=0.0, z=24.0, f=0.0, tg=False, hid=False)
+        for i in (1, 2):
+            self.E(0.0, "spawn", a=BPH(i), x=0.0, z=-14.0, f=180.0, tg=False, hid=True)
+        for i in range(1, 5):
+            self.E(0.0, "spawn", a=FR_GEM(i), x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
+        self.E(0.09, "ctl", a=FR_NAEL, c=407, p=[7747, 0, 0, 0])
+        self.E(0.09, "ctl", a=FR_TWIN, c=407, p=[7748, 0, 0, 0])
+        self.E(3.97, "act", a=BP, id=9956, x=0.0, z=0.0, f=0.0, on=BP, hits=[])
+        self.E(6.0, "tg", a=BP, v=False)
+        for who, p in ((BP, 7737), (FR_NAEL, 7737), (FR_TWIN, 7738)):
+            self.E(6.05, "ctl", a=who, c=407, p=[p, 0, 0, 0])
+        for who, p, b in ((BP, bpos, B), (FR_NAEL, npos, Nb), (FR_TWIN, tpos, Tb)):
+            self.E(7.19, "put", a=who, x=p[0], z=p[1], f=round((b + 180.0) % 360.0, 1))
+        for who, p in ((BP, 7747), (FR_NAEL, 7747), (FR_TWIN, 7748)):
+            self.E(7.19, "ctl", a=who, c=407, p=[p, 0, 0, 0])
+        # Nael's line picks the order: Lunar Dynamo then Raven Dive, or the other way round.
+        q = r.choice([6502, 6503])
+        self.E(8.31, "say", a=FR_NAEL, sheet="NpcYell", id=q, text=FR_QUOTES[q])
+        t_dyn, t_dive = (13.42, 16.68) if q == 6503 else (16.6, 13.5)
+        ring = {seat: at((0.0, 0.0), 22.5 + 45.0 * k, 13.0) for k, seat in enumerate(ALL)}
+        under = at(npos, (Nb + 180.0) % 360.0, 3.0)
+        for seat in ALL:
+            if q == 6503:
+                self.spot(8.5, seat, under, t_dyn + 0.3, by=t_dyn - 1.5, hold=True)
+                self.spot(t_dyn + 0.3, seat, ring[seat], t_dive + 0.2, by=t_dive - 0.6, hold=True)
+            else:
+                self.spot(8.5, seat, ring[seat], t_dive + 0.2, by=t_dive - 0.6, hold=True)
+                self.spot(t_dive + 0.2, seat, under, t_dyn + 0.3, by=t_dyn - 1.0, hold=True)
+        self.E(t_dyn, "act", a=FR_NAEL, id=9916, x=0.0, z=0.0, f=0.0, hits=[])
+        dived = r.choice(ALL)
+        self.E(t_dive - 0.25, "put", a=FR_NAEL, x=npos[0], z=npos[1], f=round((Nb + 180.0) % 360.0, 1))
+        self.E(t_dive, "act", a=FR_NAEL, id=9918, x=0.0, z=0.0, f=0.0, on=dived, hits=[dived])
+        # Aetheric Profusion: everyone in a neurolink.
+        party_n = at((0.0, 0.0), (B + 180.0) % 360.0, 8.0)
+        t1_n = at((0.0, 0.0), (B - 60.0) % 360.0, 8.0)
+        t2_n = at((0.0, 0.0), (B + 60.0) % 360.0, 8.0)
+        after = max(t_dyn, t_dive) + 0.3
+        for seat in ALL:
+            self.spot(after, seat, t1_n if seat == "T1" else t2_n if seat == "T2" else party_n, 20.6, hold=True)
+        self.E(15.44, "cast", a=FR_TWIN, id=9905, s=4.7, f=0.0)
+        self.E(20.33, "act", a=FR_TWIN, id=9905, x=0.0, z=0.0, f=0.0, on="T2", hits=list(ALL))
+        # Tempest Wing's tethers: the tanks, nearest Bahamut.
+        for seat in r.sample(NONTANK, 2):
+            self.E(13.32, "tether", a=seat, b=BP, id=4, d=0.99)
+        self.E(14.31, "tether", a="T1", b=BP, id=4, d=5.08)
+        self.E(14.31, "tether", a="T2", b=BP, id=4, d=5.08)
+        self.E(19.49, "act", a=BP, id=9943, x=0.0, z=0.0, f=0.0, on="T2", hits=["T2", "T1"])
+        for i, t in ((1, 20.63), (2, 20.72)):
+            self.E(t - 0.1, "put", a=BPH(i), x=0.0, z=-40.0, f=0.0)
+            self.E(t, "act", a=BPH(i), id=9944, x=0.0, z=0.0, f=0.0, hits=[])
+        self.E(19.77, "ctl", a=FR_NAEL, c=407, p=[7737, 0, 0, 0])
+        # Spread for Meteor Stream.
+        for seat in ALL:
+            self.spot(20.6, seat, ring[seat], 24.2, hold=True)
+        for i, seat in enumerate(r.sample(ALL, 4)):
+            self.E(23.7, "put", a=FR_GEM(i + 1), x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(23.8, "act", a=FR_GEM(i + 1), id=9920, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+        self.E(24.53, "ctl", a=FR_TWIN, c=407, p=[7738, 0, 0, 0])
+        self.E(22.56, "tg", a=BP, v=True)
+        self.E(22.56, "cast", a=BP, id=9942, s=5.7, f=0.0)
+        self.E(28.59, "act", a=BP, id=9942, x=0.0, z=0.0, f=0.0, on=r.choice(ALL), hits=list(ALL))
+        # Back on Bahamut (T2 has him now) in the middle.
+        self.E(28.8, "walk", a=BP, x=0.0, z=0.0, f=0.0, s=6.0)
+        self.E(28.8, "hold", v=True, f=0.0)
+        for seat in ALL:
+            self.spot(28.8, seat, MT_SPOT if seat == "T2" else BEHIND, 52.2)
+        for t in (28.6, 31.7, 34.7, 37.8, 44.8, 47.8, 50.8):
+            self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T2", hits=["T2"])
+        for t in (33.81, 48.04):
+            self.E(t, "act", a=BP, id=9940, x=0.0, z=0.0, f=0.0, on="T2", hits=["T2"])
+        self.E(38.94, "cast", a=BP, id=9941, s=3.7, f=0.0, on="T2")
+        self.E(42.86, "act", a=BP, id=9941, x=0.0, z=0.0, f=0.0, on="T2", hits=["T2"])
+        self.length = 52.2
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_fr():
+    a = actors_bp()
+    a[FR_NAEL] = {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0}
+    a[FR_TWIN] = {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0}
+    for i in (1, 2): a[BPH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    for i in range(1, 5): a[FR_GEM(i)] = {"Base": 8162, "Name": "Nael Geminus", "Hidden": False, "First": 0.0, "Radius": 0.0}
+    return a
+
+
 PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL),
           "Bahamut Prime": (Baha, actors_bp, BP), "Quickmarch Trio": (Quickmarch, actors_qm, BP),
-          "Blackfire Trio": (Blackfire, actors_bf, BP)}
+          "Blackfire Trio": (Blackfire, actors_bf, BP),
+          "Fellruin Trio": (Fellruin, actors_fr, BP)}
 
 
 def main():

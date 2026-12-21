@@ -166,15 +166,15 @@ def odd_set(holders, soakers, tl, tr, rng, cleaves=None):
         cones = sorted([s for s in rest if holders[s] == "cone"], key=ORDER.get)
         balls = sorted([s for s in rest if holders[s] == "ball"], key=ORDER.get)
     sl, sr = stacks[0], stacks[1]
-    ul, vl = frame(tl)
-    ur, vr = frame(tr)
-    if (vl[0] * (tr[0] - tl[0]) + vl[1] * (tr[1] - tl[1])) > 0:
-        vl = (-vl[0], -vl[1])
-    if (vr[0] * (tl[0] - tr[0]) + vr[1] * (tl[1] - tr[1])) > 0:
-        vr = (-vr[0], -vr[1])
-    pos = {sl: add(tl, ul, -2.0), k: add(tl, ul, 2.5), cones[0]: add(tl, ul, -4.6), cones[1]: add(tl, ul, 5.2),
-           sr: add(tr, ur, -2.5), b: add(tr, ur, 3.0),
-           balls[0]: add(add(tr, ur, -4.4), vr, -1.4), balls[1]: add(add(tr, ur, -4.4), vr, 1.4)}
+    # Every odd set starts from one layout, so they all look the same: each stack on its tower's side facing the
+    # other tower, the cone and the ball on the outer side, those not soaking outside, between and behind the
+    # towers. (Sets 3, 5 and 7 need it, for the half-room cleaves just before them; the static wants set 1 to match.)
+    # x to the right as seen facing the middle from between the towers, y outward.
+    out = norm(((tl[0] + tr[0]) / 2, (tl[1] + tr[1]) / 2))
+    right = norm(sub(tr, tl))
+    at = lambda x, y: (right[0] * x + out[0] * y, right[1] * x + out[1] * y)
+    pos = {k: at(-8.0, 7.3), sl: at(-4.4, 6.1), cones[0]: at(-4.4, 10.4), cones[1]: at(-9.3, 9.1),
+           sr: at(3.1, 7.2), b: at(9.0, 6.5), balls[0]: at(0.0, 9.7), balls[1]: at(2.0, 10.5)}
     score = lambda p: penalty(p, (sl, k), (sr, b), tl, tr, stacks=[(sl, (k, cones[0])), (sr, tuple(balls))],
                               balls=[b], cones=[(k, cones[1])], cleaves=cleaves)
     pos, bad = settle(pos, score, rng)

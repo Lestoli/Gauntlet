@@ -1849,6 +1849,10 @@ public sealed class ReplayScript : IFightScript
             results.Add((member, amount));
         }
         var shownOn = (main?.Handle as SimCharacter)?.GameObjectId ?? (caught.FirstOrDefault()?.Handle as SimCharacter)?.GameObjectId ?? caster.GameObjectId;
+        // A ring round a player spares the one in the middle, who is still who it is drawn on.
+        if (area.Kind == "donut" && H.Party().Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(area.At)) < 1f)
+                .OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(area.At))).FirstOrDefault()?.Handle is SimCharacter middle)
+            shownOn = middle.GameObjectId;
         if (targets.Count == 0) targets.Add(new ActionEffectTarget(shownOn));
         // Centred on the player it is aimed at: it goes off where that player is now, not where the recorded one stood.
         var onPlayer = main != null && area.Kind is "circle" or "donut" && Vector3.DistanceSquared(area.At, main.Position) < 0.01f;

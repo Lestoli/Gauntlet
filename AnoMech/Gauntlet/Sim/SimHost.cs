@@ -366,6 +366,14 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
     {
         // One that has been aimed and not yet used is left alone.
         aimed.RemoveAll(a => !a.Helper.IsActive);
+        // Ones already standing in the arena first (warmed up, or used before): a helper spawned on the spot
+        // is still arriving when its effect plays, and the effect comes from the middle of the room facing the
+        // wrong way (a marker's cone looking as if it came from someone else).
+        for (var k = 0; k < strikers.Length; k++)
+        {
+            var j = nextStriker++ % strikers.Length;
+            if (strikers[j] is { IsActive: true } standing && !aimed.Exists(a => a.Helper == standing)) return standing;
+        }
         var i = nextStriker++ % strikers.Length;
         for (var tries = 0; tries < strikers.Length && strikers[i] is { } busy && aimed.Exists(a => a.Helper == busy); tries++)
             i = nextStriker++ % strikers.Length;

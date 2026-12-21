@@ -45,7 +45,8 @@ internal static unsafe class PlayerCombo
         [7526] = 7525,                 // Verholy
     };
 
-    private static uint ComboId(uint actionId) => ComboForms.GetValueOrDefault(actionId, actionId);
+    // The id the combo is kept under (what the game's combo marker names): the plain form for RDM's enchanted melee.
+    internal static uint ComboId(uint actionId) => ComboForms.GetValueOrDefault(actionId, actionId);
 
     // The action `actionId` combos from (0 = it isn't a continuation).
     private static uint PrerequisiteOf(uint actionId)

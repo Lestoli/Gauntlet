@@ -78,10 +78,22 @@ public static class Program
             Console.Error.WriteLine($"no fight '{fightName}'. Fights: {string.Join(", ", store.Fights.Select(f => f.Name))}");
             return 2;
         }
+        // As picking it in the window does (GauntletWindow.SelectFight): its duty, centre and arena.
         store.SelectedFight = fight.Name;
+        var settings = store.Settings;
+        settings.Fight = fight.Name;
+        settings.TerritoryId = fight.TerritoryId;
+        (settings.CenterX, settings.CenterY, settings.CenterZ) = (fight.Center.X, fight.Center.Y, fight.Center.Z);
+        settings.ArenaRadius = fight.ArenaRadius;
+        settings.Arena = -1;
+        var presets = Gauntlet.Sim.CustomZone.Presets;
+        for (var i = 0; i < presets.Count; i++)
+            if (presets[i].TerritoryId == fight.TerritoryId && fight.TerritoryId != 0) settings.Arena = i;
         // The recorded hits were seen through a party's usual mitigation (rec2fight.py's ASSUMED_MIT);
         // the harness's bots cast none, so the same share comes off every hit instead.
         store.DamageTakenPercent = float.Parse(Arg("--taken", "70"), System.Globalization.CultureInfo.InvariantCulture);
+        // Start part way in (a later phase), as the window's start slider does.
+        store.ReplayStartAt = float.Parse(Arg("--start", "0"), System.Globalization.CultureInfo.InvariantCulture);
         Say($"fight: {fight.Name} ({fight.Script})");
         DebugBotControl.Enabled = true;
         Plugin.Game.GodMode = true;
@@ -334,6 +346,7 @@ public static class Program
         N("PlayerInput", new FakeInput());
         N("Zone", new FakeZone());
         N("MapEffects", new FakeMapEffects());
+        Gauntlet.Sim.Scripts.ReplayScript.Said = id => Trace.Say(id);
         N("Director", NullService.Create<IInstanceContentDirector>(new()
         {
             ["BattleTalk"] = a => { Trace.Say((uint)a![1]!); return true; },

@@ -34,11 +34,13 @@ public static unsafe class PartyHealth
     }
 
     // Takes a worked-out amount off, when the hit is seen to land.
-    public static uint Lose(SimCharacter member, uint amount)
+    public static uint Lose(SimCharacter member, uint amount, bool neverKills = false)
     {
         var chara = Of(member);
         if (chara == null) return 0;
         amount = PlayerKit.Absorb(member, amount);
+        // A hit that only ever hurts (a gaze's damage, say) leaves at least one point.
+        if (neverKills && chara->Health > 0 && amount >= chara->Health) amount = chara->Health - 1;
         var left = chara->Health > amount ? chara->Health - amount : 0;
         chara->Health = left;
         if (amount > 0 && left > 0) PlayerKit.OnHurt(member);

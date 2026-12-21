@@ -1,0 +1,34 @@
+{
+ "IgnoreStatuses": [
+  344,
+  464,
+  465
+ ],
+ "_344": "Standing in a neurolink: the sim gives it while you stand in one (an aura), not as a recorded event.",
+ "Rolled": [
+  9901
+ ],
+ "_rolled": "Liquid Hell's target is the game's pick each set (a healer or a damage dealer): who, not how many, varies.",
+ "IgnoreKeys": [
+  "ctl 8163h:36",
+  "ctl 8164h:36",
+  "ctl 8165h:36",
+  "ctl 8166h:36",
+  "ctl 8167h:36",
+  "tg 8163h=False",
+  "tg 8164h=False",
+  "tg 8165h=False",
+  "tg 8166h=False",
+  "tg 8167h=False",
+  "status 290",
+  "tether 4",
+  "tg 8168=True",
+  "tg 8161=True",
+  "obj 2001151"
+ ],
+ "_keys": "The dragons' spawn-in control (36) is engine housekeeping the harness doesn't log; hidden actors are never targetable there, so turning it off isn't logged; Nael's own buff (290) isn't logged (only the party's statuses are).",
+ "_464": "Firescorched (464) and Icebitten (465): who ends up with them depends on the game's melting one with the other and on refreshes it doesn't log; the sim hands them out plainly. They change nothing for the bots.",
+ "_tether4": "Tempest Wing's tether jumps between the nearest players several times a second in the recordings (the game re-picks the nearest); the sim puts it on the two tanks standing nearest.",
+ "_tg8168": "Bahamut Prime and Nael carry on targetable from the stretch before (the recordings start each stretch with them already so); the sim says so as each stretch starts.",
+ "_neuro": "The neurolinks stay all fight in the game (the recordings only see them made, in Twintania); the sim puts them back for each later stretch that uses them."
+}

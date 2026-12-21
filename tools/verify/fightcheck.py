@@ -20,6 +20,7 @@ latest) and what it looked like each time. A candidate event matches the nearest
 import json, sys, statistics, argparse
 from collections import defaultdict, Counter
 
+SEATS_ALL = ("T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4", "MT", "OT")
 MECH_KINDS = {"cast", "act", "status", "icon", "tether", "map", "say", "tg", "octl", "ctl", "obj", "pop"}
 BURST_GAP = 1.0          # events of one kind closer than this are one burst (eight debuffs at once)
 SLOT_TOL = 2.5           # how far apart in time one slot's recorded bursts may be
@@ -66,6 +67,9 @@ def mech_events(variant, actions, cfg):
             out.append((t, key, attrs))
             # Who it hit: compared like a status (how many, which roles), so a cleave turned onto the party
             # shows even where it hands out nothing and kills nobody.
+            # An attack the game only lets its user aim at itself, drawn on a player: it looks as if it came from them.
+            if k == "act" and e.get("selfonly") and e.get("drawn") in SEATS_ALL:
+                out.append((t, ("drawn on a player, not its caster:", aid), {"who": e["drawn"]}))
             if k == "act":
                 for w in e.get("hits") or []:
                     out.append((t, ("hit", aid), {"who": w}))

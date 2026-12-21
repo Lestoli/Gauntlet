@@ -1838,7 +1838,7 @@ public sealed class ReplayScript : IFightScript
         aimUsed.RemoveWhere(x => Now - x.At > 5f);
         var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-            rotation: facing, position: shownAt, animationTargetId: shownOn, targets: targets);
+            rotation: facing, position: shownAt, animationTargetId: SimHost.DrawnOn(e.id, caster, area.At - Middle, shownOn), targets: targets);
 
         var cause = info.Name.Length > 0 ? info.Name : $"action {e.id}";
         if (results.Count > 0)

@@ -71,6 +71,16 @@ public static class Trace
         => Add("cast", new() { ["a"] = Name(c), ["id"] = cast.ActionId, ["s"] = MathF.Round(cast.CastTime, 2), ["on"] = cast.Target is { } g ? Who(g.ObjectId) : null,
             ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["f"] = MathF.Round(cast.Rotation, 3), ["ps"] = Positions() });
 
+    // Who it is on as a recording has it: the first one hit, when it is drawn on its own caster.
+    private static string? OnSeat(ActionEffectData e, List<string> hits)
+    {
+        var drawn = e.AnimationTarget is { } g ? Who(g.ObjectId) : null;
+        return SelfOnly(e.ActionId) && hits.Count > 0 ? hits[0] : drawn;
+    }
+
+    // An action the game only lets its user aim at itself.
+    private static bool SelfOnly(uint id) => AnoMech.Core.Native.Interfaces.Natives.Data.Action(id) is { CanTargetSelf: true, CanTargetHostile: false, TargetArea: false };
+
     public static void Act(FakeChara c, ActionEffectData e)
     {
         var hits = new List<string>();
@@ -87,7 +97,8 @@ public static class Trace
             }
             if (hurt) hits.Add(seat);
         }
-        Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["on"] = e.AnimationTarget is { } g ? Who(g.ObjectId) : null, ["hits"] = hits,
+        Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["on"] = OnSeat(e, hits), ["hits"] = hits,
+            ["drawn"] = e.AnimationTarget is { } g ? Who(g.ObjectId) : null, ["selfonly"] = SelfOnly(e.ActionId),
             ["x"] = MathF.Round(e.Position.X, 2), ["z"] = MathF.Round(e.Position.Z, 2), ["f"] = MathF.Round(e.Rotation, 3),
             ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["cf"] = MathF.Round(c.Rotation, 3), ["ps"] = Positions() });
         // How the actor is turned over the next second and a half: an attack's effect turns with its caster.

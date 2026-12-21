@@ -8,6 +8,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using GameObjectId = FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId;
 using Gauntlet.Engine;
 
 namespace Gauntlet.Sim;
@@ -152,6 +153,16 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
 
     public void Lockon(Actor actor, uint lockonId) => (actor.Handle as SimCharacter)?.AttachLockonVfx(lockonId);
 
+    // Who an attack is drawn on. One the game only lets its user aim at itself (a cone, a line or a blast
+    // out of the caster) is drawn on the caster; naming a player it caught draws it coming out of them.
+    // Where the simulator's caster isn't standing where the attack goes off, the player it is on is the best there is.
+    public static GameObjectId DrawnOn(uint actionId, SimCharacter caster, Vector3 centre, GameObjectId struck)
+    {
+        if (Natives.Data.Action(actionId) is not { CanTargetSelf: true, CanTargetHostile: false, TargetArea: false } row) return struck;
+        var outOfCaster = row.CastType is CastType.Cone or CastType.Cone2 or CastType.Rectangle or CastType.Rectangle2 or CastType.Cross || row.EffectRange >= 20;
+        return outOfCaster || Vector3.DistanceSquared(caster.Position, centre) < 2.25f ? caster.GameObjectId : struck;
+    }
+
     public void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause)
     {
         var known = actionId > 0 && Natives.Data.Action((uint)actionId) is not null;
@@ -190,7 +201,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
             {
                 if (!spot.IsActive) return;
                 spot.Casting.NativeActionEffect((uint)actionId, 0.3f, (ushort)actionId, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-                    rotation: rotation, position: ToLocal(position), animationTargetId: seen[0].Id, targets: seen);
+                    rotation: rotation, position: ToLocal(position), animationTargetId: DrawnOn((uint)actionId, spot, ToLocal(position), seen[0].Id), targets: seen);
             });
             return;
         }
@@ -236,7 +247,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         {
             var sequence = source is { IsActive: true }
                 ? source.Casting.NativeActionEffect(shown, 0.3f, (ushort)shown, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
-                    rotation: source == b ? effectRotation : rotation, position: aimAt, animationTargetId: results[0].Member.GameObjectId, targets: targets)
+                    rotation: source == b ? effectRotation : rotation, position: aimAt, animationTargetId: DrawnOn(shown, source, aimAt, results[0].Member.GameObjectId), targets: targets)
                 : 0u;
             // The action goes out now; the health goes, and anyone it kills falls, when the blow
             // is seen to land, as the game holds a hit's result back for its animation.

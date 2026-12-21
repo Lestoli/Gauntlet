@@ -167,6 +167,10 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
     {
         var known = actionId > 0 && Natives.Data.Action((uint)actionId) is not null;
         var b = boss();
+        // A blast on a player (a stack, a ball) is drawn on the first one named: that is whoever it is centred
+        // on, not whoever comes first in the party list among those it caught.
+        if (known && caught.Count > 1 && Natives.Data.Action((uint)actionId)!.CastType is CastType.Circle)
+            caught = caught.OrderBy(c => Vector2.DistanceSquared(new(c.Actor.Position.X, c.Actor.Position.Z), new(position.X, position.Z))).ToList();
         var hurt = caught.Where(c => c.DamagePercent > 0f && c.Actor.Handle is SimCharacter).ToList();
 
         // An invisible hit (a puddle's tick): the health goes, nothing is animated.

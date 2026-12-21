@@ -24,6 +24,7 @@ import random
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 ORDER = {s: i for i, s in enumerate(SEATS)}
 TOWER_R = 4.0
+TOWER_IN = 0.7     # soakers stand at least this far in from a tower's edge: plainly in it, not on the rim
 SHAPE_R = 5.0
 CONE_HALF = 45.0
 ARENA = 17.5
@@ -87,7 +88,7 @@ def penalty(pos, soak_l, soak_r, tl, tr, stacks=(), balls=(), cones=(), jumps=No
     for tower, mine in ((tl, soak_l), (tr, soak_r)):
         for s, p in pos.items():
             d = dist(p, tower)
-            bad += max(0.0, d - (TOWER_R - 0.5)) if s in mine else max(0.0, TOWER_R + SAFE - d)
+            bad += max(0.0, d - (TOWER_R - TOWER_IN)) if s in mine else max(0.0, TOWER_R + SAFE - d)
     if jumps:
         for j in jumps:
             rj = math.hypot(*pos[j])
@@ -174,7 +175,7 @@ def odd_set(holders, soakers, tl, tr, rng, cleaves=None):
     right = norm(sub(tr, tl))
     at = lambda x, y: (right[0] * x + out[0] * y, right[1] * x + out[1] * y)
     pos = {k: at(-8.0, 7.3), sl: at(-4.4, 6.1), cones[0]: at(-4.4, 10.4), cones[1]: at(-9.3, 9.1),
-           sr: at(3.1, 7.2), b: at(9.0, 6.5), balls[0]: at(0.0, 9.7), balls[1]: at(2.0, 10.5)}
+           sr: at(2.95, 7.2), b: at(8.5, 6.2), balls[0]: at(0.0, 9.7), balls[1]: at(2.0, 10.5)}
     score = lambda p: penalty(p, (sl, k), (sr, b), tl, tr, stacks=[(sl, (k, cones[0])), (sr, tuple(balls))],
                               balls=[b], cones=[(k, cones[1])], cleaves=cleaves)
     pos, bad = settle(pos, score, rng)
@@ -197,7 +198,7 @@ def even_set(holders, soakers, tl, tr, rng):
     jumps = (cones[0], cones[1], jumpers[0], jumpers[1])
     # The jumps are taken in a box round Kefka: the two tower cones on the towers' inner edges, the
     # other two straight across the middle from them.
-    pos = {cones[0]: add(tl, ul, -3.4), cones[1]: add(tr, ur, -3.4), balls[0]: add(tl, ul, 3.4), balls[1]: add(tr, ur, 3.4)}
+    pos = {cones[0]: add(tl, ul, -3.3), cones[1]: add(tr, ur, -3.3), balls[0]: add(tl, ul, 3.0), balls[1]: add(tr, ur, 3.0)}
     for j, c in zip(jumpers, (cones[1], cones[0])):
         pos[j] = (-pos[c][0], -pos[c][1])
     for c, bt, t in zip(cones, baiters, (tl, tr)):

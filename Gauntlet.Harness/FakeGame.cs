@@ -65,9 +65,9 @@ public sealed class FakeChara : IBattleCharaProxy
     private readonly ushort[] tethers = new ushort[2];
     private static uint sequence = 1000;
 
-    public void SetPos(Vector3 position, float rotation) { Position = position; Rotation = rotation; }
+    public void SetPos(Vector3 position, float rotation) { if (MathF.Abs(rotation - Rotation) > 0.01f) Trace.Turned(this, rotation); Position = position; Rotation = rotation; }
     // The client walks to an ActorMove target over a moment; the sim's own motion already paces it.
-    public void Move(Vector3 position, float rotation, ActorMoveFlags flags, float speed) { Position = position; Rotation = rotation; }
+    public void Move(Vector3 position, float rotation, ActorMoveFlags flags, float speed) { if (Helper && Environment.GetEnvironmentVariable("HMOVES") == "1") Trace.Note("hmove", new() { ["a"] = $"{EntityId:X}", ["f"] = MathF.Round(rotation, 3) }); if (MathF.Abs(rotation - Rotation) > 0.01f) Trace.Turned(this, rotation); Position = position; Rotation = rotation; }
     public void NpcKnockback(Vector3 position, float rotation, float durationSeconds) { Position = position; Rotation = rotation; }
 
     public void Tick(float dt) { if (castLeft > 0f) castLeft = MathF.Max(0f, castLeft - dt); }

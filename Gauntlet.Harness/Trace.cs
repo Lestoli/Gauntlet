@@ -89,7 +89,19 @@ public static class Trace
         }
         Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["on"] = e.AnimationTarget is { } g ? Who(g.ObjectId) : null, ["hits"] = hits,
             ["x"] = MathF.Round(e.Position.X, 2), ["z"] = MathF.Round(e.Position.Z, 2), ["f"] = MathF.Round(e.Rotation, 3),
-            ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["ps"] = Positions() });
+            ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["cf"] = MathF.Round(c.Rotation, 3), ["ps"] = Positions() });
+        // How the actor is turned over the next second and a half: an attack's effect turns with its caster.
+        if (Watch.Contains(e.ActionId)) Turning[c] = (Clock().At, e.ActionId);
+    }
+
+    public static readonly HashSet<uint> Watch = [];
+    public static readonly Dictionary<FakeChara, (float At, uint Id)> Turning = new();
+
+    public static void Turned(FakeChara c, float rotation)
+    {
+        if (!Turning.TryGetValue(c, out var w)) return;
+        if (Clock().At - w.At > 1.5f) { Turning.Remove(c); return; }
+        Add("turn", new() { ["a"] = Name(c), ["id"] = w.Id, ["f"] = MathF.Round(rotation, 3) });
     }
 
     // A party member starting a cast (the press; its "use" comes when the cast ends).

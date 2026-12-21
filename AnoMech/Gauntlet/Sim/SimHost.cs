@@ -316,7 +316,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
     public void Aim(Vector3 position, float rotation)
     {
         if (Striker() is not { } helper) return;
-        helper.SetPosition(new Placement(ToLocal(position), rotation));
+        Place(helper, ToLocal(position), rotation);
         aimed.Add((helper, ToLocal(position), rotation));
     }
 
@@ -337,8 +337,18 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         }
         ready = false;
         var fresh = Striker();
-        fresh?.SetPosition(new Placement(local, rotation));
+        if (fresh != null) Place(fresh, local, rotation);
         return fresh;
+    }
+
+    // A helper put on a spot and turned. The teleport alone (ActorSetPos) left the model facing the way it
+    // was: the effect played the right way and then swung round with the model, a cone flipping 180
+    // degrees after its hit. So it is also turned with a move packet (ActorMove), which the model takes,
+    // as it does for the fight's own helpers walked onto their spots.
+    private static void Place(SimEnemy helper, Vector3 local, float rotation)
+    {
+        helper.SetPosition(new Placement(local, rotation + 0.02f));
+        helper.Face(local + Shapes.Direction(rotation) * 10f);
     }
 
     // Every helper spawned ahead of the fight: one spawned on the spot is still arriving when its first

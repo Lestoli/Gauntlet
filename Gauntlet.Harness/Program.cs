@@ -38,6 +38,7 @@ public static class Program
         var data = Arg("--data", Environment.GetEnvironmentVariable("GAUNTLET_DATAMINE") ?? "datamine");
         var outPath = Arg("--out", "trace.json");
         verbose = args.Contains("--log");
+        foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
         HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
         HealAfter = float.Parse(Arg("--heal-after", "2"), System.Globalization.CultureInfo.InvariantCulture);

@@ -49,6 +49,8 @@ public sealed class ReplayScript : IFightScript
         public bool Behind;
         // Centred on its marked player but never hitting them (Double-trouble Trap): only those beside them.
         public bool Spares;
+        // Hurts but never kills (a gaze that only punishes looking with a status, say).
+        public bool NeverKills;
         // A hit split with others (Split) that one role shares: "tanks" (Ultimate Embrace), so the other tank
         // stands in it with the marked one.
         public string Share = "";
@@ -583,7 +585,7 @@ public sealed class ReplayScript : IFightScript
         // A stretch whose markers go off together (Forsaken's shapes): their effect helpers are made
         // now, so the first ones are in place when they fire. Only here: the arena has few spare actors.
         if (file.Markers is { } shapes && now.Events.Any(x => x.k == "status" && shapes.Statuses.ContainsKey(x.id.ToString())))
-            try { H.WarmUp(shapes.Fire.Count + 1); } catch (Exception) { }
+            try { H.WarmUp(8); } catch (Exception) { }
         Log($"stretch {index} ({file.Segments[index].Name}) at {start:0.0}s: pull {now.Source}, {now.Length:0}s, parts {string.Join(" ", part.Select(kv => $"{kv.Key}>{kv.Value}"))}");
     }
 
@@ -1846,7 +1848,7 @@ public sealed class ReplayScript : IFightScript
                 {
                     var (member, amount) = results[i];
                     if (!member.IsAlive()) continue;
-                    var left = PartyHealth.Lose(member, amount);
+                    var left = PartyHealth.Lose(member, amount, info.NeverKills);
                     if (sequence != 0) member.Proxy?.ReceiveEffectResult(sequence, (byte)targets.FindIndex(t => t.Id == member.GameObjectId), left);
                     if (left == 0) member.Die(e.id, cause);
                 }

@@ -736,6 +736,10 @@ def main():
     # that has it lands Flagrant Fire on the same players 0.7s later and nobody dies, so the two together fit in
     # a health bar. Set to what makes that true with the usual mitigation (about a third of a bar).
     d["Actions"]["47796"]["Percent"] = 45.0
+    # The statues' gazes (Indulgent, Idyllic and Indolent Will, Ave Maria) hurt and hand out their status, but
+    # where you look never kills you outright.
+    for k in ("47795", "47796", "47797", "47798"):
+        if k in d["Actions"]: d["Actions"][k]["NeverKills"] = True
     # An arrow takes whoever is on it for a fifth of a second, not someone thrown across it mid-flight.
     d["Teleporters"]["2015267"]["Grace"] = 0.2
     json.dump(d, open(path, "w"), separators=(",", ":"))

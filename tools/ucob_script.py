@@ -871,8 +871,121 @@ def actors_qm():
     return a
 
 
+# ---------------------------------------------------------------- Blackfire Trio
+#
+# The static's strat (facing Nael at the wall):
+#   - Everyone starts in the middle on the side away from Nael and runs with Liquid Hell to her wall
+#     (taking Thermionic Beam together on the way).
+#   - At the wall the supports go left and the damage dealers right, each to the two towers on their
+#     side. The four marked for the Megaflare stack run back to where they started, near the middle; of
+#     the two left to soak a side's towers, the higher in the party list (D1-D4 on the right, T1 T2 H1 H2
+#     on the left) takes the tower nearer the stack.
+BF_NAEL = "0.0:FN"; BF_TWIN = "0.0:FT"
+
+
+class Blackfire(Pull):
+    def play(self):
+        r = self.r
+        self.E(0.0, "weather", id=30, d=0.0)
+        self.arena()
+        a = 45.0 * r.randrange(8)             # where Nael comes in
+        start = at((0.0, 0.0), a + 180.0, 8.0)
+        wall = at((0.0, 0.0), a, 16.0)
+        self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
+        self.E(0.0, "cast", a=BP, id=9955, s=3.7, f=0.0)
+        self.E(0.0, "spawn", a=BF_TWIN, x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=BF_NAEL, x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
+        for i in range(1, 6):
+            self.E(0.0, "spawn", a=BPH(i), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
+        self.E(0.05, "ctl", a=BF_NAEL, c=407, p=[7747, 0, 0, 0])
+        self.E(0.05, "ctl", a=BF_TWIN, c=407, p=[7748, 0, 0, 0])
+        self.E(3.98, "act", a=BP, id=9955, x=0.0, z=0.0, f=0.0, on=BP, hits=[])
+        self.E(6.04, "tg", a=BP, v=False)
+        for who, p in ((BP, 7737), (BF_NAEL, 7737), (BF_TWIN, 7738)):
+            self.E(6.13, "ctl", a=who, c=407, p=[p, 0, 0, 0])
+        # Nael at the edge one way, Twintania a quarter turn round, Bahamut across (diving through the middle).
+        spots = {BF_NAEL: a, BF_TWIN: a + 90.0, BP: a + 225.0}
+        for who, b in spots.items():
+            p = at((0.0, 0.0), b, 24.0)
+            self.E(7.16, "put", a=who, x=p[0], z=p[1], f=round((b + 180.0) % 360.0, 1))
+        for who, p in ((BP, 7747), (BF_NAEL, 7747), (BF_TWIN, 7748)):
+            self.E(7.26, "ctl", a=who, c=407, p=[p, 0, 0, 0])
+        for seat in ALL:
+            self.spot(0.0, seat, start, 8.4, hold=True)
+        # Liquid Hell on one: everyone runs with them to Nael's wall, the drops landing behind.
+        target = r.choice(ALL)
+        self.E(8.32, "icon", who=target, id=41)
+        for seat in ALL:
+            self.spot(8.4, seat, wall, 14.0, hold=True)
+        for k in range(5):
+            t = 8.42 + 1.153 * k
+            key = f"0.0:FL{k}"
+            self.E(t, "mark", a=key, who=target)
+            self.E(t, "act", a=BF_TWIN, id=9901, x=0.0, z=0.0, f=0.0, on=target, hits=list(ALL))
+            self.E(t + 1.18, "obj", a=key, id=2001150, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(t + 13.07, "octl", a=key, c=106, p=[7, 0, 0, 0])
+            self.E(t + 13.5, "unobj", a=key)
+        bface = (a + 45.0) % 360.0
+        self.E(8.42, "cast", a=BP, id=9953, s=3.7, f=bface)
+        self.E(11.43, "act", a=BF_NAEL, id=9917, x=0.0, z=0.0, f=0.0, on=r.choice(ALL), hits=list(ALL))
+        self.E(12.37, "act", a=BP, id=9953, x=0.0, z=0.0, f=bface, hits=[])
+        self.E(14.25, "ctl", a=BF_TWIN, c=407, p=[7738, 0, 0, 0])
+        # The Megaflare stack on two supports and two damage dealers; the other four take the towers.
+        stackers = r.sample(SUP, 2) + r.sample(DPS, 2)
+        towers = {"front-left": at((0.0, 0.0), a - 45.0, 14.0), "back-left": at((0.0, 0.0), a - 135.0, 14.0),
+                  "front-right": at((0.0, 0.0), a + 45.0, 14.0), "back-right": at((0.0, 0.0), a + 135.0, 14.0)}
+        sup_soak = [s for s in SUP if s not in stackers]
+        dps_soak = [s for s in DPS if s not in stackers]
+        soak = {sup_soak[0]: towers["back-left"], sup_soak[1]: towers["front-left"],
+                dps_soak[0]: towers["back-right"], dps_soak[1]: towers["front-right"]}
+        for i, (seat, p) in enumerate(soak.items()):
+            self.E(14.3, "put", a=BPH(1 + i), x=p[0], z=p[1], f=0.0)
+            self.E(14.46, "cast", a=BPH(1 + i), id=9951, s=7.7, f=0.0)
+            self.E(22.35, "act", a=BPH(1 + i), id=9951, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+            self.spot(14.0, seat, p, 22.8, by=21.6, hold=True)
+        for seat in stackers:
+            self.E(15.28, "icon", who=seat, id=39)
+            self.spot(14.0, seat, at((0.0, 0.0), a + 180.0, 7.0), 22.8, hold=True)
+        self.E(20.3, "put", a=BPH(5), x=0.0, z=0.0, f=0.0, at=stackers[2])
+        self.E(20.4, "act", a=BPH(5), id=9950, x=0.0, z=0.0, f=180.0, on=stackers[2], hits=list(stackers))
+        # Hypernova on four, one after another.
+        for k, t in enumerate((18.58, 20.14, 21.77, 23.37)):
+            seat = r.choice(ALL)
+            key = f"0.0:FH{k}"
+            self.E(t, "mark", a=key, who=seat)
+            self.E(t, "act", a=BF_NAEL, id=9919, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+            self.E(t + 1.47, "obj", a=key, id=2003393, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(t + 13.15, "octl", a=key, c=106, p=[7, 0, 0, 0])
+            self.E(t + 13.6, "unobj", a=key)
+        self.E(24.93, "ctl", a=BF_NAEL, c=407, p=[7737, 0, 0, 0])
+        # Bahamut back in the middle for Gigaflare, then tanked as before.
+        self.E(21.49, "put", a=BP, x=0.0, z=0.0, f=0.0)
+        self.E(21.59, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
+        self.E(22.64, "tg", a=BP, v=True)
+        self.E(22.74, "cast", a=BP, id=9942, s=5.7, f=0.0)
+        self.E(28.73, "act", a=BP, id=9942, x=0.0, z=0.0, f=0.0, on=r.choice(ALL), hits=list(ALL))
+        self.E(22.8, "hold", v=True, f=0.0)
+        for seat in ALL:
+            self.spot(22.8, seat, MT_SPOT if seat == "T1" else BEHIND, 51.2)
+        for t in (22.6, 31.7, 34.8, 37.8, 40.9, 44.0, 47.0, 50.0):
+            self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        for t in (37.91, 40.12, 42.21):
+            self.E(t, "act", a=BP, id=9940, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.length = 51.25
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_bf():
+    a = actors_bp()
+    a[BF_NAEL] = {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0}
+    a[BF_TWIN] = {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0}
+    for i in range(1, 9): a[BPH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
 PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL),
-          "Bahamut Prime": (Baha, actors_bp, BP), "Quickmarch Trio": (Quickmarch, actors_qm, BP)}
+          "Bahamut Prime": (Baha, actors_bp, BP), "Quickmarch Trio": (Quickmarch, actors_qm, BP),
+          "Blackfire Trio": (Blackfire, actors_bf, BP)}
 
 
 def main():

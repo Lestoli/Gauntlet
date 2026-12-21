@@ -1630,7 +1630,8 @@ public sealed class ReplayScript : IFightScript
     {
         // A caster put on a player this run acts from where it was put, not where the recorded one stood.
         // A written fight's attacks go off from wherever their caster is (a boss dragged between spots).
-        var at = e.a != null && (follows.ContainsKey(e.a) || now?.Source?.StartsWith("written/") == true) ? caster.Position + Middle : World3(e.x, e.z);
+        // A written fight that leaves the spot out (0, 0) means wherever the caster is now.
+        var at = e.a != null && (follows.ContainsKey(e.a) || now?.Source?.StartsWith("written/") == true && e.x == 0f && e.z == 0f) ? caster.Position + Middle : World3(e.x, e.z);
         var rotation = Rot(e.f);
         var aimed = e.ax is { } ax && e.az is { } az ? World3(ax, az) : (Vector3?)null;
         byte castType = 1, range = 0, width = 0;

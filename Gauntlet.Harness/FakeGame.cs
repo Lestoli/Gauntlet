@@ -27,6 +27,8 @@ public sealed class FakeChara : IBattleCharaProxy
     public byte ClassJob { get; set; }
     public uint BaseId { get; init; }
     public bool Helper { get; init; }
+    // Spawned hidden until its pop-in control: nobody sees it (or what it does) before then.
+    public bool Unseen;
     public bool IsLocal { get; init; }
     public bool IsParty { get; init; }
     public float SpawnedAt;
@@ -101,6 +103,7 @@ public sealed class FakeChara : IBattleCharaProxy
             case 0x22: Trace.Icon(this, a1); break;                                   // head marker
             case 0x23: tethers[0] = (ushort)a2; Trace.Tether(this, a2, a3); break;     // tether on
             case 0x2F: tethers[0] = 0; Trace.TetherOff(this); break;
+            case 0x24: Unseen = false; Trace.Shown(this); break;
             case 0x36: if ((TargetableStatus != 0) != (a1 != 0)) Trace.Targetable(this, a1 != 0); TargetableStatus = (byte)a1; break;
             case 0x3F: ModelState = (byte)a1; Trace.Control(this, category, a1, a2, a3, a4); break;
             case 0x0E: case 0x50: Trace.Died(this); break;                           // death animation / wall death
@@ -169,6 +172,7 @@ public sealed class FakeBattleCharas : IBattleCharas
         var c = new FakeChara
         {
             Slot = nextSlot++, EntityId = entityId, BaseId = config.BNpcBaseId, Name = Natives.Data.BNpcName(config.NameId) ?? $"bnpc {config.BNpcBaseId}",
+            Unseen = config.Visibility == SpawnVisibility.HiddenUntilPopIn || ((config.DisplayFlags ?? 0) & 0x20) != 0,
             Helper = config.Visibility == SpawnVisibility.InvisibleHelper, Position = placement.Position, Rotation = placement.Rotation,
             TargetableStatus = (byte)(config.Targetable ? 1 : 0),
             // The game's own hitbox: the model's radius at the BNpc's scale (Kefka: 2 x 3 = 6 yalms).

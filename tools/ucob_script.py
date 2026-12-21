@@ -537,7 +537,6 @@ class Nael(Pull):
         self.E(0.05, "walk", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=0.0, s=8.0)
         self.E(0.0, "spawn", a=TWH(1), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
         self.E(0.0, "spawn", a=TWH(2), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
-        self.E(0.0, "spawn", a=BAHA, x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
         self.E(0.0, "spawn", a=BAHA_H, x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
         self.E(0.0, "hold", v=True, f=0.0)
         # The five dragons come in on five of the eight compass points round the edge, facing in.
@@ -648,6 +647,8 @@ class Nael(Pull):
         self.E(kill, "tg", a=NAEL, v=False)
         self.E(kill + 0.1, "ctl", a=NAEL, c=407, p=[7737, 0, 0, 0])
         self.E(kill + 1.2, "weather", id=30, d=1.0)
+        self.E(kill + 2.0, "spawn", a=BAHA, x=0.0, z=-15.0, f=180.0, tg=False, hid=False, df=POPS)
+        self.E(kill + 4.38, "ctl", a=BAHA, c=36, p=[0, 0, 0, 0])
         self.E(kill + 4.4, "ctl", a=BAHA, c=407, p=[4561, 0, 0, 0])
         self.E(kill + 4.5, "obj", a="0.0:E", id=2009061, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767)
         self.E(kill + 5.35, "act", a=BAHA_H, id=9937, x=0.0, z=0.0, f=180.0, on=r.choice(ALL), hits=list(ALL))
@@ -1274,6 +1275,31 @@ PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, ac
           "Heavensfall Trio": (Heavensfall, actors_hf, BP)}
 
 
+POPS = 0x4002B      # spawned unseen, shown by the pop-in control (36)
+
+
+def pop_ins(variant):
+    """Who the game keeps unseen until it needs them. The recordings only say an actor was there: the dragons
+    (their pop-in control is in every recorded pull), and Nael's copies and Nael herself coming in, who show as
+    their attack goes off. The copies go again once their last one has."""
+    actors, ev = variant["Actors"], variant["Events"]
+    add = []
+    for e in ev:
+        if e["k"] != "spawn": continue
+        base = actors[e["a"]]["Base"]
+        if 8163 <= base <= 8167:
+            e["df"] = POPS
+        elif base == 8162 or base == 8161 and e.get("hid"):
+            acts = [x["t"] for x in ev if x["k"] == "act" and x.get("a") == e["a"]]
+            if not acts: continue
+            e["df"] = POPS
+            add.append({"t": round(min(acts) - 0.02, 2), "k": "ctl", "a": e["a"], "c": 36, "p": [0, 0, 0, 0]})
+            if base == 8162 and not any(x["k"] == "gone" and x.get("a") == e["a"] for x in ev):
+                add.append({"t": round(max(acts) + 2.4, 2), "k": "gone", "a": e["a"]})
+    ev.extend(add)
+    ev.sort(key=lambda e: e["t"])
+
+
 def main():
     path = sys.argv[1]
     only = sys.argv[2:] or list(PHASES)
@@ -1289,6 +1315,8 @@ def main():
                              "BossLost": 0.0, "Killed": False, "Whole": True, "Actors": actors(), "Events": p.ev})
         seg["Variants"] = variants
         print(f"{seg['Name']}: {len(variants)} written pulls")
+    for seg in d["Segments"]:
+        for v in seg["Variants"]: pop_ins(v)
     a = d["Actions"]
     # Plummet goes the way its tank holds the boss: aimed at them.
     a["9896"]["AimFirst"] = True

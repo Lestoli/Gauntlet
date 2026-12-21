@@ -399,11 +399,29 @@ public sealed class ReplayScript : IFightScript
                     catch (Exception x) { Log($"{e.t:0.00} status (before the start) threw: {x.Message}"); }
                     continue;
                 }
+                // Where the bots had been told to stand for something still to come: they still go there.
+                if (e.k == "spot" && baseAt + e.t + e.d > startedAt)
+                {
+                    var called = e.Copy();
+                    var gone = Now - (baseAt + e.t);
+                    called.d = e.d - gone;
+                    if (e.s > 0f) called.s = MathF.Max(0.01f, e.s - gone);
+                    try { Run(called); }
+                    catch (Exception x) { Log($"{e.t:0.00} spot (before the start) threw: {x.Message}"); }
+                    continue;
+                }
                 // Scenery's animation states (the statues showing), once the object is there to take them.
                 if (e.k == "octl")
                 {
                     var shown = e;
                     After(0.6f, () => { try { Run(shown); } catch (Exception) { } });
+                    continue;
+                }
+                // Something that had popped in by the start is shown, once it is there.
+                if (e.k == "ctl" && e.c == 36)
+                {
+                    var popped = e;
+                    After(0.6f, () => { try { Run(popped); } catch (Exception) { } });
                     continue;
                 }
                 if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark" or "walk")
@@ -1574,7 +1592,8 @@ public sealed class ReplayScript : IFightScript
             Level: 100,
             Targetable: e.tg,
             EnemyList: e.tg || e.list ? EnemyListMode.Always : EnemyListMode.Never,
-            Visibility: e.hid ? SpawnVisibility.InvisibleHelper : SpawnVisibility.Visible,
+            // Hidden until it pops in (a dragon, a copy of Nael): loaded unseen, shown by its pop-in control (36).
+            Visibility: (e.df & 0x20) != 0 ? SpawnVisibility.HiddenUntilPopIn : e.hid ? SpawnVisibility.InvisibleHelper : SpawnVisibility.Visible,
             Placement: placement,
             DisplayFlags: e.df != 0 ? e.df : null,
             ModelState: (byte)e.model));
@@ -1919,7 +1938,7 @@ public sealed class ReplayScript : IFightScript
 
     private void Plan(float delta)
     {
-        if (ctx.Bots == null || now == null || file == null || Now < pullAt) return;
+        if (ctx.Bots == null || now == null || file == null || Now < pullAt && skipTo <= 0f) return; // Starting part-way in: they walk to where they should be during the countdown.
         if ((sincePlan += delta) < 0.25f) return;
         sincePlan = 0f;
         var party = H.Party().ToList();

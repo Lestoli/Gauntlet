@@ -97,7 +97,7 @@ public static class Trace
             }
             if (hurt) hits.Add(seat);
         }
-        Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["on"] = OnSeat(e, hits), ["hits"] = hits,
+        Add("act", new() { ["a"] = Name(c), ["id"] = e.ActionId, ["unseen"] = c.Unseen, ["base"] = c.BaseId, ["on"] = OnSeat(e, hits), ["hits"] = hits,
             ["drawn"] = e.AnimationTarget is { } g ? Who(g.ObjectId) : null, ["selfonly"] = SelfOnly(e.ActionId),
             ["x"] = MathF.Round(e.Position.X, 2), ["z"] = MathF.Round(e.Position.Z, 2), ["f"] = MathF.Round(e.Rotation, 3),
             ["cx"] = MathF.Round(c.Position.X, 1), ["cz"] = MathF.Round(c.Position.Z, 1), ["cf"] = MathF.Round(c.Rotation, 3), ["ps"] = Positions() });
@@ -173,6 +173,9 @@ public static class Trace
     private static readonly HashSet<uint> Housekeeping = [0x00, 0x02, 0x04, 0x14, 0x15, 0x24, 0x30, 0x31, 0xC8, 0x62];
     // Model and animation states are the fight's own when sent later on, the engine's when sent as the actor appears.
     private static readonly HashSet<uint> AtSpawn = [0x3F, 0x3E];
+
+    // An actor popping into view.
+    public static void Shown(FakeChara c) => Add("shown", new() { ["a"] = Name(c), ["base"] = c.BaseId });
 
     public static void Targetable(FakeChara c, bool on) { if (!c.IsParty) Add("tg", new() { ["a"] = Name(c), ["v"] = on }); }
 

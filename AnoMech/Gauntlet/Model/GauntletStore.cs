@@ -158,8 +158,46 @@ public sealed class GauntletStore
 
     private static readonly Dictionary<string, string> Renamed = new() { ["UCOB - Phase 1 (Twintania)"] = "UCOB - Twintania and Nael" };
 
+    // Bundled fights another one has replaced. A copy still in someone's list looks like the real thing beside
+    // its replacement (and never gets its fixes), so it is marked as old, and if it was the one picked the
+    // replacement is picked instead. It stays in the list: theirs to delete.
+    private static readonly Dictionary<string, string> Superseded = new()
+    {
+        ["UCOB - Twintania and Nael"] = "GauntletFights.ucob.json",
+        ["UCOB - Phase 1 (Twintania)"] = "GauntletFights.ucob.json",
+    };
+
+    private void MarkSuperseded()
+    {
+        foreach (var (old, resource) in Superseded)
+        {
+            if (Fights.FirstOrDefault(f => f.Name == old) is not { } was) continue;
+            try
+            {
+                if (!BundledNames().Contains(resource) || Import(ReadBundled(resource)).Fight is not { } fresh || fresh.Name == old) continue;
+                if (Fights.All(f => f.Name != fresh.Name)) Fights.Add(fresh);
+                var name = "OLD, replaced - " + old;
+                for (var n = 2; Fights.Any(f => f.Name == name); n++) name = $"OLD, replaced - {old} {n}";
+                was.Name = name;
+                was.ArmInDuty = false;
+                if (SelectedFight == old)
+                {
+                    // As picking it in the window does.
+                    SelectedFight = fresh.Name;
+                    Settings.Fight = fresh.Name;
+                    Settings.TerritoryId = fresh.TerritoryId;
+                    (Settings.CenterX, Settings.CenterY, Settings.CenterZ) = (fresh.Center.X, fresh.Center.Y, fresh.Center.Z);
+                    Settings.ArenaRadius = fresh.ArenaRadius;
+                }
+                Plugin.Log.Information($"[Gauntlet] '{old}' has been replaced by '{fresh.Name}'.");
+            }
+            catch (Exception e) { Plugin.Log.Warning($"[Gauntlet] {old} could not be marked as replaced: {e.Message}"); }
+        }
+    }
+
     public int RefreshBundled()
     {
+        MarkSuperseded();
         var replaced = 0;
         foreach (var resource in BundledNames())
         {

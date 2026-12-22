@@ -595,7 +595,8 @@ class Pull2(Pull):
             for i, seat in enumerate(order):
                 holders[seat] = "stack" if i == 0 else kind
         for seat in ALL:
-            self.E(37.6, "status", who=seat, id=5083, d=30.0, par=4, n="Spell's Trouble")
+            # The game sends 30s with it every time but never counts it down: it stays until its stacks are soaked off.
+            self.E(37.6, "status", who=seat, id=5083, d=0.0, par=4, n="Spell's Trouble")
             self.E(37.6, "status", who=seat, id=shape_status[holders[seat]], d=0.0, par=0)
 
         # The Path of Light: eight sets of two towers a quarter turn apart, the pair stepping round by one spot each set.

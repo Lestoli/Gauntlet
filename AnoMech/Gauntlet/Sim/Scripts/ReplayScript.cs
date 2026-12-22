@@ -1988,6 +1988,8 @@ public sealed class ReplayScript : IFightScript
         if (info.Length > 0f) area = area with { Length = info.Length };
         if (info.HalfWidth > 0f) area = area with { HalfWidth = info.HalfWidth };
         if (info.HalfAngle > 0f) area = area with { HalfAngle = info.HalfAngle };
+        // Which tiles: the way it is cast (0 or 90) says.
+        if (area.Kind == "checker") area = area with { At = Middle, Radius = 0f, Inner = MathF.Abs(e.f) > 45f ? 1f : 0f };
         // Again where an earlier one went; until that one has gone off nobody can know where.
         if (e.like != null)
             area = aimKept.TryGetValue(e.like, out var before) ? area with { At = before.At, Rotation = before.Rotation } : area with { Kind = "none" };
@@ -2017,8 +2019,20 @@ public sealed class ReplayScript : IFightScript
             "rect2" => Shapes.Contains(Shape(1, length: area.Length, w: area.HalfWidth), area.At, area.Rotation, point)
                        || Shapes.Contains(Shape(1, length: area.Length, w: area.HalfWidth), area.At, area.Rotation + MathF.PI, point),
             "cross" => Enumerable.Range(0, 4).Any(q => Shapes.Contains(Shape(1, length: area.Length, w: area.HalfWidth), area.At, area.Rotation + q * MathF.PI / 2f, point)),
+            // A chequered floor: tiles HalfWidth across either way from the middle of the room, every other one (Inner 0
+            // or 1: which); Radius is how far past its edges counts.
+            "checker" => Checkered(area, point),
             _ => false,
         };
+    }
+
+    private static bool Checkered(Area area, Vector3 point)
+    {
+        var size = area.HalfWidth * 2f;
+        bool Hot(float x, float z) => ((int)MathF.Floor(x / size) + (int)MathF.Floor(z / size) & 1) == (int)area.Inner;
+        var (px, pz) = (point.X - area.At.X, point.Z - area.At.Z);
+        var by = area.Radius;
+        return Hot(px, pz) || by > 0f && (Hot(px + by, pz) || Hot(px - by, pz) || Hot(px, pz + by) || Hot(px, pz - by));
     }
 
     private void Act(Event e)
@@ -3091,7 +3105,7 @@ public sealed class ReplayScript : IFightScript
 
     // A margin all round, cones too: a cone's edge from its caster widens by 12 degrees, since one
     // turned to face the party at the last moment (a bait) can swing a little from where it was read.
-    private static Area Grown(Area a) => a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f,
+    private static Area Grown(Area a) => a.Kind == "checker" ? a with { Radius = 0.7f } : a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f,
         HalfAngle = a.Kind == "cone" ? MathF.Min(180f, a.HalfAngle + 12f) : a.HalfAngle };
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
 
@@ -3119,6 +3133,11 @@ public sealed class ReplayScript : IFightScript
             for (var a = 0; a < 360; a += 15)
                 candidates.Add(Middle + Shapes.Direction(a * Shapes.Deg) * r);
         candidates.Add(Middle);
+        // The tiles near it.
+        if (threats.Any(t => t.Area.Kind == "checker"))
+            for (var x = -3; x <= 3; x++)
+                for (var z = -3; z <= 3; z++)
+                    candidates.Add(new Vector3(MathF.Floor((from.X - Middle.X) / 5f) * 5f + 2.5f + x * 5f + Middle.X, from.Y, MathF.Floor((from.Z - Middle.Z) / 5f) * 5f + 2.5f + z * 5f + Middle.Z));
         // The corners of a square room.
         if (file?.Square == true)
             foreach (var r in new[] { arena, arena - 3f, arena - 6f })

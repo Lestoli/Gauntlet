@@ -57,12 +57,12 @@ def dive(p, t, near=None, spread=None):
     b = t + 3.1
     if spread:
         p.spread(b, 37858, ALL, 5.0, name="Diveboom")
-        spots = [(-13, 13), (-6.5, 13), (0, 13), (6.5, 13), (13, 13), (-9.5, 6), (9.5, 6), (0, 6)]
+        spots = [(-11.4, 13), (-5.7, 13), (0, 13), (5.7, 13), (11.4, 13), (-8.5, 7), (8.5, 7), (0, 6.5)]
         order = ["D3", "T1", "T2", "D1", "D4", "H1", "H2", "D2"]
         p.go(b, {s: turn(q, f) for s, q in zip(order, spots)})
     else:
         for pr in PAIRS: p.stack(b, 37859, pr[0], pr, 5.0, name="Diveboom")
-        p.camp(b, [(pr, turn((x0, 12), f)) for pr, x0 in zip(PAIRS, (-12, -4.2, 4.2, 12))])
+        p.camp(b, [(pr, turn((x0, 12), f)) for pr, x0 in zip(PAIRS, (-11, -3.8, 3.8, 11))])
     p.move(t + 3.7, BOSS, 0, 0)
 
 

@@ -6,14 +6,18 @@ HEART = [3922, 3923, 3924, 3925, 3926]
 OUT, IN, CROSS, FAN = circle(7), donut(7, 30), cross(30, 14), cone(30, 45)
 
 
-def venom(p, t, spread, love=False):
-    """The stored one: everyone apart, or in pairs."""
+def venom(p, t, spread, love=False, along=None):
+    """The stored one: everyone apart, or in pairs. along: which way the line went, whose clouds are to be stood clear of."""
+    if along is not None:
+        rows = [(-10.2, -16), (-10.2, -5.3), (-10.2, 5.3), (-10.2, 16), (10.2, -16), (10.2, -5.3), (10.2, 5.3), (10.2, 16)]
+        if spread: p.go(t, {s: turn(q, along) for s, q in zip(ALL, rows)})
+        else: p.camp(t, [((RING[i], RING[i + 4]), turn((x, z), along)) for i, (x, z) in enumerate(((-11, -8), (11, -8), (11, 8), (-11, 8)))])
     if spread:
         p.spread(t, 39694 if love else 37257, ALL, 6.0, name="Spread Love" if love else "Splash of Venom")
-        p.clock(t, 14.0)
+        if along is None: p.clock(t, 14.0)
     else:
         for pr in PAIRS: p.stack(t, 39695 if love else 37258, pr[0], pr, 6.0, name="Drop of Love" if love else "Drop of Venom")
-        p.camp(t, [((RING[i], RING[i + 4]), at(INTER[i], 12.0)) for i in range(4)])
+        if along is None: p.camp(t, [((RING[i], RING[i + 4]), at(INTER[i], 12.0)) for i in range(4)])
 
 
 def beam(p, t, line_first, beat=False, clouds=True):
@@ -27,6 +31,7 @@ def beam(p, t, line_first, beat=False, clouds=True):
         for i in range(3 if line_first else 1):
             x, z = turn((0, -14 + 14 * i), f) if line_first else (0, 0)
             p.aoe(t + 4.3, 39691 if beat else 37256, circle(8), x, z, s=3.3, name="Splinter", base=240)
+    return f if line_first else None
 
 
 def combo(p, t, centre):
@@ -41,9 +46,9 @@ def combo(p, t, centre):
     p.aoe(t + 6.3, last[1], last[0], name="Laceration")
     for d in CARD: p.aoe(t + 6.3, 37299, FAN, 0, 0, a + 45 + d, name="Laceration")
     b = p.one(INTER)
-    p.camp(t, [(ALL, at(b + (0 if centre else -45), 4.8 if centre else 9.5))])
-    p.camp(t + 3.0, [(ALL, at(b, 11.5))])
-    p.camp(t + 6.3, [(ALL, at(b - (45 if centre else 0), 9.5 if centre else 4.8))])
+    p.camp(t, [(ALL, at(b + (0 if centre else -45), 4.8 if centre else 9.5))], exact=True)
+    p.camp(t + 3.0, [(ALL, at(b, 11.5))], exact=True)
+    p.camp(t + 6.3, [(ALL, at(b - (45 if centre else 0), 9.5 if centre else 4.8))], exact=True)
 
 
 def hearts(p, t, d):
@@ -71,9 +76,9 @@ def pull(p):
     p.mark(12, "Venom and beeline")
     spread, ln = p.coin(), p.coin()
     p.say_cast(17.7, 37252 if spread else 37253, 5.0)
-    beam(p, 29.6, ln); venom(p, 34.0, spread)
+    along = beam(p, 29.6, ln); venom(p, 34.0, spread, along=along)
     p.say_cast(40.0, 37253 if spread else 37252, 5.0)
-    beam(p, 48.4, not ln); venom(p, 53.0, not spread)
+    along = beam(p, 48.4, not ln); venom(p, 53.0, not spread, along=along)
     slash = p.coin()
     buster(p, 61.2, slash)
 
@@ -130,7 +135,7 @@ def pull(p):
         for i in range(2):
             k = f"HS{n}{i}"; s = p.one(ALL)
             p.drop(t - 3.1, k, s)
-            p.aoe(t, 37287, circle(6), s=3.0, name="Heart-Struck", mark=k, base=230)
+            p.aoe(t, 37287, circle(6), s=3.0, name="Heart-Struck", mark=k, base=150)
     p.stack(280.0, 37280, first[0], first, 6.0, name="Heartsick", icon=517, icon_at=273.0)
     p.camp(280.0, [(first, (0, -11))])
     p.spread(286.0, 37281, first, 6.0, name="Heartsore", icon=515, icon_at=279.0)
@@ -138,7 +143,7 @@ def pull(p):
     for i, s in enumerate(other):
         tower(p, 287.0, s, *at(INTER[i], 11.0)); p.go(287.0, {s: at(INTER[i], 11.0)})
     p.status(280.3, first, HEART[1], 30, 0x2DB); p.status(286.3, first, HEART[2], 24, 0x2DC); p.status(287.3, other, HEART[1], 23, 0x2DB)
-    beam(p, 296.8, ln, True); venom(p, 301.2, spread, True)
+    along = beam(p, 296.8, ln, True); venom(p, 301.2, spread, True, along=along)
     p.raid(310.2, 37263, 5.0, 340, "Honey B. Finale")
 
     p.mark(318, "Alarm Pheromones 2")
@@ -175,7 +180,7 @@ def pull(p):
         p.stack(368.0, 37289, g[1], g, 6.0, name="Bee Sting", s=5.0, icon=161)
         p.camp(368.0, [(g, turn((x * 1.6, 0), side))])
     buster(p, 376.2, p.coin())
-    beam(p, 389.0, ln); venom(p, 393.4, spread)
+    along = beam(p, 389.0, ln); venom(p, 393.4, spread, along=along)
 
     p.mark(402, "3rd Beat")
     p.cast(406.5, 39974, 2.0); p.show(406.5, 39974)
@@ -193,7 +198,7 @@ def pull(p):
         for i, s in enumerate(soak):
             tower(p, tt, s, *at(INTER[i], 11.0)); p.go(tt, {s: at(INTER[i], 11.0)})
         p.status(tt + 0.3, soak, HEART[1], 485 - tt, 0x2DB)
-    beam(p, 472.5, ln, True); venom(p, 476.9, spread, True)
+    along = beam(p, 472.5, ln, True); venom(p, 476.9, spread, True, along=along)
     p.raid(484.9, 37263, 5.0, 340, "Honey B. Finale")
     buster(p, 499.2, p.coin())
 

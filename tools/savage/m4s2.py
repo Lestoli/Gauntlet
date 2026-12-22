@@ -163,19 +163,19 @@ def pull(p):
     for t in (743.1, 760.0, 776.9):
         where = r.randrange(3)
         p.cast(t - T, 38393 + where, 5.0)
-        for i in range(4): raid(t + (1.3, 2.3, 3.3, 4.5)[i] - T, 38396 + i, 0, 170, "Sword Quiver")
+        for i in range(4): raid(t + (1.3, 2.3, 3.3, 4.5)[i] - T, 38396 + i, 0, 130, "Sword Quiver")
         z0 = (-7, 0, 7)[where]
         for a in (0, 118, 242): aoe(t + 8.7 - T, 38400, line(60, 12), 0, z0, a, s=1.0, name="Burst", base=300)
         marked, rest = p.role()
-        p.F.info(38401, "Laceration", 170, cone(40, 20), AimFirst=True)
+        p.F.info(38401, "Laceration", 170, cone(40, 10), AimFirst=True)
         # Between the blades, two to a gap: the sides, and whichever end has the room.
         end = 180 if where < 2 else 0
-        w, o = (37, 26) if where == 1 else (43, 24)
+        w, o = (34, 27.5) if where == 1 else (40, 28)
         def gap(a, r): x, z = at(a, r); return (x, max(-14.5, min(14.5, z + z0)))
         deep = 14.0 if where == 1 else 19.0
-        four = [gap(84, 17), gap(276, 17), gap(end + w, deep / math.cos(math.radians(w))), gap(end - w, deep / math.cos(math.radians(w)))]
-        more = [gap(98, 17), gap(262, 17), gap(end + o, deep / math.cos(math.radians(o))), gap(end - o, deep / math.cos(math.radians(o)))]
-        p.aimed(t + 8.9 - T, 38401, cone(40, 20), marked, 0, z0, name="Laceration", base=170)
+        four = [gap(86, 17.5), gap(274, 17.5), gap(end + w, deep / math.cos(math.radians(w))), gap(end - w, deep / math.cos(math.radians(w)))]
+        more = [gap(94, 17.5), gap(266, 17.5), gap(end + o, deep / math.cos(math.radians(o))), gap(end - o, deep / math.cos(math.radians(o)))]
+        p.aimed(t + 8.9 - T, 38401, cone(40, 10), marked, 0, z0, name="Laceration", base=170)
         p.go(t + 8.8 - T, {**dict(zip(marked, four)), **dict(zip(rest, more))}, exact=True)
     p.mark(792 - T, "Wicked Thunder (enrage)")
     p.enrage(804.5 - T, 38450, 10.0)

@@ -20,9 +20,8 @@ def star(p, t, spread, spots):
 def sidewise(p, t, spread):
     """Half the room, and the stars in the other half."""
     right = p.coin()
-    p.cast(t, 38380 if right else 38381, 7.0, f=180.0)
     s = -1 if right else 1                      # facing south, its right hand is west
-    p.aoe(t, 38380 if right else 38381, HALF, 0, 0, 90 * s, by=BOSS, name="Sidewise Spark", base=330)
+    p.aoe(t, 38380 if right else 38381, HALF, 0, 0, 90 * s, s=7.0, by=BOSS, name="Sidewise Spark", base=330)
     x = -s
     star(p, t + 0.4, spread, ([(3 * x, -17), (3 * x, -6), (3 * x, 6), (3 * x, 17), (13 * x, -12), (13 * x, 0), (13 * x, 12), (19 * x, -19)], [(4 * x, -15), (14 * x, -6), (4 * x, 6), (14 * x, 15)]))
 
@@ -125,12 +124,8 @@ def pull(p):
     spread = p.coin()
     ok = [turn(q, f) for q in [(11, -19), (19, -14), (11, -8.5), (19, -3), (11, 2.5), (19, 8), (12, 14), (19, 19)]]
     # The half it cleaves is one that leaves the strip alone.
-    side = turn((1, 0), f)
-    face = 180.0
-    aid, a = (38380, f - 90)
     p.move(126.0, BOSS, 0, 0, f)
-    p.cast(134.4, 38381, 7.0, f=f)
-    p.aoe(134.4, 38381, HALF, 0, 0, (f - 90) % 360, by=BOSS, name="Sidewise Spark", base=330)
+    p.aoe(134.4, 38381, HALF, 0, 0, (f - 90) % 360, s=7.0, by=BOSS, name="Sidewise Spark", base=330)
     star(p, 134.8, spread, (ok, [ok[0], ok[3], ok[4], ok[7]]))
 
     p.buster(142.6, 38384, 5.0, 900, "Wicked Jolt", voke=True, icon=471, shape=rect(60, 5))
@@ -202,7 +197,7 @@ def pull(p):
             gap = a + (0 if n % 2 else 22.5)
             mine = {s: gap + 90 * i for i, s in enumerate(hit)}; mine.update({s: gap + 45 + 90 * i for i, s in enumerate(cover)})
             if n == 3:
-                p.spread(t, 39118, hit, 6.0, name="Conduction Point", base=120, gives=[(VULN, 5.0)])
+                p.spread(t, 39118, hit, 6.0, name="Conduction Point", base=120)
                 p.go(t, {s: at(g, 17.0 if s in hit else 9.0) for s, g in mine.items()}, t + 0.2, exact=True)
             elif n == 4:
                 for i, s in enumerate(hit): p.stack(t, 39119, s, [s, cover[i]], shape=rect(40, 10), name="Forked Fissures", base=210)

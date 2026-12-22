@@ -47,6 +47,7 @@ def cone(length, whole, **k): return dict(Kind="cone", Length=length, HalfAngle=
 def rect(length, width, **k): return dict(Kind="rect", Length=length, HalfWidth=width / 2.0, **k)      # out ahead of the caster
 def line(length, width, **k): return dict(Kind="rect2", Length=length, HalfWidth=width / 2.0, **k)     # both ways
 def cross(length, width, **k): return dict(Kind="cross", Length=length, HalfWidth=width / 2.0, **k)
+TILES = dict(Kind="checker", HalfWidth=2.5)      # f 0: the tiles that start at the middle and south-east; 90: the others
 SINGLE = dict(Kind="single")
 
 
@@ -327,6 +328,10 @@ def inside(shape, ox, oz, f, x, z, grow=0.0):
     r = math.hypot(dx, dz); k = shape["Kind"]
     if k == "circle": return r <= shape["Radius"] + grow
     if k == "donut": return shape["Inner"] - grow <= r <= shape["Radius"] + grow
+    if k == "checker":
+        size = shape["HalfWidth"] * 2
+        hot = lambda a, b: (math.floor(a / size) + math.floor(b / size)) % 2 == (1 if abs(f) > 45 else 0)
+        return any(hot(x + a, z + b) for a, b in ((0, 0), (grow, 0), (-grow, 0), (0, grow), (0, -grow)))
     if k == "cone":
         off = abs((deg(dx, dz) - f + 180) % 360 - 180)
         return r <= shape["Length"] + grow and (r < 0.1 or off <= shape["HalfAngle"] + (math.degrees(math.asin(min(1, grow / r))) if grow and r > 0 else 0))
@@ -376,4 +381,4 @@ def follow(p, path, seats=ALL):
     for i, (t, x, z) in enumerate(path):
         for j, s in enumerate(seats):
             a = at(j * 360.0 / len(seats), 0.4)
-            p.go(t - 0.1, {s: (x + a[0], z + a[1])}, t + 0.15)
+            p.go(t - 0.1, {s: (x + a[0], z + a[1])}, t + 0.15, exact=True)

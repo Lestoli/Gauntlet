@@ -2531,6 +2531,9 @@ public sealed class ReplayScript : IFightScript
             // Its part. If something about to land covers the spot (a stack spot on the edge of the ice), it
             // stands just clear of it, on the nearest safe side, instead.
             var firstThreats = heldFor.TryGetValue(bot.Slot, out var holdingFor) ? threats.Where(t => t.Due <= holdingFor + 0.3f).ToList() : threats;
+            // Where the party goes together, each to their own spot: what is aimed at someone is taken care of by the
+            // spots, and says nothing yet while they are all still on their way.
+            if (file.Strat?.Loose == true) firstThreats = firstThreats.Where(t => t.Main == null).ToList();
             if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
             // Not time to go yet: it keeps where it is, and out of the way of whatever comes before (what comes with
             // or after its part is what its spot is for).
@@ -2540,7 +2543,7 @@ public sealed class ReplayScript : IFightScript
             {
                 assigned = false;
                 home = bot.Position;
-                before = goBy - Now - 0.3f;
+                before = goBy - Now - 0.8f;
             }
             if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
             {
@@ -3056,7 +3059,8 @@ public sealed class ReplayScript : IFightScript
         if (!rangedOf.ContainsKey(e))
         {
             var from = rule.From == "caster" ? caster.Position + Middle : (ctx.Boss() is { IsActive: true } b ? b.Position + Middle : Middle);
-            var burst = now.Events.Where(x => x.k == "act" && (x.id == e.id || rule.With.Contains(x.id)) && MathF.Abs(x.t - e.t) < 0.4f).OrderBy(x => x.t).ToList();
+            var burst = now.Events.Where(x => x.k == "act" && (x.id == e.id || rule.With.Contains(x.id)) && MathF.Abs(x.t - e.t) < 0.4f
+                && (rule.From != "caster" || x.a == e.a || Enemy(x.a) is { } other && Vector3.Distance(other.Position, caster.Position) < 1f)).OrderBy(x => x.t).ToList();
             var byDistance = H.Party().Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(from))).Select(p => p.Slot).ToList();
             var used = new HashSet<string>();
             var picks = new List<string?>();

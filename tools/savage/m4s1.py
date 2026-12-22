@@ -198,13 +198,15 @@ def pull(p):
             t = t0 + 3.0 * n
             f = a + (22.5 if n % 2 else 0)
             for i in range(8): p.aoe(t, 37118 if n == 0 else 39117, cone(30, 30), 0, 0, f + 45 * i, s=3.0 if n == 0 else 0, name="Fulminous Field", base=250)
-            gap = f + 22.5
+            # Everyone keeps to their own gap, a step to one side and back as the cones turn.
+            gap = a + (0 if n % 2 else 22.5)
+            mine = {s: gap + 90 * i for i, s in enumerate(hit)}; mine.update({s: gap + 45 + 90 * i for i, s in enumerate(cover)})
             if n == 3:
                 p.spread(t, 39118, hit, 6.0, name="Conduction Point", base=120, gives=[(VULN, 5.0)])
-                p.go(t, {s: at(gap + 90 * i, 17.0) for i, s in enumerate(hit)}, t + 0.2, exact=True); p.go(t, {s: at(gap + 45 + 90 * i, 9.0) for i, s in enumerate(cover)}, t + 0.2, exact=True)
+                p.go(t, {s: at(g, 17.0 if s in hit else 9.0) for s, g in mine.items()}, t + 0.2, exact=True)
             elif n == 4:
                 for i, s in enumerate(hit): p.stack(t, 39119, s, [s, cover[i]], shape=rect(40, 10), name="Forked Fissures", base=210)
-                p.go(t, {s: at(gap + 90 * i, 15.0) for i, s in enumerate(hit)}, t + 0.2, exact=True); p.go(t, {s: at(gap + 90 * i, 8.0) for i, s in enumerate(cover)}, t + 0.2, exact=True)
-            else: p.go(t, {s: at(gap + 45 * i, 13.0) for i, s in enumerate(hit + cover)}, t + 0.2, exact=True)
+                p.go(t, {**{s: at(gap + 90 * i, 15.0) for i, s in enumerate(hit)}, **{s: at(gap + 90 * i, 8.5) for i, s in enumerate(cover)}}, t + 0.2, exact=True)
+            else: p.go(t, {s: at(g, 13.0) for s, g in mine.items()}, t + 0.2, exact=True)
     p.mark(372, "Transition")
-    p.raid(375.2, 20033, 0, 260, "Soulshock"); p.raid(378.5, 20034, 0, 200, "Impact"); p.raid(381.2, 20034, 0, 200, "Impact"); p.raid(383.9, 39120, 0, 360, "Cannonbolt")
+    p.raid(375.2, 20033, 0, 260, "Soulshock"); p.raid(378.5, 20034, 0, 200, "Impact"); p.raid(381.2, 20034, 0, 200, "Impact"); p.raid(383.9, 39120, 0, 280, "Cannonbolt")

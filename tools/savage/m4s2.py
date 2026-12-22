@@ -59,7 +59,7 @@ def pull(p):
             if knock:
                 p.push(w, 38415, 25.0, sx, 0, s=1.0, name="Switch of Tides", base=150)
                 away = -1 if sx > 0 else 1
-                p.go(w, {s: (sx + away * 1.8, (i - 3.5) * 0.22) for i, s in enumerate(ALL)}, w + 0.25, exact=True)
+                p.go(w, {s: (sx + away * 1.8, (i - 3.5) * 0.12) for i, s in enumerate(ALL)}, w + 0.25, exact=True)
             else:
                 aoe(w, 38414, circle(18), sx, 0, s=1.0, name="Tail Thrust")
                 p.camp(w, [(ALL, (-17.5 if sx > 0 else 17.5, 11))], w + 0.2)
@@ -114,7 +114,7 @@ def pull(p):
     p.mark(576 - T, "Flame Slash")
     p.cast(583.9 - T, 38420, 6.0, f=180.0)
     aoe(584.9 - T, 38421, rect(40, 20), 0, -20, 180, s=7.0, name="Flame Slash", base=350)
-    p.zone(585.8 - T, "split", "rect", 0, 0, 10.0, 16.0, d=47.0, why="fell through the middle")
+    p.zone(585.8 - T, "split", "rect", 0, 0, 10.0, 16.0, d=43.0, why="fell through the middle")
     p.map(585.0 - T, 17, 0x00020001); p.map(632.5 - T, 17, 0x00400001)
     p.camp(584.8 - T, [(G1, (-15, 0)), (G2, (15, 0))])
     p.say_cast(589.0 - T, 38422, 2.0)
@@ -168,11 +168,14 @@ def pull(p):
         for a in (0, 118, 242): aoe(t + 8.7 - T, 38400, line(60, 12), 0, z0, a, s=1.0, name="Burst", base=300)
         marked, rest = p.role()
         p.F.info(38401, "Laceration", 170, cone(40, 20), AimFirst=True)
-        # Between the blades: the four aimed at in the narrow gaps, the rest at the sides.
-        far = {0: (13.5, 18.0), 1: (14.0, 14.0), 2: (18.0, 13.5)}[where]
-        ns, ss = (z0 - 14.5 if where else -14.0), (14.0 if where < 2 else 14.0)
-        four = [(-12, max(-14, z0 - 13)), (12, max(-14, z0 - 13)), (-12, min(14, z0 + 13)), (12, min(14, z0 + 13))]
+        # Between the blades, two to a gap: the sides, and whichever end has the room.
+        end = 180 if where < 2 else 0
+        w, o = (37, 26) if where == 1 else (43, 24)
+        def gap(a, r): x, z = at(a, r); return (x, max(-14.5, min(14.5, z + z0)))
+        deep = 14.0 if where == 1 else 19.0
+        four = [gap(84, 17), gap(276, 17), gap(end + w, deep / math.cos(math.radians(w))), gap(end - w, deep / math.cos(math.radians(w)))]
+        more = [gap(98, 17), gap(262, 17), gap(end + o, deep / math.cos(math.radians(o))), gap(end - o, deep / math.cos(math.radians(o)))]
         p.aimed(t + 8.9 - T, 38401, cone(40, 20), marked, 0, z0, name="Laceration", base=170)
-        p.go(t + 8.8 - T, dict(zip(marked, four))); p.camp(t + 8.8 - T, [(rest[:2], (-18, z0)), (rest[2:], (18, z0))])
+        p.go(t + 8.8 - T, {**dict(zip(marked, four)), **dict(zip(rest, more))}, exact=True)
     p.mark(792 - T, "Wicked Thunder (enrage)")
     p.enrage(804.5 - T, 38450, 10.0)

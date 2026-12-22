@@ -100,7 +100,7 @@ def elevate(p, t, on, thrown, extra=None):
     elif extra == "roles":
         p.say_cast(t + 0.2, 38041, 5.0)
         groups = [[s for s in g if s != on] for g in (TANKS, HEALS, DPS)]
-        spots = [(cx, cz), (-cx if False else cx, -cz), (-cx, cz)]
+        spots = [(cx, cz), (cx, -cz), (-cx, cz)]
         for g, sp in zip(groups, spots):
             if not g: continue
             p.stack(t + 1.0, 38042, p.one(g), g, shape=cone(100, 45), name="Splintering Nails", base=60 + 120 * len(g))

@@ -6,8 +6,8 @@ HALFROOM = rect(70, 34)
 
 
 def impact(p, t, n):
-    p.raid(t, 37925, 5.0, 200, "Brutal Impact")
-    for i in range(1, n): p.raid(t + 1.05 * i, 37926, 0, 200, "Brutal Impact")
+    p.raid(t, 37925, 5.0, 100, "Brutal Impact")
+    for i in range(1, n): p.raid(t + 1.05 * i, 37926, 0, 100, "Brutal Impact")
 
 
 def sandwich(p, t, n):
@@ -46,7 +46,7 @@ def dive(p, t, near=None, spread=None):
     p.move(t - 0.6, BOSS, x, z, f + 180)
     if near:
         p.push(t, hit, 25.0, x, z, s=8.0, name="Dive", base=150)
-        p.go(t, {s: turn(((i - 3.5) * 0.9, -12.4), f) for i, s in enumerate(ALL)}, t + 0.2, exact=True)
+        p.go(t, {s: turn(((i - 3.5) * 0.12, -12.4), f) for i, s in enumerate(ALL)}, t + 0.2, exact=True)
     else:
         p.F.info(hit, "Dive", 900, circle(60, Centre="caster"), Falloff=22.0, FarPercent=60.0, Percent=400.0, TankPercent=160.0, Base=0.0)
         who = p.helper(t - 8, t, x, z)
@@ -211,11 +211,12 @@ def pull(p):
     sup, dps = p.mix(SUP), p.mix(DPS)
     short, long_ = sup[:2] + dps[:2], sup[2:] + dps[2:]
     p.status(516.0, short, 4024, 19.7, 0x2E3); p.status(516.0, long_, 4025, 24.8, 0x2E4)
-    for _ in range(80):
+    for _ in range(500):
         a0, way, side = r.randrange(0, 360, 45), p.one([1, -1]), p.one([0, 90])
+        far = p.one([8, 9, 10, 11, 12, 13])
         hz = [(524.7 + 1.1 * n, cone(40, 60), 0, 0, (a0 + way * 45 * n) % 360) for n in range(8)]
         for i in range(2):
-            x, z = at(side + 180 * i, 11.0)
+            x, z = at(side + 180 * i, far)
             hz += [(524.7, circle(8), x, z, 0), (528.7, donut(8, 16), x, z, 0), (532.7, donut(16, 24), x, z, 0)]
         path = route(p, hz, (0.0, 0.0), 518.0, step=1.5)
         if path: break

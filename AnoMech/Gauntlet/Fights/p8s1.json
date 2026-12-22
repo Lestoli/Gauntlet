@@ -1,0 +1,85 @@
+{
+ "Name": "P8S Part 1 - Hephaistos",
+ "TerritoryId": 1088,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Conceptual Flare",
+   "At": 15
+  },
+  {
+   "Name": "Snake",
+   "At": 60
+  },
+  {
+   "Name": "Illusory Creation",
+   "At": 136
+  },
+  {
+   "Name": "Centaur",
+   "At": 193.0
+  },
+  {
+   "Name": "Fourfold Fires",
+   "At": 243.0
+  },
+  {
+   "Name": "Snake 2",
+   "At": 311.0
+  },
+  {
+   "Name": "Centaur 2",
+   "At": 393.0
+  },
+  {
+   "Name": "Blazing Footfalls",
+   "At": 424.0
+  },
+  {
+   "Name": "Genesis of Flame (enrage)",
+   "At": 466.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Hephaistos",
+   "BossBaseId": 15049,
+   "BossName": "Hephaistos",
+   "HpMillions": 134.7,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": -10,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p8s1",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 506.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

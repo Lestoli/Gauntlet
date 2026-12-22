@@ -89,7 +89,7 @@ def halves(p, t, stone, ray, rush=None, pool=None, then=None):
         p.push(rush, 30491, 15.0, 0, 0, name="Double Rush", base=230, facing=d + 180); p.move(rush, BOSS, -x, -z, d, speed=60)
         p.push(rush + 2.0, 30492, 15.0, 0, 0, name="Double Rush", base=230, facing=d); p.move(rush + 2.0, BOSS, x, z, d + 180, speed=60)
         side = turn((0, 1), n); sx = side[0] if d in (0, 180) else side[1]; k = 7.5 if sx > 0 else -7.5
-        w = (k, at(d, 13.0)[1]) if d in (0, 180) else (at(d, 13.0)[0], k)
+        w = (k, at(d, 10.5)[1]) if d in (0, 180) else (at(d, 10.5)[0], k)
         p.go(rush, {s: (w[0] + 0.2 * (i - 3.5) * (d in (0, 180)), w[1] + 0.2 * (i - 3.5) * (d not in (0, 180))) for i, s in enumerate(ALL)}, rush + 0.3, exact=True); b_ = at(d + 180, 15.0); p.go(rush + 1.9, {s: (w[0] + b_[0] + 0.2 * (i - 3.5) * (d in (0, 180)), w[1] + b_[1] + 0.2 * (i - 3.5) * (d not in (0, 180))) for i, s in enumerate(ALL)}, rush + 2.3, exact=True); q = (w[0] * 0.95, w[1] * 0.95)
         ok = clear([(circle(4), *s, 0) for s in lit + dark] + [(HALF, 0, 0, n)], w, 13.5, True, 0.6, 0.75); q = ok
     if pool:
@@ -131,7 +131,7 @@ def pull(p):
     for g, i in zip((G1, G2), safe): q = QUADS[i]; p.stack(455.7, 31203, g[1], g, 5.0, name="Venom Pool"); p.camp(455.7, [(g, (q[0] * 1.2, q[1] * 1.2))]); p.camp(462.7, [(g, (q[0] * 0.6, q[1] * 0.6))], exact=True)
     rays(p, 462.2, sp); quarters(p, 462.8, m[2:])
     d = p.one(CARD); x, z = at(d, 14.0); p.move(466.0, BOSS, x, z, d + 180); p.cast(472.7, 30491, 6.0, f=d + 180); p.push(472.7, 30491, 15.0, 0, 0, name="Double Rush", base=230, facing=d + 180); p.push(474.7, 30492, 15.0, 0, 0, name="Double Rush", base=230, facing=d)
-    p.move(472.7, BOSS, -x, -z, d, speed=60); p.move(474.7, BOSS, x, z, d + 180, speed=60); p.camp(472.6, [(ALL, at(d, 12.0))], 473.0); p.camp(474.6, [(ALL, at(d, -3.0))], 475.0); p.move(478.0, BOSS, 0, 0)
+    p.move(472.7, BOSS, -x, -z, d, speed=60); p.move(474.7, BOSS, x, z, d + 180, speed=60); p.camp(472.6, [(ALL, at(d, 10.5))], 473.0); p.camp(474.6, [(ALL, at(d, -4.5))], 475.0); p.move(478.0, BOSS, 0, 0)
     mass(p, 482.7); howl(p, 503.2); p.move(506.0, BOSS, 0, 0); p.mark(507, "Venom Squall 2"); venom(p, 511.4, p.coin()); claw(p, 530.7); mass(p, 544.1)
     p.mark(560, "Sonic Shatter"); p.raid(565.5, 30497, 5.0, 250, "Sonic Shatter"); [p.raid(568.6 + 3.1 * i, 30498, 0, 250, "Sonic Shatter") for i in range(4)]
     p.mark(588, "Acidic Slaver (enrage)"); p.enrage(598.1, 30499, 5.0)

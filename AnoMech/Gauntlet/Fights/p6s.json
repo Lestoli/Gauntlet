@@ -1,0 +1,109 @@
+{
+ "Name": "P6S - Hegemone",
+ "TerritoryId": 1084,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Aetheric Polyominoid",
+   "At": 38
+  },
+  {
+   "Name": "Pathogenic Cells",
+   "At": 62
+  },
+  {
+   "Name": "Exchange of Agonies",
+   "At": 93
+  },
+  {
+   "Name": "Transmission",
+   "At": 148
+  },
+  {
+   "Name": "Polyominoid Sigma",
+   "At": 176
+  },
+  {
+   "Name": "Exchange of Agonies 2",
+   "At": 206
+  },
+  {
+   "Name": "Polyominoid Sigma 2",
+   "At": 258
+  },
+  {
+   "Name": "Dark Ashes",
+   "At": 290
+  },
+  {
+   "Name": "Cachexia",
+   "At": 313
+  },
+  {
+   "Name": "Polyominoid and Dark Sphere",
+   "At": 390
+  },
+  {
+   "Name": "Exchange of Agonies 3",
+   "At": 420
+  },
+  {
+   "Name": "Polyominoid Sigma 3",
+   "At": 447
+  },
+  {
+   "Name": "Cachexia 2",
+   "At": 505
+  },
+  {
+   "Name": "Polyominoid and Dark Dome",
+   "At": 554
+  },
+  {
+   "Name": "Hemitheos's Dark IV (enrage)",
+   "At": 630
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Hegemone",
+   "BossBaseId": 14903,
+   "BossName": "Hegemone",
+   "HpMillions": 182.3,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p6s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 674.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

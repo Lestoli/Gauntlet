@@ -146,6 +146,49 @@ public static unsafe class PartyHealth
     public static void OnHostVitals(SimWorld world, uint[]? health, uint[]? max, byte[]? shield)
     {
         if (health is not { Length: 8 } || max is not { Length: 8 } || shield is not { Length: 8 }) return;
+        held = (health, max, shield);
+        ShowVitals(world, health, max, shield);
+    }
+
+    // The host's last word on the party's health and barriers. Status packets carry a barrier of
+    // their own (none, usually) and would blank it here until the host next sends one.
+    private static (uint[] Health, uint[] Max, byte[] Shield)? held;
+
+    // Every frame, on every client of a run.
+    public static void KeepShown(SimWorld world)
+    {
+        if (Plugin.Multiplayer is not { GauntletIsPeer: true }) held = null;
+        else if (held is { } last) ShowVitals(world, last.Health, last.Max, last.Shield);
+        MirrorToPartyList(world);
+    }
+
+    // The game keeps the party list's numbers apart from the characters', and brings them up to date
+    // from packets alone. Health written straight to a character (regens, the host's vitals, and on
+    // another player's client their own heals, whose packets it skips) has to be copied over.
+    private static void MirrorToPartyList(SimWorld world)
+    {
+        var groups = FFXIVClientStructs.FFXIV.Client.Game.Group.GroupManager.Instance();
+        if (groups == null) return;
+        var count = Math.Min((int)groups->MainGroup.MemberCount, 8);
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } member) continue;
+            var chara = Of(member);
+            if (chara == null || chara->MaxHealth == 0) continue;
+            var entity = member.GameObjectId.ObjectId;
+            for (var slot = 0; slot < count; slot++)
+            {
+                ref var listed = ref groups->MainGroup.PartyMembers[slot];
+                if (listed.EntityId != entity) continue;
+                if (listed.CurrentHP != chara->Health) listed.CurrentHP = chara->Health;
+                if (listed.MaxHP != chara->MaxHealth) listed.MaxHP = chara->MaxHealth;
+                break;
+            }
+        }
+    }
+
+    private static void ShowVitals(SimWorld world, uint[] health, uint[] max, byte[] shield)
+    {
         for (var i = 0; i < 8; i++)
         {
             if (max[i] == 0 || health[i] == 0 || world.Party.Get(i) is not { } member) continue;

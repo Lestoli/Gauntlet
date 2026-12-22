@@ -134,7 +134,15 @@ internal sealed class PeerNatives
         }
 
         public IBattleCharaProxy? SpawnDoppel(PartyMemberPreset preset, byte level, Placement placement, out uint entityId)
-            => natives.RealCharas.SpawnDoppel(preset, level, placement, out entityId) is { } chara ? new PeerProxy(chara, PeerSeat.Bot, natives.OnStatusGained) : null;
+        {
+            // The mirror of a bystander the host's packet already spawned here.
+            if (natives.adoptingCharacter is { } adopted)
+            {
+                entityId = adopted.EntityId;
+                return new PeerProxy(adopted.Chara, PeerSeat.Silent, natives.OnStatusGained);
+            }
+            return natives.RealCharas.SpawnDoppel(preset, level, placement, out entityId) is { } chara ? new PeerProxy(chara, PeerSeat.Bot, natives.OnStatusGained) : null;
+        }
 
         public bool IsInCharacterManager(uint entityId) => natives.RealCharas.IsInCharacterManager(entityId);
 

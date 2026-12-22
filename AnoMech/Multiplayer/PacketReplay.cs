@@ -47,6 +47,7 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         public IEventObjectProxy? Object;
         public SimEnemy? Enemy;
         public SimEventObject? Prop;
+        public SimPartyNpc? Bystander;
     }
 
     private readonly Dictionary<uint, Spawned> spawned = new();
@@ -100,6 +101,7 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         {
             case SpawnNpcPacket p: SpawnNpc(p); return;
             case SpawnObjPacket p: SpawnObject(p); return;
+            case SpawnBystanderPacket p: SpawnBystander(p); return;
             case MapEffectPacket or MapEffectSnapshotPacket or DirectorUpdatePacket or BattleTalkPacket:
                 ApplyArena(packet);
                 return;
@@ -290,6 +292,22 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         Copied?.Invoke(entityId, p.Actor);
     }
 
+    private void SpawnBystander(SpawnBystanderPacket p)
+    {
+        if (!PacketActor.IsSpawned(p.Actor) || !NetGuard.TryPosition(p.X, p.Y, p.Z, out var position)) return;
+        if (spawned.ContainsKey(p.Actor)) Despawn(p.Actor);
+        var placement = new Placement(position, NetGuard.Rotation(p.Rotation));
+        var preset = new PartyMemberPreset(NetGuard.Clean(p.Name), p.ClassJob, p.Head, p.Body, p.Hands, p.Legs, p.Feet);
+        if (natives.RealCharas.SpawnDoppel(preset, p.Level, placement, out var entityId) is not { } chara)
+        {
+            DiagnosticLog.Warn($"[Multiplayer] Peer: the host's {preset.Name} (0x{p.Actor:X}) didn't spawn here -- its packets will be dropped.");
+            return;
+        }
+        var bystander = natives.Adopting(chara, entityId, () => world.SpawnBystander(preset, world.Coordinates.ToLocal(placement)));
+        spawned[p.Actor] = new Spawned { LocalEntityId = entityId, Character = chara, Bystander = bystander };
+        Copied?.Invoke(entityId, p.Actor);
+    }
+
     private void SpawnObject(SpawnObjPacket p)
     {
         if (!PacketActor.IsSpawned(p.Actor) || !NetGuard.TryPosition(p.X, p.Y, p.Z, out var position)) return;
@@ -332,6 +350,7 @@ internal sealed class PacketReplay(PeerNatives natives, SimWorld world, PartyRol
         if (!spawned.Remove(actor, out var copy)) return;
         copy.Enemy?.Despawn();
         copy.Prop?.Despawn();
+        copy.Bystander?.Despawn();
         copy.Character?.Despawn();
         copy.Object?.Despawn();
     }

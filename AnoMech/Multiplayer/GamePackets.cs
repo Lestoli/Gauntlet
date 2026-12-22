@@ -34,6 +34,7 @@ internal static class PacketActor
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "k")]
 [JsonDerivedType(typeof(SpawnNpcPacket), "npc")]
 [JsonDerivedType(typeof(SpawnObjPacket), "obj")]
+[JsonDerivedType(typeof(SpawnBystanderPacket), "bystander")]
 [JsonDerivedType(typeof(DespawnPacket), "despawn")]
 [JsonDerivedType(typeof(SetPosPacket), "setPos")]
 [JsonDerivedType(typeof(MovePacket), "move")]
@@ -71,6 +72,11 @@ public sealed record SpawnNpcPacket(
 public sealed record SpawnObjPacket(
     uint Actor, uint EObjId, byte TargetableStatus, bool Hidden, uint EntityId, uint LayoutId, uint EventId,
     uint Owner, uint GimmickId, float Radius, ushort FateId, byte EventState, uint Arg2, ushort TimelineState,
+    float X, float Y, float Z, float Rotation) : GamePacket;
+
+// Someone who looks like a player but holds no seat (the job damage test's bots).
+public sealed record SpawnBystanderPacket(
+    uint Actor, string Name, byte ClassJob, uint Head, uint Body, uint Hands, uint Legs, uint Feet, byte Level,
     float X, float Y, float Z, float Rotation) : GamePacket;
 
 public sealed record DespawnPacket(uint Actor) : GamePacket;

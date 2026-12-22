@@ -293,7 +293,16 @@ internal sealed class PacketRecorder
     }
 
     private IBattleCharaProxy? SpawnDoppel(PartyMemberPreset preset, byte level, Placement placement, out uint entityId)
-        => realCharas.SpawnDoppel(preset, level, placement, out entityId) is { } chara ? new RecordingBattleChara(chara, this, entityId) : null;
+    {
+        if (realCharas.SpawnDoppel(preset, level, placement, out entityId) is not { } chara) return null;
+        if (Recording && SimWorld.SpawningBystander)
+        {
+            spawned.Add(entityId);
+            Add(new SpawnBystanderPacket(entityId, preset.Name, preset.ClassJob, preset.Head, preset.Body, preset.Hands, preset.Legs, preset.Feet, level,
+                placement.Position.X, placement.Position.Y, placement.Position.Z, placement.Rotation));
+        }
+        return new RecordingBattleChara(chara, this, entityId);
+    }
 
     private IEventObjectProxy? SpawnObject(EventObjectSpawnConfig config, Placement placement)
     {

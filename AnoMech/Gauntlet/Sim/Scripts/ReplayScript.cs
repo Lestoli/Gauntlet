@@ -2023,7 +2023,9 @@ public sealed class ReplayScript : IFightScript
         if (onPlayer && RecordedSpot(e.on is "MT" or "OT" && e.hits is { Length: > 0 } ? e.hits[0] : MainOf(e), e.t) is { } recordedSpot) aims.Add((Now, recordedSpot, area.At));
         aims.RemoveAll(x => Now - x.At > 5f);
         aimUsed.RemoveWhere(x => Now - x.At > 5f);
-        var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az) : Local(e.x, e.z);
+        // A written attack that leaves its spot out goes off from its caster (as in AreaOf).
+        var shownAt = onPlayer || e.a != null && follows.ContainsKey(e.a) ? area.At - Middle : e.ax is { } ax && e.az is { } az ? Local(ax, az)
+            : file.Written && e.x == 0f && e.z == 0f ? caster.Position : Local(e.x, e.z);
         var sequence = caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
             rotation: facing, position: shownAt, animationTargetId: SimHost.DrawnOn(e.id, caster, area.At - Middle, shownOn), targets: targets);
 

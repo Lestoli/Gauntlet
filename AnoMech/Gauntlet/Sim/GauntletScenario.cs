@@ -399,7 +399,10 @@ public sealed class GauntletScenario : IScenario
         // only now and then: turning it every frame fights with whatever it is animating.
         runSeconds += delta;
         // Tanks swap by standing where the boss already faces, so it turns only when its tank has
-        // been well off to one side for a while, not for a provoke or a few steps.
+        // been well off to one side for a while, not for a provoke or a few steps. The while starts over
+        // with each cast: its attack lands a moment after the bar is done, and with everyone behind it
+        // (Damning Edict) turning at the end of the bar looked like the attack going into the party.
+        if (boss.IsCasting) facedAt = runSeconds;
         if (GauntletCore.Store.BossFollowsTank && !def.BossKeepsFacing && tank != null && !boss.IsCasting && simHost != null && runSeconds - simHost.TurnedAwayAt > 1.1f
             && Vector3.DistanceSquared(boss.Position, tank.Position) > 1f)
         {

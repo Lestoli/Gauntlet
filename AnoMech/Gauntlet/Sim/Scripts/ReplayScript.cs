@@ -2613,7 +2613,7 @@ public sealed class ReplayScript : IFightScript
             // Nor does what lands once they have moved on from there.
             if (file.Strat?.Loose == true)
             {
-                var leaves = spots.TryGetValue(bot.Slot, out var held) ? held.Until - Now + 0.2f : 99f;
+                var leaves = spots.TryGetValue(bot.Slot, out var standing) ? standing.Until - Now + 0.2f : 99f;
                 firstThreats = firstThreats.Where(t => t.Main == null && t.Due <= leaves).ToList();
             }
             if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];

@@ -213,7 +213,8 @@ class Pull:
             who = by or self.helper(hit - 0.3, hit, x, z)
             self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, hits=[stands[i]] if stands else [], on=stands[i] if stands else None, gives=self.g("T1", gives), keep=f"{keep}{i}" if keep else None)
 
-    def tower(self, hit, aid, x, z, r, seats, s=0.0, base=170, name="", count=None, fail=300, gives=None, exact=False):
+    def tower(self, hit, aid, x, z, r, seats, s=0.0, base=170, name="", count=None, fail=300, gives=None, exact=False, knock=None):
+        if knock: self.F.knocks[str(aid)] = dict(Distance=knock, From="caster", Delay=0.3, All=False)
         n = count or len(seats)
         self.F.info(aid, name or "tower", base * n if n > 1 else base, circle(r, Centre="caster"), **({"Split": True} if n > 1 else {}))
         rule = dict(Assigned=True, Count=n, Max=n if exact else 0, Unsoaked=fail)
@@ -279,14 +280,14 @@ class Pull:
 
     def clock(self, by, r=8.0, off=0.0, until=None, seats=ALL):
         self.go(by, {s: at(CLOCK[s] + off, r) for s in seats}, until)
-    def camp(self, by, groups, until=None):
+    def camp(self, by, groups, until=None, exact=False):
         """Groups together on a spot each: [(seats, (x, z)), ...]"""
         w = {}
         for seats, (x, z) in groups:
             for i, s in enumerate(seats):
                 a = at(i * 360.0 / max(1, len(seats)), 0.5 if len(seats) > 1 else 0.0)
                 w[s] = (x + a[0], z + a[1])
-        self.go(by, w, until)
+        self.go(by, w, until, exact)
 
     def finish(self):
         F = self.F

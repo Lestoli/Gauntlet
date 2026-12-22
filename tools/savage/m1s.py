@@ -13,7 +13,7 @@ def crossing(p, t, bait, again, x=0.0, z=0.0, gap=3.0, last=None, tag="q", cast=
     for n, seats in enumerate((SUP, DPS)):
         far = [s for s in ALL if s not in seats]
         when = t + n * gap
-        p.go(when, {s: tuple(a + b for a, b in zip((x, z), at((CARD if s in SUP else INTER)[RING.index(s) % 4], 4.0 if s in seats else 8.0))) for s in ALL}, when + 0.2)
+        p.go(when, {s: tuple(a + b for a, b in zip((x, z), at((CARD if s in SUP else INTER)[RING.index(s) % 4], 4.0 if s in seats else 8.0))) for s in ALL}, when + 0.2, exact=True)
         p.baited(when, bait, PROTEAN, ["near"] * 4, x, z, base=190, name="Quadruple Crossing", gives=[(VULN, 4.0)], keep=k + "ab"[n], stands=seats)
     for n in range(2):
         when = t + (2 + n) * gap
@@ -103,7 +103,7 @@ def elevate(p, t, on, thrown, extra=None):
         spots = [(cx, cz), (-cx if False else cx, -cz), (-cx, cz)]
         for g, sp in zip(groups, spots):
             if not g: continue
-            p.stack(t + 1.0, 38042, p.one(g), g, shape=cone(100, 45), name="Splintering Nails", base=430 if len(g) > 2 else 330)
+            p.stack(t + 1.0, 38042, p.one(g), g, shape=cone(100, 45), name="Splintering Nails", base=60 + 120 * len(g))
             p.camp(t, [(g, sp)], t + 1.2)
     else: p.camp(t, [(rest, (cx, cz))], t + 0.8)
 
@@ -224,7 +224,7 @@ def pull(p):
         near, far = SUP, DPS
         for n, seats in enumerate((near, far)):
             w = t + 2.9 * n
-            p.go(w, {s: at((CARD if s in SUP else INTER)[(SUP if s in SUP else DPS).index(s)], 4.0 if s in seats else 12.0) for s in ALL}, w + 0.25)
+            p.go(w, {s: at((CARD if s in SUP else INTER)[(SUP if s in SUP else DPS).index(s)], 4.0 if s in seats else 12.0) for s in ALL}, w + 0.25, exact=True)
             p.baited(w, 38013, PROTEAN, ["near"] * 4, px, 0, base=170, name="Quadruple Crossing", gives=[(VULN, 4.0)], keep=k + "ab"[n], stands=seats)
             when = t + 5.8 + 3.0 * n
             for i in range(4): p.aoe(when, 38014, PROTEAN, px, 0, s=1.6, name="Quadruple Crossing", like=f"{k}{'ab'[n]}{i}")
@@ -248,8 +248,8 @@ def pull(p):
         near = [s for s in rest if s in SUP][:2] + [s for s in rest if s in DPS][:1]
         far = [s for s in rest if s not in near]
         p.aimed(t, 38045, cone(100, 70), two, name="Raining Cats", base=200, gives=[(VULN, 3.0)])
-        p.go(t, {two[0]: (-9, 0), two[1]: (9, 0)})
-        p.camp(t, [(near, (0, -4)), (far, (0, 14))])
+        p.go(t, {two[0]: (-9, 0), two[1]: (9, 0)}, exact=True)
+        p.camp(t, [(near, (0, -4)), (far, (0, 14))], exact=True)
         p.F.ranged["38047"] = dict(From="boss", Order=["near", "far"], With=[], Shuffle=False)
         for g in (near, far): p.stack(t, 38047, g[0], g, 4.0, name="Raining Cats", base=520)
 

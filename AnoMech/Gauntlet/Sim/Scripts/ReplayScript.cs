@@ -2528,12 +2528,15 @@ public sealed class ReplayScript : IFightScript
             // stands just clear of it, on the nearest safe side, instead.
             var firstThreats = heldFor.TryGetValue(bot.Slot, out var holdingFor) ? threats.Where(t => t.Due <= holdingFor + 0.3f).ToList() : threats;
             if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
-            // Not time to go yet: it keeps where it is, and out of the way of whatever comes before.
+            // Not time to go yet: it keeps where it is, and out of the way of whatever comes before (what comes with
+            // or after its part is what its spot is for).
+            var before = 99f;
             if (file.Strat?.Loose == true && assigned && spotBy.TryGetValue(bot.Slot, out var goBy)
                 && Now < goBy - Vector2.Distance(Flat(bot.Position), Flat(dropAt)) / BotRun - 1.0f)
             {
                 assigned = false;
                 home = bot.Position;
+                before = goBy - Now - 0.3f;
             }
             if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
             {
@@ -2550,7 +2553,7 @@ public sealed class ReplayScript : IFightScript
             }
             var side = sides ? bot.Slot is "T1" or "T2" or "H1" or "H2" ? -1 : 1 : 0;
             var myKnocks = knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).OrderBy(k => k.Due).ToList();
-            var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
+            var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && t.Due < before).ToList();
             // Where it is is fine and near enough its place: it stays put and keeps attacking.
             if (Vector2.Distance(Flat(bot.Position), Flat(home)) < (assigned ? 1f : 3f) && myKnocks.Count == 0 && ClearOfZones(bot.Position) && mine.All(t => Fine(t, bot, party, bot.Position))
                 && (side == 0 || MathF.Sign(bot.Position.X - Middle.X) == side) && floor.All(f => Vector2.Distance(Flat(f.At), Flat(bot.Position)) > f.Radius)) continue;

@@ -36,7 +36,7 @@ for seg in trace["Segments"]:
             near = [w for w in written[e["id"]] if abs(w["t"] - e["t"]) < 0.4 and not w.get("seen")]
             if not near: continue
             seat = e.get("on")
-            w = next((w for w in near if w.get("on") == seat and seat), None) or min(near, key=lambda w: abs(w["t"] - e["t"]))
+            w = next((w for w in near if w.get("on") == seat and seat), None) or min(near, key=lambda w: (-len(set(w.get("hits") or []) & set(e.get("hits") or [])), abs(w["t"] - e["t"])))
             w["seen"] = True
             want, got = set(w.get("hits") or []), set(e.get("hits") or [])
             name = f"{info['Name']} ({e['id']}) at {round(w['t'])}s"

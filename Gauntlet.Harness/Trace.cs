@@ -41,7 +41,7 @@ public static class Trace
         var v = s.Variants.FirstOrDefault(x => x.Source == $"harness/{Pull}");
         if (v == null) s.Variants.Add(v = new Variant { Source = $"harness/{Pull}" });
         v.Length = Math.Max(v.Length, at);
-        if (source.Length > 0 && !v.Actors.ContainsKey("_rolled")) v.Actors["_rolled"] = new { Base = 0, Name = source, Hidden = true };
+        if (source.Length > 0) v.Actors["_rolled"] = new { Base = 0, Name = source, Hidden = true };
         return v;
     }
 

@@ -46,7 +46,7 @@ def reign(p, t):
     if near: p.aoe(w, 42929, cone(40, 120), x, z, face, s=1.5, name="Wolves' Reign", base=300)
     else: p.aoe(w, 42930, circle(14), x, z, s=1.5, name="Wolves' Reign", base=300)
     def off(d, r): u, v = at(face + d, r); return (x + u, z + v)
-    td, tr, pd, pr = (78, 6.0, 142, 3.8) if near else (45, 15.3, 13, 17.8)
+    td, tr, pd, pr = (78, 6.0, 142, 3.8) if near else (53, 14.4, 12, 18.0)
     # Out of the leaps' way as near as can be to where each will have to be next.
     for g, d, r_ in ((["T1"], -td, tr), (["T2"], td, tr), (["H1", "D1", "D3"], -pd, pr), (["H2", "D2", "D4"], pd, pr)): p.camp(t + 1.5, [(g, clear(leaps, off(d, r_), 11.2, grow=0.7))], t + 1.7)
     p.aimed(w + 0.1, 41883, cone(40, 60), TANKS, x, z, name="Reign's End", base=700)
@@ -73,8 +73,8 @@ def heavens(p, t, spots4, both):
     """Half the party together, the other half apart."""
     together, apart = p.role()
     p.icon(t - 5, together[2] if together is SUP else together[0], 93); p.icon(t - 5, apart, 139)
-    p.stack(t, 41920, together[-1], together, 6.0, name="Heavensearth", base=640); p.camp(t, [(together, both)])
-    p.spread(t, 41919, apart, 6.0, name="Suspended Stone", base=180); p.go(t, dict(zip(apart, spots4)))
+    p.stack(t, 41920, together[-1], together, 6.0, name="Heavensearth", base=640); p.camp(t, [(together, both)], exact=True)
+    p.spread(t, 41919, apart, 6.0, name="Suspended Stone", base=180); p.go(t, dict(zip(apart, spots4)), exact=True)
 
 
 def apart_from(hz, r=11.0):

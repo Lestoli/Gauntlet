@@ -37,7 +37,7 @@ def dip(p, t, seats, x, z, dirs, r_=8.0):
         if rev:
             for o in (-22.5, 22.5): p.aoe(t + 2.6, 46562, cone(60, 15), x, z, d + o, name="Reverse Alley-oop", base=200)
         else: p.aoe(t + 2.6, 46559, cone(60, 15), x, z, name="Alley-oop Double-dip", base=200, like=f"dip{int(t)}{i}")
-    p.go(t + 2.6, {s: spot(d + (0 if rev else 22.5 if len(seats) == 8 else 17), r_) for s, d in zip(seats, dirs)}, t + 2.8, exact=True)
+    p.go(t + 2.6, {s: spot(d + (0 if rev else 22.5), r_) for s, d in zip(seats, dirs)}, t + 2.8, exact=True)
 
 
 def cutback(p, t):
@@ -104,6 +104,7 @@ def insane(p, t, n, second=False):
             p.spread(w, 46585 if fire else 46586, [tank], 6.0, name="Vertical", base=900)
             p.go(w, {tank: spot(0, 7.0)}); away = -1 if z > 0 else 1
             p.camp(w, [(g[1:], (x + 3 * sx, max(-18, min(18, z + 9.5 * away))))])
+    return sum(zs)
 
 
 def pull(p):
@@ -153,7 +154,7 @@ def pull(p):
     p.mark(240, "Firesnaking and Watersnaking")
     p.raid(244.8, 45953, 5.0, 300, "Firesnaking"); p.status(245.1, W, 4974, 75.0); p.status(245.1, E_, 4975, 75.0)
     west = [(-7, -16), (-17, -8), (-7, 0), (-17, 9)]
-    inferno(p, 257.4, W, west); dip(p, 258.0, E_, 6, 0, [45, 75, 105, 135], 9.0)
+    inferno(p, 257.4, W, west); dip(p, 258.0, E_, 6, 0, [22.5, 67.5, 112.5, 157.5], 9.0)
     p.F.info(46464, "Hot Impact", 950, circle(6, Centre="target")); p.icon(263.8, "T1", 259); p.cast(268.8, 46464, 5.0, on="T1"); p.E(268.8, "act", a=RED, id=46464, x=0, z=0, f=0.0, on="T1", hits=["T1"])
     p.go(268.7, {"T1": (-15, -13)}); p.camp(268.7, [([s for s in ALL if s != "T1"], (2, 6))])
     p.say_cast(262.6, 46539, 3.0, by=BLUE); f = p.one([0, 180]); p.cast(275.4, 47249, 5.3, by=BLUE)
@@ -202,7 +203,7 @@ def pull(p):
     p.move(406.9, RED, 0, -19, 180); p.cast(413.0, 46548, 5.0)
     p.aoe(414.3, 46527, rect(60, 8), 0, -20, 180, name="Flame Floater", base=300); p.camp(414.2, [(W, (-11, 0)), (E_, (11, 0))])
     puddle(p, 414.3, "split", "rect", 0, 0, 4.0, 21.0, d=34.0, obj=0x1EBF30)
-    inferno(p, 424.3, W, west); dip(p, 429.2, E_, 6, 0, [45, 75, 105, 135], 9.0)
+    inferno(p, 424.3, W, west); dip(p, 429.2, E_, 6, 0, [22.5, 67.5, 112.5, 157.5], 9.0)
     p.icon(431.5, [W[0], W[1]], 659); p.say_cast(436.0, 46486, 4.3)
     for pr, z in ((("T1", "D1"), -11), (("H1", "D3"), 11)): p.stack(436.7, 46487, pr[0], pr, 6.0, name="Freaky Pyrotation"); p.camp(436.7, [(pr, (-12, z))])
     p.say_cast(435.8, 46541, 4.0, by=BLUE); p.target(435.8, False, BLUE)
@@ -214,12 +215,12 @@ def pull(p):
     p.raid(467.4, 46510, 5.0, 320, "Xtreme Firesnaking"); p.status(467.8, W, 4827, 55.0); p.status(467.8, E_, 4828, 55.0)
     runners = p.mix(DPS)
     for n, t in enumerate((484.2, 494.7, 505.1, 515.5)):
-        insane(p, t, n, True); s = runners[n]
+        side = 1 if insane(p, t, n, True) >= 0 else -1; s = runners[n]
         # Whoever's turn it is gets clear of everyone as the blast on them goes.
         p.spread(t + 2.7 + 1.4, 46513 if n == 2 else 46512, [s], 15.0, name="Bailout", s=1.0, base=190)
-        p.go(t + 4.0, {s: (0, -19)}); p.camp(t + 4.0, [([o for o in ALL if o != s], (0, 3))])
+        p.go(t + 4.0, {s: (0, -19 * side)}); p.camp(t + 4.0, [([o for o in g if o != s], (x, -3 * side)) for g, x in ((W, -13), (E_, 13))])
     p.move(521.0, RED, -4, -5); p.move(521.0, BLUE, 4, -5); dare(p, 527.0); p.show(532.2, 46458); p.show(532.2, 46459, by=BLUE)
-    dip(p, 542.1, E_, 6, 0, [45, 75, 105, 135], 9.0); inferno(p, 544.6, W, west)
+    dip(p, 542.1, E_, 6, 0, [22.5, 67.5, 112.5, 157.5], 9.0); inferno(p, 544.6, W, west)
     p.say_cast(551.6, 46530, 4.3); on = "H1"; p.icon(547.0, on, 666)
     others = [s for s in ALL if s != "T2"]
     for n, t in enumerate((552.3, 554.7, 557.1)):

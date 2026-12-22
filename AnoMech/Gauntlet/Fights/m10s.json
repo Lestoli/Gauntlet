@@ -1,0 +1,85 @@
+{
+ "Name": "M10S - Red Hot and Deep Blue",
+ "TerritoryId": 1323,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Flame Floater",
+   "At": 18
+  },
+  {
+   "Name": "Sick Swell",
+   "At": 86
+  },
+  {
+   "Name": "Xtreme Spectacular",
+   "At": 157
+  },
+  {
+   "Name": "Insane Air",
+   "At": 187
+  },
+  {
+   "Name": "Firesnaking and Watersnaking",
+   "At": 240
+  },
+  {
+   "Name": "Watery Grave",
+   "At": 325
+  },
+  {
+   "Name": "Split",
+   "At": 402
+  },
+  {
+   "Name": "Xtreme Snaking",
+   "At": 462
+  },
+  {
+   "Name": "Over the Falls (enrage)",
+   "At": 585
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Red Hot",
+   "BossBaseId": 19287,
+   "BossName": "Red Hot",
+   "HpMillions": 92.0,
+   "TankSeat": "T1",
+   "BossX": -4,
+   "BossZ": -5,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m10s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 628.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

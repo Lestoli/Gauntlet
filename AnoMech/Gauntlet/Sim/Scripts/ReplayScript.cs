@@ -454,6 +454,15 @@ public sealed class ReplayScript : IFightScript
                     After(0.6f, () => { try { Run(shown); } catch (Exception) { } });
                     continue;
                 }
+                // How an actor looks by the start (its model state, having warped in or out): the last of each kind.
+                if (e.k == "ctl" && e.c is 62 or 63 or 407 && file.Written)
+                {
+                    var from = now.Events.IndexOf(e);
+                    if (now.Events.Skip(from + 1).TakeWhile(x => baseAt + x.t < startedAt).Any(x => x.k == "ctl" && x.a == e.a && x.c == e.c)) continue;
+                    var look = e;
+                    After(0.6f, () => { try { Run(look); } catch (Exception) { } });
+                    continue;
+                }
                 // Something that had popped in by the start is shown, once it is there.
                 if (e.k == "ctl" && e.c == 36)
                 {
@@ -786,6 +795,8 @@ public sealed class ReplayScript : IFightScript
         {
             if (gated.Contains(enemy)) return;
             gated.RemoveAll(g => !g.IsActive || !g.Targetable && g != enemy);
+            // The boss before, if it is still about (Kefka looking on), is after nobody now.
+            if (gated.Count == 0 && ctx.Boss() is { IsActive: true } before && before != enemy) { before.SetTarget(null, follow: false); before.Follow(); }
             if (gated.Count == 0) { ctx.AdoptBoss?.Invoke(enemy, hp, false); GauntletCore.Training.Gate(info.Base, gate); }
             else ctx.AddBoss?.Invoke(enemy, hp, gate);
             gated.Add(enemy);

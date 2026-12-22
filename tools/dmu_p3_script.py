@@ -133,6 +133,8 @@ class Pull3:
         self.cast(t, EXD, 49891, 2.7, 180.0)
         self.act(t + 2.99, CHA, 49890, 180.0, on=CHA)
         self.act(t + 2.99, EXD, 49891, 180.0, on=EXD)
+        self.E(t + 2.99, "status", who=CHA, id=4193, d=0.0, n="Epic Villain")
+        self.E(t + 2.99, "status", who=EXD, id=4195, d=0.0, n="Fated Villain")
         for s in west: self.E(t + 2.99, "status", who=s, id=4192, d=0.0, n="Epic Hero", deal=deal)
         for s in east: self.E(t + 2.99, "status", who=s, id=4194, d=0.0, n="Fated Hero", deal=deal)
 
@@ -183,6 +185,8 @@ class Pull3:
         for s in ALL:
             self.E(81.12, "unstatus", who=s, id=4192)
             self.E(81.12, "unstatus", who=s, id=4194)
+        self.E(81.12, "unstatus", who=CHA, id=4193)
+        self.E(81.12, "unstatus", who=EXD, id=4195)
         self.cast(81.25, EXD, 47890, 6.7)
         self.E(81.25, "tether", a=EXD, b=IMG, id=64, d=7.07)
         self.act(88.32, EXD, 47890)
@@ -329,6 +333,8 @@ class Pull3:
         self.cast(173.42, q, 50546, 4.7, 180.0)
         self.act(178.33, CHA, 50545, on=CHA)
         self.act(178.33, q, 50546, 180.0, on="H1", hits=list(ALL))
+        # Max: what makes him giant (the status and its size), then his appearing.
+        self.E(178.2, "status", who=KEF, id=2536, d=0.0, par=506, n="Max")
         self.E(178.25, "ctl", a=KEF, c=63, p=[5, 0, 0, 0])
         self.E(178.3, "put", a=KEF, x=C, z=C, f=180.0)
         self.E(178.34, "ctl", a=KEF, c=407, p=[4564, 0, 0, 0])
@@ -379,7 +385,7 @@ class Pull3:
         self.go(223.0, stand, 227.9)
 
         w2 = self.holes(2, 228.2, base + 45.0, chir, stand,
-                        [(229.0, 235.15, [0, 1, 2], [as_, ad, aa]), (None, 240.25, [0, 1, 2], [as_, bd, aa]), (None, 245.35, [0, 1, 2], [bs, bd, aa])], [247.6] * 3)
+                        [(229.0, 235.15, [0, 1, 2], [ad, as_, aa]), (None, 240.25, [0, 1, 2], [bd, as_, aa]), (None, 245.35, [0, 1, 2], [bd, bs, aa])], [247.6] * 3, kefka=ways[1] + 180.0)
         self.link(204.8)
         for t, s in ((236.7, ad), (241.8, as_), (246.9, aa)): self.quake(t, s)
         # The second Edict, with Kefka's line down the middle of the room behind it.
@@ -395,7 +401,7 @@ class Pull3:
             if e["k"] == "spot" and e["who"] in ("T1", "T2") and 249.2 < e["t"] < 249.4: e["t"] = 252.0; e["d"] -= 2.7; e["s"] = round(e["s"] - 2.7, 2)
 
         w3 = self.holes(3, 262.75, base + 90.0, chir, away,
-                        [(264.35, 269.55, [0, 1, 2], [bs, bd, ba]), (None, 274.65, [0, 1, 2], [bs, cd, ba]), (None, 279.7, [0, 1, 2], [cs, cd, ba])], [282.1] * 3)
+                        [(264.35, 269.55, [0, 1, 2], [bd, bs, ba]), (None, 274.65, [0, 1, 2], [cd, bs, ba]), (None, 279.7, [0, 1, 2], [cd, cs, ba])], [282.1] * 3, kefka=ways[2] + 180.0)
         self.link(271.6)
         for t, s in ((271.05, bd), (276.1, bs), (281.2, ba)): self.quake(t, s)
         # White Hole (be full), Implosion and the last slap together. Chaos is turned to a corner off Kefka, so the
@@ -458,7 +464,7 @@ class Pull3:
 
     def edict(self, t, stand, cast=None, either=None):
         """Damning Edict at whoever Chaos picks: everyone round behind him, on the side they are needed next."""
-        self.cast(cast or t, CHA, 47873, 4.7)
+        self.cast(cast or t, CHA, 47873, 4.7, od=10.0)      # its marker held back past the end of the cast: never shown
         self.act((cast or t) + 5.0, CHA, 47873, hits=[])
         self.go(t + 0.1, stand, (cast or t) + 5.1, by=(cast or t) + 4.3, at="back:" + CHA, v=either)
 
@@ -466,7 +472,7 @@ class Pull3:
         self.cast(t, KEF, aid, 3.7, f)
         h = self.helper()
         self.E(t - 0.1, "put", a=h, x=C, z=C, f=f)
-        self.cast(t + 0.05, h, 47854, 4.7, f)
+        self.cast(t + 0.05, h, 47854, 4.7, f, od=4.0)
         self.act(t + 3.95, KEF, aid, f, on=KEF)
         self.act(t + 5.0, h, 47854, f, hits=[])
         self.E(t + 5.15, "ctl", a=KEF, c=63, p=[7, 0, 0, 0])
@@ -504,7 +510,7 @@ class Pull3:
         if start is not None: self.go(start, stand, t + 8.9, by=t + 4.9)
         return stand
 
-    def holes(self, w, t, base, chir, came, sets, gone, despair=None):
+    def holes(self, w, t, base, chir, came, sets, gone, despair=None, kefka=None):
         """Eleven black holes: four in an inner ring, four between, and three at the edge that take someone with a
         tether. Whoever's turn it is walks into the tether and holds it clockwise of the hole, turned away from
         everyone in the middle."""
@@ -514,6 +520,9 @@ class Pull3:
         gap = r.randrange(4)
         outer = [tuple(17.0 * v for v in direction(90.0 * (gap + 1 + i))) for i in range(3)]
         if r.random() < 0.5: outer.reverse()          # the first (or last) to fire alone is at one end of the three
+        # Sets of three are read off giant Kefka: clockwise from him (one right at him first) the damage dealer's, the
+        # support's, and last the Accretion player's, which is the first the other way round.
+        if kefka is not None: outer.sort(key=lambda h: (math.degrees(math.atan2(h[0], -h[1])) - kefka + 1.0) % 360)
         every = outer + inner + mid
         for i, h in enumerate(every):
             self.E(t, "spawn", a=HO(w, i), x=round(C + h[0], 2), z=round(C + h[1], 2), f=round(math.degrees(math.atan2(-h[0], h[1])) % 360, 1), tg=False, hid=False, anim=[0, 0])

@@ -472,6 +472,13 @@ public sealed class ReplayScript : IFightScript
                     After(0.6f, () => { try { Run(popped); } catch (Exception) { } });
                     continue;
                 }
+                // A walk from before the start is over: it stands where it was going. (One only just due still walks.)
+                if (e.k == "walk" && Now - (baseAt + e.t) > 0.5f)
+                {
+                    if ((e.a == null ? ctx.Boss() : Enemy(e.a) ?? ctx.Boss()) is { IsActive: true } arrived)
+                        arrived.SetPosition(new Placement(Local(e.x, e.z), Rot(e.f)));
+                    continue;
+                }
                 if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark" or "walk")
                     try { Run(e); }
                     catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
@@ -606,6 +613,10 @@ public sealed class ReplayScript : IFightScript
         var versions = file!.Segments[index].Variants;
         now = versions.Count == 0 ? null : versions[H.Random(versions.Count)];
         if (now != null && file.Coins.Count > 0) now = Tossed(now);
+        // Started past the first stretch, the run's own first boss is standing there with no stretch having
+        // taken it on: it is this one's boss, or it goes like anything else left over.
+        if (index > 0 && now != null && ctx.Boss() is { IsActive: true } unclaimed && !old.Contains(unclaimed) && !now.Events.Any(e => e.k == "spawn" && e.boss))
+            old.Add(unclaimed);
         // Most pulls that got through this stretch killed its boss in it: killing it moves the fight on.
         pushOnKill = versions.Count > 0 && versions.Count(v => v.Killed) * 2 >= versions.Count;
         next = 0;
@@ -625,7 +636,8 @@ public sealed class ReplayScript : IFightScript
                 kept.Add(same);
                 live[e.a!] = same;
                 // A boss carries on from where it is; only scenery is put back.
-                if (Vector3.Distance(same.Position, at) > 0.5f && info.HpMillions <= 0f && same != ctx.Boss()) same.SetPosition(new Placement(at, Rot(e.f)));
+                if (Vector3.Distance(same.Position, at) > 0.5f && (info.HpMillions <= 0f && same != ctx.Boss() || file.Written && baseAt + e.t < startedAt))
+                    same.SetPosition(new Placement(at, Rot(e.f)));
                 same.SetTargetable(e.tg);
             }
         foreach (var enemy in old.Where(o => !kept.Contains(o)))
@@ -1699,6 +1711,8 @@ public sealed class ReplayScript : IFightScript
         if (e.boss && ctx.Boss() is { IsActive: true } first)
         {
             live[e.a] = first;
+            // Started part-way in, it is still where the pull puts it: over to where this stretch has it.
+            if (file!.Written && baseAt + e.t < startedAt) first.SetPosition(new Placement(Local(e.x, e.z), Rot(e.f)));
             Adopt(first, info);
             return;
         }

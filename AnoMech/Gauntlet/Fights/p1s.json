@@ -1,0 +1,101 @@
+{
+ "Name": "P1S - Erichthonios",
+ "TerritoryId": 1003,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Chain Pain",
+   "At": 35
+  },
+  {
+   "Name": "Gaoler's Flail",
+   "At": 46
+  },
+  {
+   "Name": "Pitiless Flail",
+   "At": 64
+  },
+  {
+   "Name": "Intemperance",
+   "At": 114
+  },
+  {
+   "Name": "Shining Cells",
+   "At": 180
+  },
+  {
+   "Name": "Shackles of Time",
+   "At": 250
+  },
+  {
+   "Name": "Fourfold Shackles",
+   "At": 290
+  },
+  {
+   "Name": "Intemperance 2",
+   "At": 338
+  },
+  {
+   "Name": "Shining Cells 2",
+   "At": 400
+  },
+  {
+   "Name": "Aetherchain",
+   "At": 412
+  },
+  {
+   "Name": "Shackles of Time 2",
+   "At": 452
+  },
+  {
+   "Name": "Aetherflails",
+   "At": 494
+  },
+  {
+   "Name": "Lethe (enrage)",
+   "At": 588
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Erichthonios",
+   "BossBaseId": 13602,
+   "BossName": "Erichthonios",
+   "HpMillions": 170.4,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p1s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 632.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

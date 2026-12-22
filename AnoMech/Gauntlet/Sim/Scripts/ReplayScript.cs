@@ -2268,10 +2268,21 @@ public sealed class ReplayScript : IFightScript
             "donut" => off.Length() <= e.s && off.Length() >= e.l,
             "rect" => across <= e.s && along <= e.l,
             "outrect" => across > e.s || along > e.l,
+            // A flooded square room: four stands and the walks between them are dry, less the stand that has gone (i: north-west,
+            // north-east, south-west, south-east). s: how much narrower they count as.
+            "flood" => Flooded(off, e.i, e.s),
             // All but i round platforms, s across from middle to edge, l out from the middle, the first of them f round.
             "islands" => Enumerable.Range(0, Math.Max(1, e.i)).All(k => Vector2.Distance(Flat(p), Island(e, k)) > e.s),
             _ => off.Length() <= e.s,
         };
+    }
+
+    private static bool Flooded(Vector2 off, int gone, float by)
+    {
+        var (x, z) = (MathF.Abs(off.X), MathF.Abs(off.Y));
+        var stand = x >= 5.5f + by && x <= 13.5f - by && z >= 5.5f + by && z <= 13.5f - by;
+        if (stand) return gone > 0 && (off.X > 0f ? 1 : 0) + (off.Y > 0f ? 2 : 0) + 1 == gone;
+        return !(x >= 7.5f + by / 2f && x <= 11.5f - by / 2f && z < 5.5f + by || z >= 7.5f + by / 2f && z <= 11.5f - by / 2f && x < 5.5f + by);
     }
 
     private static Vector2 Island(Event e, int k) => new Vector2(e.x, e.z) + Flat(Shapes.Direction(Rot(e.f + 360f / Math.Max(1, e.i) * k))) * e.l;
@@ -2308,6 +2319,7 @@ public sealed class ReplayScript : IFightScript
         var w = e.Copy();
         if (e.n == "outrect") { w.s -= by; w.l -= by; }
         else if (e.n == "islands") w.s -= by;
+        else if (e.n == "flood") w.s = by;
         else if (e.n == "donut") { w.s += by; w.l = MathF.Max(0f, w.l - by); }
         else { w.s += by; if (e.n == "rect") w.l += by; }
         return w;
@@ -2590,7 +2602,16 @@ public sealed class ReplayScript : IFightScript
             if (knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).Select(k => k.Due).DefaultIfEmpty(99f).Min() is var knockIn
                 && knockIn <= 1.2f)
                 braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f + (zones.Count > 0 ? knocks.Select(k => k.Distance).DefaultIfEmpty(0f).Max() / 18f : 0f));
-            if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill) continue;
+            if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill)
+            {
+                // Thrown over a gap: it does not turn round and walk back to where it was standing.
+                if (zones.Count > 0 && planned.TryGetValue(bot.Slot, out var stood) && ClearOfZones(bot.Position) && Crosses(bot.Position, stood))
+                {
+                    planned[bot.Slot] = bot.Position;
+                    ctx.Bots.Order(bot.Slot, bot.Position, 7f);
+                }
+                continue;
+            }
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
             if (zones.Count > 0)
             {

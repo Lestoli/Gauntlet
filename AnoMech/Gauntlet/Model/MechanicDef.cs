@@ -117,6 +117,11 @@ public sealed class MechanicDef
     // take a different share); health comes back over time while a healer lives.
     public float DamagePercent;
     public float TankDamagePercent;
+    // For what the bots expect: the hit in points before defence (instead of DamagePercent), whether it is magic,
+    // and that it is only on some of the party.
+    [Newtonsoft.Json.JsonIgnore] public double BaseDamage;
+    [Newtonsoft.Json.JsonIgnore] public bool? Magic;
+    [Newtonsoft.Json.JsonIgnore] public bool OnSome;
     // DamagePercent is the total, shared equally among everyone caught (a stack marker).
     public bool SplitDamage;
     // The boss itself uses the hit action (its real animation), instead of an unseen helper.

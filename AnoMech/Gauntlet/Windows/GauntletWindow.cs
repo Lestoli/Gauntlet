@@ -184,9 +184,9 @@ public sealed class GauntletWindow : Window, IDisposable
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Bot damage, % of what their rotations are worth##gauntletbotdps", ref botShare)) { Store.BotDamagePercent = Math.Clamp(botShare, 0f, 1000f); changed = true; }
         ImGui.TextDisabled("Everyone regains 1% of their health every three seconds; all other healing is cast.");
-        var healPer = Store.HealPercentPer100Potency;
+        var healPer = Store.HealPerPotency;
         ImGui.SetNextItemWidth(120);
-        if (ImGui.InputFloat("Healing per 100 potency, % of a damage dealer's max health (the host's is used online)##gauntlethpp", ref healPer)) { Store.HealPercentPer100Potency = Math.Clamp(healPer, 0f, 100f); changed = true; }
+        if (ImGui.InputFloat("Healing per point of potency (a healer in this gear: 82; the host's is used online)##gauntlethpp", ref healPer)) { Store.HealPerPotency = Math.Clamp(healPer, 0f, 10_000f); changed = true; }
         if (ImGui.Button("Write the action audit##gauntletaudit")) auditNote = Gauntlet.Sim.ActionAudit.Write();
         if (auditNote.Length > 0) { ImGui.SameLine(); ImGui.TextUnformatted(auditNote); }
         var raise = Store.RaiseAfterSeconds;

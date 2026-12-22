@@ -67,7 +67,7 @@ public sealed partial class MultiplayerManager
             foreach (var action in heldActions)
             {
                 var (damage, flags) = training.TakeLanded(action.ActionId);
-                _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds, damage, flags));
+                _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds, damage, flags, training.TakeSeed(action.ActionId)));
             }
         heldActions.Clear();
         training.ForgetLanded();
@@ -95,7 +95,7 @@ public sealed partial class MultiplayerManager
                 Gauntlet.GauntletCore.Training.NoteCard(acted.ActionId, kitUser,
                     HostObjectOf(acted.Target) is { } carded ? Enumerable.Range(0, 8).Select(i => Plugin.Game.World.Party.Get(i)).FirstOrDefault(m => m != null && (ulong)m.GameObjectId == (ulong)carded) : null, false);
                 healed = Gauntlet.Sim.PlayerKit.OnAction(Plugin.Game.World, Gauntlet.GauntletCore.TrainingBossEnemy(Plugin.Game.World), acted.ActionId,
-                    (ulong)(HostObjectOf(acted.Target) ?? kitUser.GameObjectId), kitUser);
+                    (ulong)(HostObjectOf(acted.Target) ?? kitUser.GameObjectId), kitUser, acted.Seed);
                 // Their raise is an offer to whoever it was cast on, like a bot healer's.
                 if (HostObjectOf(acted.Target) is { } raised)
                     Gauntlet.Sim.PartyHealth.PlayerRaise(Plugin.Game.World, kitUser, acted.ActionId, (ulong)raised);
@@ -145,7 +145,7 @@ public sealed partial class MultiplayerManager
                     foreach (var (reached, amount) in (healed ?? []).Take(7))
                     {
                         if (amount == 0) continue;
-                        var heal = new ActionEffectEntry(0x04, 0, 0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
+                        var heal = Gauntlet.Sim.PlayerKit.Entry(reached, amount);
                         if (reached.GameObjectId == at) { targets[0] = new ActionEffectTarget(at, [heal]); confirmed.Add((reached, 0)); }
                         else { targets.Add(new ActionEffectTarget(reached.GameObjectId, [heal])); confirmed.Add((reached, (byte)(targets.Count - 1))); }
                     }

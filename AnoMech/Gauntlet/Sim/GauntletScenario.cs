@@ -426,7 +426,7 @@ public sealed class GauntletScenario : IScenario
             sinceAuto = 0f;
             if (def.AutoAttackDamagePercent > 0f)
             {
-                var amount = PartyHealth.Amount(tank, def.AutoAttackDamagePercent, magic: false);
+                var amount = PartyHealth.Amount(tank, JobStats.Base(def.AutoAttackDamagePercent, true), magic: false);
                 var left = PartyHealth.Lose(tank, amount);
                 var sequence = boss.Casting.NativeActionEffect(def.AutoAttackId, 0.3f, (ushort)def.AutoAttackId, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
                     rotation: boss.Rotation, animationTargetId: tank.GameObjectId, targets: [new ActionEffectTarget(tank.GameObjectId, [ActionEffectEntry.Damage(amount, 1, 0)])]);

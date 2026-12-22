@@ -170,7 +170,11 @@ public static class BotRotation
     public static Func<float, IEnumerable<(float Lands, Gauntlet.Model.MechanicDef Hit)>>? ExtraUpcoming;
 
     private static float partyHitIn = float.MaxValue, tankHitIn = float.MaxValue, sinceLook = 1f;
-    private static float partyHitSize;
+    private static double partyHit;
+    private static bool? partyHitMagic;
+    private static bool partyHitOnSome;
+    private static readonly double[] tankHit = new double[2];
+    private static readonly bool?[] tankHitMagic = new bool?[2];
     private static int tankHitSeat = -1;
     // The same for each tank's own hit: a shared buster, or one on each, has both of them brace.
     private static readonly float[] tankIn = [float.MaxValue, float.MaxValue];
@@ -181,7 +185,7 @@ public static class BotRotation
         if ((sinceLook += delta) < 0.4f) return;
         sinceLook = 0f;
         partyHitIn = tankHitIn = float.MaxValue;
-        partyHitSize = 0f;
+        partyHit = 0;
         tankHitSeat = -1;
         Array.Fill(tankIn, float.MaxValue);
         if (Runner is not { } runner) return;
@@ -192,19 +196,22 @@ public static class BotRotation
             if (onTank)
             {
                 var worth = m.TankDamagePercent > 0f ? m.TankDamagePercent : m.DamagePercent;
-                if (worth < 40f) continue;
+                var points = m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(worth, true);
+                if (points < 270_000) continue;
                 var holder = AggroSeat() == 1 ? 1 : 0;
                 foreach (var name in names)
                 {
                     var seat = name switch { "T1" => 0, "T2" => 1, "OT" => 1 - holder, _ => holder };
-                    tankIn[seat] = MathF.Min(tankIn[seat], lands);
+                    if (lands < tankIn[seat]) (tankIn[seat], tankHit[seat], tankHitMagic[seat]) = (lands, points, m.Magic);
                     if (lands < tankHitIn) (tankHitIn, tankHitSeat) = (lands, seat);
                 }
             }
-            else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && m.DamagePercent >= 20f && lands < partyHitIn)
+            else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 60_000) && lands < partyHitIn)
             {
                 partyHitIn = lands;
-                partyHitSize = m.DamagePercent;
+                partyHit = m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(m.DamagePercent, false);
+                partyHitMagic = m.Magic;
+                partyHitOnSome = m.OnSome;
             }
         }
     }
@@ -214,20 +221,25 @@ public static class BotRotation
     {
         var job = bot.ClassJob;
         if (HealersHold && Healing.ContainsKey(job)) return false;
-        if (seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 2 && TankMit.TryGetValue(job, out var own) && Ready(job, own, s, now) is { } mine)
+        if (seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 4 && TankMit.TryGetValue(job, out var own)
+            && PartyHealth.Threat(world, tankHit[seat], tankHitMagic[seat], seat) > 0.55 && Ready(job, own, s, now) is { } mine)
         {
             s.BracedTank++;
             Use(world, boss, bot, seat, s, mine, bot.GameObjectId, now);
             return true;
         }
-        if (tankHitIn is > 0.4f and < 4f && tankHitSeat >= 0 && s.BracedTank < 1 && OnTank.TryGetValue(job, out var gift) && world.Party.Get(tankHitSeat) is { } tank && tank.IsAlive()
+        if (tankHitIn is > 0.4f and < 4f && tankHitSeat >= 0 && s.BracedTank < 2 && OnTank.TryGetValue(job, out var gift) && world.Party.Get(tankHitSeat) is { } tank && tank.IsAlive()
+            && PartyHealth.Threat(world, tankHit[tankHitSeat], tankHitMagic[tankHitSeat], tankHitSeat) > 0.55
             && Ready(job, gift, s, now) is { } given)
         {
             s.BracedTank++;
             Use(world, boss, bot, seat, s, given, tank.GameObjectId, now);
             return true;
         }
-        if (partyHitIn is > 0.4f and < 4.5f && s.BracedParty < 1 && PartyMit.TryGetValue(job, out var shared) && Ready(job, shared, s, now) is { } wide)
+        if (partyHitIn is > 0.4f and < 4.5f && s.BracedParty < 3 && PartyMit.TryGetValue(job, out var shared)
+            // Only as much as the hit calls for, so that there is some left for the next one.
+            && PartyHealth.Threat(world, partyHit, partyHitMagic) > (partyHitOnSome ? 0.88 : 0.72)
+            && Ready(job, shared.Where(x => !PlayerKit.Running(world, bot, x.Name)).ToArray(), s, now) is { } wide)
         {
             s.BracedParty++;
             var named = Natives.Data.ActionName(wide);
@@ -511,7 +523,7 @@ public static class BotRotation
             s.NextWeave = phaseSeconds + 0.75f;
 
             // A barrier on everyone just before a raidwide, from the healers whose job that is.
-            if (!HealersHold && partyHitIn is > 1.5f and < 4.5f && partyHitSize >= 25f && s.Shielded < partyHitIn - 0.01f + phaseSeconds - 8f && Shielding.TryGetValue(job, out var barriers)
+            if (!HealersHold && partyHitIn is > 1.5f and < 4.5f && partyHit >= 80_000 && s.Shielded < partyHitIn - 0.01f + phaseSeconds - 8f && Shielding.TryGetValue(job, out var barriers)
                 && barriers.Select(n => Id(job, n)).FirstOrDefault(x => x != 0) is var barrier and not 0)
             {
                 s.Shielded = phaseSeconds + partyHitIn;
@@ -755,7 +767,7 @@ public static class BotRotation
             foreach (var (reached, amount) in healed.Take(7))
             {
                 if (amount == 0) continue;
-                var heal = new ActionEffectEntry(0x04, 0, 0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
+                var heal = PlayerKit.Entry(reached, amount);
                 targets.Add(new ActionEffectTarget(reached.GameObjectId, [heal]));
                 confirmed.Add((reached, (byte)(targets.Count - 1)));
             }

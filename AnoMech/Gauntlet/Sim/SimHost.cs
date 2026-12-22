@@ -179,7 +179,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
             foreach (var (actor, percent) in hurt)
             {
                 var member = (SimCharacter)actor.Handle!;
-                if (PartyHealth.Take(member, percent).Left == 0) member.Die(SimCharacterDeathExtensions.Environment, cause);
+                if (PartyHealth.Take(member, JobStats.Base(percent, actor.Slot is "T1" or "T2")).Left == 0) member.Die(SimCharacterDeathExtensions.Environment, cause);
             }
             return;
         }
@@ -218,7 +218,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         foreach (var (actor, percent) in hurt.Take(8))
         {
             var member = (SimCharacter)actor.Handle!;
-            var amount = PartyHealth.Amount(member, percent, row == null || row.AttackType <= 0 ? null : row.AttackType == 5);
+            var amount = PartyHealth.Amount(member, JobStats.Base(percent, actor.Slot is "T1" or "T2"), row == null || row.AttackType <= 0 ? null : row.AttackType == 5);
             targets.Add(new ActionEffectTarget(member.GameObjectId,
                 [ActionEffectEntry.Damage(amount, (byte)Math.Max((sbyte)0, row?.AttackType ?? 0), row?.Aspect ?? 0)]));
             results.Add((member, amount));

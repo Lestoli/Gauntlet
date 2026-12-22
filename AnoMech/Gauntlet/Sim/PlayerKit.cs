@@ -97,7 +97,7 @@ public static unsafe class PlayerKit
             if (t.Party ? Vector3.Distance(member.Position, on.Position) > 20.5f : member != on) continue;
             var chara = Of(member);
             if (chara == null || chara->Health == 0) continue;
-            var amount = HealBase(chara) * HealPerPotency * t.Potency * HealScale(t.Healer ?? on, member, false);
+            var amount = PerPotency(t.Healer ?? on) * t.Potency * HealScale(t.Healer ?? on, member, false) * Roll(out _);
             HealTest.Healed(t.Healer ?? on, t.Name, amount, chara->MaxHealth - (double)chara->Health, member, t.Potency);
             chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
         }
@@ -135,15 +135,70 @@ public static unsafe class PlayerKit
         }
     }
 
-    // Share of maximum health one point of cure potency gives back; an 800-potency heal is ~16%.
-    // The host's setting: every heal lands on the host's copy of the party.
-    // Healing is worth the same health on anyone, so it is measured against one pool: the party's
-    // middle maximum health (a damage dealer's), not each member's own.
-    private static double middleMax;
-    private static double HealBase(FFXIVClientStructs.FFXIV.Client.Game.Character.Character* chara) => middleMax > 0 ? middleMax : chara->MaxHealth;
-    private static double HealPerPotency => Math.Clamp(Plugin.Multiplayer is { GauntletIsPeer: true } && HostHealPercent > 0f ? HostHealPercent : GauntletCore.Store.HealPercentPer100Potency, 0f, 100f) / 10000.0;
+    // Health one point of cure potency gives, from this healer (the host's setting, online).
+    private static double PerPotency(SimCharacter healer)
+        => Math.Clamp(Plugin.Multiplayer is { GauntletIsPeer: true } && HostHealPerPotency > 0f ? HostHealPerPotency : GauntletCore.Store.HealPerPotency, 0f, 10_000f)
+           * (JobStats.IsHealer(JobStats.JobOf(healer)) ? 1.0 : 63.0 / 82.0);
     // On another player's client: the host's setting, so that the numbers it shows are the host's.
-    public static float HostHealPercent;
+    public static float HostHealPerPotency;
+
+    // ---- A heal varies by 3% either way and can be critical. Two clients work out the same press of an online
+    // player's, so what it rolls comes from a number that goes along with it.
+    private static readonly Random fresh = new();
+    private static int seed;
+    private static readonly List<(ulong Member, uint Amount)> crits = new();
+
+    private static double Roll(int seat, int kind, out bool crit)
+    {
+        var x = unchecked((ulong)(uint)seed * 0x9E3779B97F4A7C15UL + (ulong)(seat + 1) * 0xBF58476D1CE4E5B9UL + (ulong)(kind + 1) * 0x94D049BB133111EBUL);
+        double Next()
+        {
+            unchecked
+            {
+                x += 0x9E3779B97F4A7C15UL;
+                var z = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9UL;
+                z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+                return ((z ^ (z >> 31)) >> 11) / (double)(1UL << 53);
+            }
+        }
+        crit = Next() < JobStats.HealCritRate;
+        return (1 + JobStats.HealLuck * (Next() * 2 - 1)) * (crit ? JobStats.HealCrit : 1.0);
+    }
+
+    // One nobody else has to work out: a tick, or something that goes off by itself.
+    private static double Roll(out bool crit)
+    {
+        crit = fresh.NextDouble() < JobStats.HealCritRate;
+        return (1 + JobStats.HealLuck * (fresh.NextDouble() * 2 - 1)) * (crit ? JobStats.HealCrit : 1.0);
+    }
+
+    private static void NoteCrit(SimCharacter member, uint amount)
+    {
+        if (crits.Count > 64) crits.RemoveAt(0);
+        crits.Add(((ulong)member.GameObjectId, amount));
+    }
+
+    // The entry an action shows a heal with; 0x20 is the game's mark of a critical one.
+    public static AnoMech.Core.Native.Interfaces.ActionEffectEntry Entry(SimCharacter member, uint amount)
+        => new(0x04, 0, crits.Contains(((ulong)member.GameObjectId, amount)) ? (byte)0x20 : (byte)0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
+
+    // What is left of a member's barriers.
+    public static double BarrierOn(SimCharacter member) => shields.TryGetValue((ulong)member.GameObjectId, out var list) ? list.Sum(s => s.Hp) : 0.0;
+
+    // Holmgang and Living Dead: health stops at one.
+    private static readonly Dictionary<ulong, (float Until, bool Again)> undying = new();
+    public static bool Undying(SimCharacter member)
+    {
+        if (!undying.TryGetValue((ulong)member.GameObjectId, out var held) || held.Until <= clock) return false;
+        // Living Dead turns into Walking Dead, ten seconds more.
+        if (held.Again) { undying[(ulong)member.GameObjectId] = (clock + 10f, false); Show(member, 811, 10f); }
+        return true;
+    }
+
+    // Whether everyone (or the boss) is already under the mitigation of this name: a second one adds nothing.
+    public static bool Running(SimWorld world, SimCharacter user, string name)
+        => onBoss.Any(e => e.Until > clock && e.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) || Counts(user, name)
+           || shields.TryGetValue((ulong)user.GameObjectId, out var list) && list.Any(s => s.Until > clock && s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     private static readonly Regex Cure = new(@"Cure Potency:\s*([\d,]+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex HotCure = new(@"(?:over time|Regen|Gradually restor\w*)[\s\S]{0,90}?Cure Potency:\s*([\d,]+)[\s\S]{0,60}?Duration:\s*(\d+)s", RegexOptions.Compiled | RegexOptions.IgnoreCase);
@@ -161,7 +216,7 @@ public static unsafe class PlayerKit
 
     public static void Reset()
     {
-        soteria.Clear(); eudaimonia.Clear();
+        soteria.Clear(); eudaimonia.Clear(); undying.Clear(); crits.Clear();
         effects.Clear(); shields.Clear(); hots.Clear(); onBoss.Clear(); healBuffs.Clear(); triggers.Clear();
         clock = sinceTick = 0f;
         lifesteals.Clear();
@@ -219,7 +274,8 @@ public static unsafe class PlayerKit
         {
             "Benediction" => kit with { Cure = 100000, HealScope = Scope.Target },      // all of the target's health
             "Thrill of Battle" => kit with { Cure = 1000, HealScope = Scope.Self },     // +20% maximum health, restored
-            "Protraction" => kit with { Cure = 500, HealScope = Scope.Target },         // +10% maximum health, restored
+            "Protraction" => kit with { Cure = 300, HealScope = Scope.Target },         // +10% maximum health, restored
+            "Hallowed Ground" or "Superbolide" => kit with { All = 1f, MitSeconds = 10f, MitScope = Scope.Self },
             "Plenary Indulgence" => kit with { Cure = 0 },                              // only adds to other heals
             // These heal when their barrier runs out, by what is left of it (see AddShield).
             "Haima" or "Panhaima" => kit with { Cure = 0 },
@@ -308,8 +364,10 @@ public static unsafe class PlayerKit
 
     // The player pressed something. Returns who was healed and for how much, for the numbers shown.
     // actor: whose action it is when that is not this client's own player (on the host, another player's seat).
-    public static List<(SimCharacter Member, uint Amount)> OnAction(SimWorld world, SimEnemy? boss, uint actionId, ulong targetObjectId, SimCharacter? actor = null)
+    public static List<(SimCharacter Member, uint Amount)> OnAction(SimWorld world, SimEnemy? boss, uint actionId, ulong targetObjectId, SimCharacter? actor = null, int luck = 0)
     {
+        seed = luck != 0 ? luck : fresh.Next(1, int.MaxValue);
+        if (actor == null) GauntletCore.Training.NoteSeed(actionId, seed);
         var healed = Apply(world, boss, actionId, targetObjectId, actor);
         // On another player's client the health shown is the host's, which hears of this heal later.
         if (Plugin.Multiplayer is { GauntletIsPeer: true })
@@ -379,11 +437,13 @@ public static unsafe class PlayerKit
     {
         var chara = Of(member);
         if (chara == null || chara->Health == 0 || potency <= 0) return;
-        var amount = (uint)(HealBase(chara) * HealPerPotency * potency * times);
-        HealTest.Healed(healer, name, amount, chara->MaxHealth - (double)chara->Health, member, potency);
+        var kind = name switch { "Kardia" => 1, "Eudaimonia" => 2, _ => 3 };
+        var amount = (uint)(PerPotency(healer) * potency * times * Roll(lastWorld is { } w ? SeatOf(w, member) : 0, kind, out var crit));
+        if (crit) NoteCrit(member, amount);
+        HealTest.Healed(healer, name, amount, chara->MaxHealth - (double)chara->Health, member, potency, crit: crit);
         chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
         var at = healed.FindIndex(h => ReferenceEquals(h.Member, member));
-        if (at >= 0) healed[at] = (member, healed[at].Amount + amount);
+        if (at >= 0) { healed[at] = (member, healed[at].Amount + amount); if (crit) NoteCrit(member, healed[at].Amount); }
         else healed.Add((member, amount));
     }
 
@@ -437,6 +497,8 @@ public static unsafe class PlayerKit
                 if (world.Party.Get(i) is { } near && near.IsAlive() && Vector3.Distance(near.Position, me.Position) <= 15.5f && Of(near) is var body && body != null)
                     AddShield(near, pressed, HealTest.TrueMax(near, body->MaxHealth) * 0.08, 30f, me);
         }
+        else if (pressed.Equals("Holmgang", StringComparison.OrdinalIgnoreCase)) { undying[(ulong)me.GameObjectId] = (clock + 10f, false); Show(me, 409, 10f); }
+        else if (pressed.Equals("Living Dead", StringComparison.OrdinalIgnoreCase)) { undying[(ulong)me.GameObjectId] = (clock + 10f, true); Show(me, 810, 10f); }
         else if (pressed.Equals("Soteria", StringComparison.OrdinalIgnoreCase)) soteria[(ulong)me.GameObjectId] = (4, clock + 15f);
         else if (pressed.Equals("Philosophia", StringComparison.OrdinalIgnoreCase)) eudaimonia[(ulong)me.GameObjectId] = clock + 20f;
         // Pepsis: a sage's own Eukrasian barriers turned back into health.
@@ -493,11 +555,15 @@ public static unsafe class PlayerKit
                 if (kit.Name == "Essential Dignity" && chara->MaxHealth > 0)
                     cure = kit.Cure + Math.Max(0, TrainingBoss.Most(actionId, 900) - kit.Cure) * Math.Clamp((1.0 - (double)chara->Health / chara->MaxHealth) / 0.7, 0.0, 1.0);
                 if (Confessed.Contains(kit.Name) && effects.TryGetValue((ulong)member.GameObjectId, out var under) && under.Any(e => e.Name == "Plenary Indulgence" && e.Until > clock)) cure += 200;
-                var amount = (uint)(HealBase(chara) * HealPerPotency * cure * HealScale(me, member, spell));
-                HealTest.Healed(me, kit.Name, amount, chara->MaxHealth - (double)chara->Health, member, cure);
+                var plain = PerPotency(me) * cure * HealScale(me, member, spell);
+                var amount = (uint)(plain * Roll(SeatOf(world, member), 0, out var crit));
+                if (crit) NoteCrit(member, amount);
+                HealTest.Healed(me, kit.Name, amount, chara->MaxHealth - (double)chara->Health, member, cure, crit: crit);
                 chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
                 healed.Add((member, amount));
-                if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, amount * (double)kit.ShieldOfHeal, kit.ShieldSeconds, me);
+                // Only a single barrier spell's grows with a critical heal (Catalyze, Differential Diagnosis).
+                var barrier = kit.Name is "Adloquium" or "Manifestation" or "Eukrasian Diagnosis" ? amount : plain;
+                if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, barrier * kit.ShieldOfHeal, kit.ShieldSeconds, me);
                 // Neutral Sect: an astrologian's regens leave a barrier too.
                 if (kit.Name is "Aspected Benefic" or "Aspected Helios" or "Helios Conjunction"
                     && healBuffs.TryGetValue((ulong)me.GameObjectId, out var sect) && sect.Any(b => b.Name == "Neutral Sect" && b.Until > clock))
@@ -509,12 +575,12 @@ public static unsafe class PlayerKit
                 // Cast again it starts over; it does not run twice.
                 var running = ListFor(hots, member);
                 running.RemoveAll(h => h.Name == kit.Name && ReferenceEquals(h.By, me));
-                running.Add(new Hot { Name = kit.Name, By = me, Potency = kit.HotCure, PerTick = HealBase(chara) * HealPerPotency * kit.HotCure * HealScale(me, member, spell), Until = clock + kit.HotSeconds });
+                running.Add(new Hot { Name = kit.Name, By = me, Potency = kit.HotCure, PerTick = PerPotency(me) * kit.HotCure * HealScale(me, member, spell), Until = clock + kit.HotSeconds });
             }
             if (kit.ShieldOfMaxHp > 0f) AddShield(member, kit.Name, HealTest.TrueMax(member, chara->MaxHealth) * (double)kit.ShieldOfMaxHp, kit.ShieldSeconds, me);
             if (kit.ShieldPotency > 0)
             {
-                var worth = HealBase(chara) * HealPerPotency;
+                var worth = PerPotency(me);
                 AddShield(member, kit.Name, worth * kit.ShieldPotency * HealScale(me, member, spell), kit.ShieldSeconds, me,
                     kit.Name is "Haima" or "Panhaima" ? 5 : 0, worth * (kit.Name == "Haima" ? 150 : 100));
             }
@@ -639,15 +705,6 @@ public static unsafe class PlayerKit
         return (uint)left;
     }
 
-    private static void Measure(SimWorld world)
-    {
-        var pools = new List<uint>(8);
-        for (var i = 0; i < 8; i++)
-            if (world.Party.Get(i) is { } seated && Of(seated) is var body && body != null && body->MaxHealth > 0) pools.Add(body->MaxHealth);
-        pools.Sort();
-        middleMax = pools.Count == 0 ? 0 : pools[(pools.Count - 1) / 2];
-    }
-
     // On another player's client: only what the numbers of their own heals depend on. Without it no buff here
     // ever ran out, and a heal was worth more on a tank than on anyone else.
     public static void PeerTick(SimWorld world, float deltaSeconds)
@@ -658,7 +715,6 @@ public static unsafe class PlayerKit
         foreach (var list in healBuffs.Values) list.RemoveAll(b => b.Until <= clock);
         hots.Clear();
         triggers.Clear();
-        Measure(world);
     }
 
     public static void Tick(SimWorld world, float deltaSeconds)
@@ -689,7 +745,6 @@ public static unsafe class PlayerKit
             if (chara->ShieldValue != shown) chara->ShieldValue = shown;
         }
 
-        Measure(world);
 
         sinceTick += deltaSeconds;
         if (sinceTick < 3f) return;
@@ -707,8 +762,9 @@ public static unsafe class PlayerKit
                 ticking.RemoveAll(h => h.Until <= clock - 0.05f);
                 foreach (var tick in ticking)
                 {
-                    HealTest.Healed(tick.By, tick.Name, tick.PerTick, chara->MaxHealth - (double)chara->Health - gain, member, tick.Potency, true);
-                    gain += tick.PerTick;
+                    var ticked = tick.PerTick * Roll(out var crit);
+                    HealTest.Healed(tick.By, tick.Name, ticked, chara->MaxHealth - (double)chara->Health - gain, member, tick.Potency, true, crit);
+                    gain += ticked;
                 }
             }
             chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)gain);

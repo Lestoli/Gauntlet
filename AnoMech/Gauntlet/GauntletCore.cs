@@ -69,6 +69,7 @@ public static class GauntletCore
             Training.Disarm();
             Sim.JobTest.End();
             Sim.HealTest.End();
+            Sim.PartyHealth.GiveBack();
             Stats.End();
         }
         wasInSim = inSim;
@@ -129,6 +130,7 @@ public static class GauntletCore
     {
         try { Sim.BotSounds.Dispose(); } catch (Exception) { }
         Sim.PartySort.Restore();
+        try { Sim.PartyHealth.GiveBack(); } catch (Exception) { }
         Sim.PartyHealth.UnhookPrompt();
         Training?.UnhookFlyText();
         try { Plugin.PluginInterface.GetIpcProvider<bool>("Gauntlet.InSim").UnregisterFunc(); } catch (System.Exception) { }

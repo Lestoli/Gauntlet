@@ -34,6 +34,9 @@ public sealed class ReplayScript : IFightScript
     {
         public string Name = "";
         public float Percent, TankPercent, Angle, Far, Near;
+        // What it does before anyone's defence (a shared hit's is the whole of it); without one, whatever Percent
+        // of a damage dealer's and TankPercent of a tank's health comes to.
+        public float Base;
         public int Most;
         public bool Auto;
         // Hand corrections, where the sheet's shape is not the real one.
@@ -2021,7 +2024,8 @@ public sealed class ReplayScript : IFightScript
             if (info.Gaze.Length > 0) percent = member is SimPartyNpc || Looks(member, e) == (info.Gaze == "toward") ? 0f : 2000f;
             if (file.Beams.TryGetValue(e.id.ToString(), out var beam)) percent = Beam(actor, member, beam, percent);
             if (percent <= 0f) { targets.Add(new ActionEffectTarget(member.GameObjectId)); continue; }
-            var amount = PartyHealth.Amount(member, percent, row.AttackType <= 0 ? null : row.AttackType == 5);
+            var hit = info.Base > 0f && forced <= 0f && percent < 2000f ? info.Base / (info.Split && caught.Count > 0 ? caught.Count : 1) : JobStats.Base(percent, tank);
+            var amount = PartyHealth.Amount(member, hit, row.AttackType <= 0 ? null : row.AttackType == 5);
             if (info.ToOne) amount = Math.Max(1u, PartyHealth.Read(member).Health) - 1u;
             targets.Add(new ActionEffectTarget(member.GameObjectId, [ActionEffectEntry.Damage(amount, (byte)Math.Max((sbyte)0, row.AttackType), row.Aspect)]));
             results.Add((member, amount));
@@ -2975,16 +2979,26 @@ public sealed class ReplayScript : IFightScript
         for (var i = next; i < now.Events.Count && baseAt + now.Events[i].t <= Now + within; i++)
         {
             var e = now.Events[i];
-            if (e.k != "act" || e.hits == null || !file.Actions.TryGetValue(e.id.ToString(), out var info) || info.Auto) continue;
+            if (e.k != "act" || !file.Actions.TryGetValue(e.id.ToString(), out var info) || info.Auto) continue;
+            var lands = baseAt + e.t - Now;
+            bool? magic = Natives.Data.Action(e.id) is { AttackType: > 0 } sheet ? sheet.AttackType == 5 : null;
+            // One that finds its targets when it goes off, or takes a few of the party, hard enough to need help.
+            if (e.hits is null or { Length: 0 } ? info.Base is >= 250_000f and < 900_000f && !info.Split
+                : info.Base is >= 230_000f and < 900_000f && !info.Split && e.hits.Length < 6 && !e.hits.All(h => h is "MT" or "OT"))
+            {
+                yield return (lands, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = info.Base, Magic = magic, OnSome = true });
+                continue;
+            }
+            if (e.hits == null) continue;
             if (e.hits.Length >= 6 && info.Percent >= 20f)
-                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f) });
+                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f), BaseDamage = info.Base / (info.Split ? Math.Max(1, e.hits.Length) : 1), Magic = magic });
             // A written fight names its tanks by who the boss is on (MT, OT), a recorded one by seat. A
             // buster both tanks share warns both.
-            else if (e.hits.Length is 1 or 2 && e.hits.All(h => h is "MT" or "OT" or "T1" or "T2") && info.TankPercent >= 40f && e.on != null)
+            else if (e.hits.Length is 1 or 2 && e.hits.All(h => h is "MT" or "OT" or "T1" or "T2") && (info.TankPercent >= 40f || info.Base >= 600_000f) && e.on != null)
                 foreach (var struck in e.hits)
                 {
                     var tank = e.hits.Length == 1 ? e.on : struck;
-                    yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [tank is "MT" or "OT" ? tank : Part(tank)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent });
+                    yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [tank is "MT" or "OT" ? tank : Part(tank)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent, BaseDamage = info.Base / (info.Split ? e.hits.Length : 1), Magic = magic });
                 }
         }
     }

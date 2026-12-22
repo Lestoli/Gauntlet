@@ -369,7 +369,7 @@ public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> R
 // Gauntlet: Damage is what the action did to the training boss on its player's own client (0 for
 // none), HitFlags 0x20 a critical hit and 0x40 a direct hit, so the host can show the number.
 public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType ActionType, uint ActionId, uint Target, float CastSeconds,
-    uint Damage = 0, byte HitFlags = 0) : MpMessage, IPeerMessage;
+    uint Damage = 0, byte HitFlags = 0, int Seed = 0) : MpMessage, IPeerMessage;
 
 public sealed record DsrP3NidhoggAiReplayStateMessage(
     Dictionary<PartyRole, int> Order, Dictionary<PartyRole, JumpKind> Jump, int[] OrdersWithArrows,
@@ -399,7 +399,7 @@ public sealed record GauntletRunMessage(string Fight, int State) : MpMessage, IH
 // Gauntlet: every seat's health and barrier as the host has them (indexed by seat; MaxHealth 0 = not
 // there or down). Health the host changes without a game packet (heals, regeneration, ticks) only
 // reaches the other clients this way.
-public sealed record GauntletVitalsMessage(uint[] Health, uint[] MaxHealth, byte[] Shield, float HealPercent = 0f) : MpMessage, IHostOnlyMessage;
+public sealed record GauntletVitalsMessage(uint[] Health, uint[] MaxHealth, byte[] Shield, float HealPerPotency = 0f) : MpMessage, IHostOnlyMessage;
 
 // Gauntlet: the healing practice's measurements, for the healers in someone else's run.
 public sealed record GauntletHealTestMessage(List<Gauntlet.Sim.HealRound> Rounds, List<Gauntlet.Sim.HealRow> Rows, string Coming, float Now, List<Gauntlet.Sim.HealHit>? Hits = null) : MpMessage, IHostOnlyMessage;

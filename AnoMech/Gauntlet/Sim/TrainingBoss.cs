@@ -444,6 +444,19 @@ public sealed unsafe class TrainingBoss
         return (hit.Amount, hit.Flags);
     }
 
+    // What the player's last few heals rolled their luck from, for the host to roll the same.
+    private readonly System.Collections.Generic.List<(uint Action, int Seed)> seeds = new();
+    public void NoteSeed(uint actionId, int seed)
+    {
+        if (seeds.Count > 8) seeds.RemoveAt(0);
+        seeds.Add((actionId, seed));
+    }
+    public int TakeSeed(uint actionId)
+    {
+        var i = seeds.FindLastIndex(s => s.Action == actionId);
+        return i < 0 ? 0 : seeds[i].Seed;
+    }
+
     private readonly System.Collections.Generic.List<(uint Action, System.Collections.Generic.List<(AnoMech.Core.SimObjects.SimCharacter Member, uint Amount)> Healed)> mended = new();
 
     public void NoteHealed(uint actionId, System.Collections.Generic.List<(AnoMech.Core.SimObjects.SimCharacter Member, uint Amount)> healed)
@@ -467,6 +480,7 @@ public sealed unsafe class TrainingBoss
     {
         landed.Clear();
         mended.Clear();
+        seeds.Clear();
     }
 
     // A peer's hit, shown on the host: confirmed on the boss like the host's own.

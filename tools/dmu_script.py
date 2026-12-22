@@ -750,6 +750,15 @@ def main():
     # The statues' wills (Indulgent, Idyllic) hurt and hand out their status, but never kill outright.
     for k in ("47797", "47798"):
         if k in d["Actions"]: d["Actions"][k]["NeverKills"] = True
+    # What each hit does before anyone's defence, mitigation or barrier, worked back from a recorded clear (each
+    # target's damage and barrier lost, over their job's defence and whatever they were under: eight jobs agree to
+    # within the game's own 5% roll). A shared hit's is the whole of it.
+    BASE = {50722: 398, 47778: 235, 47779: 245, 47783: 560, 47784: 396, 47786: 325, 47788: 528, 47791: 72, 47792: 27, 47797: 267, 47798: 267,
+            47804: 743, 47805: 569, 47808: 250, 47809: 250, 47810: 250, 47823: 1261, 47830: 215, 47831: 215, 47832: 215, 47833: 215,
+            47843: 54, 47844: 162, 47850: 2256, 47851: 283, 47858: 214, 47859: 314, 47860: 313, 47861: 315, 47864: 430, 47866: 107, 47884: 1000,
+            49739: 1230, 49740: 4240, 49744: 190, 49746: 190, 50179: 1960, 50401: 1960}
+    for k, thousands in BASE.items():
+        if str(k) in d["Actions"]: d["Actions"][str(k)]["Base"] = thousands * 1000.0
     # An arrow takes whoever is on it for a fifth of a second, not someone thrown across it mid-flight.
     d["Teleporters"]["2015267"]["Grace"] = 0.2
     json.dump(d, open(path, "w"), separators=(",", ":"))

@@ -27,9 +27,9 @@ public static unsafe class PartyHealth
     }
 
     // What the hit takes, and the health left; the caller shows the number and handles a death.
-    public static (uint Amount, uint Left) Take(SimCharacter member, float percentOfMax)
+    public static (uint Amount, uint Left) Take(SimCharacter member, double hit)
     {
-        var amount = Amount(member, percentOfMax);
+        var amount = Amount(member, hit);
         return (amount, Lose(member, amount));
     }
 
@@ -42,14 +42,18 @@ public static unsafe class PartyHealth
         // A hit that only ever hurts (a gaze's damage, say) leaves at least one point.
         if (neverKills && chara->Health > 0 && amount >= chara->Health) amount = chara->Health - 1;
         var left = chara->Health > amount ? chara->Health - amount : 0;
+        if (left == 0 && chara->Health > 0 && PlayerKit.Undying(member)) left = 1;
         chara->Health = left;
         if (amount > 0 && left > 0) PlayerKit.OnHurt(member);
         return left;
     }
 
-    // What a hit for this share of maximum health comes to on this member right now. magic: true or
-    // false for a hit of that kind, null for one of neither (which only an all-damage reduction touches).
-    public static uint Amount(SimCharacter member, float percentOfMax, bool? magic = null)
+    private static readonly Random rolls = new();
+
+    // What a hit of this many points comes to on this member right now, as the game works it out: less what
+    // their armour takes off a hit of its kind, less everything they and the boss are under, give or take 5%.
+    // magic: true or false for a hit of that kind, null for one of neither. roll: false for what to expect.
+    public static uint Amount(SimCharacter member, double hit, bool? magic = null, bool roll = true)
     {
         var chara = Of(member);
         if (chara == null || chara->MaxHealth == 0 || member.HasStatus(Transcendent)) return 0;
@@ -63,7 +67,52 @@ public static unsafe class PartyHealth
                 && !PlayerKit.Counts(member, AnoMech.Core.Native.Interfaces.GameDataExtensions.StatusName(AnoMech.Core.Native.Interfaces.Natives.Data, status.StatusId)))
                 scale *= 1f - Math.Clamp(worth.Damage + (magic == true ? worth.Magic : magic == false ? worth.Physical : MathF.Min(worth.Magic, worth.Physical)), 0f, 1f);
         scale *= PlayerKit.Scale(member, magic);
-        return (uint)Math.Clamp(chara->MaxHealth * (double)percentOfMax / 100.0 * scale, 0, uint.MaxValue);
+        var amount = hit * JobStats.Through(JobStats.JobOf(member), magic) * scale;
+        if (roll)
+        {
+            amount *= 1 + JobStats.Luck * (rolls.NextDouble() * 2 - 1);
+            // A buster is planned for: tanks trade their long cooldowns and invulnerabilities over the whole
+            // fight for it. A bot plans four seconds ahead, so what it has nothing left for leaves it hurt, not dead.
+            if (hit is >= 600_000 and <= 2_600_000 && member is SimPartyNpc && JobStats.IsTank(JobStats.JobOf(member)))
+                amount = Math.Min(amount, Math.Max(0.0, chara->Health + PlayerKit.BarrierOn(member) - chara->MaxHealth * 0.35));
+        }
+        return (uint)Math.Clamp(amount, 0, uint.MaxValue);
+    }
+
+    // The share of the most threatened member's health a hit on everyone would take, barriers counted.
+    public static double Threat(SimWorld world, double hit, bool? magic, int only = -1)
+    {
+        var worst = 0.0;
+        for (var i = 0; i < 8; i++)
+        {
+            if (only >= 0 && i != only || world.Party.Get(i) is not { } member || !member.IsAlive()) continue;
+            var (_, max) = Read(member);
+            if (max > 0) worst = Math.Max(worst, (Amount(member, hit, magic, roll: false) - PlayerKit.BarrierOn(member)) / max);
+        }
+        return worst;
+    }
+
+    // ---- Each seat's health is its job's (JobStats), the player's own included: a hit is the same number for
+    // everyone, so what they have to take it with has to be right too. The player's own goes back afterwards.
+    private static (nint Address, uint Max)? own;
+
+    private static void SetMax(Character* chara, uint max)
+    {
+        if (chara == null || max == 0 || chara->MaxHealth == max || chara->MaxHealth == 0) return;
+        if (Plugin.ObjectTable.LocalPlayer?.Address == (nint)chara && own == null) own = ((nint)chara, chara->MaxHealth);
+        var share = Math.Min(1.0, (double)chara->Health / chara->MaxHealth);
+        chara->MaxHealth = max;
+        if (chara->Health > 0) chara->Health = (uint)Math.Clamp(Math.Round(share * max), 1, max);
+    }
+
+    public static void GiveBack()
+    {
+        if (own is not { } kept) return;
+        own = null;
+        if (Plugin.ObjectTable.LocalPlayer is not { } me || me.Address != kept.Address) return;
+        var chara = (Character*)me.Address;
+        chara->MaxHealth = kept.Max;
+        chara->Health = kept.Max;
     }
 
     // A magic vulnerability does nothing to a physical hit (an auto-attack), nor a physical one to a spell,
@@ -140,7 +189,7 @@ public static unsafe class PartyHealth
         sinceVitalsSent = 0f;
         health.CopyTo(sentHealth, 0);
         shield.CopyTo(sentShield, 0);
-        session.GauntletBroadcast(new AnoMech.Multiplayer.GauntletVitalsMessage(health, max, shield, GauntletCore.Store.HealPercentPer100Potency));
+        session.GauntletBroadcast(new AnoMech.Multiplayer.GauntletVitalsMessage(health, max, shield, GauntletCore.Store.HealPerPotency));
     }
 
     // On another player's client: each seat's health and barrier set to the host's, scaled to
@@ -148,7 +197,7 @@ public static unsafe class PartyHealth
     public static void OnHostVitals(SimWorld world, uint[]? health, uint[]? max, byte[]? shield, float healPercent = 0f)
     {
         if (health is not { Length: 8 } || max is not { Length: 8 } || shield is not { Length: 8 }) return;
-        PlayerKit.HostHealPercent = float.IsFinite(healPercent) ? healPercent : 0f;
+        PlayerKit.HostHealPerPotency = float.IsFinite(healPercent) ? healPercent : 0f;
         // The host's number has gone up by a heal of ours: it is in there now.
         if (held is { } before)
             for (var i = 0; i < 8; i++)
@@ -186,7 +235,12 @@ public static unsafe class PartyHealth
     public static void KeepShown(SimWorld world, float deltaSeconds)
     {
         if (Plugin.Multiplayer is { GauntletIsPeer: true }) PlayerKit.PeerTick(world, deltaSeconds);
-        else expected.Clear();
+        else
+        {
+            expected.Clear();
+            for (var i = 0; i < 8; i++)
+                if (world.Party.Get(i) is { } member && !HealTest.IsDummy(member) && JobStats.JobOf(member) is not 0 and var job) SetMax(Of(member), JobStats.MaxHealth(job));
+        }
         expected.RemoveAll(e => e.Until < Environment.TickCount64);
         if (Plugin.Multiplayer is not { GauntletIsPeer: true }) held = null;
         else if (held is { } last) ShowVitals(world, last.Health, last.Max, last.Shield);
@@ -225,8 +279,7 @@ public static unsafe class PartyHealth
             if (max[i] == 0 || health[i] == 0 || world.Party.Get(i) is not { } member) continue;
             var chara = Of(member);
             if (chara == null || chara->MaxHealth == 0 || chara->Health == 0) continue;
-            // The healing practice's dummy has far more health than the seat would here, or had until now.
-            if (max[i] > chara->MaxHealth * 5UL || chara->MaxHealth > max[i] * 5UL) chara->MaxHealth = max[i];
+            SetMax(chara, max[i]);
             var share = (double)Math.Min(health[i], max[i]) / max[i];
             foreach (var e in expected) if (e.Seat == i) share += e.Share;
             var scaled = (uint)Math.Clamp(share * chara->MaxHealth, 1.0, chara->MaxHealth);

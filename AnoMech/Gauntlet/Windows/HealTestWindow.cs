@@ -66,7 +66,7 @@ public sealed class HealTestWindow : Window
 
     private static void DrawHits()
     {
-        ImGui.TextDisabled("Each heal, tick and barrier as it landed, newest first; the amount is what one player got.");
+        ImGui.TextDisabled("Each heal, tick and barrier as it landed, newest first; the amount is what one player got (the average, on several).");
         if (!Table("##healtesthits", "Time", "Seat", "Heal", "What", "On", "Potency", "Amount", "Per 100 potency")) return;
         foreach (var hit in Enumerable.Reverse(HealTest.Hits).ToList())
         {

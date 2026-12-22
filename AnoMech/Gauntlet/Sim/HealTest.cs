@@ -49,6 +49,8 @@ public static class HealTest
 
     public static string DummyName => dummy != null && SeatOf(dummy) is >= 0 and var seat ? Seats[seat] : "Nobody";
 
+    public static bool IsDummy(SimCharacter member) => Dummies && ReferenceEquals(member, dummy);
+
     // What a share of maximum health is a share of, for a barrier on the dummy.
     public static uint TrueMax(SimCharacter member, uint max) => Dummies && ReferenceEquals(member, dummy) && dummyMax > 0 ? dummyMax : max;
 
@@ -93,9 +95,9 @@ public static class HealTest
         var target = SeatOf(on) is >= 0 and var at ? Seats[at] : "";
         // The same from one press on several: one line.
         for (var i = Hits.Count - 1; i >= 0 && Now - Hits[i].At < 0.05f; i--)
-            if (Hits[i] is var h && h.Seat == seat && h.Name == name && h.What == what && Math.Abs(h.Amount - amount) < 1.5)
+            if (Hits[i] is var h && h.Seat == seat && h.Name == name && h.What == what && h.Potency == potency)
             {
-                Hits[i] = h with { Count = h.Count + 1, On = $"{h.On}, {target}" };
+                Hits[i] = h with { Count = h.Count + 1, On = $"{h.On}, {target}", Amount = (h.Amount * h.Count + amount) / (h.Count + 1) };
                 return;
             }
         Hits.Add(new HealHit(Now, seat, name, what, target, 1, potency, amount));
@@ -198,10 +200,10 @@ public static class HealTest
     }
 
     public static void Pressed(SimCharacter healer, string name) => Change(healer, name, r => r with { Uses = r.Uses + 1 });
-    public static void Healed(SimCharacter? healer, string name, double amount, double room, SimCharacter? on = null, double potency = 0, bool tick = false)
+    public static void Healed(SimCharacter? healer, string name, double amount, double room, SimCharacter? on = null, double potency = 0, bool tick = false, bool crit = false)
     {
         if (amount <= 0) return;
-        Note(healer, name, tick ? "Tick" : "Heal", on, potency, amount);
+        Note(healer, name, (tick ? "Tick" : "Heal") + (crit ? ", critical" : ""), on, potency, amount);
         var given = Math.Min(amount, Math.Max(0, room));
         Change(healer, name, r => r with { Healed = r.Healed + given, Over = r.Over + amount - given });
     }

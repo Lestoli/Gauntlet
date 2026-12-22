@@ -94,7 +94,7 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
         foreach (var (member, amount) in healed.Take(7))
         {
             if (amount == 0 || !Natives.BattleCharas.IsInCharacterManager(member.GameObjectId.ObjectId)) continue;
-            var heal = new ActionEffectEntry(0x04, 0, 0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
+            var heal = Gauntlet.Sim.PlayerKit.Entry(member, amount);
             if (member.GameObjectId == first.Id) targets[0] = new ActionEffectTarget(first.Id, [.. first.Effects ?? [], heal]);
             else targets.Add(new ActionEffectTarget(member.GameObjectId, [heal]));
         }

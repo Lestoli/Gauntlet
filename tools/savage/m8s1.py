@@ -42,6 +42,8 @@ def reign(p, t):
     p.say_cast(t + 3.0, 41881 if near else 41882, 1.0, f=a + 180)
     face = a + 180
     w = t + 3.5
+    leaps = [(circle(6), *at(a + 120 + 60 * i, 7.5), 0) for i in range(3)] + [(circle(6), x, z, 0), (rect(28, 10), ox, oz, a)]
+    for g, d in ((G1, -90), (G2, 90)): p.camp(t + 1.5, [(g, clear(leaps, tuple(u + v * 0.7 for u, v in zip((x, z), at(a + 180 + d, 9.0))), 11.2, grow=0.7))], t + 1.7)
     if near: p.aoe(w, 42929, cone(40, 120), x, z, face, s=1.5, name="Wolves' Reign", base=300)
     else: p.aoe(w, 42930, circle(14), x, z, s=1.5, name="Wolves' Reign", base=300)
     def off(d, r): u, v = at(face + d, r); return (x + u, z + v)
@@ -104,10 +106,15 @@ def pull(p):
     p.say_cast(76.8, 41911, 5.0); p.push(76.8, 41912, 8.0, s=5.0, name="Aero III", base=0)
     first, second = p.role()
     for t, four, ls in ((78.6, first, lines[0:2]), (83.7, second, lines[2:4])):
-        q = fan([l[1:] for l in ls], 10.6, 4, start=a + 36); p.icon(t - 5, four, 376)
+        q = [at(a + 45 + 90 * i, 10.0) for i in range(4)] if t < 80 else fan([l[1:] for l in ls], 10.6, 4, start=a + 36)
+        p.icon(t - 5, four, 376)
         p.spread(t, 41907, four, 5.0, name="Gust", base=170); p.go(t, dict(zip(four, q)))
-        p.camp(t, [([s for s in ALL if s not in four], clear([l[1:] for l in ls], (0, 0), 6.0, apart=(q, 6.0)))])
-    p.go(76.7, {s: at(45 * i, 1.5) for i, s in enumerate(ALL)}, 77.0)
+        rest = [s for s in ALL if s not in four]
+        if t < 80:
+            # Thrown out from the middle, each straight to where they will be.
+            p.go(76.7, {**{s: at(a + 45 + 90 * i, 1.8) for i, s in enumerate(four)}, **{s: at(a + (90 if i < 2 else 270), 1.8) for i, s in enumerate(rest)}}, 77.0, exact=True)
+            p.camp(t, [(rest[:2], at(a + 90, 9.8)), (rest[2:], at(a + 270, 9.8))])
+        else: p.camp(t, [(rest, clear([l[1:] for l in ls], (0, 0), 11.0, apart=(q, 6.0)))])
     p.say_cast(92.4, 41911, 5.0); p.push(92.4, 41912, 8.0, s=5.0, name="Aero III", base=0)
     soak, teth = p.role(); b = p.one([0, 45])
     p.go(92.3, {**{s: at(b + 90 * i, 1.5) for i, s in enumerate(soak)}, **{s: at(b + 45 + 90 * i, 1.5) for i, s in enumerate(teth)}}, 92.6, exact=True)
@@ -150,24 +157,23 @@ def pull(p):
         p.aimed(t + 0.1, 41933, cone(40, 60), ["T1"], by=wind, name="Alpha Wind", base=620); p.aimed(t + 0.1, 41954, cone(40, 60), ["T2"], by=stone, name="Alpha Stone", base=620)
         p.aimed(t + 0.2, 41935, rect(40, 6), [l], by=wind, name="Stalking Wind", base=180); p.aimed(t + 0.2, 41956, rect(40, 6), [m], by=stone, name="Stalking Stone", base=180)
         p.go(t, {"T1": (-8.5, -7.5), "T2": (8.5, -7.5), l: (-1.5, 11), m: (4.5, 10.5)}, t + 0.4)
-        p.camp(t, [([s for s in G1 if s not in ("T1", l)], (-9.5, 5.5)), ([s for s in G2 if s not in ("T2", m)], (9.5, 5.5))], t + 0.4)
+        p.camp(t, [([s for s in G1 if s not in ("T1", l)], (-11, -0.4)), ([s for s in G2 if s not in ("T2", m)], (11, -0.4))], t + 0.4)
         p.raid(t + 6.0, 41967 if n % 2 else 41968, 0, 220, "Surge", by=wind)
     for t, aid, b in ((356.8, 42825, 50), (356.9, 42826, 50), (357.2, 42827, 50), (359.2, 43518, 90), (360.4, 41931, 260)): p.raid(t - C, aid, 0, b, "Ravenous Saber")
     p.move(248.5, BOSS, 0, 0); p.target(256.5, True)
 
-    def charges(t, n=2):
+    def charges(t, f, n=2):
         out = []
-        f = r.randrange(0, 360, 15)
         for i in range(n): out.append((rect(30, 6), *at(f + 90 * i, 15.0), f + 90 * i + 180))
         for i, (s, x, z, g) in enumerate(out): p.aoe(t, 41942, s, x, z, g, s=4.0, name="Fanged Charge", base=230)
         return out
     p.mark(369 - C, "Terrestrial Rage")
     p.show(372.9 - C, 42187); p.say_cast(377.9 - C, 41918, 3.0)
-    c1 = charges(384.9 - C); c2 = charges(387.4 - C)
-    four, g = apart_from(c2); heavens(p, 386.2 - C, four, g)
+    f = r.randrange(0, 360, 15); charges(384.9 - C, f); charges(387.4 - C, f + 45)
+    heavens(p, 386.2 - C, [at(f + 22.5 + 90 * i, 11.0) for i in range(4)], at(f + 67.5, 11.0))
     p.say_cast(387.0 - C, 41916, 3.0); p.target(388.3 - C, False); p.target(395.2 - C, True)
     f = r.randrange(0, 72, 6)
-    sh = [(rect(40, 8), *at(f + 72 * i, 12.0), f + 72 * i + 180) for i in range(5)]
+    sh = [(rect(40, 8), *at(f + 72 * i, 12.0), f + 72 * i + 210) for i in range(5)]      # past the middle, not over it
     for i, (s, x, z, d) in enumerate(sh):
         k = p.enemy(387.6 - C, f"SH{i}", 0x4728, "Howling Blade's shadow", x, z, d, until=393.0 - C); p.aoe(391.5 - C, 41917, s, x, z, d, s=2.0, by=k, name="Shadowchase", base=230)
     four, g = apart_from([]); heavens(p, 393.0 - C, four, g)
@@ -194,7 +200,9 @@ def pull(p):
         k = p.enemy(437.5 - C + i, f"MS{i}", 0x4729, "Moonlit Shadow", *at(o, 12.0), d, until=t + 1.0); p.show(438.7 - C + i, 41952 if right else 41953, by=k, f=d)
         p.aoe(t, 41922 if right else 41923, s, x, z, d, s=9.0, name="Moonbeam's Bite", base=300)
     p.say_cast(443.7 - C, 41918, 3.0)
-    ch = charges(449.2 - C); four, g = apart_from(ch); heavens(p, 449.3 - C, four, g)
+    # All of it on the side the first bite leaves.
+    ok = hz[0][6] + 180 + (270 if hz[0][5] else 90)
+    charges(449.2 - C, ok + 45); heavens(p, 449.3 - C, [at(ok + d, 11.0) for d in (-75, -25, 25, 75)], at(ok, 4.8))
     follow(p, path or [])
     four, g = apart_from([]); heavens(p, 458.9 - C, four, g)
     f = r.randrange(0, 180, 15)

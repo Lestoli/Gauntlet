@@ -14,6 +14,8 @@ def swing(p, t, club, glower=True):
     p.say_cast(t - 3.9, {0: 42381, 180: 42380, 90: 42383, 270: 42385}[w], 4.0)
     p.move(t - 3.7, BOSS, x, z, w + 180)
     p.aoe(t, 42386 if club else 42387, cone(25, 180) if club else donut(21.7, 88), x, z, w + 180, s=8.1, name="Brutish Swing", base=330)
+    shape = cone(25, 180) if club else donut(21.7, 88)
+    p.camp(t, [(ALL, clear([(shape, x, z, w + 180)], (0, 0), 24, True, grow=1.5, bad=lambda a, b: abs(a) > 11))])
     if not glower: return
     p.cast(t + 3.6, 42373, 2.7)
     b = t + 4.9

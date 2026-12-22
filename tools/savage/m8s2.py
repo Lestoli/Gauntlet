@@ -89,7 +89,8 @@ def pull(p):
     shapes = [("rect", 42105, 42110), ("small", 42106, 42111), ("far", 42107, 42112), ("cone", 42108, 42113), ("far2", 42109, 42114)]
     spot = {"rect": (0, 7.0), "small": (0, 0), "far": (-3.4, 0), "cone": (6.0, 0), "far2": (-3.4, 0)}
     teams = {0: ["T1", "D1"], 1: ["T2", "D2"], 3: ["H1", "D3"], 4: ["H2", "D4"]}
-    p.unzone(809.0 - T, "gone0")
+    p.unzone(804.0 - T, "gone0")
+    for i, g in teams.items(): p.camp(806.0 - T, [(g, on(i))])
     for n, t in enumerate((811.0, 816.1, 820.4, 824.7, 828.9)):
         for i in range(5):
             nm, a, b = shapes[(i - cw * n) % 5]; aid = a if n == 0 else b

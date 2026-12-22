@@ -2322,7 +2322,7 @@ public sealed class ReplayScript : IFightScript
             if (on.Count == 0) { inZone.Remove(p.Slot); continue; }
             var there = inZone[p.Slot] = inZone.GetValueOrDefault(p.Slot) + delta;
             // A moment's grace; longer for a bot, which crosses a corner on its way somewhere rather than stands there.
-            var grace = p.IsLocal || p.Handle is not SimPartyNpc ? 0.35f : 1.5f;
+            var grace = p.IsLocal || p.Handle is not SimPartyNpc ? 0.35f : zones.Values.Any(z => z.E.n == "islands") ? 5f : 1.5f;
             if (there < grace) continue;
             if (on.FirstOrDefault(z => z.v) is { } deadly) { H.Kill(p, deadly.text ?? "fell"); inZone.Remove(p.Slot); }
             else if (tick) H.Strike(7, p.Position, 0f, false, [(p, on.Max(z => z.od > 0f ? z.od : 20f))], on[0].text ?? "the floor");

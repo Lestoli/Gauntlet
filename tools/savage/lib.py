@@ -378,7 +378,7 @@ def route(p, hazards, start, t0, size=None, step=2.0, grow=0.9, near=(0.0, 0.0),
     return path[::-1]
 
 
-def clear(hazards, near, size, square=False, grow=1.0, step=1.0, apart=None):
+def clear(hazards, near, size, square=False, grow=1.0, step=1.0, apart=None, bad=None):
     """The spot nearest `near` that none of these cover: [(shape, x, z, f)]. apart: (spots, how far from them)."""
     best = None
     n = int(size // step)
@@ -388,6 +388,7 @@ def clear(hazards, near, size, square=False, grow=1.0, step=1.0, apart=None):
             if (max(abs(x), abs(z)) if square else math.hypot(x, z)) > size: continue
             if any(inside(s, a, b, f, x, z, grow) for s, a, b, f in hazards): continue
             if apart and any(math.hypot(x - a, z - b) < apart[1] for a, b in apart[0]): continue
+            if bad and bad(x, z): continue
             d = math.hypot(x - near[0], z - near[1])
             if best is None or d < best[0]: best = (d, (x, z))
     return best[1] if best else near

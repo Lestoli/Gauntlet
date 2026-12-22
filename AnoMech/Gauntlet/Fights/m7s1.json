@@ -1,0 +1,61 @@
+{
+ "Name": "M7S Part 1 - Brute Abombinator",
+ "TerritoryId": 1261,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Stoneringer",
+   "At": 22
+  },
+  {
+   "Name": "Spores and seeds",
+   "At": 40
+  },
+  {
+   "Name": "Explosions",
+   "At": 96
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Brute Abombinator",
+   "BossBaseId": 18307,
+   "BossName": "Brute Abombinator",
+   "HpMillions": 43.0,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m7s1",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 182.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

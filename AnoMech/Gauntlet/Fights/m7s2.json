@@ -1,0 +1,61 @@
+{
+ "Name": "M7S Part 2 - Brute Abombinator",
+ "TerritoryId": 1261,
+ "Center": {
+  "X": 100.0,
+  "Y": -200.0,
+  "Z": 5.0
+ },
+ "ArenaRadius": 25.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Brutish Swing",
+   "At": 10.0
+  },
+  {
+   "Name": "Thorny Deathmatch",
+   "At": 46.0
+  },
+  {
+   "Name": "Demolition Deathmatch",
+   "At": 106.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Brute Abombinator",
+   "BossBaseId": 18307,
+   "BossName": "Brute Abombinator",
+   "HpMillions": 56.0,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": -22,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m7s2",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 228.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

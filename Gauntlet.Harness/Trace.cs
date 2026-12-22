@@ -229,6 +229,8 @@ public static class Trace
                 rows[id.ToString()] = new
                 {
                     Potency = Gauntlet.Sim.BotRotation.Worth(id, (byte)job),
+                    // All of it over time (Salted Earth): it never shows as a hit of its own.
+                    Ticks = Gauntlet.GauntletCore.Training.DotOf(id).Potency > 0,
                     LeftOut = Gauntlet.Sim.BotRotation.LeftOut(id, (byte)job),
                     TipPotency = System.Text.RegularExpressions.Regex.IsMatch(tip, @"Delivers an? [a-z ]*attack|(Deals|dealing) [a-z ]*damage", System.Text.RegularExpressions.RegexOptions.IgnoreCase),
                 };

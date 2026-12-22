@@ -56,7 +56,7 @@ internal sealed unsafe class AutoAttackHandler : IUserActionHandler
         if (!InReach(player, enemy, ReachOf(job))) return;
 
         var actionId = ActionIdOf(job);
-        swingCooldown = WeaponDelay();
+        swingCooldown = WeaponDelay() * Gauntlet.Sim.TrainingBoss.SwingHaste((byte)job);
         Swing(actionId, enemy);
         Swung?.Invoke(actionId, (ulong)enemy.GameObjectId);
         JobActions.ApplyAutoAttack(game.Player, actionId, enemy.GameObjectId, rng);

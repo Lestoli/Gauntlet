@@ -847,6 +847,15 @@ internal static unsafe class JobActions
 
     private static IActionEffect Gauge(ResourceGauge gauge, int amount) => new GaugeEffect(gauge, amount);
     private static IActionEffect SetGauge(ResourceGauge gauge, int value) => new SetGaugeEffect(gauge, value);
+    // The statuses this action hands out by the table.
+    internal static IEnumerable<ushort> StatusesOf(uint actionId)
+    {
+        return Actions.TryGetValue(actionId, out var effects) ? In(effects) : [];
+
+        static IEnumerable<ushort> In(IActionEffect[] list)
+            => list.SelectMany(e => e is IGivesStatus g ? [g.StatusId] : e is IWrapsEffects w ? In(w.Inner) : Enumerable.Empty<ushort>());
+    }
+
     private static IActionEffect Status(ushort statusId, float duration, ushort? statusParam = null) => new StatusEffect(statusId, duration, statusParam);
     private static IActionEffect TargetStatus(ushort statusId, float duration, ushort? statusParam = null) => new TargetStatusEffect(statusId, duration, statusParam);
     private static IActionEffect EnemyStatus(ushort statusId, float duration, ushort? statusParam = null) => new EnemyStatusEffect(statusId, duration, statusParam);

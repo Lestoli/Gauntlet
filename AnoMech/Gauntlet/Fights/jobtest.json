@@ -1,0 +1,12 @@
+{
+  "Name": "Job damage test - every job",
+  "TerritoryId": 1148,
+  "Center": { "X": 100.0, "Y": 0.0, "Z": 100.0 },
+  "ArenaRadius": 20.0,
+  "BotsDodge": false,
+  "Phases": [
+    { "Name": "Striking dummy", "BossBaseId": 11744, "BossNameId": 541, "HpMillions": 4000, "BossX": 0.0, "BossZ": 0.0, "BossFacing": 0.0, "BossKeepsFacing": true }
+  ],
+  "Script": "jobtest",
+  "Mechanics": []
+}

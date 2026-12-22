@@ -51,6 +51,8 @@ public sealed class ReplayScript : IFightScript
         public bool Spares;
         // Hurts but never kills (a gaze that only punishes looking with a status, say).
         public bool NeverKills;
+        // A gaze: kills whoever is looking at where it comes from ("away": look away), or whoever is not ("toward").
+        public string Gaze = "";
         // A hit split with others (Split) that one role shares: "tanks" (Ultimate Embrace), so the other tank
         // stands in it with the marked one.
         public string Share = "";
@@ -1300,7 +1302,15 @@ public sealed class ReplayScript : IFightScript
     // that attack stood (each target its own), not where the recorded player stood.
     private Vector3? LeftSpot(Event e)
     {
-        if (leftOn.TryGetValue(e.a!, out var had)) return had;
+        if (leftOn.TryGetValue(e.a!, out var had))
+        {
+            // Only while what was left is still what it casts next: put somewhere for another attack, it goes
+            // there (Kefka's ice went off from where a Wave Cannon tower had stood).
+            var next = now?.Events.Where(x => x.a == e.a && (x.k is "cast" or "act") && x.t >= e.t).Select(x => x.id).FirstOrDefault() ?? 0;
+            if (next == 0 || file!.LeavesOn.ContainsValue(next)) return had;
+            leftOn.Remove(e.a!);
+            return null;
+        }
         leftAt.RemoveAll(l => Now - l.At > 6f);
         if (leftAt.Count == 0 || now == null) return null;
         var start = now.Events.IndexOf(e);
@@ -1469,6 +1479,16 @@ public sealed class ReplayScript : IFightScript
                     shown.SetTargetable(e.v);
                     if (e.v && Info(e.a) is { } info) Adopt(shown, info);
                 }
+                break;
+            // The bots turn for a gaze (v: away from it) and hold that way for d seconds.
+            case "look":
+                foreach (var turning in H.Party())
+                    if (turning is { Alive: true, Handle: SimPartyNpc bot })
+                    {
+                        var to = Local(e.x, e.z) - bot.Position;
+                        bot.SetRotation(MathF.Atan2(to.X, to.Z) + (e.v ? MathF.PI : 0f));
+                    }
+                BotRotation.HoldFacing(e.d);
                 break;
             case "cast": Cast(e); break;
             case "act": Act(e); break;
@@ -1984,6 +2004,7 @@ public sealed class ReplayScript : IFightScript
                 var (health, most) = PartyHealth.Read(member);
                 percent = most == 0 || health >= most * (actor.IsLocal ? 0.99f : 0.4f) ? 0f : 2000f;
             }
+            if (info.Gaze.Length > 0) percent = member is SimPartyNpc || Looks(member, e) == (info.Gaze == "toward") ? 0f : 2000f;
             if (file.Beams.TryGetValue(e.id.ToString(), out var beam)) percent = Beam(actor, member, beam, percent);
             if (percent <= 0f) { targets.Add(new ActionEffectTarget(member.GameObjectId)); continue; }
             var amount = PartyHealth.Amount(member, percent, row.AttackType <= 0 ? null : row.AttackType == 5);
@@ -2039,6 +2060,14 @@ public sealed class ReplayScript : IFightScript
                         }
             });
         }
+    }
+
+    // Whether they face the spot an attack comes from: within 45 degrees of it, as the game judges gazes.
+    private bool Looks(SimCharacter who, Event e)
+    {
+        var to = Local(e.x, e.z) - who.Position;
+        var way = MathF.IEEERemainder(MathF.Atan2(to.X, to.Z) - who.Rotation, MathF.Tau);
+        return MathF.Abs(way) <= MathF.PI / 4f;
     }
 
     // One beam taken: a status further on, or the crust off with the last. What it does to their health.

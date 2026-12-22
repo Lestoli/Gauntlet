@@ -126,6 +126,7 @@ public static class Program
             }
             var deaths = Trace.Deaths.Count;
             Say($"pull {pull}: {clock:0.0}s simulated, {deaths} deaths so far, ended={ended}");
+            if (Gauntlet.Sim.JobTest.Active) Console.WriteLine(Gauntlet.Sim.JobTest.Report(true));
             game.LeaveNow();
             for (var i = 0; i < 30; i++) Step(dt);
         }

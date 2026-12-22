@@ -151,6 +151,11 @@ public sealed class GauntletWindow : Window, IDisposable
                 if (ImGui.Button("Copy this list")) ImGui.SetClipboardText(string.Join(", ", training.NoDamageFound));
             }
         }
+        if (Sim.JobTest.Selected)
+        {
+            ImGui.TextWrapped("One bot of every job plays its rotation on a dummy that does nothing back; you are alone in the party. Attack it on any job to compare your damage with that job's bot.");
+            if (Sim.JobTest.Bots.Count > 0 && ImGui.Button("Show the results")) GauntletCore.JobTestWindow.IsOpen = true;
+        }
         ImGui.Separator();
         var scale = Store.HpScalePercent;
         ImGui.SetNextItemWidth(120);

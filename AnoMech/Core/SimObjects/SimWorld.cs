@@ -102,6 +102,15 @@ public sealed class SimWorld : ISimObject, IDisposable
         return enemy;
     }
 
+    // A bot that belongs to no party seat, gone with the run like any enemy.
+    public SimPartyNpc? SpawnBystander(PartyMemberPreset preset, Placement placement)
+    {
+        if (PartyCreator.SpawnBot(preset, this, PartyRole.MainTank, placement) is not { } bot) return null;
+        bot.SimEvents = SimEvents;
+        children.Add(bot);
+        return bot;
+    }
+
     // The zone's helpers, spawned at the start of every run as retail spawns them at every pull's.
     internal void SpawnHelperPool(HelperPool pool)
     {

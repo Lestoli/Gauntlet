@@ -42,6 +42,7 @@ public static class FightScripts
     public static IFightScript? Create(string name, ScriptContext context) => name.ToLowerInvariant() switch
     {
         "p9s" => new P9SScript(context),
+        JobTest.ScriptName => new JobTestScript(context),
         var replay when replay.StartsWith("replay:", StringComparison.Ordinal) => new ReplayScript(context, name["replay:".Length..]),
         _ => null,
     };

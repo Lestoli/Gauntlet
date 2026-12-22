@@ -50,6 +50,7 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
             Gauntlet.Sim.PartyHealth.Rescue(raiseGame.World, raiser, actionId, target);
         }
         // Gauntlet: against the training boss the action also carries its damage.
+        Gauntlet.Sim.JobTest.MyPress(actionId, (byte)(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
         var hit = Gauntlet.GauntletCore.Training.Roll(actionId, target);
         var entries = new System.Collections.Generic.List<ActionEffectEntry>(2);
         if (hit.Amount > 0)

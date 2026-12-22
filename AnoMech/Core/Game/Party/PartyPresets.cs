@@ -24,6 +24,20 @@ public static class PartyPresets
         _ => PartyRole.CasterDps,
     };
 
+    // Someone of this job outside the usual eight, in the gear of the seat nearest to it.
+    public static PartyMemberPreset ForJob(byte job, string name)
+        => Standard[(JobId)job switch
+        {
+            JobId.Paladin => 1,
+            JobId.Warrior or JobId.DarkKnight or JobId.Gunbreaker => 0,
+            JobId.WhiteMage or JobId.Astrologian => 2,
+            JobId.Scholar or JobId.Sage => 3,
+            JobId.Dragoon or JobId.Reaper => 4,
+            JobId.Monk or JobId.Ninja or JobId.Samurai or JobId.Viper => 5,
+            JobId.Bard or JobId.Machinist or JobId.Dancer => 6,
+            _ => 7,
+        }] with { Name = name, ClassJob = job };
+
     public static readonly PartyMemberPreset[] Standard =
     [
         new("Warrior", ClassJob: (byte)JobId.Warrior,

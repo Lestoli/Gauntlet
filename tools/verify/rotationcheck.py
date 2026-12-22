@@ -72,7 +72,9 @@ def check(trace, rotations, actions):
             first = difflib.SequenceMatcher(a=[i for _, i in ref], b=[i for _, i, _ in mine], autojunk=False)
             gaps = [mine[b + k][0] - ref[a + k][0] for a, b, n in first.get_matching_blocks() for k in range(n)]
             offset = statistics.median(gaps) if gaps else mine[0][0] - ref[0][0]
-            end = min(ref[-1][0], mine[-1][0] - offset) - 2.0
+            # The bots go back to the two-minute mark two minutes after it (BotRotation): the log is only followed until then.
+            restart = next((t for t, _ in ref if t >= 120.0), ref[-1][0])
+            end = min(ref[-1][0], mine[-1][0] - offset, restart + 120.0) - 2.0
             mine = [m for m in mine if m[0] - offset <= end]
             ref_in = [(t, i) for t, i in ref if t <= end]
             a = [i for _, i in ref_in]
@@ -139,7 +141,7 @@ def check(trace, rotations, actions):
                 row, k = actions.get(i, {}), info.get(str(i))
                 if k and k["Potency"] > 0 and dealt[i] == 0 and c >= 2:
                     items.append((10, f"{row.get('name', i)} ({i}) dealt no damage in {c} presses"))
-                if k and k["TipPotency"] and k["Potency"] < 50 and not k["LeftOut"]:
+                if k and k["TipPotency"] and k["Potency"] < 50 and not k["LeftOut"] and not k.get("Ticks"):
                     items.append((10, f"{row.get('name', i)} ({i}): its tooltip says it hits, the plugin reads a potency of {k['Potency']}"))
         total = sum(d for _, _, d in mine)
         secs = (mine[-1][0] - mine[0][0]) if len(mine) > 1 else 0

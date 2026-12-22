@@ -419,8 +419,13 @@ class Pull:
         # The statues' wills: one half confused, the other asleep.
         self.anim(174.78, FX(95.0, 25.0), 16, 32)
         self.anim(174.78, FX(107.0, 43.0), 16, 32)
-        self.anim(177.99, FX(105.25, 34.0), 64, 128)
-        self.anim(187.76, FX(105.25, 34.0), 256, 512)
+        # The gaze: Indolent Will (north-east statue, look away) or Ave Maria (north-west, the one with the question
+        # mark, look at it), about as often in the recorded pulls. Each has its own fixture lighting up for it.
+        toward = r.random() < 0.5
+        gaze, eye = ("0.0:O12326806", (95.0, 25.0)) if toward else ("0.0:O12326804", (105.25, 34.0))
+        self.anim(177.99, gaze, 64, 128)
+        self.anim(187.76, gaze, 256, 512)
+        self.E(187.0, "look", x=eye[0], z=eye[1], v=not toward, d=1.2)
         for seat in confused:
             self.E(174.78, "act", a=S(6), id=47797, x=INDULGENT[0], z=INDULGENT[1], f=180.0, on=seat, hits=[seat], gives=[[seat, 1283, 6.0, 0]])
         for seat in asleep:
@@ -428,10 +433,10 @@ class Pull:
         self.boss_act(179.08, 50517, on=BOSS)
         self.boss_act(181.14, 50173)
 
-        # Mystery Magic: thunder and fire, with Indolent Will on a damage dealer.
+        # Mystery Magic: thunder and fire, with the gaze as they land.
         lands = self.mystery(182.83, ("thunder", "fire"), 1)
         on = r.choice(DPS)
-        self.E(187.86, "act", a=S(8), id=47796, x=INDOLENT[0], z=INDOLENT[1], f=180.0, on=on, hits=list(ALL))
+        self.E(187.86, "act", a=S(6) if toward else S(8), id=47795 if toward else 47796, x=eye[0], z=eye[1], f=180.0, on=on, hits=list(ALL))
 
         # Light of Judgment brings the next form.
         self.E(199.03, "tg", a=BOSS, v=False)
@@ -734,13 +739,15 @@ def main():
     # Each shape leaves a 1.96s vulnerability on those it hit (every recorded pull).
     d["Markers"]["LeavesStatus"] = 2941
     d["Markers"]["LeavesSeconds"] = 1.96
-    # Indolent Will's damage was estimated from only 20 hits as 116% (the largest share seen); every recorded pull
-    # that has it lands Flagrant Fire on the same players 0.7s later and nobody dies, so the two together fit in
-    # a health bar. Set to what makes that true with the usual mitigation (about a third of a bar).
-    d["Actions"]["47796"]["Percent"] = 45.0
-    # The statues' gazes (Indulgent, Idyllic and Indolent Will, Ave Maria) hurt and hand out their status, but
-    # where you look never kills you outright.
-    for k in ("47795", "47796", "47797", "47798"):
+    # The gaze at the end kills whoever looks the wrong way and does nothing to the rest (the health it was seen to
+    # take was Flagrant Fire's, 0.8s later).
+    for k, way in (("47795", "toward"), ("47796", "away")):
+        a = d["Actions"][k]
+        a.pop("NeverKills", None)
+        a["Percent"] = a["TankPercent"] = 0.0
+        a["Gaze"] = way
+    # The statues' wills (Indulgent, Idyllic) hurt and hand out their status, but never kill outright.
+    for k in ("47797", "47798"):
         if k in d["Actions"]: d["Actions"][k]["NeverKills"] = True
     # An arrow takes whoever is on it for a fifth of a second, not someone thrown across it mid-flight.
     d["Teleporters"]["2015267"]["Grace"] = 0.2

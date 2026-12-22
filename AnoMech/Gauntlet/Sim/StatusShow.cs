@@ -61,7 +61,12 @@ public static class StatusShow
                 // Words the tooltips use for a kind of effect, not the status they mean (Medica III's
                 // regen is its own "Medica III" status; "Regen" is a white mage spell's).
                 if (Generic.Contains(name.Trim())) return;
-                if (!names.TryGetValue(name.Trim(), out var status) || !seen.Add(status.Id)) return;
+                if (!names.TryGetValue(name.Trim(), out var status)) return;
+                // Several statuses share a name, old ones first (Reprisal's 753, with its old icon): the one the
+                // simulator's own table gives for this action is the one in use.
+                if (AnoMech.Core.UserActions.JobActions.StatusesOf(actionId).FirstOrDefault(id => Natives.Data.StatusName(id).Equals(name.Trim(), StringComparison.OrdinalIgnoreCase)) is var current and not 0)
+                    status = (current, status.Harmful);
+                if (!seen.Add(status.Id)) return;
                 var around = text[Math.Max(0, at - 140)..Math.Min(text.Length, at + 80)];
                 var seconds = Duration.Match(text, Math.Min(at, text.Length)) is { Success: true } d ? float.Parse(d.Groups[1].Value) : 15f;
                 Scope scope;
@@ -132,6 +137,7 @@ public static class StatusShow
         [135] = ([2217], [2217]),          // Mage's Ballad: damage up
         [137] = ([2218], [2218]),          // Army's Paeon: direct hit rate up
         [1239] = ([1239, 1297], [1297]),   // Embolden: the red mage's own, the party's
+        [1197] = ([1951], [1951]),         // Tactician: damage taken down (the old one gave TP)
         [298] = ([299], [299]),            // Sacred Soil: damage taken down for those in it
         [739] = ([1912], [1912]),          // Asylum: healing received up
     };

@@ -34,7 +34,7 @@ internal static class PartyCreator
     private static byte Level(SimWorld world)
         => Gauntlet.GauntletCore.UnsyncedRun ? UnsyncedLevel : Natives.Data.DutyLevel(world.Map.TerritoryId) ?? UnsyncedLevel;
 
-    private static SimPartyNpc? SpawnBot(PartyMemberPreset preset, SimWorld world, PartyRole role, Placement placement)
+    internal static SimPartyNpc? SpawnBot(PartyMemberPreset preset, SimWorld world, PartyRole role, Placement placement)
     {
         if (Natives.BattleCharas.SpawnDoppel(preset, Level(world), world.Coordinates.ToGlobal(placement), out var entityId) is not { } chara) return null;
 

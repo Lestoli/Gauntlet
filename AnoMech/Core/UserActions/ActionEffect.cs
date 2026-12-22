@@ -49,8 +49,9 @@ internal sealed unsafe class SetGaugeEffect(ResourceGauge gauge, int value) : IA
 }
 
 // Leaf: grant a status to the player for `duration` seconds; statusParam: see SimCharacter.AddStatus.
-internal sealed class StatusEffect(ushort statusId, float duration, ushort? statusParam = null) : IActionEffect
+internal sealed class StatusEffect(ushort statusId, float duration, ushort? statusParam = null) : IActionEffect, IGivesStatus
 {
+    public ushort StatusId => statusId;
     public void Apply(ActionContext ctx)
     {
         // Gauntlet: under Perfect Balance a weaponskill grants no form. The forms and Perfect Balance
@@ -82,8 +83,9 @@ internal sealed class DispelEffect : IActionEffect
 }
 
 // Leaf: grant a status to the action's friendly recipients (see ActionTargets).
-internal sealed class TargetStatusEffect(ushort statusId, float duration, ushort? statusParam = null) : IActionEffect
+internal sealed class TargetStatusEffect(ushort statusId, float duration, ushort? statusParam = null) : IActionEffect, IGivesStatus
 {
+    public ushort StatusId => statusId;
     public void Apply(ActionContext ctx)
     {
         foreach (var member in ActionTargets.Friendly(ctx))
@@ -92,8 +94,9 @@ internal sealed class TargetStatusEffect(ushort statusId, float duration, ushort
 }
 
 // Leaf: debuff the enemies the action hits (Reprisal).
-internal sealed class EnemyStatusEffect(ushort statusId, float duration, ushort? statusParam = null) : IActionEffect
+internal sealed class EnemyStatusEffect(ushort statusId, float duration, ushort? statusParam = null) : IActionEffect, IGivesStatus
 {
+    public ushort StatusId => statusId;
     public void Apply(ActionContext ctx)
     {
         foreach (var enemy in ActionTargets.Hostile(ctx))
@@ -111,8 +114,9 @@ internal sealed class ProvokeEffect : IActionEffect
 }
 
 // Wrapper: apply the inner effects only when the action lands as a valid combo continuation.
-internal sealed class ComboEffect(IActionEffect[] inner) : IActionEffect
+internal sealed class ComboEffect(IActionEffect[] inner) : IActionEffect, IWrapsEffects
 {
+    public IActionEffect[] Inner => inner;
     public void Apply(ActionContext ctx)
     {
         if (!ctx.CasterIsPlayer || !PlayerCombo.IsActiveContinuation(ctx.ActionId)) return;
@@ -122,8 +126,9 @@ internal sealed class ComboEffect(IActionEffect[] inner) : IActionEffect
 
 // Wrapper: apply the inner effects only once the player's level reaches the action they unlock. A
 // trait's Ready status granted below it would turn a button into an action the player can't use yet.
-internal sealed class UnlocksEffect(uint actionId, IActionEffect[] inner) : IActionEffect
+internal sealed class UnlocksEffect(uint actionId, IActionEffect[] inner) : IActionEffect, IWrapsEffects
 {
+    public IActionEffect[] Inner => inner;
     public void Apply(ActionContext ctx)
     {
         if (ctx.CasterIsPlayer && Plugin.ObjectTable.LocalPlayer?.Level < Natives.Data.Action(actionId)?.ClassJobLevel) return;
@@ -132,11 +137,16 @@ internal sealed class UnlocksEffect(uint actionId, IActionEffect[] inner) : IAct
 }
 
 // Wrapper: apply the inner effects with `chance` probability (procs, e.g. DNC feathers).
-internal sealed class RandomEffect(float chance, IActionEffect[] inner) : IActionEffect
+internal sealed class RandomEffect(float chance, IActionEffect[] inner) : IActionEffect, IWrapsEffects
 {
+    public IActionEffect[] Inner => inner;
     public void Apply(ActionContext ctx)
     {
         if (ctx.Rng.NextSingle() >= chance) return;
         foreach (var e in inner) e.Apply(ctx);
     }
 }
+
+// What an action's effects hand out, for reading the table instead of playing it.
+internal interface IGivesStatus { ushort StatusId { get; } }
+internal interface IWrapsEffects { IActionEffect[] Inner { get; } }

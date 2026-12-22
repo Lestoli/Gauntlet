@@ -62,7 +62,7 @@ class Fight:
         self.begin = begin or min(17.0, radius - 1.5)      # how far south the party starts
         self.homes = homes or {}
         self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
-        self.kinds = {}        # other enemies: key prefix -> (base, name, hp)
+        self.uneven = {}       # an action has one strength: those given several
         self.status_damage = {str(VULN): 6.0}
 
     def info(self, aid, name, base, shape, **more):
@@ -71,6 +71,7 @@ class Fight:
         old = self.actions.get(str(aid))
         if old and any(old.get(k) != v for k, v in a.items() if k not in ("Name", "Base")):
             raise ValueError(f"{self.key}: action {aid} written two ways: {old} / {a}")
+        if old and old["Base"] != a["Base"]: self.uneven[aid] = {old["Base"], a["Base"]} | self.uneven.get(aid, set())
         self.actions[str(aid)] = a
 
 
@@ -113,10 +114,11 @@ class Pull:
         self.E(t0 - 0.12, "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
         return h["a"]
 
-    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None):
+    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False):
         """Someone else on the field: a clone, an add, a sword."""
         a = f"0.0:{key}"
         self.actors[a] = dict(Base=base, Name=name, Hidden=False, First=round(t, 2), HpMillions=hp)
+        if add: self.actors[a]["Add"] = tg = True
         if radius is not None: self.actors[a]["Radius"] = radius
         self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False)
         if until: self.E(until, "gone", a=a)

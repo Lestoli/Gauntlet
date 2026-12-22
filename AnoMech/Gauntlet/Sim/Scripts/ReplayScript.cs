@@ -28,7 +28,7 @@ namespace Gauntlet.Sim.Scripts;
 // about to land (Plan), taking the part their seat plays in it from who the recording had it hit.
 public sealed class ReplayScript : IFightScript
 {
-    public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; }
+    public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; public bool Add; }
 
     public sealed class ActionInfo
     {
@@ -528,6 +528,7 @@ public sealed class ReplayScript : IFightScript
         Plan(delta);
         Auras(delta);
         Zones(delta);
+        WatchAdds();
         try { Rules(); }
         catch (Exception x) { Log($"rules threw: {x.Message}"); }
         if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
@@ -582,7 +583,7 @@ public sealed class ReplayScript : IFightScript
         respawns.Clear();
         respawnAt.Clear();
         aims.Clear(); aimUsed.Clear();
-        aimKept.Clear(); zones.Clear(); inZone.Clear();
+        aimKept.Clear(); zones.Clear(); inZone.Clear(); addsUp.Clear();
         planned.Clear();
         braced.Clear();
         tracking.Clear();
@@ -631,7 +632,7 @@ public sealed class ReplayScript : IFightScript
         respawns.Clear();
         respawnAt.Clear();
         aims.Clear(); aimUsed.Clear();
-        aimKept.Clear(); zones.Clear(); inZone.Clear();
+        aimKept.Clear(); zones.Clear(); inZone.Clear(); addsUp.Clear();
         planned.Clear();
         stretchBoss = null;
         follows.Clear();
@@ -824,8 +825,30 @@ public sealed class ReplayScript : IFightScript
     }
 
     // Bosses fought side by side: each bot attacks the one its status lets it hurt.
+    // Adds beside the boss, in the order they came. Those of a kind share one pool of health.
+    private readonly List<(string Key, SimEnemy Enemy, uint Base, float Hp)> addsUp = [];
+
+    private void WatchAdds()
+    {
+        if (addsUp.Count == 0 || ctx.Boss() is not { } boss) return;
+        var training = GauntletCore.Training;
+        foreach (var kind in addsUp.Select(a => a.Base).Distinct().ToList())
+        {
+            var some = addsUp.Where(a => a.Base == kind).ToList();
+            if (some.All(a => !a.Enemy.IsActive) || training.Armed && training.HpOf(kind) == 0)
+            {
+                foreach (var a in some) { if (a.Enemy.IsActive) a.Enemy.Defeat(1f); live.Remove(a.Key); spawnOf.Remove(a.Key); }
+                addsUp.RemoveAll(a => a.Base == kind);
+                training.DropExtra(kind, boss.BNpcBaseId);
+            }
+        }
+    }
+
     private SimEnemy? TargetFor(SimPartyNpc bot)
     {
+        // Adds first, the oldest kind first; the tank holding the boss stays on it.
+        if (addsUp.Count > 0 && !(ctx.Aggro() is { } tank && H.Party().FirstOrDefault(p => p.Slot == tank)?.Handle == bot)
+            && addsUp.Where(a => a.Enemy is { IsActive: true, Targetable: true }).Select(a => a.Enemy).FirstOrDefault() is { } add) return add;
         if (gated.Count < 2 || file == null) return null;
         foreach (var boss in gated)
             if (boss.IsActive && boss.Targetable && file.Gates.TryGetValue($"{boss.BNpcBaseId:X}", out var status) && bot.HasStatus(status))
@@ -836,6 +859,14 @@ public sealed class ReplayScript : IFightScript
     private void Adopt(SimEnemy enemy, ActorInfo info)
     {
         var hp = (info.HpMillions > 0f ? info.HpMillions : 60f) * MathF.Max(0.01f, file!.HpScale);
+        if (info.Add)
+        {
+            if (addsUp.Any(a => a.Enemy == enemy)) return;
+            addsUp.Add((live.FirstOrDefault(kv => kv.Value == enemy).Key ?? "", enemy, info.Base, hp));
+            var all = addsUp.Where(a => a.Base == info.Base).Sum(a => a.Hp) * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
+            GauntletCore.Training.AddExtra(info.Base, (uint)Math.Clamp(all, 1_000f, 4_000_000_000f));
+            return;
+        }
         if (file.Gates.TryGetValue($"{info.Base:X}", out var gate))
         {
             if (gated.Contains(enemy)) return;

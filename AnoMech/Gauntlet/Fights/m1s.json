@@ -1,0 +1,81 @@
+{
+ "Name": "M1S - Black Cat",
+ "TerritoryId": 1226,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Quadruple Crossing",
+   "At": 5
+  },
+  {
+   "Name": "Nine Lives 1",
+   "At": 45
+  },
+  {
+   "Name": "Mouser 1",
+   "At": 134.3
+  },
+  {
+   "Name": "Nine Lives 2",
+   "At": 251
+  },
+  {
+   "Name": "Mouser 2",
+   "At": 383.3
+  },
+  {
+   "Name": "Raining Cats",
+   "At": 507
+  },
+  {
+   "Name": "Predaceous Pounce",
+   "At": 540
+  },
+  {
+   "Name": "Mouser (enrage)",
+   "At": 582
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Black Cat",
+   "BossBaseId": 17193,
+   "BossName": "Black Cat",
+   "HpMillions": 169.8,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m1s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 630.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

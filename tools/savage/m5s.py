@@ -18,7 +18,7 @@ def side(p, t, a):
     p.show(t, 37832 if a else 37833)
     if a:
         for g, d in ((TANKS, 0), (HEALS, 120), (DPS, 240)):
-            p.stack(t, 42883, g[0], g, shape=cone(60, 45), name="Play A-side", base=170 * len(g))
+            p.stack(t, 42883, g[0], g, shape=cone(60, 45), name="Play A-side", base=400)
             p.camp(t, [(g, at(d, 7.0))], t + 0.3)
     else:
         for g, x in ((G1, -1), (G2, 1)):
@@ -56,12 +56,22 @@ def inout(p, t, inside_first):
 
 def floor(p, times):
     f = p.one([0, 90])
+    p.tiles = (f, times)
     p.say_cast(times[0] - 4.5, 42834, 2.5)
     for n, t in enumerate(times):
         way = f if n % 2 == 0 else 90 - f
         p.aoe(t, 42835, TILES, 0, 0, way, name="Funky Floor", base=230, by=p.helper(t - 3.6, t, 0, 0))
         p.map(t - 3.8, 3, 0x00020001 if way == 0 else 0x00200010)
     p.map(times[-1] + 0.3, 3, 0x00080004)
+
+
+def dark(p, t, x, z):
+    """That spot, or the one a tile over if the floor lights up under it next after t."""
+    f, times = p.tiles
+    n = next((i for i, w in enumerate(times) if w >= t - 0.05), None)
+    if n is None: return (x, z)
+    way = f if n % 2 == 0 else 90 - f
+    return (x, z) if not inside(TILES, 0, 0, way, x, z) else (x - 5 if x > 0 else x + 5, z)
 
 
 def fever(p, t, a, cast):
@@ -102,6 +112,7 @@ def pull(p):
     floor(p, times)
     inout(p, 90.5, p.coin())
     spots = [(-12.5, -12.5), (12.5, -12.5), (12.5, 12.5), (-12.5, 12.5), (-12.5, -2.5), (2.5, -12.5), (12.5, 2.5), (-2.5, 12.5)]
+    spots = [dark(p, 101.3 if i < 4 else 109.3, x, z) for i, (x, z) in enumerate(spots)]
     for i, (x, z) in enumerate(spots): p.enemy(79.0, f"SPOT{i}", 0x47BB, "Spotlight", x, z, until=112.0)
     # The light is on for whoever stands under it from a moment before.
     p.go(101.3, {s: spots[i] for i, s in enumerate(early)}); p.go(109.3, {s: spots[4 + i] for i, s in enumerate(late)})
@@ -137,7 +148,7 @@ def pull(p):
     p.say_cast(232.6, 42836, 3.5)
     # Two tiles wide and one deep, walking south; the next row of them is a column over.
     col = p.coin()
-    for n in range(19):
+    for n in range(12):
         t = 236.4 + 2.0 * n
         for k in range(0, n + 1, 3):
             row = n - k
@@ -223,18 +234,19 @@ def pull(p):
     hustle(462.7, BOSS, p.one(CARD), None, 42788)
     for t, k in ((479.4, "BC"), (495.2, "BD")):
         # Two strips cross; four bait the frogs outside, the others wait where it is dark.
-        f = p.one([0, 90]); 
+        f = p.one([0, 90])
         for i, x in enumerate((-12.5, 12.5)):
             sx, sz = turn((x, -20), f)
             p.enemy(t - 11.5, f"M{k}{i}", FROG, "Frogtourage", sx, sz, f + 180, until=t + 1.4)
             p.aoe(t - 0.1, 42868 if i else 42867, rect(40, 15), sx, sz, f + 180, s=10.5, name="Moonburn", base=300)
-        for i in range(4):
-            z = -15 + 10 * i; x = -4.2 if i % 2 else 4.2
-            q = turn((x * 4.6, z), f); g = p.enemy(t - 9.0, f"{k}{i}", FROG, "Frogtourage", q[0], q[1], f + (90 if x < 0 else 270), until=t + 1.4)
-            p.cast(t, 42871, 8.9, by=g, f=f + (90 if x < 0 else 270))
-            s = (SUP if k == "BC" else DPS)[i]; o = (DPS if k == "BC" else SUP)[i]
-            p.E(t, "act", a=g, id=42872, x=0, z=0, f=0.0, on=s, hits=[s])
-            p.go(t, {s: turn((x * 0.95, z + (-3 if i < 2 else 3)), f), o: turn((-x * 0.4, (-2.2 if i < 2 else 2.2)), f)}, t + 0.2, exact=True)
+        two = (("T1", "D1") if k == "BC" else ("T2", "D2"))
+        rest = [s for s in ALL if s not in two]
+        for i, z in enumerate((-18.0, 18.0)):
+            q = turn((-20.0, z * 0.72), f); g = p.enemy(t - 9.0, f"{k}{i}", FROG, "Frogtourage", q[0], q[1], f + 90, until=t + 1.4)
+            p.cast(t, 42871, 8.9, by=g, f=f + 90)
+            p.E(t, "act", a=g, id=42872, x=0, z=0, f=0.0, on=two[i], hits=[two[i]])
+            p.go(t, {two[i]: turn((-3.0, z), f)}, t + 0.2, exact=True)
+        p.go(t, {s: turn((2.5 if i % 2 else -2.5, -4 + 1.6 * i), f) for i, s in enumerate(rest)}, t + 0.2, exact=True)
     hustle(504.5, "F", 0, "HE", 42869); hustle(504.5, "F", 90, "HF", 42870)
     cut(p, 512.3)
 
@@ -242,7 +254,6 @@ def pull(p):
     floor(p, [523.2 + 4.03 * n for n in range(8)])
     pairs = p.coin()
     beats(530.8, pairs); inout(p, 538.9, p.coin()); beats(550.6, not pairs)
-    tiles = [(-12.5, -12.5), (2.5, -12.5), (12.5, -2.5), (12.5, 12.5), (-2.5, 12.5), (-12.5, 2.5), (-2.5, -2.5), (7.5, 7.5)]
     p.raid(557.9, 42787, 5.0, 340, "Celebrate Good Times"); p.raid(568.0, 42787, 5.0, 340, "Celebrate Good Times")
     p.mark(585, "Frogtourage Finale (enrage)")
     p.say_cast(588.3, 42209, 3.0)

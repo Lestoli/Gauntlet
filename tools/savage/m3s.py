@@ -34,6 +34,11 @@ def lariat(p, t, out=None, spread=None):
     return out, spread
 
 
+# Side by side for the throw in the order they stand once across.
+LINE = ["D3", "H1", "T1", "T2", "D2", "D1", "H2", "D4"]
+PLINE = [s for pr in PAIRS for s in pr]
+
+
 def dive(p, t, near=None, spread=None):
     """It lands on a side of the room: far from it, or up against it and thrown across."""
     near = p.coin() if near is None else near            # near: the knockback
@@ -46,7 +51,7 @@ def dive(p, t, near=None, spread=None):
     p.move(t - 0.6, BOSS, x, z, f + 180)
     if near:
         p.push(t, hit, 25.0, x, z, s=8.0, name="Dive", base=150)
-        p.go(t, {s: turn(((i - 3.5) * 0.12, -12.4), f) for i, s in enumerate(ALL)}, t + 0.2, exact=True)
+        p.go(t, {s: turn(((i - 3.5) * 0.12, -12.4), f) for i, s in enumerate(LINE if spread else PLINE)}, t + 0.2, exact=True)
     else:
         p.F.info(hit, "Dive", 900, circle(60, Centre="caster"), Falloff=22.0, FarPercent=60.0, Percent=400.0, TankPercent=160.0, Base=0.0)
         who = p.helper(t - 8, t, x, z)

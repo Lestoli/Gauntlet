@@ -1,0 +1,77 @@
+{
+ "Name": "M4S Part 1 - Wicked Thunder",
+ "TerritoryId": 1232,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Bewitching Flight",
+   "At": 29
+  },
+  {
+   "Name": "Widening / Narrowing Witch Hunt",
+   "At": 62
+  },
+  {
+   "Name": "Electrope Edge 1",
+   "At": 105
+  },
+  {
+   "Name": "Electrope Edge 2 (cages)",
+   "At": 153
+  },
+  {
+   "Name": "Ion Cluster",
+   "At": 218
+  },
+  {
+   "Name": "Electrope Transplant",
+   "At": 305
+  },
+  {
+   "Name": "Transition",
+   "At": 372
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Wicked Thunder",
+   "BossBaseId": 17322,
+   "BossName": "Wicked Thunder",
+   "HpMillions": 109.8,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m4s1",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 418.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

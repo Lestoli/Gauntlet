@@ -1,0 +1,85 @@
+{
+ "Name": "M5S - Dancing Green",
+ "TerritoryId": 1257,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "A-side, B-side",
+   "At": 22
+  },
+  {
+   "Name": "Disco Infernal",
+   "At": 72
+  },
+  {
+   "Name": "Arcady Night Fever",
+   "At": 143
+  },
+  {
+   "Name": "Ride the Waves",
+   "At": 224
+  },
+  {
+   "Name": "Frogtourage: Moonburn",
+   "At": 298
+  },
+  {
+   "Name": "Arcady Night Encore",
+   "At": 371
+  },
+  {
+   "Name": "Do the Hustle",
+   "At": 444
+  },
+  {
+   "Name": "Funky Floor 2",
+   "At": 518
+  },
+  {
+   "Name": "Frogtourage Finale (enrage)",
+   "At": 585
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Dancing Green",
+   "BossBaseId": 18361,
+   "BossName": "Dancing Green",
+   "HpMillions": 170.9,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m5s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 634.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

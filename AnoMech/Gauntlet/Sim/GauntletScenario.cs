@@ -189,7 +189,7 @@ public sealed class GauntletScenario : IScenario
 
     private void OnBossKilled()
     {
-        if (over || phase >= phases.Count) return;
+        if (over || phase >= phases.Count || GauntletCore.Training.IsAdd(GauntletCore.Training.BossBaseId)) return;
         // One of a script's own bosses, with more of the fight to come: it stays down until the script moves on.
         if (adopted && !adoptedFinal)
         {

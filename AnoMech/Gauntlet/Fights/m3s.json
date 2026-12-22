@@ -1,0 +1,89 @@
+{
+ "Name": "M3S - Brute Bomber",
+ "TerritoryId": 1230,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 15.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Lariat and dive",
+   "At": 28
+  },
+  {
+   "Name": "Barbarous Barrage",
+   "At": 74
+  },
+  {
+   "Name": "Tag Team",
+   "At": 191
+  },
+  {
+   "Name": "Final Fusedown",
+   "At": 249
+  },
+  {
+   "Name": "Fusefield",
+   "At": 293
+  },
+  {
+   "Name": "Bombarian Special",
+   "At": 382
+  },
+  {
+   "Name": "Fuses of Fury",
+   "At": 421
+  },
+  {
+   "Name": "Fuse or Foe",
+   "At": 511
+  },
+  {
+   "Name": "Barbarous Barrage 2",
+   "At": 569
+  },
+  {
+   "Name": "Special Bombarian Special (enrage)",
+   "At": 647
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Brute Bomber",
+   "BossBaseId": 17094,
+   "BossName": "Brute Bomber",
+   "HpMillions": 191.6,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m3s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 707.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

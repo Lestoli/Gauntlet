@@ -1,0 +1,81 @@
+{
+ "Name": "M2S - Honey B. Lovely",
+ "TerritoryId": 1228,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Venom and beeline",
+   "At": 12
+  },
+  {
+   "Name": "1st Beat",
+   "At": 70
+  },
+  {
+   "Name": "Alarm Pheromones 1",
+   "At": 205
+  },
+  {
+   "Name": "2nd Beat",
+   "At": 243
+  },
+  {
+   "Name": "Alarm Pheromones 2",
+   "At": 318
+  },
+  {
+   "Name": "3rd Beat",
+   "At": 402
+  },
+  {
+   "Name": "Rotten Heart",
+   "At": 505
+  },
+  {
+   "Name": "Sheer Heart Attack (enrage)",
+   "At": 592
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Honey B. Lovely",
+   "BossBaseId": 16941,
+   "BossName": "Honey B. Lovely",
+   "HpMillions": 172.6,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m2s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 640.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

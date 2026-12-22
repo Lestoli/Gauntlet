@@ -80,6 +80,7 @@ public sealed unsafe class TrainingBoss
         MaxHp = Hp = Math.Max(1u, maxHp);
         pools.Clear();
         gates.Clear();
+        adds.Clear();
         Elapsed = 0f;
         MyDamage = 0;
         started = false;
@@ -100,6 +101,30 @@ public sealed unsafe class TrainingBoss
         if (gate != 0) gates[baseId] = gate;
         if (!Armed || baseId == BossBaseId) return;
         pools[baseId] = (Math.Max(1u, maxHp), Math.Max(1u, maxHp));
+    }
+
+    // Lesser enemies beside the boss: killing one is not killing the boss.
+    private readonly System.Collections.Generic.HashSet<uint> adds = [];
+    public bool IsAdd(uint baseId) => adds.Contains(baseId);
+
+    public void AddExtra(uint baseId, uint maxHp)
+    {
+        if (!Armed || baseId == BossBaseId && !adds.Contains(baseId)) return;
+        adds.Add(baseId);
+        if (baseId == BossBaseId) MaxHp = Hp = Math.Max(1u, maxHp);
+        else pools[baseId] = (Math.Max(1u, maxHp), Math.Max(1u, maxHp));
+    }
+
+    // An add that has gone: whoever was counted against it is back on the boss.
+    public void DropExtra(uint baseId, uint bossId)
+    {
+        adds.Remove(baseId);
+        if (baseId != BossBaseId) { pools.Remove(baseId); return; }
+        if (!pools.Remove(bossId, out var pool)) return;
+        BossBaseId = bossId;
+        (Hp, MaxHp) = pool;
+        dots.Clear();
+        confirmations.Clear();
     }
 
     public void Gate(uint baseId, ushort status)

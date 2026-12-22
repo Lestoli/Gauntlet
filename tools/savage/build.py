@@ -51,6 +51,7 @@ def build(key, rolls, sheets):
     v = variants[0]
     print(f"{key}: {F.length:.0f}s, {len(v['Events'])} events, {len(F.actions)} actions, {max(len(x['Actors']) for x in variants)} actors, {len(buf.getvalue()) // 1024} KB")
     for w, n in sorted(warned.items(), key=lambda kv: -kv[1])[:12]: print(f"   far to go ({n}/{rolls}): {w}")
+    for i, b in sorted(F.uneven.items()): print(f"   {i} {F.actions[str(i)]['Name']}: given {len(b)} strengths ({', '.join(str(int(x / 1000)) for x in sorted(b))}), the last counts")
     if sheets:
         acts, stats, bases = sheets
         used = {(e["id"], e["k"]) for x in variants for e in x["Events"] if e["k"] in ("act", "cast")}

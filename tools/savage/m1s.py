@@ -103,7 +103,7 @@ def elevate(p, t, on, thrown, extra=None):
         spots = [(cx, cz), (cx, -cz), (-cx, cz)]
         for g, sp in zip(groups, spots):
             if not g: continue
-            p.stack(t + 1.0, 38042, p.one(g), g, shape=cone(100, 45), name="Splintering Nails", base=60 + 120 * len(g))
+            p.stack(t + 1.0, 38042, p.one(g), g, shape=cone(100, 45), name="Splintering Nails", base=210)
             p.camp(t, [(g, sp)], t + 1.2)
     else: p.camp(t, [(rest, (cx, cz))], t + 0.8)
 

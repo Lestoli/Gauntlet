@@ -4,7 +4,6 @@ from lib import *
 FIGHT = Fight("m1s", "M1S - Black Cat", 1226, 0x4329, "Black Cat", 600.0, square=True, auto=39152, start=(0, 0))
 SHADE = 0x432C
 PROTEAN, HALF = cone(100, 45), cone(60, 180)
-CARD, INTER = [0, 90, 180, 270], [45, 135, 225, 315]
 
 
 def crossing(p, t, bait, again, x=0.0, z=0.0, gap=3.0, last=None, tag="q", cast=None):
@@ -14,12 +13,12 @@ def crossing(p, t, bait, again, x=0.0, z=0.0, gap=3.0, last=None, tag="q", cast=
     for n, seats in enumerate((SUP, DPS)):
         far = [s for s in ALL if s not in seats]
         when = t + n * gap
-        p.go(when, {s: tuple(a + b for a, b in zip((x, z), at((CARD if s in SUP else INTER)[(SUP if s in SUP else DPS).index(s)], 4.0 if s in seats else 8.0))) for s in ALL}, when + 0.2)
+        p.go(when, {s: tuple(a + b for a, b in zip((x, z), at((CARD if s in SUP else INTER)[RING.index(s) % 4], 4.0 if s in seats else 8.0))) for s in ALL}, when + 0.2)
         p.baited(when, bait, PROTEAN, ["near"] * 4, x, z, base=190, name="Quadruple Crossing", gives=[(VULN, 4.0)], keep=k + "ab"[n], stands=seats)
     for n in range(2):
         when = t + (2 + n) * gap
         for i in range(4): p.aoe(when, again, PROTEAN, x, z, s=1.6, name="Quadruple Crossing", like=f"{k}{'ab'[n]}{i}")
-        p.go(when, {s: tuple(a + b for a, b in zip((x, z), at((INTER if n == 0 else CARD)[ALL.index(s) % 4], 6.0))) for s in ALL}, when + 0.2)
+        p.go(when, {s: tuple(a + b for a, b in zip((x, z), at((INTER if n == 0 else CARD)[RING.index(s) % 4], 6.0))) for s in ALL}, when + 0.2)
 
 
 def paws(p, t, first, second, x=0.0, z=0.0, face=180.0, right=True, gap=3.0, s1=6.0, s2=9.0):
@@ -85,12 +84,12 @@ def elevate(p, t, on, thrown, extra=None):
     p.icon(t - 7.7, on, 538)
     p.cast(t - 3.3, 37958 if thrown else 37960, 5.6, by=cat)
     p.go(t - 1.0, {on: (x, z)}, t + 0.3, exact=True)
-    p.F.info(37959, "Elevate and Eviscerate", 260, SINGLE); p.F.info(37961, "Elevate and Eviscerate", 260, SINGLE)
+    p.F.info(37959, "Elevate and Eviscerate", 100, SINGLE); p.F.info(37961, "Elevate and Eviscerate", 100, SINGLE)
     p.E(t - 0.9, "act", a=cat, id=37959 if thrown else 37961, x=0, z=0, f=0.0, on=on, hits=[on])
-    p.aoe(t, 37962, cross(60, 10), x, z, 0.0, name="Shockwave")
+    p.aoe(t, 37962, cross(60, 10), x, z, 0.0, name="Shockwave", base=250, hits=[on], dd=False)
     away = 1 if z < 0 else -1
     lx, lz = (x, z + 10 * away) if thrown else (x, z)
-    p.aoe(t + (2.9 if thrown else 0.6), 39251 if thrown else 39252, rect(10, 10, Centre="caster"), lx, lz + 5, 0.0, name="Impact", base=240 if thrown else 0, dd=thrown)
+    p.aoe(t + (2.9 if thrown else 0.6), 39251 if thrown else 39252, rect(10, 10, Centre="caster"), lx, lz + 5, 0.0, name="Impact", base=0, dd=False)
     cx, cz = (15 if x < 0 else -15), (15 if z < 0 else -15)
     rest = [s for s in ALL if s != on]
     if extra == "line":
@@ -155,8 +154,8 @@ def pull(p):
     p.say_cast(110.2, vis2, 4.0, by="0.0:S1")
     if quad: [p.stack(111.6, hit2, pr[p.one([0, 1])], pr, 4.0, name="Quadruple Swipe", s=5.0) for pr in PAIRS]
     else: [p.stack(111.6, hit2, g[1], g, 5.0, name="Double Swipe", s=5.0) for g in (G1, G2)]
-    if quad: p.camp(111.6, [(pr, (lx + at(CARD[i], 6)[0], at(CARD[i], 6)[1])) for i, pr in enumerate(PAIRS)])
-    else: p.camp(111.6, [(G1, (lx, -6)), (G2, (lx, 6))])
+    if quad: p.camp(111.6, [((RING[i], RING[i + 4]), (lx + at(CARD[i], 6)[0], at(CARD[i], 6)[1])) for i in range(4)])
+    else: p.camp(111.6, [(G1, (lx + 3, -3)), (G2, (lx - 3, 3))])
     p.raid(121.8, 38036, 5.0, 360, "Bloody Scratch")
     p.move(131.9, BOSS, 0, 0)
 

@@ -20,6 +20,9 @@ G1, G2 = ["T1", "H1", "D1", "D3"], ["T2", "H2", "D2", "D4"]          # light par
 PAIRS = [("T1", "D1"), ("T2", "D2"), ("H1", "D3"), ("H2", "D4")]      # partners, a support and a damage dealer
 # Clock spots: tanks and healers on the cardinals, damage dealers on the intercardinals.
 CLOCK = {"T1": 0, "D3": 45, "H2": 90, "D2": 135, "T2": 180, "D1": 225, "H1": 270, "D4": 315}
+CARD, INTER = [0, 90, 180, 270], [45, 135, 225, 315]
+# Round the clock with partners on the same number and light parties side by side: RING[i % 4].
+RING = ["T1", "H1", "T2", "H2", "D1", "D3", "D2", "D4"]
 VULN, DDOWN = 2941, 2911
 BOSS = "0.0:K"
 
@@ -160,7 +163,7 @@ class Pull:
 
     def g(self, who, gives): return [[who, s, d, 0] for s, d in gives] if gives else None
 
-    def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None):
+    def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None, hits=None):
         """Something on the floor to keep out of. by: who casts it (an unseen helper otherwise)."""
         self.F.info(aid, name or "avoidable", base, shape)
         who = by or self.helper(hit - max(s, 0.3), hit, x, z, f, mark=mark)
@@ -168,7 +171,7 @@ class Pull:
         if s and by == self.boss: self.busy.append((hit - s, hit + 0.6))
         own = by is not None or mark is not None
         g = list(gives or []) + ([(DDOWN, 20.0)] if dd and base else [])
-        self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, gives=self.g("T1", g),
+        self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, gives=self.g("T1", g), hits=hits,
                at=f"mark:{mark}" if mark else None)
 
     def drop(self, t, key, seat): self.E(t, "mark", a=key, who=seat)
@@ -239,6 +242,22 @@ class Pull:
         if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=f)
         self.E(hit, "act", a=who, id=aid, x=self.X(x), z=self.Z(z), ax=self.X(tx), az=self.Z(tz), f=f, gives=self.g("T1", [(DDOWN, 20.0)] if dd else None))
 
+    def tanks_shared(self, hit, aid, s, base=1900, name="", after=None, delay=0.0, r=6.0, icon=259, spot=(0, -8), cast=True):
+        """A buster both tanks take together, the party out of it."""
+        if s and cast: self.cast(hit, aid, s)
+        hurts = after or aid
+        self.F.info(hurts, name or "shared tankbuster", base, circle(r, Centre="target"), Split=True, Share="tanks")
+        if icon: self.icon(hit - max(s, 4.0), "T1", icon)
+        who = self.helper(hit + delay - 0.3, hit + delay, 0, 0, on="T1")
+        self.E(hit + delay, "act", a=who, id=hurts, x=0, z=0, f=0.0, on="T1", hits=["T1", "T2"])
+        if spot:
+            self.camp(hit + delay, [(TANKS, spot)])
+            self.go(hit + delay, {s: at(150 + 12 * i, 10) if False else (((i % 3) - 1) * 3.0, abs(spot[1]) * 0.6 + 2 * (i // 3)) for i, s in enumerate(HEALS + DPS)})
+
+    def spread8(self, hit, aid, r=6.0, by_ring=None, **k):
+        self.spread(hit, aid, ALL, r, **k)
+        if by_ring: self.go(hit, {s: at(CLOCK[s] + by_ring[1], by_ring[0]) for s in ALL})
+
     # ---- marks on people
     def status(self, t, seats, sid, d, par=0):
         for seat in ([seats] if isinstance(seats, str) else seats): self.E(t, "status", who=seat, id=sid, d=d, par=par)
@@ -250,8 +269,8 @@ class Pull:
     def map(self, t, i, val): self.E(t, "map", i=i, val=val)
 
     # ---- the floor
-    def zone(self, t, key, kind, x, z, s, l=0.0, f=0.0, d=0.0, kills=True, hurts=None, why=None):
-        self.E(t, "zone", a=key, n=kind, x=self.X(x), z=self.Z(z), s=s, l=l, f=f, d=d, v=kills, od=hurts, text=why)
+    def zone(self, t, key, kind, x, z, s, l=0.0, f=0.0, d=0.0, kills=True, hurts=None, why=None, mark=None):
+        self.E(t, "zone", at=f"mark:{mark}" if mark else None, a=key, n=kind, x=self.X(x), z=self.Z(z), s=s, l=l, f=f, d=d, v=kills, od=hurts, text=why)
     def unzone(self, t, key): self.E(t, "unzone", a=key)
 
     # ---- where the bots stand: there by `by`, until `until`

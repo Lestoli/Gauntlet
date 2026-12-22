@@ -1791,6 +1791,8 @@ public sealed class ReplayScript : IFightScript
                 holdFacing = e.v ? e.f : null;
                 break;
             case "zone":
+                // Left where something was dropped.
+                if (Marked(e.at) is { } droppedAt) { e = e.Copy(); (e.x, e.z) = (droppedAt.X, droppedAt.Z); }
                 if (e.a != null) zones[e.a] = (e, Now, e.d > 0f ? Now + e.d : float.MaxValue);
                 break;
             case "unzone":
@@ -2442,7 +2444,8 @@ public sealed class ReplayScript : IFightScript
                 if (e.id == plan.Puddle && plan.Colors.TryGetValue(main.Slot, out var colour))
                     foreach (var (seat, c) in plan.Colors) if (c == colour) wanted.Add(seat);
             }
-            if (file.Ranged.ContainsKey(e.id.ToString()) && main != null) wanted = [main.Slot];
+            // On the nearest or farthest: theirs alone, unless it is shared, when those the fight names go with them.
+            if (file.Ranged.ContainsKey(e.id.ToString()) && main != null) wanted = info.Split && e.hits is { Length: > 1 } together ? [.. together, main.Slot] : [main.Slot];
             // Shared by the tanks: both belong in it, whoever was marked.
             if (info.Share == "tanks") wanted = ["T1", "T2"];
             var hazards = file.Detonate.TryGetValue(e.id.ToString(), out var sets) ? objects.Values.Where(o => sets.Contains(o.Id)).Select(o => o.At).ToList() : null;

@@ -170,6 +170,8 @@ public static class BotRotation
     private static float partyHitIn = float.MaxValue, tankHitIn = float.MaxValue, sinceLook = 1f;
     private static float partyHitSize;
     private static int tankHitSeat = -1;
+    // The same for each tank's own hit: a shared buster, or one on each, has both of them brace.
+    private static readonly float[] tankIn = [float.MaxValue, float.MaxValue];
 
     // What is about to land, from the fight's own timeline: a hit on the whole party, or on a tank.
     private static void LookAhead(float delta)
@@ -179,6 +181,7 @@ public static class BotRotation
         partyHitIn = tankHitIn = float.MaxValue;
         partyHitSize = 0f;
         tankHitSeat = -1;
+        Array.Fill(tankIn, float.MaxValue);
         if (Runner is not { } runner) return;
         foreach (var (lands, m) in runner.Upcoming(6f).Concat(ExtraUpcoming?.Invoke(6f) ?? []))
         {
@@ -187,10 +190,14 @@ public static class BotRotation
             if (onTank)
             {
                 var worth = m.TankDamagePercent > 0f ? m.TankDamagePercent : m.DamagePercent;
-                if (worth < 40f || lands >= tankHitIn) continue;
-                tankHitIn = lands;
-                var holder = AggroSeat();
-                tankHitSeat = names[0] switch { "T1" => 0, "T2" => 1, "OT" => holder == 0 ? 1 : 0, _ => holder is 0 or 1 ? holder : 0 };
+                if (worth < 40f) continue;
+                var holder = AggroSeat() == 1 ? 1 : 0;
+                foreach (var name in names)
+                {
+                    var seat = name switch { "T1" => 0, "T2" => 1, "OT" => 1 - holder, _ => holder };
+                    tankIn[seat] = MathF.Min(tankIn[seat], lands);
+                    if (lands < tankHitIn) (tankHitIn, tankHitSeat) = (lands, seat);
+                }
             }
             else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && m.DamagePercent >= 20f && lands < partyHitIn)
             {
@@ -204,7 +211,7 @@ public static class BotRotation
     private static bool Brace(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, float now)
     {
         var job = bot.ClassJob;
-        if (seat == tankHitSeat && tankHitIn is > 0.4f and < 4f && s.BracedTank < 2 && TankMit.TryGetValue(job, out var own) && Ready(job, own, s, now) is { } mine)
+        if (seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 2 && TankMit.TryGetValue(job, out var own) && Ready(job, own, s, now) is { } mine)
         {
             s.BracedTank++;
             Use(world, boss, bot, seat, s, mine, bot.GameObjectId, now);
@@ -226,7 +233,7 @@ public static class BotRotation
             Use(world, boss, bot, seat, s, wide, onBoss ? boss.GameObjectId : bot.GameObjectId, now);
             return true;
         }
-        if (tankHitIn > 5.5f) s.BracedTank = 0;
+        if ((seat is 0 or 1 ? tankIn[seat] : tankHitIn) > 5.5f) s.BracedTank = 0;
         if (partyHitIn > 5.5f) s.BracedParty = 0;
         return false;
     }
@@ -355,6 +362,7 @@ public static class BotRotation
         lastClock = 0f;
         partyHitIn = tankHitIn = float.MaxValue;
         tankHitSeat = -1;
+        Array.Fill(tankIn, float.MaxValue);
         warnedFar = false;
     }
 

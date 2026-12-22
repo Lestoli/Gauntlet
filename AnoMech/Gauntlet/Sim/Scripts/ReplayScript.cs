@@ -2962,8 +2962,14 @@ public sealed class ReplayScript : IFightScript
             if (e.k != "act" || e.hits == null || !file.Actions.TryGetValue(e.id.ToString(), out var info) || info.Auto) continue;
             if (e.hits.Length >= 6 && info.Percent >= 20f)
                 yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f) });
-            else if (e.hits.Length == 1 && e.hits[0] is "T1" or "T2" && info.TankPercent >= 40f && e.on != null)
-                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [e.on is "MT" or "OT" ? e.on : Part(e.on)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent });
+            // A written fight names its tanks by who the boss is on (MT, OT), a recorded one by seat. A
+            // buster both tanks share warns both.
+            else if (e.hits.Length is 1 or 2 && e.hits.All(h => h is "MT" or "OT" or "T1" or "T2") && info.TankPercent >= 40f && e.on != null)
+                foreach (var struck in e.hits)
+                {
+                    var tank = e.hits.Length == 1 ? e.on : struck;
+                    yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [tank is "MT" or "OT" ? tank : Part(tank)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent });
+                }
         }
     }
 }

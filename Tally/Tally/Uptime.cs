@@ -16,8 +16,9 @@ namespace Tally;
 /// - A GCD starts when its cast bar starts (casted GCDs) or when it lands (instant GCDs).
 ///   GCD skills are the ones in cooldown group 58 (the game's recast group 57).
 /// - How long each GCD should take: for you, the game's own GCD timer. For others, the skill's
-///   base recast × their speed, learned from their own timing: clipped GCDs only ever come out
-///   longer, so the fastest of their recent GCDs (relative to base recast) is their real speed.
+///   base recast × their speed, learned from their own timing: the speed most of their recent GCDs
+///   came out at (relative to base recast). Clipped ones are longer than that, and ones hurried by a
+///   buff or a proc (Starry Muse, Rainbow Bright) shorter, so neither end of them says how fast they are.
 /// - Every frame where the GCD should already have been rolling again but wasn't counts as idle,
 ///   but only while a hostile enemy is targetable and the player is alive (downtime doesn't count),
 ///   and only from each player's first GCD of the pull.
@@ -32,6 +33,7 @@ public sealed unsafe class Uptime
     {
         public DateTime? LastStart;
         public double Expected;           // seconds the current GCD should take
+        public double Base;               // its base recast
         public double GapSoFar;           // eligible idle time since the GCD became ready
         public uint CastingAction;
         public DateTime CastStart;
@@ -78,12 +80,21 @@ public sealed unsafe class Uptime
         return s;
     }
 
-    /// <summary>The player's speed multiplier (1.0 = base recast), from their fastest recent GCDs.</summary>
+    /// <summary>The player's speed multiplier (1.0 = base recast), from where most of their recent GCDs lie.</summary>
     public double SpeedFactor(uint entityId)
     {
-        if(!speedRatios.TryGetValue(entityId, out var r) || r.Count < 3) return 1.0;
-        var sorted = r.OrderBy(x => x).ToList();
-        return sorted[(int)(sorted.Count * 0.1)];
+        const double window = 0.04;
+        if(!speedRatios.TryGetValue(entityId, out var r) || r.Count < 5) return 1.0;
+        double best = 1.0;
+        var most = 0;
+        foreach(var low in r.OrderBy(x => x))
+        {
+            var near = r.Where(x => x >= low && x <= low + window).ToList();
+            if(near.Count <= most) continue;
+            most = near.Count;
+            best = near.Average();
+        }
+        return best;
     }
 
     // ------------------------------------------------------------------ events
@@ -147,8 +158,7 @@ public sealed unsafe class Uptime
         if(s.LastStart is DateTime last && s.Expected > 0)
         {
             var interval = (now - last).TotalSeconds;
-            var prevBase = s.Expected / Math.Max(0.5, SpeedFactorUsed(pc.EntityId));
-            var ratio = interval / prevBase;
+            var ratio = interval / Math.Max(0.5, s.Base);
             if(ratio is > 0.5 and < 1.1)
             {
                 if(!speedRatios.TryGetValue(pc.EntityId, out var list)) speedRatios[pc.EntityId] = list = new List<double>();
@@ -181,13 +191,9 @@ public sealed unsafe class Uptime
         s.LastStart = now;
         s.GapSoFar = 0;
         s.Expected = ExpectedRecast(pc, baseRecast);
-        c.GcdEstimate = 2.5 * SpeedFactorUsed(pc.EntityId);
+        s.Base = baseRecast;
+        c.GcdEstimate = 2.5 * SpeedFactor(pc.EntityId);
     }
-
-    private double SpeedFactorUsed(uint entityId) =>
-        entityId == Svc.Objects.LocalPlayer?.EntityId && myFactor > 0 ? myFactor : SpeedFactor(entityId);
-
-    private double myFactor;
 
     private double ExpectedRecast(IPlayerCharacter pc, double baseRecast)
     {
@@ -196,11 +202,7 @@ public sealed unsafe class Uptime
         {
             var am = ActionManager.Instance();
             var detail = am == null ? null : am->GetRecastGroupDetail(57);
-            if(detail != null && detail->IsActive && detail->Total > 0.5f)
-            {
-                myFactor = detail->Total / baseRecast;
-                return detail->Total;
-            }
+            if(detail != null && detail->IsActive && detail->Total > 0.5f) return detail->Total;
         }
         return baseRecast * SpeedFactor(pc.EntityId);
     }

@@ -2281,7 +2281,8 @@ public sealed class ReplayScript : IFightScript
     {
         var (x, z) = (MathF.Abs(off.X), MathF.Abs(off.Y));
         var stand = x >= 5.5f + by && x <= 13.5f - by && z >= 5.5f + by && z <= 13.5f - by;
-        if (stand) return gone > 0 && (off.X > 0f ? 1 : 0) + (off.Y > 0f ? 2 : 0) + 1 == gone;
+        if (gone > 0 && (off.X > 0f ? 1 : 0) + (off.Y > 0f ? 2 : 0) + 1 == gone && x > 5.5f - by && z > 5.5f - by) return true;
+        if (stand) return false;
         return !(x >= 7.5f + by / 2f && x <= 11.5f - by / 2f && z < 5.5f + by || z >= 7.5f + by / 2f && z <= 11.5f - by / 2f && x < 5.5f + by);
     }
 

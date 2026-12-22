@@ -1,0 +1,77 @@
+{
+ "Name": "P4S Part 2 - Hesperos II",
+ "TerritoryId": 1009,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Act 1",
+   "At": 26
+  },
+  {
+   "Name": "Act 2",
+   "At": 78
+  },
+  {
+   "Name": "Act 3",
+   "At": 138
+  },
+  {
+   "Name": "Act 4",
+   "At": 209
+  },
+  {
+   "Name": "Finale",
+   "At": 294
+  },
+  {
+   "Name": "Curtain Call",
+   "At": 383
+  },
+  {
+   "Name": "Ultimate Impulse (enrage)",
+   "At": 494
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Hesperos",
+   "BossBaseId": 13824,
+   "BossName": "Hesperos",
+   "HpMillions": 143.8,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p4s2",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 538.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

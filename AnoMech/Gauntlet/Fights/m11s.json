@@ -1,0 +1,101 @@
+{
+ "Name": "M11S - The Tyrant",
+ "TerritoryId": 1325,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 26.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Raw Steel Trophy",
+   "At": 14
+  },
+  {
+   "Name": "Trophy Weapons",
+   "At": 36
+  },
+  {
+   "Name": "Void Stardust",
+   "At": 75
+  },
+  {
+   "Name": "Dance of Domination",
+   "At": 131
+  },
+  {
+   "Name": "Ultimate Trophy Weapons",
+   "At": 174
+  },
+  {
+   "Name": "Great Wall of Fire",
+   "At": 246
+  },
+  {
+   "Name": "Orbital Omen",
+   "At": 262
+  },
+  {
+   "Name": "Meteorain",
+   "At": 288
+  },
+  {
+   "Name": "Flatliner",
+   "At": 353
+  },
+  {
+   "Name": "Great Wall of Fire 2",
+   "At": 484
+  },
+  {
+   "Name": "Ecliptic Stampede",
+   "At": 527
+  },
+  {
+   "Name": "Heartbreak Kick",
+   "At": 588
+  },
+  {
+   "Name": "Heartbreaker (enrage)",
+   "At": 650
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "The Tyrant",
+   "BossBaseId": 19180,
+   "BossName": "The Tyrant",
+   "HpMillions": 187.3,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m11s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 692.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

@@ -136,14 +136,14 @@ def pull(p):
         a = p.r.randrange(0, 180, 15); p.say_cast(t - 8.0, 26353, 3.0); hz = []
         for n in range(3):
             for h in (0, 180): p.aoe(t + n, 26354 + n, cone(50, 60), 0, 0, a + 60 * n + h, s=5.0 + n, name="Flames of Asphodelos", base=300); hz.append((t + n, cone(50, 60), 0, 0, a + 60 * n + h))
-        p.camp(t - 0.1, [(G1, at(a + 120 - 24, 7.0)), (G2, at(a + 300 - 24, 7.0))], t + 0.2); p.camp(t + 1.9, [(G1, at(a, 7.0)), (G2, at(a + 180, 7.0))], t + 2.4)
+        p.camp(t + 0.9, [(G1, at(a + 134, 8.0)), (G2, at(a + 314, 8.0))], t + 1.05); p.camp(t + 1.9, [(G1, at(a + 170, 8.0)), (G2, at(a + 350, 8.0))], t + 2.4)
         return a
     k1 = p.coin(); a = flames(684.5 - B); p.cast(683.7 - B, 26306 if k1 else 26308, 5.0)
     def plume2(t, stack):
         if stack: [(p.stack(t, 26307, pr[0], pr, 5.0, name="Ashplume"), p.camp(t, [(pr, at(90 * i + 45, 10.0))])) for i, pr in enumerate(PAIRS)]
         else: p.spread(t, 26309, ALL, 6.0, name="Ashplume"); p.clock(t, 16.5)
     plume2(689.8 - B, k1); flames(702.7 - B)
-    p.mark(476, "Storms of Asphodelos"); t = 713.0 - B; p.cast(t - 0.1, 26357, 8.0); tw = [at(0, 11.0), at(120, 11.0), at(240, 11.0)]
+    p.mark(476, "Storms of Asphodelos"); t = 713.0 - B; p.cast(t - 0.1, 26357, 8.0); tw = [at(0, 12.5), at(120, 12.5), at(240, 12.5)]
     for i, q in enumerate(tw): b = p.enemy(t - 7.0, f"TW{i}", 0x3547, "Darkblaze Twister", *q, until=t + 24.0); p.tether(t - 6.0, b, ["T1", "T2", "D1"][i], 84, 6.0)
     p.spread(t + 0.1, 26359, HEALS + ["D3", "D4", "D2"], 6.0, name="Beacons of Asphodelos"); p.go(t, dict(zip(["H1", "H2", "D3", "D4", "D2"], (at(60, 12), at(180, 7), at(300, 12), at(180, 18.5), at(0, 3)))))
     for s, q, d in zip(("T1", "T2", "D1"), tw, (0, 120, 240)): p.F.info(26358, "Winds of Asphodelos", 230, cone(50, 60), AimFirst=True); p.E(t, "act", a=p.helper(t - 0.3, t + 0.1, *q), id=26358, x=0, z=0, f=float(d), on=s, hits=[s]); p.go(t, {s: at(d, 17.5)})

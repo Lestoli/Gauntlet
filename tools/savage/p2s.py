@@ -9,7 +9,8 @@ STAND = [(-9.5, -9.5), (9.5, -9.5), (-9.5, 9.5), (9.5, 9.5)]
 
 def wet(x, z, by=0.6, gone=0):
     a, b = abs(x), abs(z)
-    if 5.5 + by <= a <= 13.5 - by and 5.5 + by <= b <= 13.5 - by: return gone and (x > 0) + 2 * (z > 0) + 1 == gone
+    if gone and (x > 0) + 2 * (z > 0) + 1 == gone and a > 5.5 - by and b > 5.5 - by: return True
+    if 5.5 + by <= a <= 13.5 - by and 5.5 + by <= b <= 13.5 - by: return False
     return not (7.5 + by <= a <= 11.5 - by and b < 5.5 + by or 7.5 + by <= b <= 11.5 - by and a < 5.5 + by)
 
 
@@ -131,7 +132,7 @@ def pull(p):
     def overflow(cast, short, long_, soak=True, gone=0):
         """Arrows in two turns; whoever is not flying takes the water."""
         p.say_cast(cast, 28098, 5.0); pass
-        m = p.mix(ALL); one, two = m[:4], m[4:]; use = p.one([LINES[:2], LINES[2:]])
+        m = p.mix(ALL); one, two = m[:4], m[4:]; use = LINES[2:] if gone else p.one([LINES[:2], LINES[2:]])
         for i, l in enumerate(use): p.status(cast + 0.8, one[2 * i], l[2], short - cast - 0.5); p.status(cast + 0.8, one[2 * i + 1], l[3], short - cast - 0.5); p.status(cast + 0.8, two[2 * i], l[2], long_ - cast - 0.5); p.status(cast + 0.8, two[2 * i + 1], l[3], long_ - cast - 0.5)
         flow(p, short, one, use); flow(p, long_, two, use)
         if soak:
@@ -146,11 +147,11 @@ def pull(p):
         if not any(inside(*h_, *q, 0.7) for h_ in hz): break
     dive(p, 388.9, d); p.move(380.0, BOSS, 0, 0, ln); p.cast(388.9, 26648 if wing else 26647, 8.0, f=ln); p.enemy(379.5, "HD388", 0x359C, "Hippokampos's head", 0, 0, w if wing else w + 180, until=390.0)
     p.aoe(388.9, 26645 if wing else 26641, rect(50, 100), 0, 0, w, s=8.0, name="Winged Cataract" if wing else "Spoken Cataract", base=330); p.aoe(388.9, 26647 if not wing else 26648, line(50, 15), 0, 0, ln, name="Cataract", base=330)
-    rest = [s for s in ALL if s not in out]; p.stack(386.0, 26664, h, rest, 6.0, name="Hard Water", base=1000); p.spread(386.0, 26665, out, 10.0, name="Deadly Current", base=190); a = deg(*q)
-    p.camp(385.9, [(rest, q)]); p.go(385.9, dict(zip(out, (at(a + 130, 17.0), at(a + 230, 17.0))))); p.camp(388.8, [(ALL, q)], exact=True)
+    rest = [s for s in ALL if s not in out]; p.stack(384.6, 26664, h, rest, 6.0, name="Hard Water", base=1000); p.spread(384.6, 26665, out, 10.0, name="Deadly Current", base=190); a = deg(*q)
+    p.camp(384.5, [(rest, q)]); p.go(384.5, dict(zip(out, (at(a + 130, 17.0), at(a + 230, 17.0))))); p.camp(388.8, [(ALL, q)], exact=True)
     p.mark(398, "Sewage Eruption"); p.say_cast(402.6, 26668, 4.0); dive(p, 421.6); eruption(p, 419.8, ALL); p.show(425.2, 26679); p.spread(428.2, 26680, ALL, 6.0, name="Tainted Flood"); p.clock(428.2, 15.0)
     p.mark(431, "Coherence 2"); coherence(p, 437.8, 1); impact(p, 453.4); murky(p, 461.5); p.move(471.7, BOSS, 0, 0)
-    p.mark(475, "Sewage Deluge 3"); g = deluge(p, 479.2, 531.0); overflow(496.1, 511.3, 526.2, soak=False); coherence(p, 517.0, g)
+    p.mark(475, "Sewage Deluge 3"); g = deluge(p, 479.2, 531.0); overflow(496.1, 511.3, 526.2, soak=False, gone=g); coherence(p, 514.0, g)
     p.mark(535, "Sewage Eruption 2"); p.say_cast(538.8, 26668, 4.0); dive(p, 555.9); eruption(p, 556.0, ALL)
     bubbles(p, 577.9, wave=573.9); impact(p, 588.3); murky(p, 600.4); murky(p, 611.6)
     p.mark(615, "Sewage Deluge (enrage)"); p.enrage(626.5, 26676, 10.0)

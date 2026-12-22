@@ -24,24 +24,44 @@ def scene(p, t):
     return where
 
 
-def pinax(p, t, where, e, nxt=None):
+def scatter(starts, bad, gap, size=18.5):
+    """The nearest free spot for each, this far from each other's and out of what is about to go up."""
+    grid = [(a * 0.75, b * 0.75) for a in range(-24, 25) for b in range(-24, 25)]
+    grid = [q for q in grid if max(map(abs, q)) <= size and not bad(*q)]; best = None
+    for turn_ in range(len(starts)):
+        taken, far = [None] * len(starts), 0.0
+        for i in [(k + turn_) % len(starts) for k in range(len(starts))]:
+            free = [q for q in grid if all(t is None or math.dist(q, t) >= gap for t in taken)]
+            q = min(free, key=lambda q: math.dist(q, starts[i])); taken[i] = q; far = max(far, math.dist(q, starts[i]))
+        if best is None or far < best[0]: best = (far, taken)
+    return best[1]
+
+
+FLAT = [s for pr in PAIRS for s in pr]
+def pinax(p, t, where, e, at_=None, toward=None):
     """One quarter goes up, and with it: apart, in pairs, thrown from the middle, or as far off as there is."""
     c = where[e]; x, z = CORNER[c]; aid, name, _ = BOOM[e]; p.aoe(t, aid, line(10, 20), x, z, 0, s=3.0, name=name, base=330)
     opp = CORNER[(c + 2) % 4]; a = deg(x, z); p.map(t + 0.5, 5 + 4 * e + c, 0x00080004)
     if e == ACID:
-        spots = [turn(q, a) for q in ((-18, 5.5), (18, 5.5), (-11.3, 6), (11.3, 6), (-6, 14.5), (6, 14.5), (0, 7), (0, 22))]
-        p.spread(t, 27088, ALL, 5.0, name="Mekhane Acid"); p.go(t, dict(zip(ALL, spots)))
+        hot = lambda u, v: abs(u - x) < 11.2 and abs(v - z) < 11.2
+        at_ = at_ or {s: at(45 * i, 8.0) for i, s in enumerate(FLAT)}
+        p.spread(t, 27088, ALL, 5.0, name="Mekhane Acid"); p.go(t, dict(zip(FLAT, scatter([at_[s] for s in FLAT], hot, 6.0))))
     elif e == FIRE:
-        for pr, q in zip(PAIRS, ((-16, 7), (16, 7), (0, 7), (0, 20))): p.stack(t, 27089, pr[0], pr, 6.0, name="Mekhane Lava"); p.camp(t, [(pr, turn(q, a))])
+        hot = lambda u, v: abs(u - x) < 11.5 and abs(v - z) < 11.5
+        at_ = at_ or {s: at(45 * i, 8.0) for i, s in enumerate(FLAT)}
+        for pr, q in zip(PAIRS, scatter([at_[pr[0]] for pr in PAIRS], hot, 8.5, 17.5)): p.stack(t, 27089, pr[0], pr, 6.0, name="Mekhane Lava"); p.camp(t, [(pr, q)])
     elif e == WATER:
-        p.push(t, 27090, 13.0, 0, 0, name="Mekhane Well", base=230); p.go(t, {s: turn((-0.8 + 0.23 * i, 2.5), a) for i, s in enumerate(ALL)}, t + 0.3, exact=True)
+        p.push(t, 27090, 13.0, 0, 0, name="Mekhane Well", base=230); 
+        # Thrown out all round but over the quarter that goes up with it; or all one way.
+        way = {s: a + 45 + 20 + 32.8 * i for i, s in enumerate(FLAT)} if toward is None else {s: toward + (18 if (a - toward + 180) % 360 - 180 < 0 else -18) + 1.5 * (i - 3.5) for i, s in enumerate(FLAT)}
+        p.go(t, {s: at(d, 2.5) for s, d in way.items()}, t + 0.3, exact=True); return {s: at(d, 15.5) for s, d in way.items()}
     else:
-        p.raid(t, 27091, 0, 230, "Mekhane Levinstrike"); p.camp(t, [(ALL, (opp[0] * 1.6, opp[1] * 1.6))])
+        p.raid(t, 27091, 0, 230, "Mekhane Levinstrike"); p.camp(t, [(ALL, (opp[0] * 1.5, opp[1] * 1.5))]); return {s: (opp[0] * 1.5, opp[1] * 1.5) for s in ALL}
 
 
-def shift(p, t, jump):
+def shift(p, t, jump, d):
     """He crosses to one wall. A sword: a cleave out from it. A cloak: everyone thrown away from it."""
-    d = p.one(CARD); x, z = at(d, 17.0); sword = p.coin(); k = CARD.index(d); aid = (27138, 27140, 27139, 27141)[k] if sword else (27133, 27135, 27134, 27136)[k]
+    x, z = at(d, 17.0); sword = p.coin(); k = CARD.index(d); aid = (27138, 27140, 27139, 27141)[k] if sword else (27133, 27135, 27134, 27136)[k]
     p.cast(jump, aid, 7.5, f=d); p.move(jump, BOSS, x, z, d + 180, speed=40)
     if sword: p.aoe(t, 27142, cone(50, 120), x, z, d + 180, name="Shifting Strike", base=330); p.camp(t, [(G1, turn((-17.5, -15.5), d)), (G2, turn((17.5, -15.5), d))])
     else: p.push(t, 27137, 25.0, x, z, name="Shifting Strike", base=230); u = at(d + 180, 2.0); p.go(t, {s: (x + u[0] + (0.15 * (i - 4) * (u[1] != 0 and abs(u[1]) > 1)), z + u[1] + (0.15 * (i - 4) * (abs(u[0]) > 1))) for i, s in enumerate(ALL)}, t + 0.3, exact=True)
@@ -50,7 +70,10 @@ def shift(p, t, jump):
 def pinaxes(p, t):
     """The whole of it: the first two, then two more round a shift."""
     w = scene(p, t); a, b = p.mix([WATER, BOLT]); c, d = p.mix([ACID, FIRE]); p.mark(t + 8, "Pinax"); p.cast(t + 13.2, 27087, 5.0)
-    pinax(p, t + 23.2, w, a); pinax(p, t + 26.3, w, c); p.move(t + 28.2, BOSS, 0, 0); pinax(p, t + 36.1, w, b); shift(p, t + 39.8, t + 38.2); pinax(p, t + 47.0, w, d); p.move(t + 50.0, BOSS, 0, 0)
+    q = pinax(p, t + 23.2, w, a); pinax(p, t + 26.3, w, c, q); p.move(t + 28.2, BOSS, 0, 0); x, z = CORNER[w[b]]
+    # He goes to a wall by where that leaves the party: the far corner's for the lightning; for the water, wherever they let it throw them.
+    d = p.one([(90 if x < 0 else 270), (180 if z < 0 else 0)]) if b == BOLT else p.one(CARD)
+    pinax(p, t + 36.1, w, b, toward=d); shift(p, t + 39.8, t + 38.2, d); pinax(p, t + 47.0, w, d); p.move(t + 50.0, BOSS, 0, 0)
 
 
 def roles(p, t):

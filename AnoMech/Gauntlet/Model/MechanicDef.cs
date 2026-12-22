@@ -249,6 +249,10 @@ public sealed class FightDef
     public uint TerritoryId;
     public Vec3 Center = new() { X = 100f, Y = 0f, Z = 100f };
     public float ArenaRadius = 20f;
+    // The arena is a square, ArenaRadius from its middle to each side.
+    public bool SquareArena;
+    // Where to start from in the run settings: a mechanic's name and the second it starts at.
+    public List<JumpDef> Jumps = [];
     public List<MechanicDef> Mechanics = [];
     public List<PositionListDef> PositionLists = [];
     // Run on top of the real fight when its duty is entered with the plugin's live mode on.
@@ -267,6 +271,8 @@ public sealed class FightDef
     // Inn only: a fight-specific script that plays what the mechanic list can't describe ("p9s").
     public string Script = "";
 }
+
+public sealed class JumpDef { public string Name = ""; public float At; }
 
 public sealed class PhaseDef
 {

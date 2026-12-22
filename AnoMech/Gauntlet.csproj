@@ -18,6 +18,7 @@
     <AdditionalFiles Include="BannedSymbols.txt" />
     <EmbeddedResource Include="Gauntlet\Fights\*.json" LogicalName="GauntletFights.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Gauntlet\Rotations\*.json" LogicalName="GauntletRotations.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Gauntlet\Replays\*.json.gz" LogicalName="GauntletReplays.%(Filename)%(Extension)" />
     <EmbeddedResource Include="Gauntlet\Replays\*.json" LogicalName="GauntletReplays.%(Filename)%(Extension)" />
   </ItemGroup>
 

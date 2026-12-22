@@ -1,0 +1,357 @@
+"""What the savage fights are written with.
+
+A fight is a module with a FIGHT (Fight) and a pull(p) that writes one pull: every time it is called it rolls
+the pull's randomness (patterns, sides, who gets what) from p.r. build.py rolls each fight many times; a run in
+the simulator plays one of the rolls.
+
+Times are seconds from the pull, and an attack's time is when it hits (its cast ends). Spots are yalms from the
+arena's middle, x east and z south; directions are compass degrees (0 north, 90 east). Damage is in thousands
+before defence, on the scale the recorded level 100 fight gave: a raidwide 330-400, a buster 900 and up.
+
+Facts (action, status and marker ids, shapes, timings) come from the public cactbot timelines and the BossMod
+modules. No recorded positions are used: spots are worked out here.
+"""
+import math, random
+
+SUP, DPS = ["T1", "T2", "H1", "H2"], ["D1", "D2", "D3", "D4"]
+ALL = SUP + DPS
+TANKS, HEALS, MELEE, RANGED = ["T1", "T2"], ["H1", "H2"], ["D1", "D2"], ["D3", "D4"]
+G1, G2 = ["T1", "H1", "D1", "D3"], ["T2", "H2", "D2", "D4"]          # light parties
+PAIRS = [("T1", "D1"), ("T2", "D2"), ("H1", "D3"), ("H2", "D4")]      # partners, a support and a damage dealer
+# Clock spots: tanks and healers on the cardinals, damage dealers on the intercardinals.
+CLOCK = {"T1": 0, "D3": 45, "H2": 90, "D2": 135, "T2": 180, "D1": 225, "H1": 270, "D4": 315}
+VULN, DDOWN = 2941, 2911
+BOSS = "0.0:K"
+
+
+def at(deg, r):
+    a = math.radians(deg)
+    return (r * math.sin(a), -r * math.cos(a))
+
+def deg(x, z): return math.degrees(math.atan2(x, -z)) % 360.0
+def turn(xz, d):
+    """A spot turned clockwise about the middle."""
+    a = math.radians(d); x, z = xz
+    return (x * math.cos(a) - z * math.sin(a), x * math.sin(a) + z * math.cos(a))
+def partner(seat):
+    for a, b in PAIRS:
+        if seat == a: return b
+        if seat == b: return a
+
+def circle(r, **k): return dict(Kind="circle", Radius=r, **k)
+def donut(inner, outer, **k): return dict(Kind="donut", Radius=outer, Inner=inner, **k)
+def cone(length, whole, **k): return dict(Kind="cone", Length=length, HalfAngle=whole / 2.0, **k)
+def rect(length, width, **k): return dict(Kind="rect", Length=length, HalfWidth=width / 2.0, **k)      # out ahead of the caster
+def line(length, width, **k): return dict(Kind="rect2", Length=length, HalfWidth=width / 2.0, **k)     # both ways
+def cross(length, width, **k): return dict(Kind="cross", Length=length, HalfWidth=width / 2.0, **k)
+SINGLE = dict(Kind="single")
+
+
+class Fight:
+    def __init__(self, key, name, territory, boss, boss_name, length, radius=20.0, square=False, center=(100.0, 100.0),
+                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0):
+        self.key, self.name, self.territory, self.boss, self.boss_name = key, name, territory, boss, boss_name
+        self.length, self.radius, self.square, self.center = length, radius, square, center
+        self.auto, self.auto_every, self.auto_base = auto, auto_every, auto_base
+        self.hp = hp or round(length * 0.283, 1)     # what a party of bots does in that long
+        self.start, self.y = start, y
+        self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
+        self.kinds = {}        # other enemies: key prefix -> (base, name, hp)
+        self.status_damage = {str(VULN): 6.0}
+
+    def info(self, aid, name, base, shape, **more):
+        a = dict(Name=name, Base=base * 1000.0, Percent=100.0 if base else 0.0, TankPercent=100.0 if base else 0.0, Most=8 if not base else 1)
+        a.update(shape); a.update(more)
+        old = self.actions.get(str(aid))
+        if old and any(old.get(k) != v for k, v in a.items() if k not in ("Name", "Base")):
+            raise ValueError(f"{self.key}: action {aid} written two ways: {old} / {a}")
+        self.actions[str(aid)] = a
+
+
+class Pull:
+    def __init__(self, fight, seed):
+        self.F, self.r = fight, random.Random(seed)
+        self.ev, self.spots, self.helpers, self.busy, self.actors, self.marks = [], [], [], [], {}, []
+        self.warn = []
+        self.boss = BOSS
+        self.actors[BOSS] = dict(Base=fight.boss, Name=fight.boss_name, Hidden=False, First=0.0, HpMillions=fight.hp)
+        self.E(0.0, "spawn", a=BOSS, x=self.X(fight.start[0]), z=self.Z(fight.start[1]), f=180.0, tg=True, hid=False, boss=True)
+
+    def X(self, x): return round(self.F.center[0] + x, 2)
+    def Z(self, z): return round(self.F.center[1] + z, 2)
+
+    def E(self, t, k, **f):
+        e = {"t": round(max(0.0, t), 2), "k": k}
+        e.update({a: (round(b, 2) if isinstance(b, float) else b) for a, b in f.items() if b is not None})
+        self.ev.append(e)
+        return e
+
+    def mark(self, t, name): self.marks.append((t, name))
+    def coin(self, p=0.5): return self.r.random() < p
+    def one(self, seq): return self.r.choice(list(seq))
+    def mix(self, seq): return self.r.sample(list(seq), len(list(seq)))
+    def role(self): return self.mix([list(SUP), list(DPS)])
+
+    # ---- who does it
+    def helper(self, t0, t1, x, z, f=180.0, on=None, mark=None):
+        """An unseen caster on a spot (or on a player, or where a mark was taken), free again after t1."""
+        t0 = max(0.05, t0)
+        for h in self.helpers:
+            if all(t1 + 0.6 < a or t0 - 0.4 > b for a, b in h["used"]): break
+        else:
+            h = dict(a=f"0.0:H{len(self.helpers) + 1}", used=[])
+            self.helpers.append(h)
+            self.actors[h["a"]] = dict(Base=9020, Name=self.F.boss_name, Hidden=True, First=0.0, Radius=0.0)
+            self.E(0.0, "spawn", a=h["a"], x=self.X(0), z=self.Z(0), f=180.0, tg=False, hid=True)
+        h["used"].append((t0, t1))
+        self.E(t0 - 0.12, "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
+        return h["a"]
+
+    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None):
+        """Someone else on the field: a clone, an add, a sword."""
+        a = f"0.0:{key}"
+        self.actors[a] = dict(Base=base, Name=name, Hidden=False, First=round(t, 2), HpMillions=hp)
+        if radius is not None: self.actors[a]["Radius"] = radius
+        self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False)
+        if until: self.E(until, "gone", a=a)
+        return a
+
+    def move(self, t, who, x, z, f=180.0, speed=None):
+        """A jump to a spot, or a walk there at a speed."""
+        if speed: self.E(t, "walk", a=who, x=self.X(x), z=self.Z(z), f=f, s=speed)
+        else: self.E(t, "put", a=who, x=self.X(x), z=self.Z(z), f=f, v=True)
+
+    def target(self, t, on, who=None): self.E(t, "tg", a=who or self.boss, v=on)
+
+    # ---- casts and hits
+    def cast(self, hit, aid, s, by=None, f=None, on=None):
+        """A cast bar that ends at `hit`. No damage of its own."""
+        by = by or self.boss
+        self.E(hit - s, "cast", a=by, id=aid, s=max(0.2, s - 0.3), f=0.0 if f is None else f, on=on)
+        if by == self.boss: self.busy.append((hit - s, hit + 0.6))
+
+    def show(self, t, aid, by=None, f=None):
+        """An action that only plays its animation."""
+        if str(aid) not in self.F.actions: self.F.info(aid, "", 0, dict(Kind="none"))
+        by = by or self.boss
+        self.E(t, "act", a=by, id=aid, x=0, z=0, f=0.0 if f is None else f)
+        if by == self.boss: self.busy.append((t - 0.3, t + 0.6))
+
+    def say_cast(self, hit, aid, s, by=None, f=None, on=None):
+        self.cast(hit, aid, s, by, f, on)
+        self.show(hit, aid, by, f)
+
+    def raid(self, hit, aid, s, base=350, name="", after=None, delay=0.0, by=None):
+        """Damage on everyone. after: the action that does it, if the cast itself does not."""
+        if s: self.cast(hit, aid, s, by)
+        if after: self.show(hit, aid, by)
+        hurts = after or aid
+        self.F.info(hurts, name or "raidwide", base, circle(100.0, Centre="caster"))
+        self.E(hit + delay, "act", a=by or self.boss, id=hurts, x=0, z=0, f=0.0, hits=list(ALL))
+
+    def buster(self, hit, aid, s, base=1000, name="", on="MT", after=None, delay=0.0, r=0.0, gives=None, icon=218, by=None, voke=False):
+        """One tank (MT: whoever holds the boss, OT: the other). r: a blast round them the party keeps out of."""
+        if s: self.cast(hit, aid, s, by, on=on)
+        if after and s: self.show(hit, aid, by)
+        hurts = after or aid
+        self.F.info(hurts, name or "tankbuster", base, circle(r, Centre="target") if r else SINGLE, **({"Voke": True} if voke else {}))
+        if icon: self.E(hit - (s or 5.0), "icon", who=on, id=icon)
+        self.E(hit + delay, "act", a=by or self.boss, id=hurts, x=0, z=0, f=0.0, on=on, hits=[on], gives=self.g(on, gives))
+
+    def g(self, who, gives): return [[who, s, d, 0] for s, d in gives] if gives else None
+
+    def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None):
+        """Something on the floor to keep out of. by: who casts it (an unseen helper otherwise)."""
+        self.F.info(aid, name or "avoidable", base, shape)
+        who = by or self.helper(hit - max(s, 0.3), hit, x, z, f, mark=mark)
+        if s: self.E(hit - s, "cast", a=who, id=cast_id or aid, s=max(0.2, s - 0.3), f=f, like=like)
+        if s and by == self.boss: self.busy.append((hit - s, hit + 0.6))
+        own = by is not None or mark is not None
+        g = list(gives or []) + ([(DDOWN, 20.0)] if dd and base else [])
+        self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, gives=self.g("T1", g),
+               at=f"mark:{mark}" if mark else None)
+
+    def drop(self, t, key, seat): self.E(t, "mark", a=key, who=seat)
+
+    def spread(self, hit, aid, seats, r, base=190, name="", s=0.0, icon=None, gives=None, icon_at=None):
+        """One each on these seats, not to be shared."""
+        self.F.info(aid, name or "spread", base, circle(r, Centre="target"))
+        for seat in seats:
+            who = self.helper(hit - max(s, 0.3), hit, 0, 0, on=seat)
+            if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=0.0, on=seat)
+            if icon: self.E(icon_at if icon_at is not None else hit - max(s, 5.0), "icon", who=seat, id=icon)
+            self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, on=seat, hits=[seat], gives=self.g(seat, gives))
+
+    def stack(self, hit, aid, on, members, r=6.0, base=None, name="", s=0.0, icon=None, gives=None, icon_at=None, shape=None, by=None):
+        """Shared by `members`, centred on one of them. base is the whole of it."""
+        base = base or {8: 1300, 4: 720, 3: 560, 2: 380}.get(len(members), 170 * len(members))
+        self.F.info(aid, name or "stack", base, shape or circle(r, Centre="target"), Split=True, **({"AimFirst": True} if shape else {}))
+        who = by or self.helper(hit - max(s, 0.3), hit, 0, 0, on=None if shape else on)
+        if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=0.0, on=on)
+        if icon: self.E(icon_at if icon_at is not None else hit - max(s, 5.0), "icon", who=on, id=icon)
+        self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, on=on, hits=list(members), gives=self.g(on, gives))
+
+    def aimed(self, hit, aid, shape, seats, x=0.0, z=0.0, base=190, name="", s=0.0, by=None, gives=None, keep=None, icon=None, tank=False):
+        """A cone or a line from a spot (or from `by`) at each of these seats."""
+        self.F.info(aid, name or "aimed", base, shape, AimFirst=True)
+        for i, seat in enumerate(seats):
+            who = by or self.helper(hit - max(s, 0.3), hit, x, z)
+            if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=0.0, on=seat)
+            if icon: self.E(hit - max(s, 5.0), "icon", who=seat, id=icon)
+            self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, on=seat, hits=[seat], gives=self.g(seat, gives), keep=f"{keep}{i}" if keep else None)
+
+    def baited(self, hit, aid, shape, order, x=0.0, z=0.0, base=190, name="", by=None, gives=None, keep=None, stands=None, From="caster"):
+        """As aimed, on whoever is nearest or farthest as it goes off. stands: who the plan has take each (for the bots)."""
+        self.F.info(aid, name or "baited", base, shape, AimFirst=shape["Kind"] in ("cone", "rect"))
+        known = self.F.ranged.get(str(aid))
+        if known and known["Order"] != list(order): raise ValueError(f"{self.F.key}: {aid} baited two ways")
+        self.F.ranged[str(aid)] = dict(From=From, Order=list(order), With=[], Shuffle=False)
+        for i in range(len(order)):
+            who = by or self.helper(hit - 0.3, hit, x, z)
+            self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, hits=[stands[i]] if stands else [], on=stands[i] if stands else None, gives=self.g("T1", gives), keep=f"{keep}{i}" if keep else None)
+
+    def tower(self, hit, aid, x, z, r, seats, s=0.0, base=170, name="", count=None, fail=300, gives=None, exact=False):
+        n = count or len(seats)
+        self.F.info(aid, name or "tower", base * n if n > 1 else base, circle(r, Centre="caster"), **({"Split": True} if n > 1 else {}))
+        rule = dict(Assigned=True, Count=n, Max=n if exact else 0, Unsoaked=fail)
+        if self.F.soaks.setdefault(str(aid), rule) != rule: raise ValueError(f"{self.F.key}: tower {aid} soaked two ways")
+        who = self.helper(hit - max(s, 0.3), hit, x, z)
+        if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=0.0)
+        self.E(hit, "act", a=who, id=aid, x=self.X(x), z=self.Z(z), f=0.0, hits=list(seats), gives=self.g(seats[0], gives))
+
+    def push(self, hit, aid, dist, x=0.0, z=0.0, s=0.0, base=0, name="", by=None, facing=None, shape=None, delay=0.3):
+        """A knockback on everyone, from a spot or all one way (facing)."""
+        self.F.info(aid, name or "knockback", base, shape or circle(100.0, Centre="caster"))
+        self.F.knocks[str(aid)] = dict(Distance=dist, From="facing" if facing is not None else "caster", Delay=delay, All=shape is None)
+        who = by or self.helper(hit - max(s, 0.3), hit, x, z, facing or 0.0)
+        if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=facing or 0.0)
+        self.E(hit, "act", a=who, id=aid, x=self.X(x), z=self.Z(z), f=facing or 0.0, hits=list(ALL) if base else None)
+
+    def enrage(self, hit, aid, s, name="Enrage", after=None):
+        self.cast(hit, aid, s)
+        self.F.info(after or aid, name, 9999, circle(100.0, Centre="caster"), Percent=9999.0, TankPercent=9999.0)
+        self.E(hit, "act", a=self.boss, id=after or aid, x=0, z=0, f=0.0)
+
+    def charge(self, hit, aid, x, z, tx, tz, width, base=300, name="charge", s=0.0, dd=True):
+        self.F.info(aid, name, base, dict(Kind="charge", HalfWidth=width / 2.0))
+        f = deg(tx - x, tz - z)
+        who = self.helper(hit - max(s, 0.3), hit, x, z, f)
+        if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=f)
+        self.E(hit, "act", a=who, id=aid, x=self.X(x), z=self.Z(z), ax=self.X(tx), az=self.Z(tz), f=f, gives=self.g("T1", [(DDOWN, 20.0)] if dd else None))
+
+    # ---- marks on people
+    def status(self, t, seats, sid, d, par=0):
+        for seat in ([seats] if isinstance(seats, str) else seats): self.E(t, "status", who=seat, id=sid, d=d, par=par)
+    def unstatus(self, t, seats, sid):
+        for seat in ([seats] if isinstance(seats, str) else seats): self.E(t, "unstatus", who=seat, id=sid)
+    def icon(self, t, seats, iid):
+        for seat in ([seats] if isinstance(seats, str) else seats): self.E(t, "icon", who=seat, id=iid)
+    def tether(self, t, a, b, tid, d): self.E(t, "tether", a=a, b=b, id=tid, d=d)
+    def map(self, t, i, val): self.E(t, "map", i=i, val=val)
+
+    # ---- the floor
+    def zone(self, t, key, kind, x, z, s, l=0.0, f=0.0, d=0.0, kills=True, hurts=None, why=None):
+        self.E(t, "zone", a=key, n=kind, x=self.X(x), z=self.Z(z), s=s, l=l, f=f, d=d, v=kills, od=hurts, text=why)
+    def unzone(self, t, key): self.E(t, "unzone", a=key)
+
+    # ---- where the bots stand: there by `by`, until `until`
+    def go(self, by, where, until=None, exact=False):
+        for seat, (x, z) in where.items(): self.spots.append([by, until or by + 0.4, seat, x, z, exact])
+
+    def clock(self, by, r=8.0, off=0.0, until=None, seats=ALL):
+        self.go(by, {s: at(CLOCK[s] + off, r) for s in seats}, until)
+    def camp(self, by, groups, until=None):
+        """Groups together on a spot each: [(seats, (x, z)), ...]"""
+        w = {}
+        for seats, (x, z) in groups:
+            for i, s in enumerate(seats):
+                a = at(i * 360.0 / max(1, len(seats)), 0.5 if len(seats) > 1 else 0.0)
+                w[s] = (x + a[0], z + a[1])
+        self.go(by, w, until)
+
+    def finish(self):
+        F = self.F
+        for seat in ALL:
+            mine = sorted((s for s in self.spots if s[2] == seat), key=lambda s: s[0])
+            free, pos = 0.0, None
+            for i, (by, until, _, x, z, exact) in enumerate(mine):
+                if i + 1 < len(mine):
+                    gap = math.hypot(mine[i + 1][3] - x, mine[i + 1][4] - z)
+                    until = min(until, max(by + 0.1, mine[i + 1][0] - gap / 6.3 - 0.3))
+                start = max(free, by - 7.0)
+                if pos is not None and math.hypot(x - pos[0], z - pos[1]) / 6.3 > by - free + 0.4:
+                    self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
+                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=1 if exact else None)
+                free, pos = until + 0.01, (x, z)
+        if F.auto:
+            F.info(F.auto, "", F.auto_base, SINGLE, Auto=True)
+            t = 1.5
+            gone = sorted((e["t"], e["v"]) for e in self.ev if e["k"] == "tg" and e["a"] == BOSS)
+            while t < F.length - 2:
+                up = True
+                for g, v in gone:
+                    if g <= t: up = v
+                if up and not any(a - 0.3 <= t <= b for a, b in self.busy):
+                    self.E(t, "act", a=BOSS, id=F.auto, x=0, z=0, f=0.0, on="MT", hits=["MT"])
+                t += F.auto_every
+        order = {"spawn": 0, "zone": 1, "mark": 2, "put": 2, "tg": 2, "status": 3}
+        self.ev.sort(key=lambda e: (e["t"], order.get(e["k"], 5)))
+        return self
+
+
+def inside(shape, ox, oz, f, x, z, grow=0.0):
+    """Whether a spot is in a shape cast from (ox, oz) facing f."""
+    dx, dz = x - ox, z - oz
+    r = math.hypot(dx, dz); k = shape["Kind"]
+    if k == "circle": return r <= shape["Radius"] + grow
+    if k == "donut": return shape["Inner"] - grow <= r <= shape["Radius"] + grow
+    if k == "cone":
+        off = abs((deg(dx, dz) - f + 180) % 360 - 180)
+        return r <= shape["Length"] + grow and (r < 0.1 or off <= shape["HalfAngle"] + (math.degrees(math.asin(min(1, grow / r))) if grow and r > 0 else 0))
+    a = math.radians(f); ax, az = math.sin(a), -math.cos(a)
+    along, across = dx * ax + dz * az, abs(dx * az - dz * ax)
+    w, l = shape["HalfWidth"] + grow, shape["Length"] + grow
+    if k == "rect": return -grow <= along <= l and across <= w
+    if k == "rect2": return abs(along) <= l and across <= w
+    if k == "cross": return (abs(along) <= l and across <= w) or (across <= l and abs(along) <= w)
+    return False
+
+
+def route(p, hazards, start, t0, size=None, step=2.0, grow=0.9, near=(0.0, 0.0), speed=5.6, bad=None):
+    """A way through attacks that come one after another. hazards: [(t, shape, x, z, f)]. Returns [(t, x, z)]: where
+    to be as each goes off, moving no more than it must; None if there is none."""
+    size = size or p.F.radius - 1.2
+    n = int(size // step)
+    cells = [(i * step, j * step) for i in range(-n, n + 1) for j in range(-n, n + 1)
+             if (max(abs(i), abs(j)) * step <= size if p.F.square else math.hypot(i, j) * step <= size)]
+    times = sorted({round(h[0], 2) for h in hazards})
+    cost, back = {start: 0.0}, []
+    now = t0
+    for t in times:
+        here = [h for h in hazards if round(h[0], 2) == t]
+        ok = [c for c in cells if not any(inside(s, x, z, f, c[0], c[1], grow) for _, s, x, z, f in here) and not (bad and bad(t, *c))]
+        reach = (t - now) * speed
+        new, frm = {}, {}
+        for c in ok:
+            best = None
+            for q, v in cost.items():
+                d = math.hypot(c[0] - q[0], c[1] - q[1])
+                if d > reach + 0.01: continue
+                w = v + d + 0.02 * math.hypot(c[0] - near[0], c[1] - near[1])
+                if best is None or w < best[0]: best = (w, q)
+            if best: new[c], frm[c] = best
+        if not new: return None
+        back.append((t, frm)); cost, now = new, t
+    c = min(cost, key=cost.get)
+    path = []
+    for t, frm in reversed(back):
+        path.append((t, c[0], c[1])); c = frm[c]
+    return path[::-1]
+
+
+def follow(p, path, seats=ALL):
+    """The party along a route, all together."""
+    for i, (t, x, z) in enumerate(path):
+        for j, s in enumerate(seats):
+            a = at(j * 360.0 / len(seats), 0.4)
+            p.go(t - 0.1, {s: (x + a[0], z + a[1])}, t + 0.15)

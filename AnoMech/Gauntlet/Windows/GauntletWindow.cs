@@ -216,6 +216,18 @@ public sealed class GauntletWindow : Window, IDisposable
         if (ImGui.InputFloat("Start the fight this many seconds in, after a countdown (0 = from the pull; DMU: 75 puddles/rocks, 144 arrows, 226 Forsaken)##gauntletstartat", ref startAt, 5f, 30f, "%.0f"))
         { Store.ReplayStartAt = Math.Max(0f, startAt); changed = true; }
         if (Store.ReplayStartAt > 0f) { ImGui.SameLine(); ImGui.TextDisabled($"({(int)Store.ReplayStartAt / 60}:{(int)Store.ReplayStartAt % 60:00})"); }
+        if (Store.Selected is { Jumps.Count: > 0 } jumpable)
+        {
+            ImGui.SetNextItemWidth(280);
+            var from = jumpable.Jumps.LastOrDefault(j => j.At <= Store.ReplayStartAt + 0.5f && Store.ReplayStartAt > 0f);
+            if (ImGui.BeginCombo("Start from##gauntletjump", from?.Name ?? "The pull"))
+            {
+                if (ImGui.Selectable("The pull##jump0", from == null)) { Store.ReplayStartAt = 0f; changed = true; }
+                foreach (var jump in jumpable.Jumps)
+                    if (ImGui.Selectable($"{(int)jump.At / 60}:{(int)jump.At % 60:00}  {jump.Name}##jump{jump.At}", ReferenceEquals(jump, from))) { Store.ReplayStartAt = jump.At; changed = true; }
+                ImGui.EndCombo();
+            }
+        }
         var unsynced = Store.Unsynced;
         if (ImGui.Checkbox("Stay at my own level (no level sync to the duty)##gauntletunsync", ref unsynced)) { Store.Unsynced = unsynced; changed = true; }
         if (unsynced)
@@ -239,6 +251,8 @@ public sealed class GauntletWindow : Window, IDisposable
         settings.TerritoryId = fight.TerritoryId;
         (settings.CenterX, settings.CenterY, settings.CenterZ) = (fight.Center.X, fight.Center.Y, fight.Center.Z);
         settings.ArenaRadius = fight.ArenaRadius;
+        settings.SquareArena = fight.SquareArena;
+        Store.ReplayStartAt = 0f;
         // One of the simulator's own arenas when the fight is for that duty; otherwise by id.
         var presets = CustomZone.Presets;
         settings.Arena = -1;

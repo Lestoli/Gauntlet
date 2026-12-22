@@ -192,6 +192,7 @@ public sealed class GauntletStore
                     Settings.TerritoryId = fresh.TerritoryId;
                     (Settings.CenterX, Settings.CenterY, Settings.CenterZ) = (fresh.Center.X, fresh.Center.Y, fresh.Center.Z);
                     Settings.ArenaRadius = fresh.ArenaRadius;
+                    Settings.SquareArena = fresh.SquareArena;
                 }
                 Plugin.Log.Information($"[Gauntlet] '{old}' has been replaced by '{fresh.Name}'.");
             }

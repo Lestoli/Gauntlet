@@ -102,6 +102,12 @@ public sealed class ReplayScript : IFightScript
         public long[]? p;
         public string[]? hits;
         public object[][]? gives;
+        // Where an attack was aimed is remembered under this name as it goes off, and one that names it with
+        // "like" goes off the same way from the same spot (a cone that comes again where the last one went).
+        public string? keep, like;
+        // Dangerous floor ("zone", until "unzone" or d seconds): n its shape (circle, donut, rect, outrect: all but
+        // the rect), s its radius or half-width, l its length each way or the donut's hole, v if it kills.
+        public float l;
     }
 
     // One stretch of one recorded pull. A fight is cut where everything on the field is replaced at
@@ -175,6 +181,8 @@ public sealed class ReplayScript : IFightScript
         // Action id -> whom each of a burst of its casts goes to, in order: "near" or "far" from the
         // boss or the caster (Wings of Destruction: the nearest and the farthest; the crystals: the two nearest).
         public Dictionary<string, RangeInfo> Ranged = new();
+        // The room is a square, ArenaRadius from the middle to each side.
+        public bool Square;
     }
 
     // Shuffle: who of those picked gets which hit is random (Future's End: Kefka's own jump is on any of the
@@ -184,6 +192,8 @@ public sealed class ReplayScript : IFightScript
     // Where the bots go for a fight's mechanics, as the party plays them.
     public sealed class StratInfo
     {
+        // Bots with a spot to be at later still dodge what lands before they set off for it.
+        public bool Loose;
         // While one of these is coming, supports keep to the west half and damage dealers to the east.
         public List<uint> Sides = [];
         // Puddle droppers to the wall: the first set on the cardinals, the second on the intercardinals;
@@ -244,7 +254,8 @@ public sealed class ReplayScript : IFightScript
     // A: the cast that brings ACast's hit, one on a single player that the party shares (a stack).
     // B: the cast that brings one hit per group (one per role), each on someone in that group.
     public sealed class CoinInfo { public uint A, AHit, B, BHit; public string[][] Groups = []; }
-    public sealed class SoakInfo { public int Count = 1; public int Max; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; public uint Fail; }
+    // Assigned: the fight says which seats soak each one (the event's hits), instead of whoever is nearest.
+    public sealed class SoakInfo { public bool Assigned; public int Count = 1; public int Max; public float Unsoaked = 300f; public bool SameGroup; public bool InOrder; public uint Fail; }
     // A line the party forms for an attack (beams): seats west to east at these x offsets from the
     // middle, z from the middle. Formed once Before (a stack) has gone off; with a Spread due first,
     // all but Stay step Step yalms north or south, whichever is clear.
@@ -377,8 +388,9 @@ public sealed class ReplayScript : IFightScript
         try
         {
             using var stream = typeof(ReplayScript).Assembly.GetManifestResourceStream(ResourcePrefix + key + ".json");
-            if (stream == null) { Log($"no recording named '{key}' is built in"); return; }
-            using var reader = new StreamReader(stream);
+            using var packed = stream != null ? null : typeof(ReplayScript).Assembly.GetManifestResourceStream(ResourcePrefix + key + ".json.gz");
+            if (stream == null && packed == null) { Log($"no recording named '{key}' is built in"); return; }
+            using var reader = new StreamReader(stream ?? new System.IO.Compression.GZipStream(packed!, System.IO.Compression.CompressionMode.Decompress));
             file = JsonConvert.DeserializeObject<File>(reader.ReadToEnd());
             if (file == null) return;
             Log($"recording '{key}': {file.Segments.Count} stretches ({string.Join(", ", file.Segments.Select(g => $"{g.Variants.Count} from {g.Start:0}s"))}) to {file.End:0.0}s, {file.Actions.Count} actions");
@@ -486,7 +498,7 @@ public sealed class ReplayScript : IFightScript
                         arrived.SetPosition(new Placement(Local(e.x, e.z), Rot(e.f)));
                     continue;
                 }
-                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark" or "walk")
+                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark" or "walk" or "zone" or "unzone")
                     try { Run(e); }
                     catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
                 continue;
@@ -511,6 +523,7 @@ public sealed class ReplayScript : IFightScript
         Track();
         Plan(delta);
         Auras(delta);
+        Zones(delta);
         try { Rules(); }
         catch (Exception x) { Log($"rules threw: {x.Message}"); }
         if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
@@ -565,6 +578,7 @@ public sealed class ReplayScript : IFightScript
         respawns.Clear();
         respawnAt.Clear();
         aims.Clear(); aimUsed.Clear();
+        aimKept.Clear(); zones.Clear(); inZone.Clear();
         planned.Clear();
         braced.Clear();
         tracking.Clear();
@@ -613,6 +627,7 @@ public sealed class ReplayScript : IFightScript
         respawns.Clear();
         respawnAt.Clear();
         aims.Clear(); aimUsed.Clear();
+        aimKept.Clear(); zones.Clear(); inZone.Clear();
         planned.Clear();
         stretchBoss = null;
         follows.Clear();
@@ -1139,7 +1154,7 @@ public sealed class ReplayScript : IFightScript
         var edge = (ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) + 1f;
         foreach (var p in party)
         {
-            if (p.IsLocal || p.Handle is not SimPartyNpc fallen || Vector2.Distance(Flat(p.Position), Flat(Middle)) <= edge) continue;
+            if (p.IsLocal || p.Handle is not SimPartyNpc fallen || InRoom(p.Position, edge)) continue;
             if (p.Alive) H.Kill(p, "fell off the arena");
             if (fallen.Position.Y > -20f) fallen.SetPosition(new Placement(fallen.Position with { Y = -40f }, fallen.Rotation));
         }
@@ -1775,6 +1790,12 @@ public sealed class ReplayScript : IFightScript
             case "hold":
                 holdFacing = e.v ? e.f : null;
                 break;
+            case "zone":
+                if (e.a != null) zones[e.a] = (e, Now, e.d > 0f ? Now + e.d : float.MaxValue);
+                break;
+            case "unzone":
+                if (e.a != null) zones.Remove(e.a);
+                break;
             case "unobj":
                 if (e.a != null && objects.Remove(e.a, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
                 break;
@@ -1876,7 +1897,8 @@ public sealed class ReplayScript : IFightScript
             Log($"{Name(e.id)} from ({from.X - Middle.X:0.#},{from.Z - Middle.Z:0.#}) baited by {picked.Slot} ({baited.Bait})");
         }
         // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
-        if (Directional(e.id))
+        if (e.like != null && aimKept.TryGetValue(e.like, out var again)) rotation = again.Rotation;
+        if (Directional(e.id) || e.like != null)
         {
             caster.SetRotation(rotation);
             // Aimed at a player (the tank's cleave): it keeps turning to them all through the cast and
@@ -1939,6 +1961,8 @@ public sealed class ReplayScript : IFightScript
         };
         // Hand corrections from the fight's own file.
         if (info.Kind.Length > 0 && info.Kind != "charge") area = area with { Kind = info.Kind };
+        // A charge from where its caster stood to a spot.
+        else if (info.Kind == "charge" && aimed is { } end) area = area with { Kind = "rect", At = at, Rotation = Shapes.Toward(at, end), Length = Vector3.Distance(at, end) + 0.5f };
         if (e.a != null && castAim.TryGetValue(e.a, out var locked) && Now <= locked.Until && area.Kind is "cone" or "rect" or "rect2" or "cross")
             area = area with { Rotation = locked.Rotation };
         else if (info.AimFirst && main != null && Vector3.DistanceSquared(at, main.Position) > 0.25f) area = area with { Rotation = Shapes.Toward(at, main.Position) };
@@ -1958,6 +1982,9 @@ public sealed class ReplayScript : IFightScript
         if (info.Length > 0f) area = area with { Length = info.Length };
         if (info.HalfWidth > 0f) area = area with { HalfWidth = info.HalfWidth };
         if (info.HalfAngle > 0f) area = area with { HalfAngle = info.HalfAngle };
+        // Again where an earlier one went; until that one has gone off nobody can know where.
+        if (e.like != null)
+            area = aimKept.TryGetValue(e.like, out var before) ? area with { At = before.At, Rotation = before.Rotation } : area with { Kind = "none" };
         if (described.Add(e.id))
             Log($"action {e.id} \"{info.Name}\": cast type {castType} range {range} width {width} omen '{omen}' -> {area.Kind} r {area.Radius:0.#} inner {area.Inner:0.#} len {area.Length:0.#} half-width {area.HalfWidth:0.#} half-angle {area.HalfAngle:0.#}; "
                 + $"seen {info.Percent:0}% / tank {info.TankPercent:0}%, most {info.Most} hit, angle {info.Angle:0} near {info.Near:0.#} far {info.Far:0.#}");
@@ -2010,6 +2037,7 @@ public sealed class ReplayScript : IFightScript
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
         if (!info.Auto && main == null && retargeted.TryGetValue(e, out var none) && none == null) return;
         var area = AreaOf(e, info, caster, main);
+        if (e.keep != null) aimKept[e.keep] = (area.At, area.Rotation);
         // A cone or a line goes out the way its caster faces: turn it that way first (a back cleave: its back that way).
         var facing = info.Behind ? area.Rotation + MathF.PI : area.Rotation;
         if (area.Kind is "cone" or "rect" or "rect2" or "cross") caster.SetRotation(facing);
@@ -2065,7 +2093,7 @@ public sealed class ReplayScript : IFightScript
         if (file.Knockbacks.TryGetValue(e.id.ToString(), out var knock))
         {
             var fromMain = knock.From == "main" && main != null;
-            var from = fromMain ? main!.Position : caster.Position + Middle;
+            var from = fromMain ? main!.Position : ThrownFrom(knock, e, caster);
             var pushed = (knock.All ? alive : caught).Where(c => !fromMain || c.Slot != main!.Slot).ToList();
             After(knock.Delay, () =>
             {
@@ -2160,6 +2188,69 @@ public sealed class ReplayScript : IFightScript
                         }
             });
         }
+    }
+
+    // Thrown away from its caster, or ("facing") all one way: the way it faces.
+    private Vector3 ThrownFrom(KnockInfo knock, Event e, SimEnemy caster)
+        => knock.From == "facing" ? Middle - Shapes.Direction(Rot(e.f)) * 1000f : caster.Position + Middle;
+
+    // ---- dangerous floor: a broken tile, a pool, the room outside a narrowed arena
+    private readonly Dictionary<string, (Vector3 At, float Rotation)> aimKept = new();
+    private readonly Dictionary<string, (Event E, float From, float Until)> zones = new();
+    private readonly Dictionary<string, float> inZone = new();
+    private float zoneTick;
+
+    private static bool InZone(Event e, Vector3 p)
+    {
+        var off = Flat(p) - new Vector2(e.x, e.z);
+        var ahead = Flat(Shapes.Direction(Rot(e.f)));
+        var along = MathF.Abs(Vector2.Dot(off, ahead));
+        var across = MathF.Abs(off.X * ahead.Y - off.Y * ahead.X);
+        return e.n switch
+        {
+            "donut" => off.Length() <= e.s && off.Length() >= e.l,
+            "rect" => across <= e.s && along <= e.l,
+            "outrect" => across > e.s || along > e.l,
+            _ => off.Length() <= e.s,
+        };
+    }
+
+    // How far off a zone a bot keeps: the same shape, a little larger.
+    private static Event Widened(Event e, float by)
+    {
+        var w = e.Copy();
+        if (e.n == "outrect") { w.s -= by; w.l -= by; }
+        else if (e.n == "donut") { w.s += by; w.l = MathF.Max(0f, w.l - by); }
+        else { w.s += by; if (e.n == "rect") w.l += by; }
+        return w;
+    }
+
+    private bool ClearOfZones(Vector3 p, float by = 0.7f) => zones.Values.All(z => Now > z.Until || z.From - Now > 2.5f || !InZone(Widened(z.E, by), p));
+
+    private void Zones(float delta)
+    {
+        foreach (var key in zones.Where(z => Now > z.Value.Until).Select(z => z.Key).ToList()) zones.Remove(key);
+        if (zones.Count == 0) { inZone.Clear(); return; }
+        var tick = (zoneTick += delta) >= 1f;
+        if (tick) zoneTick = 0f;
+        foreach (var p in H.Party())
+        {
+            var on = p.Alive ? zones.Values.Where(z => Now >= z.From && InZone(z.E, p.Position)).Select(z => z.E).ToList() : [];
+            if (on.Count == 0) { inZone.Remove(p.Slot); continue; }
+            var there = inZone[p.Slot] = inZone.GetValueOrDefault(p.Slot) + delta;
+            // A moment's grace; longer for a bot, which crosses a corner on its way somewhere rather than stands there.
+            var grace = p.IsLocal || p.Handle is not SimPartyNpc ? 0.35f : 1.5f;
+            if (there < grace) continue;
+            if (on.FirstOrDefault(z => z.v) is { } deadly) { H.Kill(p, deadly.text ?? "fell"); inZone.Remove(p.Slot); }
+            else if (tick) H.Strike(7, p.Position, 0f, false, [(p, on.Max(z => z.od > 0f ? z.od : 20f))], on[0].text ?? "the floor");
+        }
+    }
+
+    // Within the room, `inset` less than its size from the middle.
+    private bool InRoom(Vector3 p, float size)
+    {
+        var off = Flat(p) - Flat(Middle);
+        return file?.Square == true ? MathF.Max(MathF.Abs(off.X), MathF.Abs(off.Y)) <= size : off.Length() <= size;
     }
 
     // Whether they face the spot an attack comes from: within 45 degrees of it, as the game judges gazes.
@@ -2334,7 +2425,7 @@ public sealed class ReplayScript : IFightScript
             if (file.Knockbacks.TryGetValue(e.id.ToString(), out var kb))
             {
                 var fromMain = kb.From == "main" && main != null;
-                knocks.Add(new Knock(MathF.Max(0f, due) + kb.Delay, fromMain ? main!.Position : caster.Position + Middle, kb.Distance,
+                knocks.Add(new Knock(MathF.Max(0f, due) + kb.Delay, fromMain ? main!.Position : ThrownFrom(kb, e, caster), kb.Distance,
                     area.Kind is "single" or "listed" ? main?.Slot : null, kb.All, area.Kind is "single" or "none" or "listed" ? null : area));
             }
             if (area.Kind is "single" or "none" or "listed") continue;
@@ -2343,7 +2434,7 @@ public sealed class ReplayScript : IFightScript
             // harmless, and its hit takes UnseenPercent: avoided like any other.
             if (info.Percent <= 0f && info.TankPercent <= 0f && info.Most > 0 && (e.gives == null || e.gives.Length == 0) && !file.Soaks.ContainsKey(e.id.ToString())
                 && !file.Detonate.ContainsKey(e.id.ToString())) continue;
-            var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(h => TankPart(h, e, main)));
+            var wanted = file.Soaks.TryGetValue(e.id.ToString(), out var soak) && !(soak.Assigned && e.hits is { Length: > 0 }) ? Soakers(e, soak, party) : new HashSet<string>((e.hits ?? []).Select(h => TankPart(h, e, main)));
             // Dropped where the plan puts it: only its own target takes it, not whoever the recorded party stacked.
             if (file.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && main != null)
             {
@@ -2434,6 +2525,13 @@ public sealed class ReplayScript : IFightScript
             // stands just clear of it, on the nearest safe side, instead.
             var firstThreats = heldFor.TryGetValue(bot.Slot, out var holdingFor) ? threats.Where(t => t.Due <= holdingFor + 0.3f).ToList() : threats;
             if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
+            // Not time to go yet: it keeps where it is, and out of the way of whatever comes before.
+            if (file.Strat?.Loose == true && assigned && spotBy.TryGetValue(bot.Slot, out var goBy)
+                && Now < goBy - Vector2.Distance(Flat(bot.Position), Flat(dropAt)) / BotRun - 1.0f)
+            {
+                assigned = false;
+                home = bot.Position;
+            }
             if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
             {
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
@@ -2451,7 +2549,7 @@ public sealed class ReplayScript : IFightScript
             var myKnocks = knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).OrderBy(k => k.Due).ToList();
             var mine = threats.Where(t => !(t.Area.Kind == "circle" && t.Area.Radius >= 40f)).ToList();
             // Where it is is fine and near enough its place: it stays put and keeps attacking.
-            if (Vector2.Distance(Flat(bot.Position), Flat(home)) < (assigned ? 1f : 3f) && myKnocks.Count == 0 && mine.All(t => Fine(t, bot, party, bot.Position))
+            if (Vector2.Distance(Flat(bot.Position), Flat(home)) < (assigned ? 1f : 3f) && myKnocks.Count == 0 && ClearOfZones(bot.Position) && mine.All(t => Fine(t, bot, party, bot.Position))
                 && (side == 0 || MathF.Sign(bot.Position.X - Middle.X) == side) && floor.All(f => Vector2.Distance(Flat(f.At), Flat(bot.Position)) > f.Radius)) continue;
             var intoPuddle = threats.Any(t => t.Wanted.Contains(bot.Slot) && file.Puddles.Values.Any(pd => t.Area.Kind == "circle" && floor.Any(f => f.Id != 0 && Vector2.Distance(Flat(f.At), Flat(t.Area.At)) < 3f)));
             var baiter = file.Strat?.Baiters.Contains(bot.Slot) == true && baitAt != null;
@@ -2517,7 +2615,7 @@ public sealed class ReplayScript : IFightScript
         else { angle = -150f; distance = reach + 6f; }
         var spot = bossAt + Shapes.Direction(facing + angle * Shapes.Deg) * distance;
         var off = spot - Middle;
-        if (off.Length() > arena) spot = Middle + Vector3.Normalize(off) * arena;
+        if (!InRoom(spot, arena)) spot = Middle + Vector3.Normalize(off) * arena;
         return spot;
     }
 
@@ -2532,7 +2630,7 @@ public sealed class ReplayScript : IFightScript
             var to = Flat(p) + (away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX) * k.Distance;
             return planArrows.All(a => Vector2.Distance(a, to) > 2.2f);
         });
-        bool Safe(Vector3 p) => Vector2.Distance(Flat(p), Flat(Middle)) <= arena && danger.All(t => Fine(t, bot, party, p)) && Lands(p);
+        bool Safe(Vector3 p) => InRoom(p, arena) && ClearOfZones(p) && danger.All(t => Fine(t, bot, party, p)) && Lands(p);
         if (Safe(spot)) return spot;
         for (var r = 0.5f; r <= 4f; r += 0.5f)
         {
@@ -2986,7 +3084,7 @@ public sealed class ReplayScript : IFightScript
         List<(Vector3 At, float Radius)> avoid, List<Knock> knocks, int side, bool assigned)
     {
         var from = bot.Position;
-        if (threats.Count == 0 && knocks.Count == 0 && side == 0 && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
+        if (threats.Count == 0 && knocks.Count == 0 && side == 0 && ClearOfZones(home) && avoid.All(f => Vector2.Distance(Flat(f.At), Flat(home)) > f.Radius)) return home;
         var candidates = new List<Vector3> { from, home };
         if (assigned) for (var a = 0; a < 360; a += 45) candidates.Add(home + Shapes.Direction(a * Shapes.Deg) * 1.5f);
         // About to be thrown: stand where the throw lands the bot on its spot (and a few steps around that).
@@ -3006,6 +3104,16 @@ public sealed class ReplayScript : IFightScript
             for (var a = 0; a < 360; a += 15)
                 candidates.Add(Middle + Shapes.Direction(a * Shapes.Deg) * r);
         candidates.Add(Middle);
+        // The corners of a square room.
+        if (file?.Square == true)
+            foreach (var r in new[] { arena, arena - 3f, arena - 6f })
+                for (var x = -1; x <= 1; x += 2)
+                    for (var z = -1; z <= 1; z += 2)
+                    {
+                        candidates.Add(Middle + new Vector3(x * r, 0f, z * r));
+                        candidates.Add(Middle + new Vector3(x * r, 0f, z * r * 0.6f));
+                        candidates.Add(Middle + new Vector3(x * r * 0.6f, 0f, z * r));
+                    }
         foreach (var t in threats)
             if (t.Main != null && t.Wanted.Contains(bot.Slot) && t.Main.Slot != bot.Slot) candidates.Add(t.Main.Position);
             else if (t.Wanted.Contains(bot.Slot) && t.Area.Kind == "circle") candidates.Add(t.Area.At);
@@ -3018,7 +3126,8 @@ public sealed class ReplayScript : IFightScript
         foreach (var p in candidates)
         {
             var score = 0f;
-            if (Vector2.Distance(Flat(p), Flat(Middle)) > arena) score += 500f;
+            if (!InRoom(p, arena)) score += 500f;
+            if (zones.Count > 0 && !ClearOfZones(p)) score += 400f;
             var walk = Vector2.Distance(Flat(from), Flat(p));
             // Where the bot will be once each knockback has thrown it: what lands after is judged there.
             var landed = p;
@@ -3029,7 +3138,7 @@ public sealed class ReplayScript : IFightScript
                 var dir = away.LengthSquared() < 0.01f ? new Vector2(0f, 1f) : Vector2.Normalize(away);
                 landed = new Vector3(landed.X + dir.X * k.Distance, landed.Y, landed.Z + dir.Y * k.Distance);
                 throws.Add((k.Due, landed));
-                if (Vector2.Distance(Flat(landed), Flat(Middle)) > arena + 1f) score += 200f;
+                if (!InRoom(landed, arena + 1f) || zones.Count > 0 && !ClearOfZones(landed, 0.2f)) score += 200f;
             }
             foreach (var t in threats)
             {

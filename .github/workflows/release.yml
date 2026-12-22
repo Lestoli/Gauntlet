@@ -10,6 +10,8 @@ on:
       - '**.md'
       - 'AnoMech.Relay.Host/**'
       - '.github/workflows/relay.yml'
+      - '.github/workflows/check.yml'
+      - 'tools/**'
   workflow_dispatch:
 
 permissions:

@@ -1,0 +1,89 @@
+{
+ "Name": "M12S Part 1 - the Lindwurm",
+ "TerritoryId": 1327,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Mortal Slayer",
+   "At": 28
+  },
+  {
+   "Name": "Grotesquerie: Act 1",
+   "At": 66
+  },
+  {
+   "Name": "Grotesquerie: Act 2",
+   "At": 116
+  },
+  {
+   "Name": "Grotesquerie: Act 3",
+   "At": 203
+  },
+  {
+   "Name": "Curtain Call",
+   "At": 248
+  },
+  {
+   "Name": "Mortal Slayer 2",
+   "At": 301
+  },
+  {
+   "Name": "Slaughtershed 1",
+   "At": 334.5
+  },
+  {
+   "Name": "Slaughtershed 2",
+   "At": 363.4
+  },
+  {
+   "Name": "Slaughtershed 3",
+   "At": 392.3
+  },
+  {
+   "Name": "Refreshing Overkill (enrage)",
+   "At": 420
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Lindwurm",
+   "BossBaseId": 19195,
+   "BossName": "Lindwurm",
+   "HpMillions": 124.5,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": -22,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m12s1",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 470.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

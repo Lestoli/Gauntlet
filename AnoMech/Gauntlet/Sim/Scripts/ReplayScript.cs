@@ -2592,7 +2592,16 @@ public sealed class ReplayScript : IFightScript
                 braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f + (zones.Count > 0 ? knocks.Select(k => k.Distance).DefaultIfEmpty(0f).Max() / 18f : 0f));
             if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill) continue;
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
-            if (zones.Count > 0 && Crosses(bot.Position, home)) home = bot.Position;
+            if (zones.Count > 0)
+            {
+                if (Crosses(bot.Position, home)) home = bot.Position;
+                // Sent somewhere before the gap was there.
+                if (planned.TryGetValue(bot.Slot, out var going) && (Crosses(bot.Position, going) || !ClearOfZones(going) && ClearOfZones(bot.Position)))
+                {
+                    planned[bot.Slot] = bot.Position;
+                    ctx.Bots.Order(bot.Slot, bot.Position, 7f);
+                }
+            }
             var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
             if (assigned) home = dropAt;
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.

@@ -64,7 +64,7 @@ def pull(p):
     p.tether(113.8, BOSS, one, 374, 14.0)
     p.cast(127.3, 46307, 5.7); p.spread(127.8, 46308, [one], 5.0, name="Firefall Splash", base=170); p.move(127.7, BOSS, *at(base, 16.0), base + 180)
     waves = [s for s in ALL if s != one][:4]; x, z = at(base, 16.0)
-    p.go(127.7, {one: (x, z)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
+    p.go(127.7, {one: at(base, 19.2)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
     p.go(127.7, {s: tuple(u + v for u, v in zip((x, z), at(base + 180 + (-45 + 15 * i), 9.0))) for i, s in enumerate([s for s in ALL if s != one])}, 128.7)
     p.show(131.0, 46310); bursts(p, 131.5, three, r_=14.0, spots=[at(base + d, 18.0) for d in (60, 180, 300)]); p.camp(131.4, [([s for s in ALL if s not in three], (0, 0))])
     groups = [[slam[0], one, three[0], proj[0]], [slam[1], three[1], three[2], proj[1]]]

@@ -1,0 +1,101 @@
+{
+ "Name": "P11S - Themis",
+ "TerritoryId": 1152,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Jury Overruling",
+   "At": 33
+  },
+  {
+   "Name": "Upheld Overruling",
+   "At": 52
+  },
+  {
+   "Name": "Divisive Overruling",
+   "At": 72
+  },
+  {
+   "Name": "Arcane Revelation",
+   "At": 103
+  },
+  {
+   "Name": "Shadowed Messengers",
+   "At": 143
+  },
+  {
+   "Name": "Jury Overruling 2",
+   "At": 185
+  },
+  {
+   "Name": "Lightstream",
+   "At": 216
+  },
+  {
+   "Name": "Dark and Light",
+   "At": 288
+  },
+  {
+   "Name": "Dark Current",
+   "At": 393
+  },
+  {
+   "Name": "Jury Overruling 3",
+   "At": 420
+  },
+  {
+   "Name": "Letter of the Law",
+   "At": 500
+  },
+  {
+   "Name": "Lightstream 2",
+   "At": 576
+  },
+  {
+   "Name": "Ultimate Verdict (enrage)",
+   "At": 662
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Themis",
+   "BossBaseId": 16114,
+   "BossName": "Themis",
+   "HpMillions": 191.9,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p11s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 708.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

@@ -39,7 +39,7 @@ def glow(p, t, who, spots, soakers):
 
 def chain(p, t, at_, coil, cones, start=None):
     """An orb runs down its chain: in on it, or away from it; and with it a wedge at each, or at each pair."""
-    x, z = at_; p.aoe(t, 33500 if coil else 33499, COIL if coil else BURST, x, z, s=1.0, name="Superchain Coil" if coil else "Superchain Burst", base=330)
+    x, z = at_; edge = max(abs(x), abs(z)) > 12; coil = coil or (edge and cones == "eight"); p.aoe(t, 33500 if coil else 33499, COIL if coil else BURST, x, z, s=1.0, name="Superchain Coil" if coil else "Superchain Burst", base=330)
     if start is not None:
         p.enemy(start, f"SO{int(t * 10)}", 0x3F30, "", x, z, until=t + 0.2); m = p.enemy(start + 0.3, f"SC{int(t * 10)}", 0x3F32 if coil else 0x3F31, "", x + 14 * (1 if x <= 0 else -1), z + 10 * (1 if z <= 0 else -1), until=t); p.tether(start + 0.6, m, f"0.0:SO{int(t * 10)}", 229 if coil else 228, t - start - 0.6); p.move(start + 1.0, m, x, z, speed=17.2 / (t - start - 1.0))
         if cones: m = p.enemy(start + 0.3, f"SK{int(t * 10)}", 0x3F33 if cones == "eight" else 0x3F34, "", x - 14 * (1 if x >= 0 else -1), z + 10 * (1 if z <= 0 else -1), until=t); p.tether(start + 0.6, m, f"0.0:SO{int(t * 10)}", 230 if cones == "eight" else 231, t - start - 0.6); p.move(start + 1.0, m, x, z, speed=17.2 / (t - start - 1.0))
@@ -47,7 +47,7 @@ def chain(p, t, at_, coil, cones, start=None):
     def fit(q): return (max(-19, min(19, q[0])), max(-19, min(19, q[1])))
     if cones == "eight": p.aimed(t + 0.05, 33501, cone(100, 28), ALL, x, z, name="Superchain Radiation", base=160); p.go(t - 0.05, {s: fit((x + at(CLOCK[s], r)[0], z + at(CLOCK[s], r)[1])) for s in ALL}, t + 0.2, exact=True)
     elif cones == "four":
-        for i, pr in enumerate((("T1", "D1"), ("T2", "D2"), ("H1", "D3"), ("H2", "D4"))): d = (0, 90, 270, 180)[i]; p.stack(t + 0.05, 33502, pr[0], pr, shape=cone(100, 40), name="Superchain Emission", by=p.helper(t - 0.4, t + 0.2, x, z)); q = at(d, r); p.camp(t - 0.05, [(pr, (x + q[0], z + q[1]))], t + 0.2, exact=True)
+        for i, pr in enumerate((("T1", "D1"), ("T2", "D2"), ("H1", "D3"), ("H2", "D4"))): d = (0, 90, 270, 180)[i] if not edge or coil else deg(-x, -z) + (-66, -22, 22, 66)[i]; p.stack(t + 0.05, 33502, pr[0], pr, shape=cone(100, 40), name="Superchain Emission", by=p.helper(t - 0.4, t + 0.2, x, z)); q = at(d, r); p.camp(t - 0.05, [(pr, (x + q[0], z + q[1]))], t + 0.2, exact=True)
     else: q = (x, z) if coil else fit((x * 0.2, z * 0.2 + (9.5 if abs(x) < 3 and abs(z) < 3 else 0))); p.camp(t - 0.05, [(ALL, q)], t + 0.2, exact=True)
 
 
@@ -72,7 +72,7 @@ def pull(p):
     p.show(134.3, 33543)
     for i, g in enumerate((["T1", "H1", "D1", "D3"], ["T2", "H2", "D2", "D4"])): d = deg(*L[1]) + (30 if i else -30); p.stack(134.3, 33544 + i, g[0], g, shape=rect(100, 6), name="Umbral Impact" if i == 0 else "Astral Impact", base=640, by=p.helper(133.9, 134.6, 0, 0)); p.camp(134.2, [(g, at(d, 11.0))], 134.4)
     chain(p, 136.2, L[1], c[1], None, S); chain(p, 139.4, (0, 0), c[2], k[1], S); chain(p, 142.4, L[0], True, None, S)
-    w = p.mix(ALL); p.spread(145.2, 33542, w[4:], 6.0, name="Theos's Holy", base=170); p.go(145.1, dict(zip(w[4:], [(-17, 0), (17, 0), (0, -17), (0, 17)])), 145.3); glow(p, 144.4, w[:4], [at(a, 12.0) for a in INTER], w[4:]); p.camp(147.3, [([s], at(a, 5.0)) for s, a in zip(w[:4], INTER)])
+    w = p.mix(ALL); A = deg(*L[0]); p.spread(145.6, 33542, w[4:], 6.0, name="Theos's Holy", base=170); p.go(145.5, dict(zip(w[4:], [at(A, 18.0), at(A + 180, 3.0), at(A + 62, 18.0), at(A - 62, 18.0)])), 145.8); glow(p, 145.2, w[:4], [at(A + 35, 12.0), at(A - 35, 12.0), at(A + 90, 8.0), at(A - 90, 8.0)], w[4:])
     p.mark(150, "Trinity of Souls"); trinity(p, 158.4); p.mark(167, "Dialogos"); dialogos(p, 171.1); soul(p, 178.8)
 
     p.mark(191, "Paradeigma 3"); p.move(190.0, BOSS, 0, 0); p.say_cast(195.3, 33517, 3.0); p.cast(202.4, 33541, 4.0); a, b = p.role()

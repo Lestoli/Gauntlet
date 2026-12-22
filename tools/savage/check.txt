@@ -1,2 +1,2 @@
-p10s p11s p12s1
+p12s1 p12s2 m1s m3s m12s2
 5

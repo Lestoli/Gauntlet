@@ -1,0 +1,105 @@
+{
+ "Name": "P10S - Pandaemonium",
+ "TerritoryId": 1150,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 30.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Dividing Wings",
+   "At": 31
+  },
+  {
+   "Name": "Entangling Web",
+   "At": 75
+  },
+  {
+   "Name": "Pandaemoniac Pillars",
+   "At": 92
+  },
+  {
+   "Name": "Daemoniac Bonds",
+   "At": 121
+  },
+  {
+   "Name": "Pandaemoniac Turrets",
+   "At": 182
+  },
+  {
+   "Name": "Wicked Step",
+   "At": 270
+  },
+  {
+   "Name": "Pandaemoniac Pillars 2",
+   "At": 312
+  },
+  {
+   "Name": "Touchdown",
+   "At": 336
+  },
+  {
+   "Name": "Pandaemoniac Web",
+   "At": 402
+  },
+  {
+   "Name": "Harrowing Hell",
+   "At": 434
+  },
+  {
+   "Name": "Wicked Step 2",
+   "At": 505
+  },
+  {
+   "Name": "Parted Plumes",
+   "At": 539
+  },
+  {
+   "Name": "Pandaemoniac Pillars 3",
+   "At": 583
+  },
+  {
+   "Name": "Harrowing Hell 2 (enrage)",
+   "At": 619
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Pandaemonium",
+   "BossBaseId": 16157,
+   "BossName": "Pandaemonium",
+   "HpMillions": 182.3,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": -35,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p10s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 674.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

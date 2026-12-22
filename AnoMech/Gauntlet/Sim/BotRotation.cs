@@ -135,9 +135,15 @@ public static class BotRotation
     {
         [19] = T("Holy Sheltron", 25, "Rampart", 90, "Guardian", 120, "Bulwark", 90),
         [21] = T("Bloodwhetting", 25, "Rampart", 90, "Damnation", 120, "Thrill of Battle", 90),
-        [32] = T("The Blackest Night", 15, "Rampart", 90, "Shadowed Vigil", 120, "Dark Mind", 60),
+        [32] = T("The Blackest Night", 15, "Rampart", 90, "Shadowed Vigil", 120, "Dark Mind", 60, "Oblation", 60),
         [37] = T("Heart of Corundum", 25, "Rampart", 90, "Great Nebula", 120, "Camouflage", 90),
     };
+    private static readonly Dictionary<byte, (string Name, float Every, float Seconds)> Invulnerable = new()
+    {
+        [19] = ("Hallowed Ground", 420, 10), [21] = ("Holmgang", 240, 10), [32] = ("Living Dead", 300, 10), [37] = ("Superbolide", 360, 10),
+    };
+    // The short one a tank can give the other instead of itself, on the same recast as its own.
+    private static readonly Dictionary<byte, string> Lent = new() { [19] = "Intervention", [21] = "Nascent Flash", [32] = "The Blackest Night", [37] = "Heart of Corundum" };
     // What a healer puts on the tank about to be hit.
     private static readonly Dictionary<byte, (string Name, float Every)[]> OnTank = new()
     {
@@ -146,7 +152,7 @@ public static class BotRotation
     // The spell a barrier healer casts on everyone just before a raidwide.
     private static readonly Dictionary<byte, string[]> Shielding = new() { [28] = ["Concitation", "Succor"], [40] = ["Eukrasian Prognosis II", "Eukrasian Prognosis"] };
     private static readonly HashSet<string> Reserved = new(
-        PartyMit.Values.Concat(TankMit.Values).Concat(OnTank.Values).SelectMany(l => l.Select(x => x.Name)), StringComparer.OrdinalIgnoreCase);
+        PartyMit.Values.Concat(TankMit.Values).Concat(OnTank.Values).SelectMany(l => l.Select(x => x.Name)).Concat(Invulnerable.Values.Select(x => x.Name)).Concat(Lent.Values), StringComparer.OrdinalIgnoreCase);
 
     // A logged press the bot leaves out: its mitigation and heals are pressed for what is coming, not when
     // the log's fight needed them, and a button that neither hits nor buffs does nothing against the sim's boss.
@@ -216,19 +222,135 @@ public static class BotRotation
         }
     }
 
+    // ---- The plan for every tank buster the fight still has (TankPlan), worked out off the game's thread.
+    private static List<TankPlan.Press> presses = [];
+    private static System.Threading.Tasks.Task<TankPlan.Result>? planning;
+    private static float planningFrom;
+    private static bool planned;
+
+    public static void PlanTanks(SimWorld world, List<TankPlan.Hit> hits, List<float> raids)
+    {
+        if (crew != null) return;
+        var now = lastClock;
+        var input = new TankPlan.Input { Raids = raids };
+        var healers = 0;
+        for (var seat = 0; seat < 4; seat++)
+        {
+            if (world.Party.Get(seat) is not { } member) continue;
+            var max = seat < 2 ? JobStats.MaxHealth(JobStats.JobOf(member)) : 325_133;
+            if (seat < 2) input.Health[seat] = max;
+            else if (member.IsAlive() && !(HealersHold && member is SimPartyNpc)) healers++;
+            if (member is not SimPartyNpc bot || !bot.IsAlive())
+            {
+                // Somebody else's tank: they are taken to bring about as much of their own.
+                if (seat < 2) for (var i = 0; i < hits.Count; i++) if (hits[i].Seat == seat) hits[i] = hits[i] with { Points = hits[i].Points * 0.4 };
+                continue;
+            }
+            var job = bot.ClassJob;
+            var s = seats[seat];
+            TankPlan.Button? Make(string name, string slot, float every, bool always = false, float seconds = 0f)
+            {
+                var id = Id(job, name);
+                if (id == 0 || PlayerKit.Value(id, bot, max) is not { } worth && !always) return null;
+                worth = PlayerKit.Value(id, bot, max) ?? (1f, 1f, 1f, seconds, 0, false);
+                var ready = s.Ready.TryGetValue(name, out var at) ? at - now : -1e6f;
+                var end = s.Ends.TryGetValue(name, out var until) ? until - now : -1e6f;
+                if (input.State.TryGetValue((seat, slot), out var had)) (ready, end) = (MathF.Max(ready, had.Ready), MathF.Max(end, had.End));
+                input.State[(seat, slot)] = (ready, end);
+                return new TankPlan.Button(seat, name, slot, id, every, seconds > 0f ? seconds : worth.Seconds, worth.Magic, worth.Physical, worth.Extra, worth.Shield, worth.PerHit);
+            }
+            if (seat < 2)
+            {
+                if (!TankMit.TryGetValue(job, out var own)) continue;
+                for (var i = 0; i < own.Length; i++)
+                    if (Make(own[i].Name, i == 0 ? "Short" : own[i].Name, own[i].Every) is { } button) input.Own[seat].Add(button);
+                input.Gift[seat] = Make(Lent[job], "Short", own[0].Every);
+                input.Reprisal[seat] = Make("Reprisal", "Reprisal", 60, always: true, seconds: 15f) is { } weaken ? weaken with { Magic = 0.85f, Physical = 0.85f } : null;
+                var (never, every, lasts) = Invulnerable[job];
+                input.Invulnerable[seat] = Make(never, never, every, always: true, seconds: lasts);
+            }
+            else if (!HealersHold)
+            {
+                if (OnTank.TryGetValue(job, out var gifts))
+                    foreach (var (name, every) in gifts) if (Make(name, name, every) is { } button) input.Healers.Add(button);
+                if (job is 28 or 40 && Make(job == 28 ? "Sacred Soil" : "Kerachole", job == 28 ? "Sacred Soil" : "Kerachole", 30) is { } ground) input.Healers.Add(ground);
+            }
+        }
+        input.Hits = hits;
+        input.HealPerSecond = 12_500 * healers;
+        planningFrom = now;
+        planning = System.Threading.Tasks.Task.Run(() => TankPlan.Solve(input));
+    }
+
+    private static void TakePlan()
+    {
+        if (planning is not { IsCompleted: true } done) return;
+        planning = null;
+        if (done.IsFaulted) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] tank plan failed: {done.Exception?.GetBaseException()}"); return; }
+        presses = done.Result.Presses;
+        foreach (var press in presses) press.At += planningFrom;
+        planned = true;
+        AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] tank plan (leaves {done.Result.Lowest:P0} at worst): {string.Join("; ", done.Result.Notes)}");
+    }
+
+    // What the plan has this bot press now. True when it pressed something.
+    private static bool PressPlanned(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, float now)
+    {
+        if (now < s.NextPress) return false;
+        foreach (var press in presses)
+        {
+            if (press.At > now) break;
+            if (press.Done || press.Seat != seat) continue;
+            press.Done = true;
+            var b = press.Button;
+            if (now > press.At + 3f || s.Ready.TryGetValue(b.Name, out var at) && now < at || world.Party.Get(press.Target) is not { } target || !target.IsAlive()) continue;
+            Spent(s, bot.ClassJob, b.Name, now, b.Recast, b.Seconds, b.Slot == "Short");
+            s.NextPress = now + 0.6f;
+            var on = b.Name == "Reprisal" ? boss.GameObjectId : b.Name is "Sacred Soil" or "Kerachole" ? bot.GameObjectId : target.GameObjectId;
+            Use(world, boss, bot, seat < 2 ? seat : -1, s, b.Id, on, now, 0f);
+            return true;
+        }
+        return false;
+    }
+
+    private static void Spent(Seat s, byte job, string name, float now, float every, float seconds, bool shared)
+    {
+        s.Ready[name] = now + every;
+        s.Ends[name] = now + seconds;
+        // A tank's own short one and the one it lends come back together.
+        if (!shared || !TankMit.TryGetValue(job, out var own)) return;
+        s.Ready[own[0].Name] = s.Ready[Lent[job]] = now + every;
+    }
+
+    // Meant for a buster it would not be back for.
+    private static bool Kept(int seat, string name, float every, float now)
+        => presses.Any(p => !p.Done && p.Seat == seat && p.At > now && p.At < now + every && p.Button.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+
     // One piece of mitigation for what is coming, if this bot has one back. True when it pressed something.
     private static bool Brace(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, float now)
     {
         var job = bot.ClassJob;
         if (HealersHold && Healing.ContainsKey(job)) return false;
-        if (seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 4 && TankMit.TryGetValue(job, out var own)
+        // The plan falling short (somebody died, a person did not do their part): whatever is left that saves them.
+        var desperate = seat is 0 or 1 && tankIn[seat] is > 0.1f and < 1.4f && PartyHealth.Lethal(world, seat, tankHit[seat], tankHitMagic[seat]);
+        if (desperate && TankMit.TryGetValue(job, out var anything) && Ready(job, anything, s, now) is { } last)
+        {
+            Use(world, boss, bot, seat, s, last, bot.GameObjectId, now);
+            if (tankIn[seat] > 0.75f || !PartyHealth.Lethal(world, seat, tankHit[seat], tankHitMagic[seat])) return true;
+        }
+        if (desperate && tankIn[seat] < 0.9f && Invulnerable.TryGetValue(job, out var never) && Ready(job, [(never.Name, never.Every)], s, now) is { } saved)
+        {
+            Use(world, boss, bot, seat, s, saved, bot.GameObjectId, now);
+            return true;
+        }
+        if (!planned && seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 4 && TankMit.TryGetValue(job, out var own)
             && PartyHealth.Threat(world, tankHit[seat], tankHitMagic[seat], seat) > 0.55 && Ready(job, own, s, now) is { } mine)
         {
             s.BracedTank++;
             Use(world, boss, bot, seat, s, mine, bot.GameObjectId, now);
             return true;
         }
-        if (tankHitIn is > 0.4f and < 4f && tankHitSeat >= 0 && s.BracedTank < 2 && OnTank.TryGetValue(job, out var gift) && world.Party.Get(tankHitSeat) is { } tank && tank.IsAlive()
+        if (tankHitIn > 0.4f && tankHitIn < (planned ? 1.5f : 4f) && tankHitSeat >= 0 && (!planned || PartyHealth.Lethal(world, tankHitSeat, tankHit[tankHitSeat], tankHitMagic[tankHitSeat])) && s.BracedTank < 2 && OnTank.TryGetValue(job, out var gift) && world.Party.Get(tankHitSeat) is { } tank && tank.IsAlive()
             && PartyHealth.Threat(world, tankHit[tankHitSeat], tankHitMagic[tankHitSeat], tankHitSeat) > 0.55
             && Ready(job, gift, s, now) is { } given)
         {
@@ -239,7 +361,7 @@ public static class BotRotation
         if (partyHitIn is > 0.4f and < 4.5f && s.BracedParty < 3 && PartyMit.TryGetValue(job, out var shared)
             // Only as much as the hit calls for, so that there is some left for the next one.
             && PartyHealth.Threat(world, partyHit, partyHitMagic) > (partyHitOnSome ? 0.88 : 0.72)
-            && Ready(job, shared.Where(x => !PlayerKit.Running(world, bot, x.Name)).ToArray(), s, now) is { } wide)
+            && Ready(job, shared.Where(x => !PlayerKit.Running(world, bot, x.Name) && !Kept(seat, x.Name, x.Every, now)).ToArray(), s, now) is { } wide)
         {
             s.BracedParty++;
             var named = Natives.Data.ActionName(wide);
@@ -324,6 +446,7 @@ public static class BotRotation
             Shielded = -100f;
             Index = 0;
             NextStance = 0f;
+            NextPress = 0f;
             NextAuto = 1f + seat * 0.37f;
             Facing = 0;
             Swing = 0;
@@ -332,6 +455,7 @@ public static class BotRotation
             Bunshin = Kazematoi = Battery = Element = 0;
             Tripled = Kassatsu = false;
             Ready.Clear();
+            Ends.Clear();
             Buffs.Clear();
             Dots.Clear();
         }
@@ -348,6 +472,9 @@ public static class BotRotation
         // In battle stance, and whom it faces: sent again now and then, and when its enemy changes.
         public float NextStance, NextAuto;
         public ulong Facing;
+        public float NextPress;
+        // When what it pressed runs out.
+        public readonly Dictionary<string, float> Ends = new(StringComparer.OrdinalIgnoreCase);
         public byte Swing;
         public int Index;
         public readonly Dictionary<string, float> Ready = new(StringComparer.OrdinalIgnoreCase);
@@ -370,6 +497,9 @@ public static class BotRotation
         HealersHold = false;
         ExtraUpcoming = null;
         TargetFor = null;
+        presses = [];
+        planning = null;
+        planned = false;
         // The job test's bots and countdown go with its run.
         if (crew != null) { crew = null; HeldClock = null; HeldUntil = float.MinValue; }
         for (var i = 0; i < seats.Count; i++) seats[i].Pull(i);
@@ -462,6 +592,7 @@ public static class BotRotation
         lastClock = phaseSeconds;
         TickDots(world, delta);
         LookAhead(delta);
+        if (crew == null) TakePlan();
         for (var seat = 0; seat < SeatCount; seat++)
         {
             if (BotAt(world, seat) is not { } bot || !bot.IsAlive() || crew == null && PartyHealth.IsRaising(seat)) continue;
@@ -470,6 +601,7 @@ public static class BotRotation
             var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
             var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot);
             Stance(world, bot, s, boss, canHit, phaseSeconds);
+            if (crew == null && seat < 4) PressPlanned(world, boss, bot, seat, s, phaseSeconds);
             // A logged rotation, where the job has one (healers heal by need instead).
             if (Logged(job) is { } logged)
             {
@@ -712,6 +844,7 @@ public static class BotRotation
             var id = Id(job, name);
             if (id == 0) { s.Ready[name] = float.MaxValue; continue; }
             s.Ready[name] = now + every;
+            s.Ends[name] = now + 10f;
             return id;
         }
         return null;

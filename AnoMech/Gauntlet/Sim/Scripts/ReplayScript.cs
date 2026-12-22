@@ -65,6 +65,9 @@ public sealed class ReplayScript : IFightScript
         // A follow-up hit that goes on whoever the named action was cast at (Revolting Ruin III's second
         // cleave lands on the tank who took the first, not on whoever has the boss's attention by then).
         public uint SameTargetAs;
+        // Cast at the main tank with another hit to follow on whoever is second in aggro: the other tank
+        // provokes during it, so the same tank takes both.
+        public bool Voke;
         // Weaker the further from its middle: Percent on the spot, down to FarPercent from Falloff yalms out.
         public float Falloff, FarPercent;
         // Drops everyone it hits to a single point of health (Earthquake).
@@ -402,6 +405,7 @@ public sealed class ReplayScript : IFightScript
             Begin(segment + 1, start);
         }
         if (now == null) return;
+        WatchTanks();
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
             var e = now.Events[next++];
@@ -589,6 +593,10 @@ public sealed class ReplayScript : IFightScript
         dealt.Clear();
         gated.Clear();
         BotRotation.ExtraUpcoming = Upcoming;
+        swap = default;
+        planHolder = "";
+        planState = -1;
+        replan = false;
         BotRotation.TargetFor = TargetFor;
     }
 
@@ -623,6 +631,7 @@ public sealed class ReplayScript : IFightScript
         // Most pulls that got through this stretch killed its boss in it: killing it moves the fight on.
         pushOnKill = versions.Count > 0 && versions.Count(v => v.Killed) * 2 >= versions.Count;
         next = 0;
+        planState = -1;
         endsAt = now?.End ?? 0f;
 
         // What is on the field already stays where the next pull has the same kind of thing (the boss
@@ -898,8 +907,78 @@ public sealed class ReplayScript : IFightScript
         return pick?.Slot;
     }
 
+    // ---- the tanks' swap, and what they and the healers have planned for every buster still to come
+    private (float Until, string From, string To) swap;
+    private string planHolder = "";
+    private int planState = -1;
+    private bool replan;
+
+    private void Swap(string from, float cast)
+    {
+        var to = from == "T1" ? "T2" : "T1";
+        // The boss keeps facing the way it cast through both hits; the new tank walks to its front after.
+        ctx.HoldBoss(cast + 6f);
+        if (H.Party().FirstOrDefault(p => p.Slot == to) is not { Alive: true } taker) return;
+        // A person has to do it themselves: if they don't, the second one is theirs.
+        swap = (Now + cast + 4f, from, taker.IsLocal || taker.Handle is not SimPartyNpc ? "" : to);
+        planHolder = to;
+        if (swap.To.Length > 0) After(cast * 0.5f, () => { if ((ctx.Aggro() ?? "T1") == from) ctx.Provoke?.Invoke(to); });
+    }
+
+    // A new plan at the start of each stretch, when a tank or a healer falls or gets up, and when the boss is on
+    // someone the plan did not count on.
+    private void WatchTanks()
+    {
+        if (now == null || file is not { Written: true }) return;
+        var state = segment;
+        foreach (var slot in new[] { "T1", "T2", "H1", "H2" }) state = state * 2 + (H.Party().Any(p => p.Slot == slot && p.Alive) ? 1 : 0);
+        var holder = ctx.Aggro() ?? "T1";
+        if (state != planState) replan = true;
+        if (Now > swap.Until && holder is "T1" or "T2" && holder != planHolder) replan = true;
+        if (!replan || Now < swap.Until) return;
+        replan = false;
+        planState = state;
+        planHolder = holder;
+        PlanTanks(holder == "T2" ? 1 : 0);
+    }
+
+    private void PlanTanks(int holder)
+    {
+        var hits = new List<TankPlan.Hit>();
+        var raids = new List<float>();
+        var offset = baseAt - Now;
+        for (var s = segment; s < file!.Segments.Count; s++)
+        {
+            var version = s == segment ? now! : file.Segments[s].Variants.FirstOrDefault();
+            if (version == null) continue;
+            var aimedAt = -1;
+            foreach (var e in s == segment ? version.Events.Skip(next) : version.Events)
+            {
+                if (e.k is not ("cast" or "act") || offset + e.t < 0.2f || baseAt + e.t < startedAt && s == segment || !file.Actions.TryGetValue(e.id.ToString(), out var info)) continue;
+                if (e.k == "cast")
+                {
+                    if (info.Voke) (aimedAt, holder) = (holder, 1 - holder);
+                    continue;
+                }
+                var struck = e.hits ?? [];
+                if (struck.Length >= 6 && info.Base >= 200_000f && !info.Split) raids.Add(offset + e.t);
+                if (info.Base < 600_000f || struck.Length == 0 || !struck.All(h => h is "MT" or "OT" or "T1" or "T2")) continue;
+                bool? magic = Natives.Data.Action(e.id) is { AttackType: > 0 } sheet ? sheet.AttackType == 5 : null;
+                foreach (var h in struck)
+                {
+                    var seat = h switch { "MT" => info.Voke && aimedAt >= 0 ? aimedAt : holder, "OT" => 1 - holder, _ => (s == segment ? Part(h) : h) == "T2" ? 1 : 0 };
+                    hits.Add(new TankPlan.Hit(offset + e.t, seat, info.Base / (info.Split ? struck.Length : 1), magic));
+                }
+            }
+            offset += version.Length;
+        }
+        BotRotation.PlanTanks(ctx.World, hits, raids);
+    }
+
     private Actor? Aimed(Event e)
     {
+        // The second hit of a swap, before the provoke it is waiting for has happened.
+        if (e.on == "OT" && e.k == "act" && Now <= swap.Until && swap.To.Length > 0 && H.Party().FirstOrDefault(p => p.Slot == swap.From) is { Alive: true } still) return still;
         // Whoever it was cast at (the marked tank) is who it goes on, even if the other tank provokes mid-cast.
         if (e.a != null && e.k is "act" or "cast" && castTarget.TryGetValue(e.a, out var locked)
             && (locked.Id == e.id || file?.Actions.TryGetValue(e.id.ToString(), out var follow) == true && follow!.SameTargetAs == locked.Id) && Now <= locked.Until + 4f
@@ -1783,6 +1862,7 @@ public sealed class ReplayScript : IFightScript
         {
             rotation = Shapes.Toward(caster.Position + Middle, aimed.Position);
             if (e.a != null) castTarget[e.a] = (Now + e.s + 1.5f, e.id, aimed.Slot);
+            if (castInfo.Voke && aimed.Slot is "T1" or "T2") Swap(aimed.Slot, e.s);
         }
         // Baited: it picks someone at random as the cast starts and turns to face them; the cleave goes
         // out its front, or (Behind) out its back.
@@ -2997,8 +3077,8 @@ public sealed class ReplayScript : IFightScript
             else if (e.hits.Length is 1 or 2 && e.hits.All(h => h is "MT" or "OT" or "T1" or "T2") && (info.TankPercent >= 40f || info.Base >= 600_000f) && e.on != null)
                 foreach (var struck in e.hits)
                 {
-                    var tank = e.hits.Length == 1 ? e.on : struck;
-                    yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [tank is "MT" or "OT" ? tank : Part(tank)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent, BaseDamage = info.Base / (info.Split ? e.hits.Length : 1), Magic = magic });
+                    var tank = e.hits.Length == 1 ? Aimed(e)?.Slot ?? e.on : struck;
+                    yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, PlayerNames = [tank is "MT" or "OT" || e.hits.Length == 1 ? tank : Part(tank)], AoeSize = 1f, DamagePercent = info.TankPercent, TankDamagePercent = info.TankPercent, BaseDamage = info.Base / (info.Split ? e.hits.Length : 1), Magic = magic });
                 }
         }
     }

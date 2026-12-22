@@ -216,7 +216,7 @@ class Pull:
         self.E(11.1, "icon", who="MT", id=218)
         # A tank swap: the second goes on the other tank. Neither leaves a vulnerability (none in any recorded pull).
         self.E(16.2, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"])
-        self.boss_act(19.3, 50401, on="MT", hits=["MT"])  # the same tank again: it doesn't follow the provoke
+        self.boss_act(19.3, 50401, on="OT", hits=["OT"])  # whoever is second in aggro: provoke mid-cast and it is the first tank again
 
         # Graven Image: the statues wake. Pulse Wave throws one half of the party back from the north statue.
         self.boss_act(25.5, 50173)
@@ -296,7 +296,7 @@ class Pull:
         self.E(98.56, "act", a=BOSS, id=50179, x=C, z=C, f=0.0, on="MT", hits=["MT"])
         self.tether_from(98.67, (102.5, 27.0), second, 8.38)
         self.tether_from(98.67, (126.0, 41.5), first, 12.44)
-        self.boss_act(101.68, 50401, on="MT", hits=["MT"])  # the same tank again: it doesn't follow the provoke
+        self.boss_act(101.68, 50401, on="OT", hits=["OT"])  # second in aggro, as before
         # The two statues' cones, from the middle, in either order; each statue lights up before its own.
         wills = [(47793, 270.0, (92.0, 27.0)), (47794, 90.0, (116.0, 43.0))]
         r.shuffle(wills)
@@ -736,7 +736,10 @@ def main():
     # Revolting Ruin III's second cleave goes on the tank the first one was cast at, even once the other has provoked.
     for k in ("47830", "47831", "47832", "47833"):
         if k in d.get("Ranged", {}): d["Ranged"][k]["Shuffle"] = True
-    d["Actions"]["50401"]["SameTargetAs"] = 50179
+    # The first cone goes on the tank it was cast at, the second on whoever is second in aggro then. So the other tank
+    # provokes during the cast (all seven recorded): one tank takes both, the other has the boss after.
+    d["Actions"]["50401"].pop("SameTargetAs", None)
+    d["Actions"]["50179"]["Voke"] = True
     # Each shape leaves a 1.96s vulnerability on those it hit (every recorded pull).
     d["Markers"]["LeavesStatus"] = 2941
     d["Markers"]["LeavesSeconds"] = 1.96

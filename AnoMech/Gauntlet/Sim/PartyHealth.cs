@@ -71,10 +71,6 @@ public static unsafe class PartyHealth
         if (roll)
         {
             amount *= 1 + JobStats.Luck * (rolls.NextDouble() * 2 - 1);
-            // A buster is planned for: tanks trade their long cooldowns and invulnerabilities over the whole
-            // fight for it. A bot plans four seconds ahead, so what it has nothing left for leaves it hurt, not dead.
-            if (hit is >= 600_000 and <= 2_600_000 && member is SimPartyNpc && JobStats.IsTank(JobStats.JobOf(member)))
-                amount = Math.Min(amount, Math.Max(0.0, chara->Health + PlayerKit.BarrierOn(member) - chara->MaxHealth * 0.35));
         }
         return (uint)Math.Clamp(amount, 0, uint.MaxValue);
     }
@@ -91,6 +87,11 @@ public static unsafe class PartyHealth
         }
         return worst;
     }
+
+    // Whether this would kill a member as they stand now.
+    public static bool Lethal(SimWorld world, int seat, double hit, bool? magic)
+        => world.Party.Get(seat) is { } member && member.IsAlive() && !PlayerKit.Undying(member)
+           && Amount(member, hit, magic, roll: false) * (1 + JobStats.Luck) - PlayerKit.BarrierOn(member) >= Read(member).Health;
 
     // ---- Each seat's health is its job's (JobStats), the player's own included: a hit is the same number for
     // everyone, so what they have to take it with has to be right too. The player's own goes back afterwards.

@@ -182,6 +182,30 @@ public static unsafe class PlayerKit
     public static AnoMech.Core.Native.Interfaces.ActionEffectEntry Entry(SimCharacter member, uint amount)
         => new(0x04, 0, crits.Contains(((ulong)member.GameObjectId, amount)) ? (byte)0x20 : (byte)0, 0, (byte)(amount >> 16), amount > ushort.MaxValue ? (byte)0x40 : (byte)0, (ushort)amount);
 
+    // A further cut some short mitigations have for their first four seconds, under a status of its own.
+    private static readonly Dictionary<string, (float All, string Status)> Opening = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Holy Sheltron"] = (0.15f, "Knight's Resolve"), ["Intervention"] = (0.10f, "Knight's Resolve"),
+        ["Bloodwhetting"] = (0.10f, "Stem the Flow"), ["Nascent Flash"] = (0.10f, "Stem the Flow"),
+        ["Heart of Corundum"] = (0.15f, "Clarity of Corundum"),
+    };
+
+    // What an action is worth on a tank with this much health, for planning: what it leaves of a magic and of a
+    // physical hit, the further cut of its first four seconds, how long it lasts, and what it takes or gives back.
+    public static (float Magic, float Physical, float Extra, float Seconds, double Shield, bool PerHit)? Value(uint actionId, SimCharacter user, double max)
+    {
+        var name = Natives.Data.ActionName(actionId);
+        var each = PerPotency(user);
+        if (name.Equals("Excogitation", StringComparison.OrdinalIgnoreCase)) return (1f, 1f, 1f, 45f, 800 * each * 0.7, false);
+        if (KitOf(actionId) is not { } kit) return null;
+        // A heal counts for a little less than a barrier: some of it lands on a tank that is full.
+        var shield = each * (kit.ShieldPotency + kit.Cure * kit.ShieldOfHeal + (kit.Cure < 5000 ? kit.Cure * 0.7 : 0)) + max * kit.ShieldOfMaxHp;
+        var opening = Opening.TryGetValue(kit.Name, out var more) ? 1f - more.All : 1f;
+        if (kit.MitSeconds <= 0f && shield <= 0) return null;
+        return (1f - Math.Clamp(kit.All + kit.Magic, 0f, 1f), 1f - Math.Clamp(kit.All + kit.Physical, 0f, 1f), opening,
+            kit.MitSeconds > 0f ? kit.MitSeconds : MathF.Max(10f, kit.ShieldSeconds), shield, kit.Name == "Haima");
+    }
+
     // What is left of a member's barriers.
     public static double BarrierOn(SimCharacter member) => shields.TryGetValue((ulong)member.GameObjectId, out var list) ? list.Sum(s => s.Hp) : 0.0;
 
@@ -602,6 +626,12 @@ public static unsafe class PlayerKit
                 var list = ListFor(effects, member);
                 list.RemoveAll(e => e.Name == kit.Name);
                 list.Add(new Effect { Name = kit.Name, All = kit.All, Physical = kit.Physical, Magic = kit.Magic, Until = clock + kit.MitSeconds });
+                if (Opening.TryGetValue(kit.Name, out var opening))
+                {
+                    list.RemoveAll(e => e.Name == opening.Status);
+                    list.Add(new Effect { Name = opening.Status, All = opening.All, Until = clock + 4f });
+                    Show(member, StatusNamed(opening.Status), 4f);
+                }
                 // Some actions have one status for their user and another of the same name for the
                 // party (Temperance: the wings on the white mage, the mitigation on everyone).
                 var shared = kit.MitScope == Scope.Party ? PartyStatusNamed(kit.Name, kit.StatusId) : (ushort)0;

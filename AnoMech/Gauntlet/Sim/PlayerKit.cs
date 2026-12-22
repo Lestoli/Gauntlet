@@ -320,7 +320,8 @@ public static unsafe class PlayerKit
     // ---- Sage. Whom each sage's Kardion is on, by seat: it stays from one pull to the next, as in the
     // game, and is on the main tank until its sage says otherwise.
     private const ushort KardiaStatus = 2604, KardionStatus = 2605, SoteriaStatus = 2610, ZoeStatus = 2611;
-    private const uint KardiaAction = 24285, EukrasiaAction = 24290;
+    public const uint KardiaAction = 24285;
+    private const uint EukrasiaAction = 24290;
     private static readonly Dictionary<int, int> kardion = new();
     private static readonly Dictionary<ulong, (int Stacks, float Until)> soteria = new();
     private static readonly Dictionary<ulong, float> eudaimonia = new();
@@ -331,6 +332,23 @@ public static unsafe class PlayerKit
         for (var i = 0; i < 8; i++)
             if (ReferenceEquals(world.Party.Get(i), who)) return i;
         return -1;
+    }
+
+    // Aimed at an enemy or at nothing, the game puts it on the sage.
+    private static void PlaceKardia(SimWorld world, SimCharacter sage, SimCharacter on)
+    {
+        if (SeatOf(world, sage) is not (>= 0 and var seat) || SeatOf(world, on) is not (>= 0 and var partner)) return;
+        kardion[seat] = partner;
+        sinceKardia = 1f;
+        AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] Kardia: seat {seat} on seat {partner}.");
+    }
+
+    // This client's own, pressed before the fight has begun.
+    public static void EarlyKardia(SimWorld world, ulong targetObjectId)
+    {
+        if (world.Party.Player is not { } me) return;
+        for (var i = 0; i < 8; i++)
+            if (world.Party.Get(i) is { } member && (ulong)member.GameObjectId == targetObjectId) { PlaceKardia(world, me, member); return; }
     }
 
     private static SimCharacter? KardionOf(SimWorld world, SimCharacter sage)
@@ -449,13 +467,7 @@ public static unsafe class PlayerKit
         // Kardia heals nothing when it is placed: it names who the sage's attacks will heal.
         if (kit.Name == "Kardia")
         {
-            // Aimed at an enemy or at nothing, the game puts it on the sage.
-            if (SeatOf(world, me) is >= 0 and var sageSeat)
-            {
-                kardion[sageSeat] = SeatOf(world, aimed ?? me);
-                sinceKardia = 1f;
-                AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] Kardia: seat {sageSeat} on seat {kardion[sageSeat]}.");
-            }
+            PlaceKardia(world, me, aimed ?? me);
             return healed;
         }
         // An attack that also heals: its user ("restores own HP"), or a sage's Kardia partner.

@@ -25,6 +25,10 @@ public sealed partial class MultiplayerManager
     private void OnActed(PlayerAction action)
     {
         if (!running || action.ActionType != ActionType.Action || MyClaimedRole is not { } seat) return;
+        // A sage puts Kardia on before the pull, when the host isn't listening yet: it goes once it is.
+        if (!IsHost && !peerRunStarted && action.Step == PlayerActionStep.Resolved && action.ActionId == Gauntlet.Sim.PlayerKit.KardiaAction && replay is { } early
+            && early.HostActorOfObject(action.TargetId) is var on && on != PacketActor.None)
+            earlyKardia = on;
         if (IsHost)
         {
             if (!hostScenarioStarted) return;
@@ -43,8 +47,15 @@ public sealed partial class MultiplayerManager
 
     private readonly System.Collections.Generic.List<PlayerAction> heldActions = new();
 
+    private uint? earlyKardia;
+
     private void SendHeldActions()
     {
+        if (!IsHost && running && peerRunStarted && earlyKardia is { } on)
+        {
+            earlyKardia = null;
+            _ = Send(new ActedMessage(MyPeerId, PlayerActionStep.Resolved, ActionType.Action, Gauntlet.Sim.PlayerKit.KardiaAction, on, 0f));
+        }
         var training = Gauntlet.GauntletCore.Training;
         if (IsHost && running && hostScenarioStarted && MyClaimedRole is { } seat)
             foreach (var action in heldActions)

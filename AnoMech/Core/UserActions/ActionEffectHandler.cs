@@ -38,6 +38,8 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
                 if (world.Party.Get(i) is { } m && (ulong)m.GameObjectId == (ulong)target) carded = m;
             Gauntlet.GauntletCore.Training.NoteCard(actionId, acting, carded, true);
         }
+        if (actionId == Gauntlet.Sim.PlayerKit.KardiaAction && !Gauntlet.GauntletCore.Training.Armed && Plugin.Game is { } waiting)
+            Gauntlet.Sim.PlayerKit.EarlyKardia(waiting.World, target);
         // Gauntlet: a heal gives health back to the simulated party.
         var healed = Plugin.Game is { } simGame && Gauntlet.GauntletCore.Training.Armed
             ? Gauntlet.Sim.PlayerKit.OnAction(simGame.World, Gauntlet.GauntletCore.TrainingBossEnemy(simGame.World), actionId, target)

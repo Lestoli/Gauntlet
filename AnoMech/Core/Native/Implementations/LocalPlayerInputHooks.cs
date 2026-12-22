@@ -268,7 +268,26 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
             if (!Queued(self, actionId, ran, sequence)) ActionExecuted?.Invoke(actionType, ran, targetId);
             else waiting = (actionType, actionId, ran, targetId, sequence);
         }
+        else NoteRefused(self, actionType, ran, targetId);
         return result;
+    }
+
+    // Why the game turned a press down in the sim, for the log: a button that does nothing is otherwise
+    // indistinguishable from one never pressed. Not its cooldown or another cast; those are ordinary.
+    private (uint Action, long At) refused;
+    private void NoteRefused(ActionManager* self, ActionType actionType, uint actionId, ulong targetId)
+    {
+        try
+        {
+            if (actionType != ActionType.Action || !(Plugin.Game?.World.Map.IsInInstance ?? false)) return;
+            var now = Environment.TickCount64;
+            if (refused.Action == actionId && now - refused.At < 3000) return;
+            var status = self->GetActionStatus(actionType, actionId, targetId, false, false);
+            if (status == 0) return;
+            refused = (actionId, now);
+            DiagnosticLog.Info($"[LocalPlayerInputHooks] the game refused action {actionId} on {targetId:X}: message {status}.");
+        }
+        catch (Exception) { }
     }
 
     // A press that went into the game's queue (an oGCD or a potion pressed during the GCD). The game

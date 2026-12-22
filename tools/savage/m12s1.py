@@ -1,0 +1,119 @@
+"""AAC Heavyweight M4 (Savage), first half: the Lindwurm."""
+from lib import *
+
+HOME = {"T1": (-4, -6), "T2": (4, -6), "D1": (-7, -4), "D2": (7, -4), "H1": (-6, 5), "H2": (6, 5), "D3": (-10, 1), "D4": (10, 1)}
+FIGHT = Fight("m12s1", "M12S Part 1 - the Lindwurm", 1327, 0x4AFB, "Lindwurm", 440.0, square=True, auto=46291, start=(0, -22), begin=12.0, homes=HOME)
+
+
+def fixer(p, t): p.raid(t, 46295, 5.0, 380, "The Fixer")
+
+
+def slayer(p, t):
+    """Orbs fly two at a time at whoever is nearest each side: green to anyone, red to a tank."""
+    p.cast(t - 0.3, 46229, 12.0)
+    left, right = p.mix(["T1", "H1", "D1", "D3"]), p.mix(["T2", "H2", "D2", "D4"])
+    for n in range(4):
+        w = t + 3.0 * n
+        for s, x in ((left[n], -13), (right[n], 13)):
+            p.spread(w, 46232 if s in TANKS else 46230, [s], 6.0, name="Mortal Slayer", base=850 if s in TANKS else 170); p.go(w, {s: (x, -9)}, w + 0.2)
+        for s in left[n + 1:]: p.go(w, {s: (-6 if left.index(s) % 2 else -12, 8)})
+        for s in right[n + 1:]: p.go(w, {s: (6 if right.index(s) % 2 else 12, 8)})
+
+
+def spotlights(p, times, seats=None):
+    for t in times:
+        for s in p.mix(seats or ALL)[:4]: k = f"SL{int(t)}{s}"; p.drop(t - 3.05, k, s); p.aoe(t, 46238, circle(5), s=3.0, name="Phagocyte Spotlight", mark=k, base=160)
+
+
+def reach(p, t, left, hits=None):
+    """A head sweeps one side of the room."""
+    h = p.enemy(t - 11.0, f"SN{int(t)}", 0x4AFC, "Lindwurm", 0, -17, 240 if left else 120, until=t + 1.5)
+    p.cast(t - 0.3, 46185, 1.0); p.aoe(t, 46237, cone(35, 120), 0, -15, 240 if left else 120, s=10.6, name="Ravenous Reach", base=300 if not hits else 100, hits=hits, dd=not hits)
+
+
+def shed(p, t, k):
+    """Raidwide, then apart and together with a blast in the way, then each arm in turn: a slam on that half, or a shove across the room."""
+    p.cast(t, p.one([46275, 46278]), 3.0); p.raid(t + 2.4, 44489, 0, 300, "Slaughtershed")
+    four, rest = p.role(); w = t + 11.1; side = p.one([-1, 1])
+    p.icon(w - 5, four, 375); p.icon(w - 5, rest[2], 317)
+    p.spread(w, 46292, four, 6.0, name="Dramatic Lysis", base=180); p.stack(w, 46293, rest[2], rest, 6.0, name="Fourth-wall Fusion")
+    p.aoe(w + 0.4, 46239, circle(12), 9 * side, 0, s=2.5, name="Burst", base=300)
+    p.go(w, dict(zip(four, [(-18 * side, -13), (-18 * side, 13), (-6 * side, -13.5), (-6 * side, 13.5)]))); p.camp(w, [(rest, (-10 * side, 0))])
+    arms = p.coin(); first = p.one([-1, 1])
+    p.show(t + 4.1, {(True, -1): 46283, (True, 1): 46285, (False, -1): 46284, (False, 1): 46286}[(arms, first)])
+    for n, s in enumerate((first, -first)):
+        a = t + 17.7 + 4.65 * n
+        if arms: p.show(a - 1.0, 46289 if s < 0 else 46290); p.aoe(a, 47548, rect(30, 20), 10 * s, -15, 180, s=1.0, name="Serpentine Scourge", base=330); p.camp(a, [(ALL, (-5 * s, 4))])
+        else:
+            p.show(a - 1.0, 46287 if s < 0 else 46288); x, z = 18 * s, -11; d = math.hypot(x, z); u, v = -x / d, -z / d
+            p.push(a, 47559, 30.0, x, z, s=0.8, name="Raptor Knuckles", base=120); p.go(a, {m: (x + u * 1.6 + 0.12 * i, z + v * 1.6 + 0.05 * i) for i, m in enumerate(ALL)}, a + 0.3, exact=True)
+
+
+def pull(p):
+    r = p.r
+    p.zone(0.05, "room", "outrect", 0, 0, 20.0, 15.0, why="fell off the edge")
+    fixer(p, 15.6); p.mark(28, "Mortal Slayer"); slayer(p, 40.9)
+
+    p.mark(66, "Grotesquerie: Act 1")
+    p.say_cast(70.0, 48829, 3.0); spotlights(p, (79.2, 81.2, 83.2, 85.2))
+    burst, shared = p.role(); p.status(70.5, burst, 4761, 17.5); p.status(70.5, shared[2], 4762, 17.5); p.status(70.5, ALL, 4976, 17.5)
+    left = p.coin(); s = 1 if left else -1; reach(p, 87.7, left)
+    p.spread(88.0, 46250, burst, 6.0, name="Dramatic Lysis", base=160); p.stack(88.0, 46254, shared[2], shared, 6.0, name="Fourth-wall Fusion", base=640)
+    p.go(87.9, dict(zip(burst, [(18 * s, -12), (18.5 * s, 1), (18 * s, 13), (6 * s, 13)]))); p.camp(87.9, [(shared, (7 * s, -2))])
+    # Everyone throws a cone off to one side as it ends; theirs go out over the edge, or across the empty half.
+    for m in ALL: h = p.helper(87.6, 88.05, 0, 0, on=m); p.F.info(46255, "Hemorrhagic Projection", 200, cone(60, 30)); p.E(88.05, "act", a=h, id=46255, x=0, z=0, f=(90.0 if s > 0 else 270.0) if m in burst else (270.0 if s > 0 else 90.0), gives=[["T1", VULN, 1.0, 0]])
+    b = p.one([-1, 1]); p.aoe(96.7, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)
+    p.icon(92.3, TANKS, 344); p.spread(97.3, 46294, TANKS, 6.0, name="Visceral Burst", base=850); p.go(96.6, {"T1": (-17 * b, -12), "T2": (-4 * b, -13.5)}, 97.6)
+    p.stack(97.3, 47545, "H1", HEALS + DPS, 6.0, name="Fourth-wall Fusion", base=1000); p.camp(96.6, [(HEALS + DPS, (-10 * b, 7))], 97.6)
+    fixer(p, 107.3)
+
+    p.mark(116, "Grotesquerie: Act 2")
+    p.say_cast(119.5, 48830, 3.0)
+    for n, t in enumerate((128.7, 130.7, 132.7, 134.7)):
+        for i in range(4): p.aoe(t, 46262, circle(5), *(lambda q: (q[0], q[1] * 0.75))(at(45 * n + 90 * i, 12.0)), s=3.0, name="Phagocyte Spotlight", base=180)
+    p.say_cast(134.7, p.one([46264, 46265, 46266, 46267]), 3.0); p.move(134.8, BOSS, 0, 0)
+    order = list(zip(p.mix(SUP), p.mix(DPS)))
+    for i, pr in enumerate(order): p.status(121.0, pr, (3004, 3005, 3006, 3451)[i], 45.0)
+    p.camp(140.5, [(ALL, (0, 3))])
+    for n in range(7):
+        t = 140.7 + 5.0 * n; p.show(t - 0.1, 46268); p.aoe(t, 46398, donut(9, 13.5), 0, 0, name="Skinsplitter", base=300)
+    for i, (a, c) in enumerate(order):
+        t = 145.7 + 5.0 * i; p.tether(t - 5.0, a, c, 366, 5.0)
+        p.go(t, {a: (-6.5, 0), c: (6.5, 0)}); p.spread(t + 0.3, 46260, [a, c], 4.0, name="Dramatic Lysis", base=150)
+        q = at(90 * i + 45, 6.0); p.enemy(t, f"BV{i}", 0x4AFF, "Blood Vessel", *q, until=t + 7.6)
+        two = order[(i + 2) % 4]; p.tower(t + 7.0, 46263, *q, 3.0, [two[0]], s=3.0, name="Roiling Mass", base=150); p.go(t + 7.0, {two[0]: q})
+    p.aoe(176.7, 46274, circle(13), s=1.0, name="Constrictor", base=400); p.camp(176.5, [(G1, (-17, 3)), (G2, (17, 3))]); p.show(175.0, 46269)
+    p.move(178.0, BOSS, 0, -22); p.cast(185.8, 47556, 3.0); p.raid(188.2, 47558, 0, 380, "Splattershed")
+
+    p.mark(203, "Grotesquerie: Act 3")
+    p.say_cast(205.9, 48831, 3.0); p.target(209.0, False); p.say_cast(211.0, 48649, 2.0); p.status(206.5, ALL, 4764, 11.5)
+    card = p.coin()
+    if card: hits = [(46246, 10, -12.5, -15), (46246, 10, -12.5, 5), (46246, 10, 12.5, -15), (46246, 10, 12.5, 5), (46244, 20, 0, -5)]; spots = [(-19.2, -13), (-19.2, 13), (19.2, -13), (19.2, 13), (-5.8, -14), (5.8, 14), (5.8, -14), (-5.8, 14)]
+    else: hits = [(46244, 20, 0, -15), (46244, 20, -10, -5), (46244, 20, 10, -5), (46244, 20, 0, 5)]; spots = [(-11.2, -6.2), (-11.2, 6.2), (11.2, -6.2), (11.2, 6.2), (-19, -14), (19, 14), (19, -14), (-19, 14)]
+    p.map(215.6, 0, 0x00200010 if card else 0x08000400)
+    for i, (aid, w, x, z) in enumerate(hits):
+        p.aoe(215.6, aid, rect(10, w), x, z, 180, s=1.0, name="Bring Down the House", base=330); p.zone(216.0, f"hole{i}", "rect", x, z + 5, w / 2, 5.0, d=9.0, why="fell through the floor")
+    seats = SUP + DPS; p.go(215.4, dict(zip(seats, spots)), 218.2)
+    p.spread(218.0, 46256, ALL, 9.0, name="Dramatic Lysis", base=170)
+    # What each leaves behind stands a way off: it is the partner's, across the same piece of floor or the next.
+    mate = [4, 7, 6, 5, 0, 3, 2, 1]
+    for i, m in enumerate(seats): q = spots[mate[i]]; p.tower(220.6, 47395, *q, 3.0, [m], s=1.8, name="Metamitosis", base=140); p.go(220.5, {m: q}, 220.8)
+    p.map(225.0, 0, 0x00020001); p.target(220.6, True)
+    for i, x in enumerate((-10, 10)): h = p.enemy(221.0, f"SH{i}", 0x4AFC, "Lindwurm", x, -17, 180, until=231.5); p.cast(226.9, 46247, 3.0, by=h, f=180); p.aimed(228.0, 46251, rect(60, 10), [TANKS[i]], x, -15, name="Split Scourge", base=850); p.go(228.0, {TANKS[i]: (x, -9)})
+    p.camp(227.9, [(HEALS + DPS, (0, 6))]); p.spread(230.4, 46248, HEALS + DPS, 5.0, name="Venomous Scourge", base=170); p.go(230.4, dict(zip(HEALS + DPS, [(-14, 10), (14, 10), (-5, 0), (5, 0), (-4.5, 13), (4.5, 13)])))
+    fixer(p, 239.6)
+
+    p.mark(248, "Curtain Call")
+    p.say_cast(251.7, 48832, 3.0); spotlights(p, (255.7, 257.6, 259.6, 261.6, 263.6))
+    rot, bst = p.role(); p.status(252.5, rot, 4763, 14.5); p.status(252.5, bst, 4761, 14.5)
+    left = p.coin(); s = -1 if left else 1; reach(p, 266.5, left, rot)
+    half = [(18, -10), (18, 9), (6.5, 0.5), (8, 13.5)]
+    p.spread(266.65, 46252, rot, 6.0, name="Cell Shedding", base=140); p.spread(266.8, 46250, bst, 6.0, name="Dramatic Lysis", base=160)
+    p.go(266.4, {**{m: (x * s, z) for m, (x, z) in zip(rot, half)}, **{m: (-x * s, z) for m, (x, z) in zip(bst, half)}}, 267.0)
+    b = p.one([-1, 1]); p.aoe(279.4, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)
+    p.cast(286.1, 47555, 3.0); p.raid(288.5, 47558, 0, 380, "Splattershed")
+    p.mark(301, "Mortal Slayer 2"); slayer(p, 314.4)
+    for n, t in enumerate((338.5, 367.4, 396.3)): p.mark(t - 4, f"Slaughtershed {n + 1}"); shed(p, t, n)
+    p.mark(420, "Refreshing Overkill (enrage)")
+    fixer(p, 424.0)
+    p.enrage(436.7, 46392, 10.0, after=46394)

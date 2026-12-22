@@ -177,7 +177,8 @@ def pull(p):
     sh = [(rect(40, 8), *at(f + 72 * i, 12.0), f + 72 * i + 210) for i in range(5)]      # past the middle, not over it
     for i, (s, x, z, d) in enumerate(sh):
         k = p.enemy(387.6 - C, f"SH{i}", 0x4728, "Howling Blade's shadow", x, z, d, until=393.0 - C); p.aoe(391.5 - C, 41917, s, x, z, d, s=2.0, by=k, name="Shadowchase", base=230)
-    four, g = apart_from([]); heavens(p, 393.0 - C, four, g)
+    p.camp(391.4 - C, [(ALL, (0, 0))], 391.7 - C, exact=True)
+    four, g = apart_from([]); heavens(p, 393.8 - C, four, g)
     f = p.one([0, 45, 90, 135])
     for x in ((-8, 8) if p.coin() else (-4, 4)):
         q = turn((x, -14), f); p.aoe(397.9 - C, 42890, rect(40, 8), *q, f + 180, s=2.5, name="Roaring Wind", base=230)

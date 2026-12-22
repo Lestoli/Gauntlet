@@ -2311,6 +2311,17 @@ public sealed class ReplayScript : IFightScript
         return w;
     }
 
+    // A gap between here and there that would kill whoever walked it (round platforms aside, which have winds between them).
+    private bool Crosses(Vector3 from, Vector3 to)
+    {
+        var deadly = zones.Values.Where(z => z.E.v && z.E.n is not ("islands" or "outrect") && z.From - Now < 2f && Now <= z.Until && !InZone(z.E, from)).Select(z => z.E).ToList();
+        if (deadly.Count == 0) return false;
+        var steps = (int)(Vector2.Distance(Flat(from), Flat(to)) / 0.7f);
+        for (var i = 1; i < steps; i++)
+            if (deadly.Any(z => InZone(z, Vector3.Lerp(from, to, i / (float)steps)))) return true;
+        return false;
+    }
+
     private bool ClearOfZones(Vector3 p, float by = 0.7f) => zones.Values.All(z => Now > z.Until || z.From - Now > 2.5f || !InZone(Widened(z.E, by), p));
 
     private void Zones(float delta)
@@ -2579,6 +2590,7 @@ public sealed class ReplayScript : IFightScript
                 braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f);
             if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill) continue;
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
+            if (zones.Count > 0 && Crosses(bot.Position, home)) home = bot.Position;
             var assigned = drops.TryGetValue(bot.Slot, out var dropAt);
             if (assigned) home = dropAt;
             // Stepping off the line for a spread: north or south, whichever nothing coming lands on.
@@ -3233,7 +3245,7 @@ public sealed class ReplayScript : IFightScript
         {
             var score = 0f;
             if (!InRoom(p, arena)) score += 500f;
-            if (zones.Count > 0 && !ClearOfZones(p)) score += 400f;
+            if (zones.Count > 0 && (!ClearOfZones(p) || Crosses(from, p))) score += 400f;
             var walk = Vector2.Distance(Flat(from), Flat(p));
             // Where the bot will be once each knockback has thrown it: what lands after is judged there.
             var landed = p;

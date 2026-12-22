@@ -44,7 +44,7 @@ def weapons(p, times, order=None):
 
 def cometites(p, times):
     for t in times:
-        for s in p.mix(ALL)[:4]: p.drop(t - 3.05, f"CT{int(t)}{s}", s); p.aoe(t, 46099, circle(6), s=3.0, name="Cometite", mark=f"CT{int(t)}{s}", base=170)
+        for s in p.mix(ALL)[:4]: p.drop(t - 3.05, f"CT{int(t)}{s}", s); p.aoe(t, 46099, circle(6), s=3.0, name="Cometite", mark=f"CT{int(t)}{s}", base=140)
 
 
 def comet(p, t, spread):

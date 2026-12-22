@@ -1,2 +1,2 @@
-p12s1 p12s2
-6
+m10s m11s m12s1 m12s2 m1s m2s m3s m4s1 m4s2 m5s m6s m7s1 m7s2 m7s3 m8s1 m8s2 m9s p10s p11s p12s1 p12s2 p1s p2s p3s p4s1 p4s2 p5s p6s p7s p8s1 p8s2 
+2

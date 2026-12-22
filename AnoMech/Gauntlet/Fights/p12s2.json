@@ -1,0 +1,85 @@
+{
+ "Name": "P12S Part 2 - Pallas Athena",
+ "TerritoryId": 1154,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 95.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Gaiaochos",
+   "At": 33
+  },
+  {
+   "Name": "The Classical Concepts",
+   "At": 102
+  },
+  {
+   "Name": "Caloric Theory",
+   "At": 166
+  },
+  {
+   "Name": "Ekpyrosis",
+   "At": 203
+  },
+  {
+   "Name": "Pangenesis",
+   "At": 235
+  },
+  {
+   "Name": "The Classical Concepts 2",
+   "At": 290
+  },
+  {
+   "Name": "Caloric Theory 2",
+   "At": 355
+  },
+  {
+   "Name": "Gaiaochos 2",
+   "At": 420
+  },
+  {
+   "Name": "Ignorabimus (enrage)",
+   "At": 505
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Pallas Athena",
+   "BossBaseId": 16181,
+   "BossName": "Pallas Athena",
+   "HpMillions": 149.4,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": -22,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p12s2",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 558.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

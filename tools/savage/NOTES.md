@@ -9,3 +9,17 @@ notices, fix. Once clean, add its two generated files (`Fights/<key>.json`, `Rep
 
 Sources: cactbot timelines (times, ids) and BossMod modules (shapes, ids, debuffs). Where neither says how a
 pattern is laid out, the script makes one that works the same way; those are listed in the final write-up.
+
+## After the first pass (22 December)
+
+All of P1S-P12S (P9S is the older hand-written one) and M1S-M12S are written and play through headless. None has been
+seen in the game yet. What is known to be simpler than, or a guess at, the real thing:
+
+- P1S: cubes never need a swap; the fourfold shackles pick who is hit instead of measuring it. P2S: arrows check where you
+  stand, they do not throw you. P3S: Death's Toll cones narrowed; adds die on a timer. P4S: orbs and Role Call passed on by
+  the clock; Act 4 order of breaks invented.
+- P5S: stones simplified to one safe quarter. P6S: Transmission always faces out. P7S: what hatches and who is tied is
+  invented, bridges are not walked. P8S: snake first always; gazes do not petrify; High Concept towers handed out.
+- P10S: no thrown tank towers, web bridges only for Touchdown. P11S: mirror and clone layouts rolled. P12S: chains start
+  from rolled spots; Pangenesis and Caloric handed out by seat, heat from moving not counted.
+- M11S: Triple Tyrannhilation cannot be hidden from. M12S: part 2 clones do not carry over who was tied to what.

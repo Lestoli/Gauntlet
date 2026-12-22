@@ -414,9 +414,11 @@ public static unsafe class PlayerKit
             stars.RemoveAll(t => t.Name.Equals("Earthly Star", StringComparison.OrdinalIgnoreCase));
         // Improvised Finish: a barrier of 5% to 10% of maximum health by Rising Rhythm; taken at 8%.
         else if (pressed.Equals("Improvised Finish", StringComparison.OrdinalIgnoreCase))
+        {
             for (var i = 0; i < 8; i++)
                 if (world.Party.Get(i) is { } near && near.IsAlive() && Vector3.Distance(near.Position, me.Position) <= 15.5f && Of(near) is var body && body != null)
-                    AddShield(near, pressed, body->MaxHealth * 0.08, 30f, me);
+                    AddShield(near, pressed, HealTest.TrueMax(near, body->MaxHealth) * 0.08, 30f, me);
+        }
         else if (pressed.Equals("Soteria", StringComparison.OrdinalIgnoreCase)) soteria[(ulong)me.GameObjectId] = (4, clock + 15f);
         else if (pressed.Equals("Philosophia", StringComparison.OrdinalIgnoreCase)) eudaimonia[(ulong)me.GameObjectId] = clock + 20f;
         // Pepsis: a sage's own Eukrasian barriers turned back into health.

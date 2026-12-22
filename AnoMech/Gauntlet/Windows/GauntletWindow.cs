@@ -156,6 +156,24 @@ public sealed class GauntletWindow : Window, IDisposable
             ImGui.TextWrapped("One bot of every job plays its rotation on a dummy that does nothing back; you are alone in the party. Attack it on any job to compare your damage with that job's bot.");
             if (Sim.JobTest.Bots.Count > 0 && ImGui.Button("Show the results")) GauntletCore.JobTestWindow.IsOpen = true;
         }
+        if (Sim.HealTest.Selected)
+        {
+            ImGui.TextWrapped("One hit after another to heal through, sized like the level 100 fights' and drawn at random from the kinds ticked below. The bots mitigate and stand where they should; the healing is yours.");
+            var gap = Store.HealTestGap;
+            ImGui.SetNextItemWidth(120);
+            if (ImGui.InputFloat("Seconds to heal before the next cast##gauntlethealgap", ref gap, 1f, 5f, "%.0f")) { Store.HealTestGap = Math.Clamp(gap, 2f, 60f); changed = true; }
+            var other = Store.HealTestCoHealer;
+            if (ImGui.Checkbox("A bot in the other healer's seat heals too##gauntlethealother", ref other)) { Store.HealTestCoHealer = other; changed = true; }
+            foreach (var kind in Sim.HealTest.Kinds)
+            {
+                var on = !Store.HealTestOff.Contains(kind);
+                if (!ImGui.Checkbox($"{kind}##gauntletheal{kind}", ref on)) continue;
+                Store.HealTestOff.Remove(kind);
+                if (!on) Store.HealTestOff.Add(kind);
+                changed = true;
+            }
+            if (Sim.HealTest.Any && ImGui.Button("Show the results##gauntletheal")) GauntletCore.HealTestWindow.IsOpen = true;
+        }
         ImGui.Separator();
         var scale = Store.HpScalePercent;
         ImGui.SetNextItemWidth(120);

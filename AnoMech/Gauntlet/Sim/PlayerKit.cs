@@ -25,8 +25,8 @@ public static unsafe class PlayerKit
         float HealDone = 0f, bool HealDoneParty = false, float HealReceived = 0f, float HealBuffSeconds = 0f);
 
     private sealed class Effect { public string Name = ""; public float All, Physical, Magic, Until; }
-    private sealed class Shield { public string Name = ""; public double Hp; public float Until; }
-    private sealed class Hot { public double PerTick; public float Until; }
+    private sealed class Shield { public string Name = ""; public double Hp; public float Until; public SimCharacter? By; }
+    private sealed class Hot { public string Name = ""; public double PerTick; public float Until; public SimCharacter? By; }
 
     private static readonly Dictionary<uint, Kit?> kits = new();
     private static readonly Dictionary<ulong, List<Effect>> effects = new();
@@ -94,6 +94,7 @@ public static unsafe class PlayerKit
             var chara = Of(member);
             if (chara == null || chara->Health == 0) continue;
             var amount = HealBase(chara) * HealPerPotency * t.Potency * HealScale(t.Healer ?? on, member);
+            HealTest.Healed(t.Healer ?? on, t.Name, amount, chara->MaxHealth - (double)chara->Health);
             chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
         }
     }
@@ -204,7 +205,7 @@ public static unsafe class PlayerKit
             ofMax.Success ? int.Parse(ofMax.Groups[1].Value) / 100f : 0f,
             ofHeal.Success ? (ofHeal.Groups[1].Success ? int.Parse(ofHeal.Groups[1].Value) / 100f : 1f) : 0f,
             ofMax.Success || ofHeal.Success || ofPotency.Success ? After(ofMax.Success ? ofMax.Index : ofHeal.Success ? ofHeal.Index : ofPotency.Index, 30f) : 0f,
-            steals ? 0.2f : 0f, steals ? After(0, 20f) : 0f, healScope, row.EffectRange > 0 ? row.EffectRange : 30f, StatusNamed(ShownAs(row.Name)),
+            steals ? 0.2f : 0f, steals ? After(0, 20f) : 0f, healScope, row.EffectRange > 0 ? row.EffectRange : 30f, StatusOf(actionId, ShownAs(row.Name)),
             ofPotency.Success ? Number(ofPotency) : 0);
         // What the wording alone gets wrong.
         kit = row.Name switch
@@ -244,6 +245,15 @@ public static unsafe class PlayerKit
         _ => action,
     };
 
+    // Several statuses can share a name, old ones first (Rampart's 71 before the one in use): the one the
+    // simulator's own table gives for this action, and from then on for anything of that name.
+    private static ushort StatusOf(uint actionId, string name)
+    {
+        foreach (var id in AnoMech.Core.UserActions.JobActions.StatusesOf(actionId))
+            if (Natives.Data.StatusName(id).Equals(name, StringComparison.OrdinalIgnoreCase)) return statusByName[name] = id;
+        return StatusNamed(name);
+    }
+
     // The status of the same name, for its icon and timer; none for an action that grants nothing shown.
     private static ushort StatusNamed(string name)
     {
@@ -260,6 +270,9 @@ public static unsafe class PlayerKit
     {
         if (partyStatusByName.TryGetValue(name, out var id)) return id;
         var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>();
+        // One that says so itself is what everyone gets; another of its name is only an old copy.
+        if (own != 0 && sheet?.GetRowOrDefault(own) is { } mine && mine.Description.ExtractText().StartsWith("Damage taken is reduced", StringComparison.OrdinalIgnoreCase))
+            return partyStatusByName[name] = 0;
         var row = sheet?.FirstOrDefault(s => s.RowId != own && s.Icon != 0 && s.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase)
             && s.Description.ExtractText().StartsWith("Damage taken is reduced", StringComparison.OrdinalIgnoreCase));
         return partyStatusByName[name] = row is { RowId: > 0 and <= ushort.MaxValue } found ? (ushort)found.RowId : (ushort)0;
@@ -303,7 +316,7 @@ public static unsafe class PlayerKit
         else if (pressed.Equals("Improvised Finish", StringComparison.OrdinalIgnoreCase))
             for (var i = 0; i < 8; i++)
                 if (world.Party.Get(i) is { } near && near.IsAlive() && Vector3.Distance(near.Position, me.Position) <= 15.5f && Of(near) is var body && body != null)
-                    AddShield(near, pressed, body->MaxHealth * 0.08, 30f);
+                    AddShield(near, pressed, body->MaxHealth * 0.08, 30f, me);
         if (KitOf(actionId) is not { } kit) return healed;
 
         IEnumerable<SimCharacter> Reached(Scope scope) => scope switch
@@ -329,6 +342,7 @@ public static unsafe class PlayerKit
                 ? (kardia.TryGetValue(me, out var partner) && partner.IsAlive() ? [partner] : [])
                 : [me];
 
+        if (kit.Cure + kit.HotCure + kit.ShieldPotency > 0 || kit.ShieldOfMaxHp > 0f) HealTest.Pressed(me, kit.Name);
         foreach (var member in healReach)
         {
             var chara = Of(member);
@@ -340,13 +354,14 @@ public static unsafe class PlayerKit
                 if (kit.Name == "Essential Dignity" && chara->MaxHealth > 0)
                     cure = 400 + 500 * Math.Clamp((1.0 - (double)chara->Health / chara->MaxHealth) / 0.7, 0.0, 1.0);
                 var amount = (uint)(HealBase(chara) * HealPerPotency * cure * HealScale(me, member));
+                HealTest.Healed(me, kit.Name, amount, chara->MaxHealth - (double)chara->Health);
                 chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)amount);
                 healed.Add((member, amount));
-                if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, amount * (double)kit.ShieldOfHeal, kit.ShieldSeconds);
+                if (kit.ShieldOfHeal > 0f) AddShield(member, kit.Name, amount * (double)kit.ShieldOfHeal, kit.ShieldSeconds, me);
             }
-            if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { PerTick = HealBase(chara) * HealPerPotency * kit.HotCure * HealScale(me, member), Until = clock + kit.HotSeconds });
-            if (kit.ShieldOfMaxHp > 0f) AddShield(member, kit.Name, chara->MaxHealth * (double)kit.ShieldOfMaxHp, kit.ShieldSeconds);
-            if (kit.ShieldPotency > 0) AddShield(member, kit.Name, HealBase(chara) * HealPerPotency * kit.ShieldPotency, kit.ShieldSeconds);
+            if (kit.HotCure > 0) ListFor(hots, member).Add(new Hot { Name = kit.Name, By = me, PerTick = HealBase(chara) * HealPerPotency * kit.HotCure * HealScale(me, member), Until = clock + kit.HotSeconds });
+            if (kit.ShieldOfMaxHp > 0f) AddShield(member, kit.Name, chara->MaxHealth * (double)kit.ShieldOfMaxHp, kit.ShieldSeconds, me);
+            if (kit.ShieldPotency > 0) AddShield(member, kit.Name, HealBase(chara) * HealPerPotency * kit.ShieldPotency, kit.ShieldSeconds, me);
         }
 
         if (kit.HealDone > 0f)
@@ -364,7 +379,7 @@ public static unsafe class PlayerKit
                 list.Add(new Effect { Name = kit.Name, All = kit.All, Physical = kit.Physical, Magic = kit.Magic, Until = clock + kit.MitSeconds });
                 // Some actions have one status for their user and another of the same name for the
                 // party (Temperance: the wings on the white mage, the mitigation on everyone).
-                var shared = PartyStatusNamed(kit.Name, kit.StatusId);
+                var shared = kit.MitScope == Scope.Party ? PartyStatusNamed(kit.Name, kit.StatusId) : (ushort)0;
                 if (ReferenceEquals(member, me) || shared == 0) Show(member, kit.StatusId, kit.MitSeconds);
                 if (shared != 0) Show(member, shared, kit.MitSeconds);
             }
@@ -390,11 +405,11 @@ public static unsafe class PlayerKit
         if (statusId != 0 && seconds > 0f && !member.HasStatus(statusId)) member.AddStatus(statusId, seconds);
     }
 
-    private static void AddShield(SimCharacter member, string name, double hp, float seconds)
+    private static void AddShield(SimCharacter member, string name, double hp, float seconds, SimCharacter by)
     {
         var list = ListFor(shields, member);
         list.RemoveAll(s => s.Name == name);
-        list.Add(new Shield { Name = name, Hp = hp, Until = clock + MathF.Max(1f, seconds) });
+        list.Add(new Shield { Name = name, By = by, Hp = hp, Until = clock + MathF.Max(1f, seconds) });
     }
 
     // Damage the player dealt: with Bloodbath or its like up, a share comes back as health.
@@ -436,6 +451,7 @@ public static unsafe class PlayerKit
         {
             var taken = Math.Min(shield.Hp, left);
             shield.Hp -= taken;
+            HealTest.Absorbed(shield.By, shield.Name, taken);
             left -= taken;
             if (left <= 0) break;
         }
@@ -489,7 +505,11 @@ public static unsafe class PlayerKit
             if (hots.TryGetValue((ulong)member.GameObjectId, out var ticking))
             {
                 ticking.RemoveAll(h => h.Until <= clock - 3f);
-                gain += ticking.Sum(h => h.PerTick);
+                foreach (var tick in ticking)
+                {
+                    HealTest.Healed(tick.By, tick.Name, tick.PerTick, chara->MaxHealth - (double)chara->Health - gain);
+                    gain += tick.PerTick;
+                }
             }
             chara->Health = (uint)Math.Min(chara->MaxHealth, chara->Health + (ulong)gain);
         }

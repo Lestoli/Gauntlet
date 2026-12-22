@@ -153,6 +153,7 @@ public static class StatusShow
         {
             var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>();
             var name = sheet.GetRow(own).Name.ExtractText();
+            if (sheet.GetRow(own).Description.ExtractText().StartsWith("Damage taken is reduced", StringComparison.OrdinalIgnoreCase)) return partyVariant[own] = null;
             var other = sheet.FirstOrDefault(r => r.RowId != own && r.Icon != 0 && r.Name.ExtractText() == name
                 && r.Description.ExtractText().StartsWith("Damage taken is reduced", StringComparison.OrdinalIgnoreCase));
             if (other.RowId is > 0 and <= ushort.MaxValue) found = (ushort)other.RowId;

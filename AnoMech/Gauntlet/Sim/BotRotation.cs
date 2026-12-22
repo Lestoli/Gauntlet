@@ -162,6 +162,8 @@ public static class BotRotation
         "En Avant", "Icarus", "Smudge", "Aetherial Manipulation", "Repelling Shot", "Plunge",
     };
 
+    // Healing practice: the healer bots only attack, and leave the party to the person healing.
+    public static bool HealersHold;
     public static Engine.MechanicRunner? Runner;
     public static Func<int> AggroSeat = () => -1;
     // Hits a fight script deals itself, which the mechanic list does not know of.
@@ -211,6 +213,7 @@ public static class BotRotation
     private static bool Brace(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, Seat s, float now)
     {
         var job = bot.ClassJob;
+        if (HealersHold && Healing.ContainsKey(job)) return false;
         if (seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 2 && TankMit.TryGetValue(job, out var own) && Ready(job, own, s, now) is { } mine)
         {
             s.BracedTank++;
@@ -352,6 +355,7 @@ public static class BotRotation
     public static void Reset()
     {
         facingHeld = float.MinValue;
+        HealersHold = false;
         ExtraUpcoming = null;
         TargetFor = null;
         // The job test's bots and countdown go with its run.
@@ -498,7 +502,7 @@ public static class BotRotation
             {
                 s.NextWeave = phaseSeconds + 0.75f;
                 if (Brace(world, boss, bot, seat, s, phaseSeconds)) continue;
-                if (Healing.TryGetValue(job, out var heals) && HealAbility(world, boss, bot, s, heals, phaseSeconds)) continue;
+                if (!HealersHold && Healing.TryGetValue(job, out var heals) && HealAbility(world, boss, bot, s, heals, phaseSeconds)) continue;
                 if (canHit && NextTimed(job, plan, s, phaseSeconds, ability: true) is { } weave && InReach(bot, boss, weave.Id)) Use(world, boss, bot, seat, s, weave.Id, boss.GameObjectId, phaseSeconds);
                 continue;
             }
@@ -507,14 +511,14 @@ public static class BotRotation
             s.NextWeave = phaseSeconds + 0.75f;
 
             // A barrier on everyone just before a raidwide, from the healers whose job that is.
-            if (partyHitIn is > 1.5f and < 4.5f && partyHitSize >= 25f && s.Shielded < partyHitIn - 0.01f + phaseSeconds - 8f && Shielding.TryGetValue(job, out var barriers)
+            if (!HealersHold && partyHitIn is > 1.5f and < 4.5f && partyHitSize >= 25f && s.Shielded < partyHitIn - 0.01f + phaseSeconds - 8f && Shielding.TryGetValue(job, out var barriers)
                 && barriers.Select(n => Id(job, n)).FirstOrDefault(x => x != 0) is var barrier and not 0)
             {
                 s.Shielded = phaseSeconds + partyHitIn;
                 Use(world, boss, bot, -1, s, barrier, bot.GameObjectId, phaseSeconds);
                 continue;
             }
-            if (Healing.TryGetValue(job, out var mending) && HealSpell(world, boss, bot, s, mending, phaseSeconds)) continue;
+            if (!HealersHold && Healing.TryGetValue(job, out var mending) && HealSpell(world, boss, bot, s, mending, phaseSeconds)) continue;
             if (!canHit) continue;
             if (NextTimed(job, plan, s, phaseSeconds, ability: false) is { } timed && InReach(bot, boss, timed.Id)) { Use(world, boss, bot, seat, s, timed.Id, boss.GameObjectId, phaseSeconds); continue; }
             for (var tries = 0; tries < plan.Filler.Length; tries++)

@@ -80,6 +80,7 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(GauntletRaiseAnswerMessage), "gauntletRaiseAnswer")]
 [JsonDerivedType(typeof(GauntletRaisedMessage), "gauntletRaised")]
 [JsonDerivedType(typeof(GauntletBossDamageMessage), "gauntletBossDamage")]
+[JsonDerivedType(typeof(GauntletHealTestMessage), "gauntletHealTest")]
 public abstract record MpMessage
 {
     // Its place in the sender's stream (SessionStream); 0 outside it.
@@ -399,6 +400,9 @@ public sealed record GauntletRunMessage(string Fight, int State) : MpMessage, IH
 // there or down). Health the host changes without a game packet (heals, regeneration, ticks) only
 // reaches the other clients this way.
 public sealed record GauntletVitalsMessage(uint[] Health, uint[] MaxHealth, byte[] Shield) : MpMessage, IHostOnlyMessage;
+
+// Gauntlet: the healing practice's measurements, for the healers in someone else's run.
+public sealed record GauntletHealTestMessage(List<Gauntlet.Sim.HealRound> Rounds, List<Gauntlet.Sim.HealRow> Rows, string Coming, float Now) : MpMessage, IHostOnlyMessage;
 
 // Gauntlet: the player in this seat has been offered a raise (By empty = the offer is over).
 public sealed record GauntletRaiseOfferMessage(int Seat, string By, string With, float Seconds) : MpMessage, IHostOnlyMessage;

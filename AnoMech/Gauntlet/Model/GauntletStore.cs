@@ -30,6 +30,11 @@ public sealed class GauntletStore
     public int DefaultsVersion;
     public const int CurrentDefaults = 2;
     public bool LoopMechanics;
+    // Healing practice: seconds between one hit's end and the next cast, the kinds left out, and whether a
+    // bot in the other healer's seat heals too.
+    public float HealTestGap = 8f;
+    public List<string> HealTestOff = [];
+    public bool HealTestCoHealer;
     // Inn runs keep everyone at their own level instead of syncing to the duty's.
     public bool Unsynced = true;
     // With Unsynced: a job below level 100 is played as level 100 for the run (this client only).

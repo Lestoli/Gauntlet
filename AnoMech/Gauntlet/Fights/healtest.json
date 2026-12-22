@@ -1,0 +1,12 @@
+{
+  "Name": "Healing practice - busters, raidwides, stacks",
+  "TerritoryId": 1148,
+  "Center": { "X": 100.0, "Y": 0.0, "Z": 100.0 },
+  "ArenaRadius": 20.0,
+  "BotsDodge": false,
+  "Phases": [
+    { "Name": "Kokytos", "BossBaseId": 16087, "BossNameId": 12369, "BossName": "Kokytos", "HpMillions": 4000, "TankSeat": "T1", "BossX": 0.0, "BossZ": 0.0, "BossFacing": 0.0, "AutoAttackId": 33099, "AutoAttackInterval": 3.0, "AutoAttackDamagePercent": 12.0 }
+  ],
+  "Script": "healtest",
+  "Mechanics": []
+}

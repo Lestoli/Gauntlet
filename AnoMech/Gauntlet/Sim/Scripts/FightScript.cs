@@ -43,6 +43,7 @@ public static class FightScripts
     {
         "p9s" => new P9SScript(context),
         JobTest.ScriptName => new JobTestScript(context),
+        HealTest.ScriptName => new HealTestScript(context),
         var replay when replay.StartsWith("replay:", StringComparison.Ordinal) => new ReplayScript(context, name["replay:".Length..]),
         _ => null,
     };

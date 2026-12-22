@@ -275,7 +275,7 @@ public sealed class GauntletScenario : IScenario
             if (GauntletCore.Store.LoopMechanics) runner.Start(0);
             else Finish(cleared: true);
         }
-        if (phase < phases.Count && runner is { Finished: true } && GauntletCore.Store.LoopMechanics && !GauntletCore.Training.Defeated)
+        if (phase < phases.Count && runner is { Finished: true } && GauntletCore.Store.LoopMechanics && !HealTest.Selected && !JobTest.Selected && !GauntletCore.Training.Defeated)
             runner.Start(phase);
     }
 

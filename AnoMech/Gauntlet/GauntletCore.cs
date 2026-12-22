@@ -22,6 +22,7 @@ public static class GauntletCore
     public static StatsTracker Stats { get; private set; } = null!;
     public static GauntletWindow Window { get; private set; } = null!;
     public static JobTestWindow JobTestWindow { get; private set; } = new();
+    public static HealTestWindow HealTestWindow { get; private set; } = new();
 
     private static bool wasInSim;
 
@@ -67,6 +68,7 @@ public static class GauntletCore
             Sim.PartySort.Restore();
             Training.Disarm();
             Sim.JobTest.End();
+            Sim.HealTest.End();
             Stats.End();
         }
         wasInSim = inSim;

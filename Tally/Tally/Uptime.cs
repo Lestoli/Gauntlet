@@ -60,7 +60,10 @@ public sealed unsafe class Uptime
             actionCache[actionId] = a;
         }
         var isGcd = a.Group == GcdCooldownGroup || a.Extra == GcdCooldownGroup;
-        return (isGcd, a.Recast > 0 ? a.Recast : 2.5);
+        // One with a cooldown of its own besides (Drill, Gnashing Fang, Soul Slice) has that as its
+        // recast; the global cooldown it puts up is the ordinary one.
+        var ownCooldown = isGcd && a.Group != GcdCooldownGroup;
+        return (isGcd, a.Recast > 0 && !ownCooldown ? a.Recast : 2.5);
     }
 
     private State StateFor(uint entityId)

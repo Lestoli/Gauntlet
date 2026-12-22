@@ -792,25 +792,57 @@ public static class BotRotation
     }
 
     // How long each logged spell was being cast: a log has when a spell went off, so a bot starts it
-    // that much sooner. The base cast, or the time since the press before it where that is shorter (a
-    // hastened cast; nothing is pressed while casting, so a weave marks where the cast can have begun
-    // at the earliest); a spell that went off soon after the last press was cast instantly (Dualcast,
-    // Swiftcast, Acceleration, a proc) and is instant for the bot too.
+    // that much sooner. It began when the global cooldown before it came back, so the time from then
+    // until it went off is its cast, up to its base cast time (a hastened or shortened one is less);
+    // one that went off as soon as the cooldown was back was instant (Dualcast, Swiftcast, Divine
+    // Might, a proc) and is instant for the bot too. Nothing is pressed while casting, so it can't
+    // have begun before the press before it either.
     private static readonly Dictionary<byte, float[]> leadsByJob = new();
 
     private static float[] Leads(byte job, (float At, uint Id)[] logged)
     {
         if (leadsByJob.TryGetValue(job, out var known) && known.Length == logged.Length) return known;
         var leads = new float[logged.Length];
+        var speed = LoggedSpeed(logged);
+        var ready = float.NaN;
         for (var i = 0; i < logged.Length; i++)
         {
-            var row = Natives.Data.Action(logged[i].Id);
-            if (row is not { ActionCategory: 2 or 3 }) continue;
+            if (GcdOf(logged[i].Id) is not { } recast) continue;
             var cast = CastTime(logged[i].Id);
-            var since = i == 0 ? float.MaxValue : logged[i].At - logged[i - 1].At;
-            leads[i] = cast <= 0f ? 0f : since < 1.2f ? 0f : Math.Min(cast, since);
+            var lead = float.IsNaN(ready) ? cast : Math.Min(cast, Math.Max(0f, logged[i].At - ready));
+            if (i > 0) lead = Math.Min(lead, logged[i].At - logged[i - 1].At);
+            leads[i] = lead < 0.4f ? 0f : lead;
+            ready = logged[i].At - leads[i] + recast * speed;
         }
         return leadsByJob[job] = leads;
+    }
+
+    // The global cooldown an action puts up before haste; none for an ability. One with a cooldown of
+    // its own besides (Drill, Gnashing Fang) still puts up the ordinary one.
+    private static float? GcdOf(uint action)
+        => Natives.Data.Action(action) is { ActionCategory: 2 or 3, RecastSeconds: > 0f } row ? row.RecastSeconds > 10f ? 2.5f : row.RecastSeconds : null;
+
+    // How fast whoever was logged was, as a share of the base recast: where most of their intervals lie.
+    private static float LoggedSpeed((float At, uint Id)[] logged)
+    {
+        var ratios = new List<float>();
+        (float At, float Recast)? before = null;
+        foreach (var (at, id) in logged)
+        {
+            if (GcdOf(id) is not { } recast) continue;
+            if (before is { } b && (at - b.At) / b.Recast is > 0.5f and < 1.1f and var ratio) ratios.Add(ratio);
+            before = (at, recast);
+        }
+        var best = 1f;
+        var most = 4;
+        foreach (var low in ratios.OrderBy(r => r))
+        {
+            var near = ratios.Where(r => r >= low && r <= low + 0.04f).ToList();
+            if (near.Count <= most) continue;
+            most = near.Count;
+            best = near.Average();
+        }
+        return best;
     }
 
     private static readonly Dictionary<uint, float> castTimes = new();

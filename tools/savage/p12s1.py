@@ -63,7 +63,7 @@ def pull(p):
     for t in (36.7, 41.7):
         for i, x in enumerate(xs): p.show(t - 0.1, 33519, by=f"0.0:PA{i}"); p.aoe(t + 0.05, 33520, rect(100, 4), x, -19, 180, name="White Flame", base=250)
     p.mark(54, "Paradeigma 2"); p.say_cast(57.3, 33517, 3.0); p.cast(65.0, 33541, 4.0); a, b = p.role(); p.move(66.0, BOSS, 0, 0)
-    tethers(p, 74.8, "PB", a, [((-15, -19), (-12, 17)), ((-5, -19), (-5, 18)), ((5, -19), (5, 18)), ((15, -19), (12, 17))]); glow(p, 75.8, b, [(-7, -7), (7, -7), (-7, 7), (7, 7)], a)
+    tethers(p, 74.8, "PB", a, [((-15, -19), (-12, 17)), ((-5, -19), (-5, 18)), ((5, -19), (5, 18)), ((15, -19), (12, 17))]); glow(p, 75.8, b, [(-9.6, -7), (9.6, -7), (-9.6, 5), (9.6, 5)], a)
     xs = p.one([(-15, 5), (-5, 15)]); light(p, 81.8, xs); q = {(-15, 5): -5, (-5, 15): 5}[xs]; p.camp(81.7, [(ALL, (q, 2))]); soul(p, 88.8); glauk(p, 97.0)
 
     p.mark(112, "Superchain Theory I"); p.say_cast(116.1, 33498, 5.0); p.move(117.0, BOSS, 0, 0); p.cast(123.2, 33541, 4.0); c = [p.coin() for _ in range(4)]; k = p.mix(["eight", "four"]); L = [at(a, 14.0) for a in p.mix(INTER)[:2]]; S = 118.0

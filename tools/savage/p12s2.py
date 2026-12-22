@@ -42,8 +42,8 @@ def geo(p, t):
 def adds(p, t, three=True):
     """Of a darkness on the edge, straight through the middle: between where they point."""
     a = p.r.randrange(0, 60, 15); n = 3 if three else 1
-    for i in range(n): x, z = at(a + 60 * i, 9.0); q = (C0[0] + x, C0[1] + z); e = p.enemy(t - 9.0, f"HM{int(t)}{i}", ADD, "Hemitheos", *q, a + 60 * i + 180, until=t + 0.8); p.aoe(t, 33584, rect(20, 6), *q, a + 60 * i + 180, s=7.0, name="Ultima Ray", base=300, by=e)
-    b = a + 30 if three else a + 90; return [(C0[0] + at(b + k, 6.0)[0], C0[1] + at(b + k, 6.0)[1]) for k in ((0, 60, 120, 180, 240, 300) if three else (0, 180))]
+    for i in range(n): x, z = at(a + 60 * i, 9.0); q = (C0[0] + x, C0[1] + z); e = p.enemy(t - 9.0, f"HM{int(t)}{i}", ADD, "Hemitheos", *q, a + 60 * i + 180, until=t + 0.8); p.aoe(t, 33584, rect(20, 5), *q, a + 60 * i + 180, s=7.0, name="Ultima Ray", base=300, by=e)
+    b = a + 30 if three else a + 90; return [(C0[0] + at(b + k, 6.4)[0], C0[1] + at(b + k, 6.4)[1]) for k in ((0, 60, 120, 180, 240, 300) if three else (0, 180))]
 
 
 def concepts(p, t, implode, ray, flip=False):
@@ -52,10 +52,11 @@ def concepts(p, t, implode, ray, flip=False):
     spots = [(-8, -4), (0, -4), (8, -4), (-8, 4), (0, 4), (8, 4), (-16, 4), (16, 4)]; m = p.mix(list(zip(p.mix(SUP), p.mix(DPS)))); order = [s for pr in m for s in pr]
     for i, (q, k) in enumerate(zip(g, kinds)): e = p.enemy(t + 1.0, f"CC{int(t)}{i}", k, "Concept", *q, 180, until=implode + 0.6); p.cast(implode - 0.1, 33587, 3.0, by=e)
     for i, (a, b) in enumerate(m): p.tether(t + 2.0, a, b, 129, 13.0); p.icon(t + 2.0, a, 367 + i); p.icon(t + 2.0, b, 367 + i)
-    sit = dict(zip(order, [spots[i] for i in (0, 3, 1, 4, 2, 5, 6, 7)])); hold = t + 15.6 if not flip else t + 14.0; p.go(t + 11.0, sit, hold)
+    sit = dict(zip(order, [spots[i] for i in (0, 3, 1, 4, 2, 5, 6, 7)])); hold = t + 15.6 if not flip else t + 14.0; p.go(t + 11.0, sit, hold if flip else implode + 0.2)
     for s in order: q = min(g, key=lambda q: math.dist(q, sit[s])); p.tether(t + 9.0, f"0.0:CC{int(t)}{g.index(q)}", s, 1, 7.0)
     p.raid(hold, 33588, 0, 180, "Aspect Effect")
     if flip: p.cast(t + 17.1, 33590, 10.0); [p.move(t + 18.0, f"0.0:CC{int(t)}{i}", -q[0], -q[1], speed=10) for i, q in enumerate(g)]
+    if flip: p.go(implode - 0.1, sit)
     for q in g: p.aoe(implode, 33587, circle(4), *q, name="Implode", base=300)
     p.say_cast(ray - 0.3, 33571, 2.0); w, e_ = ["T1", "H1", "D1", "D3"], ["T2", "H2", "D2", "D4"]
     p.F.info(33572, "Palladian Ray", 170, cone(100, 26), AimFirst=True)
@@ -68,12 +69,12 @@ def ekpyrosis(p, cast, t, t2):
     p.cast(cast, 33566, 4.0); s = p.one([-1, 1]); p.aoe(t, 34435, circle(24), 18 * s, 0, s=7.0, name="Ekpyrosis", base=350); rows = p.mix([-12, 0, 12])[:2]; safe = next(z for z in (-12, 0, 12) if z not in rows)
     for z in rows:
         for n in range(4): p.aoe(cast + 7.2 + 2.1 * n, 33567 if n == 0 else 33568, circle(6), -s * (18 - 8 * n), z, s=6.0 if n == 0 else 0.0, name="Ekpyrosis", base=260)
-    p.camp(t - 0.1, [(ALL, (-15 * s, safe * 0.98))]); p.spread(t2, 33570, ALL, 6.0, name="Ekpyrosis"); p.go(t2, {k: q for k, q in zip(ALL, [(-s * x, z) for x, z in ((18.5, -13), (11.5, -13), (18.5, 13), (11.5, 13), (18.5, -4.5), (11.5, -4), (18.5, 4.5), (11.5, 4.5))])})
+    p.camp(t - 0.1, [(ALL, (-15 * s, safe * 0.98))]); p.spread(t2, 33570, ALL, 6.0, name="Ekpyrosis"); p.go(t2, dict(zip(ALL, [(-s * x, z) for x, z in (((18.5, -7), (11.5, -7), (4.5, -7), (18.5, 0), (11.5, 0), (4.5, 7), (18.5, 7), (11.5, 7)) if safe == 0 else [(x, safe - (1 if safe > 0 else -1) * d) for x, d in ((18.5, 0), (11.5, 0), (4.5, 0), (18.5, 7), (11.5, 7), (4.5, 7), (18.5, 14), (11.5, 14))])])))
 
 
 def pull(p):
     p.zone(0.05, "room", "outrect", 0, 0, 20.0, 15.0, why="fell off the edge")
-    ultima(p, 12.1); grasp(p, 24.2); p.mark(33, "Gaiaochos"); small(p, 40.8, 95.0); p.say_cast(51.9, 33583, 3.0); six = adds(p, 63.8); p.camp(63.7, [(ALL[i:i + 2], six[i // 2]) for i in range(0, 8, 2)])
+    ultima(p, 12.1); grasp(p, 24.2); p.mark(33, "Gaiaochos"); small(p, 40.8, 95.0); p.say_cast(51.9, 33583, 3.0); six = adds(p, 63.8); p.go(63.7, {s: (six[i // 2][0] * (1 - 0.03 * (i % 2)), six[i // 2][1]) for i, s in enumerate(ALL)}, exact=True)
     prs = [(ALL[i], ALL[i + 1]) for i in range(0, 8, 2)]; [p.tether(59.0, a, b, 9, 6.1) for a, b in prs]; p.show(65.1, 34182); p.say_cast(74.1, 33575, 3.0)
     q8 = geo(p, 84.2); p.icon(80.0, ALL, 22); p.spread(85.2, 33582, ALL, 1.0, name="Divine Excoriation", base=170); p.go(84.6, dict(zip(ALL, q8)), 85.4, exact=True); ultima(p, 94.4, True); p.move(95.5, BOSS, 0, -22)
     p.mark(102, "The Classical Concepts"); concepts(p, 108.6, 130.0, 133.4); ultima(p, 143.8); helm(p, 153.8)

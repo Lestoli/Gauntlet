@@ -1,0 +1,89 @@
+{
+ "Name": "P12S Part 1 - Athena",
+ "TerritoryId": 1154,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Paradeigma 1",
+   "At": 18
+  },
+  {
+   "Name": "Paradeigma 2",
+   "At": 54
+  },
+  {
+   "Name": "Superchain Theory I",
+   "At": 112
+  },
+  {
+   "Name": "Trinity of Souls",
+   "At": 150
+  },
+  {
+   "Name": "Dialogos",
+   "At": 167
+  },
+  {
+   "Name": "Paradeigma 3",
+   "At": 191
+  },
+  {
+   "Name": "Ultima Blade",
+   "At": 258
+  },
+  {
+   "Name": "Superchain Theory IIA",
+   "At": 347
+  },
+  {
+   "Name": "Superchain Theory IIB",
+   "At": 398
+  },
+  {
+   "Name": "Theos's Ultima (enrage)",
+   "At": 456
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Athena",
+   "BossBaseId": 16171,
+   "BossName": "Athena",
+   "HpMillions": 133.0,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p12s1",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 500.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

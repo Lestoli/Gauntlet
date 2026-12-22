@@ -1,0 +1,121 @@
+{
+ "Name": "P7S - Agdistis",
+ "TerritoryId": 1086,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 27.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Immortal's Obol",
+   "At": 37
+  },
+  {
+   "Name": "Forbidden Fruit",
+   "At": 60
+  },
+  {
+   "Name": "Inviolate Bonds",
+   "At": 108
+  },
+  {
+   "Name": "Roots of Attis",
+   "At": 137
+  },
+  {
+   "Name": "Forbidden Fruit 3",
+   "At": 163
+  },
+  {
+   "Name": "Forbidden Fruit 4",
+   "At": 203
+  },
+  {
+   "Name": "Bough of Attis",
+   "At": 233
+  },
+  {
+   "Name": "Forbidden Fruit 5",
+   "At": 264
+  },
+  {
+   "Name": "Multicast",
+   "At": 296
+  },
+  {
+   "Name": "Shadow of Attis",
+   "At": 331
+  },
+  {
+   "Name": "Immortal's Obol 2",
+   "At": 370
+  },
+  {
+   "Name": "Inviolate Purgation",
+   "At": 391
+  },
+  {
+   "Name": "Hemitheos's Glare",
+   "At": 474
+  },
+  {
+   "Name": "Famine's Harvest",
+   "At": 502.0
+  },
+  {
+   "Name": "Death's Harvest",
+   "At": 534.6
+  },
+  {
+   "Name": "War's Harvest",
+   "At": 567.3
+  },
+  {
+   "Name": "Bough of Attis 2",
+   "At": 617
+  },
+  {
+   "Name": "Light of Life (enrage)",
+   "At": 664
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Agdistis",
+   "BossBaseId": 14893,
+   "BossName": "Agdistis",
+   "HpMillions": 191.9,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p7s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 708.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

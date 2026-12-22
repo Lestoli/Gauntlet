@@ -15,7 +15,7 @@ def dark4(p, t): p.raid(t, 30816, 5.0, 360, "Hemitheos's Dark IV")
 def synergy(p, t):
     """A blast on each tank, or one wedge at the first."""
     if p.coin(): p.cast(t - 0.7, 30855, 6.3); p.icon(t - 6.5, TANKS, 344); p.spread(t, 30856, ["T1"], 5.0, name="Synergy", base=950); p.spread(t, 30857, ["T2"], 5.0, name="Synergy", base=950); p.go(t, {"T1": (-8, -6), "T2": (8, -6)}); p.camp(t, [(HEALS + DPS, (0, 7))])
-    else: p.buster(t, 30858, 7.0, 950, "Chelic Synergy", shape=cone(60, 60), voke=True); p.go(t, {"T1": (0, -6)}); p.camp(t, [([s for s in ALL if s != "T1"], (0, 6))])
+    else: p.buster(t, 30858, 7.0, 950, "Chelic Synergy", shape=cone(60, 60), voke=True); p.go(t, {"T1": (0, -6), "T2": (-6.5, -0.5)}); p.camp(t, [(HEALS + DPS, (1.5, 6))])
 
 
 def poly(p, t0, t, swap=False, extra=(), want=1, near=(0, 0), tries=300):

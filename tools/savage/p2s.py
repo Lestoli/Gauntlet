@@ -151,7 +151,7 @@ def pull(p):
     p.camp(384.5, [(rest, q)]); p.go(384.5, dict(zip(out, (at(a + 130, 17.0), at(a + 230, 17.0))))); p.camp(388.8, [(ALL, q)], exact=True)
     p.mark(398, "Sewage Eruption"); p.say_cast(402.6, 26668, 4.0); dive(p, 421.6); eruption(p, 419.8, ALL); p.show(425.2, 26679); p.spread(428.2, 26680, ALL, 6.0, name="Tainted Flood"); p.clock(428.2, 15.0)
     p.mark(431, "Coherence 2"); coherence(p, 437.8, 1); impact(p, 453.4); murky(p, 461.5); p.move(471.7, BOSS, 0, 0)
-    p.mark(475, "Sewage Deluge 3"); g = deluge(p, 479.2, 531.0); overflow(496.1, 511.3, 526.2, soak=False, gone=g); coherence(p, 514.0, g)
+    p.mark(475, "Sewage Deluge 3"); g = deluge(p, 479.2, 531.0); overflow(496.1, 511.3, 526.2, soak=False, gone=g); coherence(p, 514.8, g)
     p.mark(535, "Sewage Eruption 2"); p.say_cast(538.8, 26668, 4.0); dive(p, 555.9); eruption(p, 556.0, ALL)
     bubbles(p, 577.9, wave=573.9); impact(p, 588.3); murky(p, 600.4); murky(p, 611.6)
     p.mark(615, "Sewage Deluge (enrage)"); p.enrage(626.5, 26676, 10.0)

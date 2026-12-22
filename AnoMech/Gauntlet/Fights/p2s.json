@@ -1,0 +1,105 @@
+{
+ "Name": "P2S - Hippokampos",
+ "TerritoryId": 1005,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Sewage Deluge",
+   "At": 35
+  },
+  {
+   "Name": "Coherence",
+   "At": 66
+  },
+  {
+   "Name": "Shockwave",
+   "At": 102
+  },
+  {
+   "Name": "Predatory Avarice",
+   "At": 130
+  },
+  {
+   "Name": "Channeling Flow",
+   "At": 168
+  },
+  {
+   "Name": "Shockwave 2",
+   "At": 224
+  },
+  {
+   "Name": "Kampeos Harma",
+   "At": 253
+  },
+  {
+   "Name": "Channeling Overflow",
+   "At": 300
+  },
+  {
+   "Name": "Dissociation",
+   "At": 360
+  },
+  {
+   "Name": "Sewage Eruption",
+   "At": 398
+  },
+  {
+   "Name": "Coherence 2",
+   "At": 431
+  },
+  {
+   "Name": "Sewage Deluge 3",
+   "At": 475
+  },
+  {
+   "Name": "Sewage Eruption 2",
+   "At": 535
+  },
+  {
+   "Name": "Sewage Deluge (enrage)",
+   "At": 615
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Hippokampos",
+   "BossBaseId": 13723,
+   "BossName": "Hippokampos",
+   "HpMillions": 178.3,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p2s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 660.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

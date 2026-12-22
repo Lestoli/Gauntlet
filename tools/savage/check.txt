@@ -1,2 +1,2 @@
-p2s p3s p4s1 p5s p6s p7s
+p5s p6s p8s1
 5

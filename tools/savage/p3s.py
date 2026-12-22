@@ -154,7 +154,7 @@ def pull(p):
     goals = []
     for i, g in zip([i for i in range(3) if i != dark], (G1, G2)):
         bx, bz = tw[i]; l = math.hypot(bx - x, bz - z); u = ((bx - x) / l, (bz - z) / l); p.cast(740.0 - B, 26362, 15.0, by=f"0.0:TW{i}")
-        e = l - 6.1 - 13.0; p.go(w, {s: (x + u[0] * (e + 0.05 * n), z + u[1] * (e + 0.05 * n)) for n, s in enumerate(g)}, w + 0.3, exact=True); p.aoe(740.0 - B, 26362, donut(7, 20), bx, bz, name="Burning Twister", base=330); p.camp(740.0 - B, [(g, (bx - u[0] * 5.6, bz - u[1] * 5.6))], exact=True)
+        e = l - 6.1 - 13.0; p.go(w, {s: (x + u[0] * (e + 0.05 * n), z + u[1] * (e + 0.05 * n)) for n, s in enumerate(g)}, w + 0.3, exact=True); p.aoe(740.0 - B, 26362, donut(7, 20), bx, bz, name="Burning Twister", base=330); o_ = tw[next(j for j in range(3) if j not in (i, dark))]; l2 = math.hypot(bx - o_[0], bz - o_[1]); p.camp(740.0 - B, [(g, (bx + (bx - o_[0]) / l2 * 4.6, bz + (bz - o_[1]) / l2 * 4.6))], exact=True)
     p.push(w, 26361, 13.0, x, z, name="Dark Twister", base=120)
     plume2(743.6 - B, k2); exalt(p, 749.3 - B)
 

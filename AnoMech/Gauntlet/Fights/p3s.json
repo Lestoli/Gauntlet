@@ -1,0 +1,109 @@
+{
+ "Name": "P3S - Phoinix",
+ "TerritoryId": 1007,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Experimental Fireplume",
+   "At": 28
+  },
+  {
+   "Name": "Darkened Fire",
+   "At": 52
+  },
+  {
+   "Name": "Devouring Brand",
+   "At": 110
+  },
+  {
+   "Name": "Trail of Condemnation",
+   "At": 154
+  },
+  {
+   "Name": "Sunbirds",
+   "At": 180
+  },
+  {
+   "Name": "Fledgling Flight",
+   "At": 300
+  },
+  {
+   "Name": "Experimental Gloryplume",
+   "At": 338
+  },
+  {
+   "Name": "Fountain of Fire",
+   "At": 370
+  },
+  {
+   "Name": "Firestorms of Asphodelos",
+   "At": 436
+  },
+  {
+   "Name": "Storms of Asphodelos",
+   "At": 476
+  },
+  {
+   "Name": "Darkblaze Twister",
+   "At": 488
+  },
+  {
+   "Name": "Death's Toll",
+   "At": 528
+  },
+  {
+   "Name": "Experimental Gloryplume 2",
+   "At": 570
+  },
+  {
+   "Name": "Devouring Brand 2",
+   "At": 606
+  },
+  {
+   "Name": "Final Exaltation (enrage)",
+   "At": 656
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Phoinix",
+   "BossBaseId": 13631,
+   "BossName": "Phoinix",
+   "HpMillions": 189.6,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p3s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 700.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

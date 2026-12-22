@@ -1,0 +1,89 @@
+{
+ "Name": "P4S Part 1 - Hesperos",
+ "TerritoryId": 1009,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Director's Belone",
+   "At": 43
+  },
+  {
+   "Name": "Setting the Scene",
+   "At": 96
+  },
+  {
+   "Name": "Pinax",
+   "At": 108.7
+  },
+  {
+   "Name": "Vengeful Belone",
+   "At": 175
+  },
+  {
+   "Name": "Periaktoi",
+   "At": 222
+  },
+  {
+   "Name": "Belone Coils",
+   "At": 240
+  },
+  {
+   "Name": "Director's Belone 2",
+   "At": 296
+  },
+  {
+   "Name": "Setting the Scene 2",
+   "At": 346
+  },
+  {
+   "Name": "Pinax",
+   "At": 358.9
+  },
+  {
+   "Name": "Decollation (enrage)",
+   "At": 428
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Hesperos",
+   "BossBaseId": 13821,
+   "BossName": "Hesperos",
+   "HpMillions": 124.5,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p4s1",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 470.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

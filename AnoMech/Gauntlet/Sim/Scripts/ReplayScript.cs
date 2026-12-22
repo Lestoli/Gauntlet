@@ -2024,6 +2024,7 @@ public sealed class ReplayScript : IFightScript
         if (info.HalfWidth > 0f) area = area with { HalfWidth = info.HalfWidth };
         if (info.HalfAngle > 0f) area = area with { HalfAngle = info.HalfAngle };
         // Which tiles: the way it is cast (0 or 90) says.
+        if (area.Kind == "cells") area = area with { At = Middle, Rotation = Rot(e.f), Inner = info.Inner };
         if (area.Kind == "checker") area = area with { At = Middle, Radius = 0f, Inner = MathF.Abs(e.f) > 45f ? 1f : 0f };
         // Again where an earlier one went; until that one has gone off nobody can know where.
         if (e.like != null)
@@ -2057,6 +2058,7 @@ public sealed class ReplayScript : IFightScript
             // A chequered floor: tiles HalfWidth across either way from the middle of the room, every other one (Inner 0
             // or 1: which); Radius is how far past its edges counts.
             "checker" => Checkered(area, point),
+            "cells" => Celled(area, point),
             _ => false,
         };
     }
@@ -2587,7 +2589,7 @@ public sealed class ReplayScript : IFightScript
             // was lined up for, and only moves again once it has been thrown.
             if (knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).Select(k => k.Due).DefaultIfEmpty(99f).Min() is var knockIn
                 && knockIn <= 1.2f)
-                braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f);
+                braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f + (zones.Count > 0 ? knocks.Select(k => k.Distance).DefaultIfEmpty(0f).Max() / 18f : 0f));
             if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill) continue;
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
             if (zones.Count > 0 && Crosses(bot.Position, home)) home = bot.Position;
@@ -3189,7 +3191,23 @@ public sealed class ReplayScript : IFightScript
 
     // A margin all round, cones too: a cone's edge from its caster widens by 12 degrees, since one
     // turned to face the party at the last moment (a bait) can swing a little from where it was read.
-    private static Area Grown(Area a) => a.Kind == "checker" ? a with { Radius = 0.7f } : a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f,
+    // A ring round the middle and what is past it, each in eighths: every other eighth, and the ones between them outside.
+    private static bool Celled(Area a, Vector3 p)
+    {
+        bool Hot(Vector2 q)
+        {
+            var turn = a.Rotation - MathF.Atan2(q.X, q.Y);      // clockwise from where it starts
+            var eighth = (int)MathF.Floor((turn + MathF.PI * 4f) / (MathF.PI / 4f));
+            return (eighth + (q.Length() > a.Inner ? 1 : 0)) % 2 == 0;
+        }
+        var off = Flat(p) - Flat(a.At);
+        if (Hot(off)) return true;
+        if (a.HalfWidth <= 0f) return false;
+        for (var i = 0; i < 8; i++) if (Hot(off + Flat(Shapes.Direction(i * MathF.PI / 4f)) * a.HalfWidth)) return true;
+        return false;
+    }
+
+    private static Area Grown(Area a) => a.Kind == "cells" ? a with { HalfWidth = 0.8f } : a.Kind == "checker" ? a with { Radius = 0.7f } : a with { Radius = a.Radius + 0.8f, Inner = MathF.Max(0f, a.Inner - 0.8f), HalfWidth = a.HalfWidth + 0.8f, Length = a.Length + 0.8f,
         HalfAngle = a.Kind == "cone" ? MathF.Min(180f, a.HalfAngle + 12f) : a.HalfAngle };
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
 

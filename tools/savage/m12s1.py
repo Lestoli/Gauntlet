@@ -16,8 +16,7 @@ def slayer(p, t):
         w = t + 3.0 * n
         for s, x in ((left[n], -13), (right[n], 13)):
             p.spread(w, 46232 if s in TANKS else 46230, [s], 6.0, name="Mortal Slayer", base=850 if s in TANKS else 170); p.go(w, {s: (x, -9)}, w + 0.2)
-        for s in left[n + 1:]: p.go(w, {s: (-6 if left.index(s) % 2 else -12, 8)})
-        for s in right[n + 1:]: p.go(w, {s: (6 if right.index(s) % 2 else 12, 8)})
+        for q, x in ((left, -1), (right, 1)): p.go(w, {s: (x * (5.5 + 4 * (i % 3)), 5 + 5 * (i % 2)) for i, s in enumerate(q) if i != n})
 
 
 def spotlights(p, times, seats=None):
@@ -46,7 +45,7 @@ def shed(p, t, k):
         if arms: p.show(a - 1.0, 46289 if s < 0 else 46290); p.aoe(a, 47548, rect(30, 20), 10 * s, -15, 180, s=1.0, name="Serpentine Scourge", base=330); p.camp(a, [(ALL, (-5 * s, 4))])
         else:
             p.show(a - 1.0, 46287 if s < 0 else 46288); x, z = 18 * s, -11; d = math.hypot(x, z); u, v = -x / d, -z / d
-            p.push(a, 47559, 30.0, x, z, s=0.8, name="Raptor Knuckles", base=120); p.go(a, {m: (x + u * 1.6 + 0.12 * i, z + v * 1.6 + 0.05 * i) for i, m in enumerate(ALL)}, a + 0.3, exact=True)
+            p.push(a, 47559, 30.0, x, z, s=0.8, name="Raptor Knuckles", base=120); p.go(a, {m: (x + u * (1.4 + 0.12 * i), z + v * (1.4 + 0.12 * i)) for i, m in enumerate(ALL)}, a + 0.3, exact=True)
 
 
 def pull(p):
@@ -59,9 +58,9 @@ def pull(p):
     burst, shared = p.role(); p.status(70.5, burst, 4761, 17.5); p.status(70.5, shared[2], 4762, 17.5); p.status(70.5, ALL, 4976, 17.5)
     left = p.coin(); s = 1 if left else -1; reach(p, 87.7, left)
     p.spread(88.0, 46250, burst, 6.0, name="Dramatic Lysis", base=160); p.stack(88.0, 46254, shared[2], shared, 6.0, name="Fourth-wall Fusion", base=640)
-    p.go(87.9, dict(zip(burst, [(18 * s, -12), (18.5 * s, 1), (18 * s, 13), (6 * s, 13)]))); p.camp(87.9, [(shared, (7 * s, -2))])
+    p.go(87.9, dict(zip(burst, [(18 * s, -12), (18.5 * s, 1), (18 * s, 13), (6 * s, 13)]))); p.go(87.9, {m: (7 * s + s * at(d, 0.9)[0], -2 + at(d, 0.9)[1]) for m, d in zip(shared, (0, 300, 260, 215))})
     # Everyone throws a cone off to one side as it ends; theirs go out over the edge, or across the empty half.
-    for m in ALL: h = p.helper(87.6, 88.05, 0, 0, on=m); p.F.info(46255, "Hemorrhagic Projection", 200, cone(60, 30)); p.E(88.05, "act", a=h, id=46255, x=0, z=0, f=(90.0 if s > 0 else 270.0) if m in burst else (270.0 if s > 0 else 90.0), gives=[["T1", VULN, 1.0, 0]])
+    for m in ALL: h = p.helper(87.6, 88.05, 0, 0, on=m); p.F.info(46255, "Hemorrhagic Projection", 200, cone(60, 30)); p.E(88.05, "act", a=h, id=46255, x=0, z=0, f=float((s * ((90, 90, 90, 180)[burst.index(m)] if m in burst else (0, 300, 260, 215)[shared.index(m)])) % 360), gives=[["T1", VULN, 1.0, 0]])
     b = p.one([-1, 1]); p.aoe(96.7, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)
     p.icon(92.3, TANKS, 344); p.spread(97.3, 46294, TANKS, 6.0, name="Visceral Burst", base=850); p.go(96.6, {"T1": (-17 * b, -12), "T2": (-4 * b, -13.5)}, 97.6)
     p.stack(97.3, 47545, "H1", HEALS + DPS, 6.0, name="Fourth-wall Fusion", base=1000); p.camp(96.6, [(HEALS + DPS, (-10 * b, 7))], 97.6)

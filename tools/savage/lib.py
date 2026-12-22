@@ -48,6 +48,7 @@ def rect(length, width, **k): return dict(Kind="rect", Length=length, HalfWidth=
 def line(length, width, **k): return dict(Kind="rect2", Length=length, HalfWidth=width / 2.0, **k)     # both ways
 def cross(length, width, **k): return dict(Kind="cross", Length=length, HalfWidth=width / 2.0, **k)
 TILES = dict(Kind="checker", HalfWidth=2.5)      # f 0: the tiles that start at the middle and south-east; 90: the others
+CELLS = dict(Kind="cells", Inner=12.0)      # eighths of a ring, and those between them past it; f where the first inner one starts
 SINGLE = dict(Kind="single")
 
 
@@ -331,6 +332,11 @@ def inside(shape, ox, oz, f, x, z, grow=0.0):
     r = math.hypot(dx, dz); k = shape["Kind"]
     if k == "circle": return r <= shape["Radius"] + grow
     if k == "donut": return shape["Inner"] - grow <= r <= shape["Radius"] + grow
+    if k == "cells":
+        def hot(a, b):
+            eighth = math.floor(((math.degrees(math.atan2(a, -b)) - f) % 360) / 45)
+            return (eighth + (1 if math.hypot(a, b) > shape["Inner"] else 0)) % 2 == 0
+        return any(hot(x + a, z + b) for a, b in ((0, 0), (grow, 0), (-grow, 0), (0, grow), (0, -grow)))
     if k == "checker":
         size = shape["HalfWidth"] * 2
         hot = lambda a, b: (math.floor(a / size) + math.floor(b / size)) % 2 == (1 if abs(f) > 45 else 0)

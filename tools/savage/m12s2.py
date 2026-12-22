@@ -27,7 +27,7 @@ def magic(p, t, key):
     for i, d in enumerate((120, 300)):
         q = at(a + d, 14.0); c = clone(p, t - 9.0, f"{key}M{i}", *q, a + d + 180, t + 2.0); p.cast(t + 0.2, 46303, 3.0, by=c)
         p.spread(t + 0.7, 46304, prs[2 + i], 5.0, name="Mighty Magic", base=170)
-        p.go(t + 0.6, {s: at(a + d + (-17 if k else 17), 10.5) for k, s in enumerate(prs[2 + i])})
+        p.go(t + 0.6, {s: at(a + d + (-24 if k else 24), 11.0) for k, s in enumerate(prs[2 + i])})
 
 
 def kick(p, t):
@@ -66,7 +66,7 @@ def pull(p):
     waves = [s for s in ALL if s != one][:4]; x, z = at(base, 16.0)
     p.go(127.7, {one: (x, z)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
     p.go(127.7, {s: tuple(u + v for u, v in zip((x, z), at(base + 180 + (-45 + 15 * i), 9.0))) for i, s in enumerate([s for s in ALL if s != one])}, 128.7)
-    p.show(129.4, 46310); bursts(p, 129.9, three, spots=[at(base + d, 19.0) for d in (60, 180, 300)]); p.camp(129.8, [([s for s in ALL if s not in three], (0, 0))])
+    p.show(131.0, 46310); bursts(p, 131.5, three, r_=14.0, spots=[at(base + d, 18.0) for d in (60, 180, 300)]); p.camp(131.4, [([s for s in ALL if s not in three], (0, 0))])
     groups = [[slam[0], one, three[0], proj[0]], [slam[1], three[1], three[2], proj[1]]]
     for g, d in zip(groups, (90, 270)): p.stack(135.5, 46312, g[0], g, 5.0, name="Heavy Slam"); p.camp(135.5, [(g, at(base + d, 11.0))])
     for m, d in zip(proj, (90, 270)): h = p.helper(136.9, 137.3, 0, 0, on=m); p.F.info(46315, "Hemorrhagic Projection", 220, cone(50, 50)); p.E(137.3, "act", a=h, id=46315, x=0, z=0, f=float((base + d) % 360)); p.go(137.2, {m: at(base + d, 15.5)}); p.show(136.7, 46313, by="0.0:RC5")
@@ -157,15 +157,15 @@ def pull(p):
         for s, q in zip(g, spots): p.tower(398.0, 46324, *q, 3.0, [s], name="Cosmic Kiss", base=150); p.go(397.9, {s: q})
         for o, q in zip((0x1EBF25, 0x1EBF26, 0x1EBF27, 0x1EBF28), spots): p.E(385.0, "obj", a=f"0.0:EL{x}{o}", id=o, x=p.X(q[0]), z=p.Z(q[1])); p.E(398.3, "unobj", a=f"0.0:EL{x}{o}")
         dark = g[1]; fz = 90 if x < 0 else 270
-        p.F.info(46326, "Lindwurm's Dark II", 200, rect(50, 10)); h = p.helper(398.3, 398.7, 0, 0, on=dark); p.E(398.7, "act", a=h, id=46326, x=0, z=0, f=float(360 - fz), hits=[dark]); p.status(398.6, g[3], 4768, 5.0); p.status(398.9, g[1], 3364, 8.0)
+        p.F.info(46326, "Lindwurm's Dark II", 200, rect(50, 10)); h = p.helper(398.3, 398.7, 0, 0, on=dark); p.E(398.7, "act", a=h, id=46326, x=0, z=0, f=0.0, hits=[dark]); p.status(398.6, g[3], 4768, 5.0); p.status(398.9, g[1], 3364, 8.0)
         k = f"ST{x}"; p.drop(398.7, k, g[2]); p.aoe(403.7, 46327, circle(4), s=5.0, name="Lindwurm's Stone III", mark=k, base=230)
-        p.camp(403.6, [(g, (x, -4))]); p.aimed(408.7, 46330, cone(60, 30), [g[0], g[3]], x, 0, name="Lindwurm's Thunder II", base=170); p.go(408.7, {g[0]: (x - 7, -3), g[3]: (x + 7, 3)}); p.camp(408.7, [([g[1], g[2]], (x, 7))])
+        p.camp(403.6, [(g, (x, -4))]); p.aimed(408.7, 46330, cone(60, 30), [g[0], g[3]], x, 0, name="Lindwurm's Thunder II", base=170); o = 1 if x > 0 else -1; p.go(408.7, {g[0]: (x + 4 * o, -6.5), g[3]: (x + 4 * o, 6.5)}); p.camp(408.7, [([g[1], g[2]], (x - 6 * o, 0))])
     p.say_cast(417.1, 46364, 3.0); vision(429.6)
     def isle(t, aid1=46358):
         for x, g in ((-14, G1), (14, G2)):
             f = p.one([0, 45, 90, 135]); c = clone(p, t - 6.0, f"IS{int(t)}{x}", x, 0, f, t + 1.4)
             if p.coin():
-                for h in (0, 180): p.aoe(t, 46358, cone(60, 90), x, 0, f + h, name="Power Gusher", base=280)
+                for h in (0, 180): p.aoe(t, 46354, cone(12, 90), x, 0, f + h, name="Power Gusher", base=280)
                 q = at(f + 90, 6.5); p.camp(t, [(g, (x + q[0], q[1]))])
             else:
                 q = at(f, 8.0); p.move(t - 3.0, c, x + q[0], q[1]); p.aoe(t, 48789, circle(10), x + q[0], q[1], name="Snaking Kick", base=280); q = at(f + 180, 7.0); p.camp(t, [(g, (x + q[0], q[1]))])

@@ -82,16 +82,15 @@ def barrage(p, t):
             cx, cz = turn(corners[j], a)
             d = math.hypot(cx - x, cz - z); ux, uz = (cx - x) / d, (cz - z) / d
             for k, s in enumerate(pr): where[s] = (cx, cz)
-            p.go(t, {s: (x - ux * 1.6, z - uz * 1.6) for s in pr}, t + 0.2, exact=True)
+            p.go(t, {s: (x + ux * 1.6, z + uz * 1.6) for s in pr}, t + 0.2, exact=True)
             p.tower(t + 3.0, 37884, cx, cz, 4.0, pr, s=11.0, base=110, name="Explosion", knock=19.0)
             out = math.hypot(cx, cz)
-            p.go(t + 3.0, {s: (cx + cx / out * 1.6, cz + cz / out * 1.6) for s in pr}, t + 3.2, exact=True)
+            p.go(t + 3.0, {s: (cx - cx / out * 0.4, cz - cz / out * 0.4) for s in pr}, t + 3.2, exact=True)
     p.tower(t + 6.0, 38543, 0, 0, 4.0, ALL, s=14.0, base=110, name="Explosion", knock=15.0)
 
 
 def tag_team(p, t, second, ids, fury=False):
     """Two clones, each chained to half the party: be caught by your own and not by the other."""
-    a, b = p.mix([p.one([0, 180]), p.one([90, 270])]) if False else (0, 180)
     f = p.one(CARD)
     halves = p.role() if p.coin() else [G1, G2]
     for i, k in enumerate("AB"):
@@ -115,9 +114,6 @@ def tag_team(p, t, second, ids, fury=False):
 def fusedown(p, t, extra=None):
     """Half the bombs and half the party go off, then the other half. t: the first."""
     corners_first = p.coin()
-    short, long_ = [], []
-    for s, d in zip(p.mix(SUP), p.mix(DPS)):
-        (short if len(short) < 4 and p.coin() else long_).append(s) if False else None
     sup, dps = p.mix(SUP), p.mix(DPS)
     short, long_ = sup[:2] + dps[:2], sup[2:] + dps[2:]
     p.status(t - 11.0, short, 4024, 11.0, 0x2E3); p.status(t - 11.0, long_, 4025, 16.0, 0x2E4)
@@ -126,7 +122,6 @@ def fusedown(p, t, extra=None):
         x, z = at(a, 11.0 if i % 2 == 0 else 15.5)
         first = (i % 2 == 1) == corners_first
         p.enemy(t - 10.5, f"FUSE{int(t)}{i}", 0x42C7, "Lit Fuse", x, z, until=t + (0.6 if first else 5.6))
-        p.status(t - 11.0, [], 4015, 1)
         w, aid, s0 = (t, 37889, 5.0) if first else (t + 5.0, 37890, 10.0)
         p.E(w - s0, "cast", a=f"0.0:FUSE{int(t)}{i}", id=aid, s=s0 - 0.3, f=0.0)
         p.F.info(aid, "Self-Destruct", 260, circle(8, Centre="caster"))
@@ -156,7 +151,7 @@ def pull(p):
     barrage(p, 87.5)
     f = p.one(INTER)
     p.cast(95.5, 37886, 6.0, f=f); p.aoe(95.5, 37886, cone(40, 270), 0, 0, f, by=BOSS, name="Murderous Mist", base=330)
-    p.go(93.5, {s: at(f + (i - 3.5) * 2, 1.8) for i, s in enumerate(ALL)}, 93.7, exact=True)
+    p.go(93.5, {s: at(f + 180 + (i - 3.5) * 2, 1.8) for i, s in enumerate(ALL)}, 93.7, exact=True)
     p.camp(95.5, [(ALL, at(f + 180, 14.0))])
     p.say_cast(109.3, 37895, 4.0)
     o, s = lariat(p, 143.8, False); dive(p, 154.7, None, s)
@@ -178,7 +173,7 @@ def pull(p):
     p.status(303.2, order[:4], 4020, 25.0); p.status(303.2, order[4:], 4020, 47.0)
     for i, s in enumerate(order):
         t = 307.0 + 5.4 * i
-        a = i * 45 + r.randrange(0, 360, 45) * 0
+        a = i * 45
         x, z = at(a, 14.5 if i % 2 == 0 else 18.0)
         w = p.enemy(300.0, f"SPARK{i}", 0x42CA, "Sinister Spark", x, z, until=t + 0.3)
         hx, hz = at(a, 6.0)
@@ -224,7 +219,6 @@ def pull(p):
             hz += [(524.7, circle(8), x, z, 0), (528.7, donut(8, 16), x, z, 0), (532.7, donut(16, 24), x, z, 0)]
         path = route(p, hz, (0.0, 0.0), 518.0, step=1.5)
         if path: break
-    p.icon(518.5, [], 546)
     p.E(518.5, "icon", who=BOSS, id=546 if way > 0 else 547)
     p.cast(524.2, 37916 if way > 0 else 37917, 5.5, f=a0)
     for n in range(8): p.aoe(hz[n][0], 39855 if n == 0 else 39856, cone(40, 60), 0, 0, hz[n][4], s=6.0 if n == 0 else 0.5, name="Infernal Spin")
@@ -248,7 +242,7 @@ def pull(p):
         p.cast(t - 1.2 if n == 0 else t, (39657 if right else 39659) if n == 0 else (39661 if again else 39663), 4.9 if n == 0 else 3.0, f=fx)
         p.aoe(t, (39664 if right else 39665) if n == 0 else (39666 if again else 39667), HALFROOM, x, z, fx, s=s0, name="Lariat Combo")
         p.camp(t, [(ALL, turn((-10.5 * side, 0), f))])
-        if n == 0: p.go(590.0, {s: at(deg(*turn((10.5 * side, 0), f)) + (i - 3.5) * 2, 1.8) for i, s in enumerate(ALL)}, 590.2, exact=True)
+        if n == 0: p.go(590.0, {s: at(deg(*turn((-10 * side, 10 if s in G1 else -10), f)) + (i % 4 - 1.5) * 2, 1.8) for i, s in enumerate(ALL)}, 590.2, exact=True)
     p.move(599.8, BOSS, 0, 0)
     sandwich(p, 613.0, 8)
     p.say_cast(635.4, 39320, 4.0)

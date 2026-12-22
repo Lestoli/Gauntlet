@@ -52,12 +52,14 @@ SINGLE = dict(Kind="single")
 
 class Fight:
     def __init__(self, key, name, territory, boss, boss_name, length, radius=20.0, square=False, center=(100.0, 100.0),
-                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0):
+                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None):
         self.key, self.name, self.territory, self.boss, self.boss_name = key, name, territory, boss, boss_name
         self.length, self.radius, self.square, self.center = length, radius, square, center
         self.auto, self.auto_every, self.auto_base = auto, auto_every, auto_base
         self.hp = hp or round(length * 0.283, 1)     # what a party of bots does in that long
         self.start, self.y = start, y
+        self.begin = begin or min(17.0, radius - 1.5)      # how far south the party starts
+        self.homes = homes or {}
         self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
         self.kinds = {}        # other enemies: key prefix -> (base, name, hp)
         self.status_damage = {str(VULN): 6.0}
@@ -152,12 +154,12 @@ class Pull:
         self.F.info(hurts, name or "raidwide", base, circle(100.0, Centre="caster"))
         self.E(hit + delay, "act", a=by or self.boss, id=hurts, x=0, z=0, f=0.0, hits=list(ALL))
 
-    def buster(self, hit, aid, s, base=1000, name="", on="MT", after=None, delay=0.0, r=0.0, gives=None, icon=218, by=None, voke=False):
+    def buster(self, hit, aid, s, base=1000, name="", on="MT", after=None, delay=0.0, r=0.0, gives=None, icon=218, by=None, voke=False, shape=None):
         """One tank (MT: whoever holds the boss, OT: the other). r: a blast round them the party keeps out of."""
         if s: self.cast(hit, aid, s, by, on=on)
         if after and s: self.show(hit, aid, by)
         hurts = after or aid
-        self.F.info(hurts, name or "tankbuster", base, circle(r, Centre="target") if r else SINGLE, **({"Voke": True} if voke else {}))
+        self.F.info(hurts, name or "tankbuster", base, shape or (circle(r, Centre="target") if r else SINGLE), **({"Voke": True} if voke else {}), **({"AimFirst": True} if shape else {}))
         if icon: self.E(hit - (s or 5.0), "icon", who=on, id=icon)
         self.E(hit + delay, "act", a=by or self.boss, id=hurts, x=0, z=0, f=0.0, on=on, hits=[on], gives=self.g(on, gives))
 
@@ -253,7 +255,7 @@ class Pull:
         self.E(hit + delay, "act", a=who, id=hurts, x=0, z=0, f=0.0, on="T1", hits=["T1", "T2"])
         if spot:
             self.camp(hit + delay, [(TANKS, spot)])
-            self.go(hit + delay, {s: at(150 + 12 * i, 10) if False else (((i % 3) - 1) * 3.0, abs(spot[1]) * 0.6 + 2 * (i // 3)) for i, s in enumerate(HEALS + DPS)})
+            self.go(hit + delay, {s: (((i % 3) - 1) * 3.0, abs(spot[1]) * 0.6 + 2 * (i // 3)) for i, s in enumerate(HEALS + DPS)})
 
     def spread8(self, hit, aid, r=6.0, by_ring=None, **k):
         self.spread(hit, aid, ALL, r, **k)

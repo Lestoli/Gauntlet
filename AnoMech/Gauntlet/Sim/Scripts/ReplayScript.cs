@@ -183,6 +183,10 @@ public sealed class ReplayScript : IFightScript
         public Dictionary<string, RangeInfo> Ranged = new();
         // The room is a square, ArenaRadius from the middle to each side.
         public bool Square;
+        // How far south the party starts; where each seat stands with nothing to do (x, z from the middle), for a
+        // boss that isn't one to stand round (off the arena, or half its size).
+        public float StartZ;
+        public Dictionary<string, float[]> Homes = new();
     }
 
     // Shuffle: who of those picked gets which hit is random (Future's End: Kefka's own jump is on any of the
@@ -542,7 +546,7 @@ public sealed class ReplayScript : IFightScript
         {
             if (member.Handle is not SimCharacter c) continue;
             var x = (row++ - 3.5f) * 1.6f;
-            c.TeleportTo(new Placement(new Vector3(x, 0f, skipTo > 0f ? 8f : 17f), Rot(0f)));
+            c.TeleportTo(new Placement(new Vector3(x, 0f, file is { StartZ: > 0f } ? MathF.Min(file.StartZ, skipTo > 0f ? 8f : 99f) : skipTo > 0f ? 8f : 17f), Rot(0f)));
         }
         BotRotation.HeldUntil = pullAt;
         BotRotation.HeldClock = () => Now;
@@ -2610,6 +2614,7 @@ public sealed class ReplayScript : IFightScript
     // steps back behind the boss.
     private Vector3 Home(string slot, string aggro, Vector3 bossAt, float facing, float reach, float arena)
     {
+        if (file?.Homes.TryGetValue(slot, out var own) == true && own.Length >= 2) return Middle + new Vector3(own[0], 0f, own[1]);
         float angle, distance;
         if (slot == aggro) { angle = 0f; distance = reach + 1f; }
         else if (slot is "T1" or "T2") { angle = 35f; distance = reach + 1.5f; }

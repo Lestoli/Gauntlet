@@ -35,7 +35,7 @@ def build(key, rolls, sheets):
         variants.append(dict(Source=f"written/{key}/{n}", Boss=lib.BOSS, End=F.length, Length=F.length, BossLost=0.0, Killed=False, Whole=True, Actors=p.actors, Events=p.ev))
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,
                Segments=[dict(Name=F.name, Start=0.0, Variants=variants)], Actions=F.actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
-               Grab=F.grab, Strat=dict(Loose=True, Wall=F.radius - 2.0))
+               Grab=F.grab, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0))
     text = json.dumps(out, separators=(",", ":")).encode()
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as g: g.write(text)

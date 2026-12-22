@@ -41,7 +41,7 @@ def combo(p, t, centre):
     p.aoe(t + 6.3, last[1], last[0], name="Laceration")
     for d in CARD: p.aoe(t + 6.3, 37299, FAN, 0, 0, a + 45 + d, name="Laceration")
     b = p.one(INTER)
-    p.camp(t, [(ALL, at(45 if centre else 0, 4.8 if centre else 9.5) if False else at(b + (0 if centre else -45), 4.8 if centre else 9.5))])
+    p.camp(t, [(ALL, at(b + (0 if centre else -45), 4.8 if centre else 9.5))])
     p.camp(t + 3.0, [(ALL, at(b, 11.5))])
     p.camp(t + 6.3, [(ALL, at(b - (45 if centre else 0), 9.5 if centre else 4.8))])
 
@@ -173,7 +173,7 @@ def pull(p):
     p.cast(367.0, 37288, 4.0)
     for g, x in ((G1, -5), (G2, 5)):
         p.stack(368.0, 37289, g[1], g, 6.0, name="Bee Sting", s=5.0, icon=161)
-        p.camp(368.0, [(g, turn((x * 1.6, 0), side + 90 if False else side))])
+        p.camp(368.0, [(g, turn((x * 1.6, 0), side))])
     buster(p, 376.2, p.coin())
     beam(p, 389.0, ln); venom(p, 393.4, spread)
 

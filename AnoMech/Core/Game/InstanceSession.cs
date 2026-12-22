@@ -148,8 +148,63 @@ public sealed class InstanceSession
     public void Tick(float deltaSeconds)
     {
         if (fallCloseIn >= 0f && (fallCloseIn -= deltaSeconds) < 0f) CloseFall();
+        TickArenaColliders(deltaSeconds);
         if (entranceBarrierOpenIn < 0 || (entranceBarrierOpenIn -= deltaSeconds) >= 0) return;
         entranceBarrier?.ActorControl(DirectorEObjModCategory, EntranceBarrierOpenState);
+    }
+
+    // A by-id arena has no captured spawn wall to open, so it would stay shut: an unseen pen round
+    // where the duty's party arrives. Found and switched off once the zone is up, and looked for again
+    // a few times as the engine brings the layers up; not later, when a wall may be the fight's own.
+    private static readonly float[] ColliderSweeps = [0.5f, 1.5f, 3f, 5f, 8f];
+    private float zoneUpFor;
+    private int colliderSweep;
+    private Vector3 lastStood;
+    private float stuckFor;
+    private int stuckNotes;
+
+    private void TickArenaColliders(float deltaSeconds)
+    {
+        if (Zone is not Gauntlet.Sim.CustomZone || !Natives.Zone.IsReady(mapEffects: false)) return;
+        zoneUpFor += deltaSeconds;
+        try
+        {
+            if (colliderSweep < ColliderSweeps.Length && zoneUpFor >= ColliderSweeps[colliderSweep])
+            {
+                var settings = Gauntlet.GauntletCore.Store.Settings;
+                var gone = Natives.Layout.ClearArenaColliders(Zone.Origin, settings.ArenaRadius, settings.SquareArena);
+                if (gone == null)
+                {
+                    // No floor yet: try again shortly, but not for ever.
+                    if (zoneUpFor < 20f) return;
+                    DiagnosticLog.Warn("[Arena] No floor found under the arena; nothing looked for in it.");
+                    colliderSweep = ColliderSweeps.Length;
+                    return;
+                }
+                DiagnosticLog.Info($"[Arena] Sweep {colliderSweep + 1}: {gone.Count} solid things switched off inside the arena. {string.Join(" | ", gone)}");
+                colliderSweep++;
+            }
+            NoteStuck(deltaSeconds);
+        }
+        catch (System.Exception e)
+        {
+            DiagnosticLog.Warn($"[Arena] Collider sweep threw: {e}");
+            colliderSweep = ColliderSweeps.Length;
+        }
+    }
+
+    // Pushing against something unseen: say in the log what it is.
+    private void NoteStuck(float deltaSeconds)
+    {
+        var lp = Natives.BattleCharas.LocalPlayer;
+        if (stuckNotes >= 10 || !lp.Exists) return;
+        var moved = Vector3.Distance(lp.Position, lastStood);
+        lastStood = lp.Position;
+        if (!Natives.PlayerInput.MovementInputActive || moved > 0.01f || world.IsOutsideArena(world.Coordinates.ToLocal(lp.Position))) { stuckFor = 0f; return; }
+        if ((stuckFor += deltaSeconds) < 0.6f) return;
+        stuckFor = -5f;
+        stuckNotes++;
+        DiagnosticLog.Info($"[Arena] Pushing but not moving at {world.Coordinates.ToLocal(lp.Position)}: {Natives.Layout.DescribeSolidsNear(lp.Position, lp.Rotation)}");
     }
 
     // Back to the inn.

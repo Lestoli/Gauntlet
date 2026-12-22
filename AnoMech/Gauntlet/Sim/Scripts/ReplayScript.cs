@@ -28,7 +28,9 @@ namespace Gauntlet.Sim.Scripts;
 // about to land (Plan), taking the part their seat plays in it from who the recording had it hit.
 public sealed class ReplayScript : IFightScript
 {
-    public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; public bool Add; }
+    public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; public bool Add;
+        // A second boss, fought beside the first: the second light party and its tank are on it.
+        public bool Pair; }
 
     public sealed class ActionInfo
     {
@@ -847,6 +849,8 @@ public sealed class ReplayScript : IFightScript
     private SimEnemy? TargetFor(SimPartyNpc bot)
     {
         // Adds first, the oldest kind first; the tank holding the boss stays on it.
+        if (addsUp.FirstOrDefault(a => a.Enemy is { IsActive: true, Targetable: true } && Info(a.Key)?.Pair == true).Enemy is { } twin)
+            return H.Party().FirstOrDefault(p => p.Handle == bot)?.Slot is "T2" or "H2" or "D2" or "D4" ? twin : null;
         if (addsUp.Count > 0 && !(ctx.Aggro() is { } tank && H.Party().FirstOrDefault(p => p.Slot == tank)?.Handle == bot)
             && addsUp.Where(a => a.Enemy is { IsActive: true, Targetable: true }).Select(a => a.Enemy).FirstOrDefault() is { } add) return add;
         if (gated.Count < 2 || file == null) return null;

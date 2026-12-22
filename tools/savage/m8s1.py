@@ -43,11 +43,12 @@ def reign(p, t):
     face = a + 180
     w = t + 3.5
     leaps = [(circle(6), *at(a + 120 + 60 * i, 7.5), 0) for i in range(3)] + [(circle(6), x, z, 0), (rect(28, 10), ox, oz, a)]
-    for g, d in ((G1, -90), (G2, 90)): p.camp(t + 1.5, [(g, clear(leaps, tuple(u + v * 0.7 for u, v in zip((x, z), at(a + 180 + d, 9.0))), 11.2, grow=0.7))], t + 1.7)
     if near: p.aoe(w, 42929, cone(40, 120), x, z, face, s=1.5, name="Wolves' Reign", base=300)
     else: p.aoe(w, 42930, circle(14), x, z, s=1.5, name="Wolves' Reign", base=300)
     def off(d, r): u, v = at(face + d, r); return (x + u, z + v)
     td, tr, pd, pr = (78, 6.0, 142, 3.8) if near else (45, 15.3, 13, 17.8)
+    # Out of the leaps' way as near as can be to where each will have to be next.
+    for g, d, r_ in ((["T1"], -td, tr), (["T2"], td, tr), (["H1", "D1", "D3"], -pd, pr), (["H2", "D2", "D4"], pd, pr)): p.camp(t + 1.5, [(g, clear(leaps, off(d, r_), 11.2, grow=0.7))], t + 1.7)
     p.aimed(w + 0.1, 41883, cone(40, 60), TANKS, x, z, name="Reign's End", base=700)
     p.go(w, {"T1": off(-td, tr), "T2": off(td, tr)}, exact=True)
     for g, d in ((["H1", "D1", "D3"], -pd), (["H2", "D2", "D4"], pd)):

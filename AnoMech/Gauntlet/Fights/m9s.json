@@ -1,0 +1,89 @@
+{
+ "Name": "M9S - Vamp Fatale",
+ "TerritoryId": 1321,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Vamp Stomp",
+   "At": 24
+  },
+  {
+   "Name": "Coffinmaker",
+   "At": 62
+  },
+  {
+   "Name": "Crowd Kill",
+   "At": 145
+  },
+  {
+   "Name": "Aetherletting",
+   "At": 180
+  },
+  {
+   "Name": "Vamp Stomp 2",
+   "At": 226
+  },
+  {
+   "Name": "Flails and saws",
+   "At": 288
+  },
+  {
+   "Name": "Hell in a Cell",
+   "At": 395
+  },
+  {
+   "Name": "Undead Deathmatch",
+   "At": 448
+  },
+  {
+   "Name": "Vamp Stomp 3",
+   "At": 503
+  },
+  {
+   "Name": "Finale Fatale (enrage)",
+   "At": 590
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Vamp Fatale",
+   "BossBaseId": 19167,
+   "BossName": "Vamp Fatale",
+   "HpMillions": 170.9,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m9s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 634.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

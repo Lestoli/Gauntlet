@@ -1,0 +1,85 @@
+{
+ "Name": "M8S Part 2 - Howling Blade",
+ "TerritoryId": 1263,
+ "Center": {
+  "X": 100.0,
+  "Y": -150.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 27.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Ultraviolent Ray 1",
+   "At": 23.0
+  },
+  {
+   "Name": "Mooncleaver and Elemental Purge",
+   "At": 79.0
+  },
+  {
+   "Name": "Prowling Gale",
+   "At": 105.0
+  },
+  {
+   "Name": "Twofold Tempest",
+   "At": 119.0
+  },
+  {
+   "Name": "Champion's Circuit",
+   "At": 152.0
+  },
+  {
+   "Name": "Ultraviolent Ray 3",
+   "At": 201.0
+  },
+  {
+   "Name": "Lone Wolf's Lament",
+   "At": 228.0
+  },
+  {
+   "Name": "Howling Eight",
+   "At": 285.0
+  },
+  {
+   "Name": "Starcleaver (enrage)",
+   "At": 382.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Howling Blade",
+   "BossBaseId": 18222,
+   "BossName": "Howling Blade",
+   "HpMillions": 112.1,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:m8s2",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 426.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

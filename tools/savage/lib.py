@@ -114,11 +114,12 @@ class Pull:
         self.E(t0 - 0.12, "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
         return h["a"]
 
-    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False):
+    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False):
         """Someone else on the field: a clone, an add, a sword."""
         a = f"0.0:{key}"
         self.actors[a] = dict(Base=base, Name=name, Hidden=False, First=round(t, 2), HpMillions=hp)
-        if add: self.actors[a]["Add"] = tg = True
+        if add or pair: self.actors[a]["Add"] = tg = True
+        if pair: self.actors[a]["Pair"] = True
         if radius is not None: self.actors[a]["Radius"] = radius
         self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False)
         if until: self.E(until, "gone", a=a)

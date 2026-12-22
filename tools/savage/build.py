@@ -70,5 +70,5 @@ if __name__ == "__main__":
         return d
     data, rolls = opt("--data", None), int(opt("--rolls", "16"))
     sheets = [ids(data, n) for n in ("Action", "Status", "BNpcBase")] if data else None
-    keys = args or sorted(f[:-3] for f in os.listdir(here) if f[:1] in "pm" and f[1:2].isdigit() and f.endswith(".py"))
+    keys = args or sorted(f[:-3] for f in os.listdir(here) if f[:1] in "pm" and f[1:2].isdigit() and "_" not in f and f.endswith(".py"))
     for k in keys: build(k, rolls, sheets)

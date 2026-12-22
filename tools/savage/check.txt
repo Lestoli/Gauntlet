@@ -1,2 +1,2 @@
-m5s m6s m3s m2s
+m6s m7s1 m7s2 m7s3
 6

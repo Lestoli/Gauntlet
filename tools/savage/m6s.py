@@ -34,7 +34,6 @@ def wingmark(p, t0, t, t2, parties):
     p.say_cast(t0, 42614, 4.0); p.status(t0 + 0.3, ALL, 4450, t - 1.0 - t0)
     p.say_cast(t0 + 6.1, 42635 if parties else 42637, 3.0)
     f = p.one(INTER)
-    safe, back = at(f, 17.0), at(f + 180, 20.0)
     p.cast(t - 4.1, p.one([42621, 42622, 42623, 42624, 42625, 42626]), 12.0)
     x, z = at(f + 180, 24.0)
     k = p.enemy(t - 14.0, f"SUC{int(t)}", 0x47A5, "Candied Succubus", x, z, f, until=t + 1.0); p.tether(t - 13.0, k, BOSS, 319, 9.0)
@@ -48,16 +47,15 @@ def wingmark(p, t0, t, t2, parties):
     a = at(f + 180, 17.5)
     p.go(w, {s: (a[0] + at(45 * i, 0.4)[0], a[1] + at(45 * i, 0.4)[1]) for i, s in enumerate(ALL)}, w + 0.3, exact=True)
     p.push(w, 42636, 34.0, facing=f, name="Wingmark")
-    p.camp(t, [(ALL, safe)], t + 0.1)
+    # Where they gather is clear of the pictures already: along the way they flew (a) and across it (b).
+    def q(a, b): x, z = at(f, a); u, v = at(f + 90, b); return (x + u, z + v)
     if parties:
-        side = [at(f + d, 14.0) for d in (-25, 25)]
-        for g, q in zip((G1, G2), side): p.stack(t2, 42639, g[1], g, 6.0, name="Color Clash"); p.camp(t2, [(g, q)])
+        for g, b in zip((G1, G2), (-8.5, 8.5)): p.stack(t2, 42639, g[1], g, 6.0, name="Color Clash"); p.camp(t, [(g, q(15, b))], t2 + 0.1)
     else:
-        side = [at(f - 42, 12.0), at(f - 8, 21.0), at(f + 42, 12.0), at(f + 8, 7.5)]
-        for g, q in zip(PAIRS, side): p.stack(t2, 42640, g[0], g, 6.0, name="Color Clash"); p.camp(t2, [(g, (max(-18, min(18, q[0])), max(-18, min(18, q[1]))))])
+        for g, c in zip(PAIRS, ((8.5, 0), (22, 0), (15, -8.5), (15, 8.5))): p.stack(t2, 42640, g[0], g, 6.0, name="Color Clash"); p.camp(t, [(g, q(*c))], t2 + 0.1)
 
 
-def thunder(p, t, base=170):
+def thunder(p, t, base=55):
     """Small strikes under everyone."""
     for s in ALL: p.drop(t - 3.1, f"TT{int(t)}{s}", s); p.aoe(t, 42653, circle(3), s=3.0, name="Taste of Thunder", mark=f"TT{int(t)}{s}", base=base)
 
@@ -193,14 +191,14 @@ def pull(p):
     for n, t in enumerate((551.0, 553.0, 555.0, 557.1)):
         for i, (g, (x, z)) in enumerate(zip(teams, isles)):
             q = at(deg(x, z) + (-27 + 18 * n), 15.0)
-            p.stack(t, 42680, g[0], g, 5.0, name="Mousse Drip", base=330); p.camp(t, [(g, q)], t + 0.1, exact=True)
+            p.stack(t, 42680, g[0], g, 5.0, name="Mousse Drip", base=260); p.camp(t, [(g, q)], t + 0.1, exact=True)
             p.drop(t, f"MD{n}{i}", g[0]); p.zone(t + 1.6, f"cream{n}{i}", "circle", 0, 0, 4.2, d=8.0, kills=False, hurts=40, why="stood in the cream", mark=f"MD{n}{i}")
             p.E(t + 0.6, "obj", a=f"0.0:CR{n}{i}", id=0x1EBD92, x=p.X(0), z=p.Z(0), at=f"mark:MD{n}{i}"); p.E(t + 9.5, "unobj", a=f"0.0:CR{n}{i}")
     p.cast(556.0, 42682, 4.0)
     p.F.info(42683, "Moussacre", 190, cone(60, 30), AimFirst=True)
-    four = ["T1", "T2", "H1", "D2"]
+    four = ["T1", "T2", "H1"]
     for s in four: p.E(556.95, "act", a=p.helper(556.5, 556.95, 0, 0), id=42683, x=0, z=0, f=0.0, on=s, hits=next(g for g in teams if s in g))
-    thunder(p, 563.1, 140)
+    thunder(p, 563.1)
     def soak(t, seats, isle):
         x, z = isles[isle]
         for j, (g, d) in enumerate(zip((seats[:4], seats[4:]), (-22, 22))):
@@ -212,7 +210,7 @@ def pull(p):
     x, z = isles[1]; f = 354.0
     p.go(582.2, {s: (at(174, 16.0)[0] + 0.2 * i, at(174, 16.0)[1]) for i, s in enumerate(ALL)}, 582.7, exact=True)
     p.push(582.4, 42636, 30.0, facing=f, name="Wingmark")
-    thunder(p, 589.3, 140)
+    thunder(p, 589.3)
     for i, (g, q) in enumerate(zip((["T1", "D1"], ["T2", "D2"], ["H1", "D3"], ["H2", "D4"]), ((-12, -8), (-2, -8), (-12, -16.5), (-2, -16.5)))):
         p.tower(591.3, 42659, *q, 3.0, g, name="Explosion", base=130); p.camp(591.3, [(g, q)])
     p.map(594.0, 4, 0x00080004)

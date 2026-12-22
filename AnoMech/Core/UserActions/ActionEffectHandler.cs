@@ -38,6 +38,7 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
         var healed = Plugin.Game is { } simGame && Gauntlet.GauntletCore.Training.Armed
             ? Gauntlet.Sim.PlayerKit.OnAction(simGame.World, Gauntlet.GauntletCore.TrainingBossEnemy(simGame.World), actionId, target)
             : [];
+        Gauntlet.GauntletCore.Training.NoteHealed(actionId, healed);
         if (Plugin.Game is { } shown && global::Gauntlet.GauntletCore.Training.Armed && shown.World.Party.Player is { } me)
             try { global::Gauntlet.Sim.StatusShow.OnAction(shown.World, global::Gauntlet.GauntletCore.TrainingBossEnemy(shown.World), actionId, me, target, true); }
             catch (System.Exception) { }

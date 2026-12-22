@@ -37,6 +37,7 @@ internal static class PacketRules
         [0x0F] = new(Everyone, OwnPlayer: true),                // cancel cast
         [0x14] = new(Everyone, OwnPlayer: true),                // gain effect
         [0x15] = new(Everyone, ActorArg: 2, OwnPlayer: true),   // lose effect
+        [0x17] = new(Everyone, ActorArg: 3),                    // damage or heal over time tick
         [0x22] = new(Everyone, ActorArg: 1),                    // head marker
         [0x23] = new(Everyone, ActorArg: 2),                    // tether
         [0x24] = new(Everyone),                                 // pop-in

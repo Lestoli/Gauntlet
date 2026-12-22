@@ -431,7 +431,7 @@ public sealed unsafe class TrainingBoss
         return RollPotency((int)MathF.Round((ranged ? 80 : 90) * Math.Clamp(weaponDelay, 1f, 5f) / 3f));
     }
 
-    // What the player's last few actions did, for the host to show on their seat (a peer's client).
+    // What the player's last few actions did, to go out with the action to everyone else in the session.
     private readonly System.Collections.Generic.List<(uint Action, uint Amount, byte Flags)> landed = new();
     private (bool Crit, bool Direct) lastRoll;
 
@@ -442,6 +442,31 @@ public sealed unsafe class TrainingBoss
         var hit = landed[i];
         landed.RemoveAt(i);
         return (hit.Amount, hit.Flags);
+    }
+
+    private readonly System.Collections.Generic.List<(uint Action, System.Collections.Generic.List<(AnoMech.Core.SimObjects.SimCharacter Member, uint Amount)> Healed)> mended = new();
+
+    public void NoteHealed(uint actionId, System.Collections.Generic.List<(AnoMech.Core.SimObjects.SimCharacter Member, uint Amount)> healed)
+    {
+        if (!Armed || healed.Count == 0) return;
+        if (mended.Count > 8) mended.RemoveAt(0);
+        mended.Add((actionId, healed));
+    }
+
+    public System.Collections.Generic.List<(AnoMech.Core.SimObjects.SimCharacter Member, uint Amount)>? TakeHealed(uint actionId)
+    {
+        var i = mended.FindIndex(m => m.Action == actionId);
+        if (i < 0) return null;
+        var healed = mended[i].Healed;
+        mended.RemoveAt(i);
+        return healed;
+    }
+
+    // Whatever no action claimed by the time they went out belongs to none that comes later.
+    public void ForgetLanded()
+    {
+        landed.Clear();
+        mended.Clear();
     }
 
     // A peer's hit, shown on the host: confirmed on the boss like the host's own.
@@ -686,8 +711,20 @@ public sealed unsafe class TrainingBoss
     // A tick on the boss credited to whoever dealt it: the number shows and a meter counts it.
     public void ShowTick(uint amount, uint sourceEntityId)
     {
-        if (amount == 0 || sourceEntityId == 0 || Boss() is not { } ticked || SlotOf(ticked.Address) is not (>= 0 and var slot)) return;
-        BattleCharaProxy.ForSlot(slot).ActorControl(23, 0, 3, amount, sourceEntityId);
+        if (amount != 0 && sourceEntityId != 0) SendTick(0, amount, sourceEntityId);
+    }
+
+    // The host's goes through the boss's own actor, which is what carries it to everyone else in the
+    // session; written straight to the character it shows on this client alone.
+    private void SendTick(uint statusId, uint amount, uint sourceEntityId)
+    {
+        if (host && Plugin.Game is { } game && GauntletCore.TrainingBossEnemy(game.World)?.Proxy is { Exists: true } shared)
+        {
+            shared.ActorControl(23, statusId, 3, amount, sourceEntityId);
+            return;
+        }
+        if (Boss() is { } ticked && SlotOf(ticked.Address) is >= 0 and var slot)
+            BattleCharaProxy.ForSlot(slot).ActorControl(23, statusId, 3, amount, sourceEntityId);
     }
 
     // What a pet does after its summoner's button, which the button's own tooltip leaves out:
@@ -794,7 +831,7 @@ public sealed unsafe class TrainingBoss
     public void Landed(uint globalSequence, uint amount, uint actionId = 0)
     {
         if (!Armed || Boss() is not { } boss) return;
-        if (!host && actionId != 0)
+        if (actionId != 0)
         {
             if (landed.Count > 8) landed.RemoveAt(0);
             landed.Add((actionId, amount, (byte)((lastRoll.Crit ? 0x20 : 0) | (lastRoll.Direct ? 0x40 : 0))));
@@ -833,9 +870,9 @@ public sealed unsafe class TrainingBoss
         foreach (var (id, dot) in dots) JobTest.MyHit(Natives.Data.ActionName(id), dot.PerTick, dot.PerTick);
         // Each one as the game's own damage-over-time tick on the boss, credited to the player:
         // the number shows, and a meter reading ticks counts it.
-        if (Boss() is { } ticked && SlotOf(ticked.Address) is >= 0 and var tickSlot && Plugin.ObjectTable.LocalPlayer is { } me)
+        if (Plugin.ObjectTable.LocalPlayer is { } me)
             foreach (var dot in dots.Values)
-                if ((uint)dot.PerTick > 0) BattleCharaProxy.ForSlot(tickSlot).ActorControl(23, 0, 3, (uint)dot.PerTick, me.EntityId);
+                if ((uint)dot.PerTick > 0) ShowTick((uint)dot.PerTick, me.EntityId);
         MyDamage += total;
         started = true;
         if (host) Take(total);
@@ -884,8 +921,7 @@ public sealed unsafe class TrainingBoss
     public void ShowBotTick(uint amount, uint sourceEntityId, uint statusId)
     {
         if (!Armed || amount == 0 || Hp == 0) return;
-        if (Boss() is { } ticked && SlotOf(ticked.Address) is >= 0 and var tickSlot)
-            BattleCharaProxy.ForSlot(tickSlot).ActorControl(23, statusId, 3, amount, sourceEntityId);
+        SendTick(statusId, amount, sourceEntityId);
     }
 
     public void BotDamage(double amount)

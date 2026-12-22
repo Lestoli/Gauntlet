@@ -27,7 +27,11 @@ public sealed partial class MultiplayerManager
         if (!running || action.ActionType != ActionType.Action || MyClaimedRole is not { } seat) return;
         if (IsHost)
         {
-            if (hostScenarioStarted) ShowAction(seat, action.Step, action.ActionId, ObjectIdOf(action.TargetId), action.CastSeconds);
+            if (!hostScenarioStarted) return;
+            // As below: held until its damage is rolled, or the others would see it do none.
+            if (action.Step == PlayerActionStep.Resolved) { heldActions.Add(action); return; }
+            SendHeldActions();
+            ShowAction(seat, action.Step, action.ActionId, ObjectIdOf(action.TargetId), action.CastSeconds);
         }
         else if (peerRunStarted && replay is { } r)
         {
@@ -41,14 +45,21 @@ public sealed partial class MultiplayerManager
 
     private void SendHeldActions()
     {
-        if (heldActions.Count == 0) return;
-        if (!IsHost && running && replay is { } r)
+        var training = Gauntlet.GauntletCore.Training;
+        if (IsHost && running && hostScenarioStarted && MyClaimedRole is { } seat)
             foreach (var action in heldActions)
             {
-                var (damage, flags) = Gauntlet.GauntletCore.Training.TakeLanded(action.ActionId);
+                var (damage, flags) = training.TakeLanded(action.ActionId);
+                ShowAction(seat, action.Step, action.ActionId, ObjectIdOf(action.TargetId), action.CastSeconds, training.TakeHealed(action.ActionId), damage, flags);
+            }
+        else if (!IsHost && running && replay is { } r)
+            foreach (var action in heldActions)
+            {
+                var (damage, flags) = training.TakeLanded(action.ActionId);
                 _ = Send(new ActedMessage(MyPeerId, action.Step, action.ActionType, action.ActionId, r.HostActorOfObject(action.TargetId), action.CastSeconds, damage, flags));
             }
         heldActions.Clear();
+        training.ForgetLanded();
     }
 
     // Its own seat only, a player's action only.

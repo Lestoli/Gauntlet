@@ -1685,7 +1685,7 @@ public sealed class ReplayScript : IFightScript
                 if (Enemy(e.a) is { } told && e.p is { Length: >= 4 } p) told.ActorControl.Send((uint)e.c, (uint)p[0], (uint)p[1], (uint)p[2], (uint)p[3]);
                 break;
             case "state":
-                if (e.val != 0 && e.a != null && objects.TryGetValue(e.a, out var thing)) { if (thing.Item1 is var shown and not 0) H.ObjectControl(shown, 413, e.val >> 16, e.val & 0xFFFF, 0, 0); break; }
+                if (e.val != 0 && e.a != null && objects.TryGetValue(e.a, out var thing)) { if (thing.Item1 is var lamp and not 0) H.ObjectControl(lamp, 413, e.val >> 16, e.val & 0xFFFF, 0, 0); break; }
                 if (Enemy(e.a) is { } changed)
                 {
                     changed.ActorControl.SetModelState((byte)e.model);

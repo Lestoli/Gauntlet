@@ -60,6 +60,12 @@ public sealed class ReplayScript : IFightScript
         // A follow-up hit that goes on whoever the named action was cast at (Revolting Ruin III's second
         // cleave lands on the tank who took the first, not on whoever has the boss's attention by then).
         public uint SameTargetAs;
+        // Weaker the further from its middle: Percent on the spot, down to FarPercent from Falloff yalms out.
+        public float Falloff, FarPercent;
+        // Drops everyone it hits to a single point of health (Earthquake).
+        public bool ToOne;
+        // Kills whoever is not at full health (White Hole); bots only need to be well up.
+        public bool NeedsFull;
     }
 
     public sealed class Event
@@ -108,6 +114,10 @@ public sealed class ReplayScript : IFightScript
 
     public sealed class Segment { public string Name = ""; public float Start; public List<Variant> Variants = []; }
 
+    // An attack that has to be taken several times (a black hole's beam): each hit moves its target one status
+    // on, and the one after the last takes the crust off - or kills, with no crust left to take.
+    public sealed class BeamInfo { public uint[] Stacks = []; public uint Crust; public uint[] Clears = []; }
+
     public sealed class DealRule { public string Rule = ""; public string Source = ""; }
 
     public sealed class File
@@ -137,6 +147,7 @@ public sealed class ReplayScript : IFightScript
         // Action id -> arena objects (EObj ids) it sets off, wiping the party, when it lands on one.
         public Dictionary<string, uint[]> Detonate = new();
         public Dictionary<string, KnockInfo> Knockbacks = new();
+        public Dictionary<string, BeamInfo> Beams = new();
         // Action id -> the status its target holds (whoever has it now is who it goes off on).
         public Dictionary<string, uint> Holders = new();
         public Dictionary<string, PuddleInfo> Puddles = new();
@@ -144,7 +155,8 @@ public sealed class ReplayScript : IFightScript
         // Tether ids anyone can take by walking through the tether.
         public List<uint> Grab = [];
         public MarkerInfo? Markers;
-        // Enemy base id (hex) -> how close it can be walked before it kills (a black hole).
+        // Enemy base id (hex) -> how close it can be walked before it bites (a black hole): a hit and Damage Down,
+        // once it has had a moment to form.
         public Dictionary<string, float> Deadly = new();
         // An attack that leaves something where it hit (a beam leaving a tower): attack id -> the action
         // the left thing casts. Those casters are put where this run's targets stood when it hit.
@@ -192,7 +204,7 @@ public sealed class ReplayScript : IFightScript
     // Thrown back this far, from the caster or from the player it was aimed at, this long after it lands.
     // Wrong: how far it throws someone with Headwind or Tailwind who faces the wrong way (Tailwind
     // must face the source, Headwind away from it). All: it throws everyone, not only those it hits.
-    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; public float Wrong; public bool All; }
+    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; public float Wrong; public bool All; public float Plain; }
 
     // A puddle (several arena objects on one spot) that goes off when someone walks into it, its
     // damage shared by everyone standing in it.
@@ -283,6 +295,7 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, float> objectSpawned = new();
     private readonly Dictionary<string, float> objectRotation = new();
     private readonly HashSet<string> spent = [];
+    private readonly Dictionary<Event, string> dealtTo = new();
     private readonly Dictionary<string, float> carriedAt = new();
     private readonly HashSet<string> forcedPop = [];
     // When each player stepped onto each arrow: it only takes them once they have stood on it a moment.
@@ -311,6 +324,8 @@ public sealed class ReplayScript : IFightScript
     // A written fight's place for a seat until a time (an arrow box corner, a pair's spot by an arrow).
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private readonly Dictionary<string, float> trusted = new();
+    // Tethers a seat is to take (or give up), how far in front of their source it steps into them, and where it goes then.
+    private readonly Dictionary<string, (bool Take, string[] From, float Reach, Vector3 To, float Until)> holds = new();
     // When a held spot must be reached by: the bot stays where it is until it has just time to get there.
     private readonly Dictionary<string, float> spotBy = new();
     // A shared buster's meeting point, by the hit (id and when).
@@ -408,6 +423,28 @@ public sealed class ReplayScript : IFightScript
                     if (e.s > 0f) called.s = MathF.Max(0.01f, e.s - gone);
                     try { Run(called); }
                     catch (Exception x) { Log($"{e.t:0.00} spot (before the start) threw: {x.Message}"); }
+                    continue;
+                }
+                // One with no end (Epic Hero, In Line) is on until it is taken off; the tower shapes are dealt as they go.
+                if (e.k == "status" && e.d <= 0f && file.Written && file.Markers?.Statuses.ContainsKey(e.id.ToString()) != true
+                    || e.k == "unstatus" && file.Written)
+                {
+                    try { Run(e); }
+                    catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
+                    continue;
+                }
+                // A tether still up: on someone, for what is left of it (once what it comes from is there).
+                if (e.k == "tether" && file.Written && baseAt + e.t + e.d > startedAt + 0.5f)
+                {
+                    var up = e.Copy();
+                    up.d = baseAt + e.t + e.d - Now - 0.6f;
+                    After(0.6f, () => { try { Run(up); } catch (Exception) { } });
+                    continue;
+                }
+                // Black hole beams already taken count: their statuses are on, or the crust off.
+                if (e.k == "act" && file.Beams.TryGetValue(e.id.ToString(), out var taken))
+                {
+                    if (Seat(e.on) is { Alive: true, Handle: SimCharacter struck } soaker) Beam(soaker, struck, taken, 0f);
                     continue;
                 }
                 // Scenery's animation states (the statues showing), once the object is there to take them.
@@ -673,6 +710,22 @@ public sealed class ReplayScript : IFightScript
         var items = now.Events.Where(e => e.deal == handout).GroupBy(e => (e.k, e.id)).ToList();
         var party = H.Party().Where(p => p.Handle is SimCharacter).ToList();
         var locked = new HashSet<string>();
+        // A written fight's parts are by seat: it is simply handed to whoever is nearest (or farthest) now.
+        if (now.Source.StartsWith("written/"))
+        {
+            foreach (var item in items)
+            {
+                if (!file!.Rules.TryGetValue($"{item.Key.k}:{item.Key.id}", out var by)) continue;
+                var source = SourceAt(by.Source);
+                var order = party.Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(source))).Select(p => p.Slot).ToList();
+                if (by.Rule == "far") order.Reverse();
+                var i = 0;
+                // Someone already handed the other one of the pair doesn't get this one too.
+                foreach (var slot in order.Where(o => !locked.Contains(o)).Take(item.Count()).ToList()) { dealtTo[item.ElementAt(i++)] = slot; locked.Add(slot); }
+                Log($"{item.Key.k} {item.Key.id} ({by.Rule} {by.Source}): {string.Join(",", order.Take(item.Count()))}");
+            }
+            return;
+        }
         foreach (var item in items)
         {
             var kind = item.Key.k;
@@ -830,6 +883,8 @@ public sealed class ReplayScript : IFightScript
 
     private const uint ConfusedStatus = 1283;
     private const uint SleepStatus = 4894;
+    private const uint DamageDownStatus = 2911;
+    private readonly Dictionary<string, float> touched = new();
     private const uint HeadwindStatus = 1602;
     private const uint TailwindStatus = 1603;
 
@@ -843,6 +898,22 @@ public sealed class ReplayScript : IFightScript
         H.ObjectControl(handle, 409, 4, 0x80050570, 0, 0);
         After(3.08f, () => H.ObjectControl(handle, 413, 4, 8, 0, 0));
         After(3.6f, () => H.RemoveObject(handle));
+    }
+
+    // The main tank's limit break. A bot presses its own; a player in that seat has the gauge and presses it themselves.
+    private static readonly ushort[] TankLimitBreaks = [196, 863, 864, 1931];
+    private void TankLimitBreak()
+    {
+        if (Seat("T1") is not { Alive: true, IsLocal: false } tank) return;
+        if (tank.Handle is not SimPartyNpc) return;
+        try { World.Party.UseLimitBreak(AnoMech.Core.Game.Party.PartyRole.MainTank); }
+        catch (Exception x) { Log($"tank limit break: {x.Message}"); }
+        // Where the simulator's own actions are off (or it could not go out), the party still gets its cover.
+        After(1.1f, () =>
+        {
+            foreach (var p in H.Party().Where(p => p.Alive && p.Handle is SimCharacter c && !TankLimitBreaks.Any(c.HasStatus)))
+                H.ApplyStatus(p, 863, 0, 7f, "tank limit break");
+        });
     }
 
     private void PopAll(uint objectId)
@@ -877,10 +948,13 @@ public sealed class ReplayScript : IFightScript
     private void ClearRules()
     {
         spots.Clear();
+        holds.Clear();
         trusted.Clear();
         spotBy.Clear();
         sharedAt.Clear();
         given.Clear();
+        dealtTo.Clear();
+        touched.Clear();
         holderOf.Clear();
         objectSpawned.Clear();
         objectRotation.Clear();
@@ -907,7 +981,8 @@ public sealed class ReplayScript : IFightScript
     {
         if (knock.Wrong <= 0f || a.Handle is not SimCharacter c) return knock.Distance;
         var head = c.HasStatus((ushort)HeadwindStatus);
-        if (!head && !c.HasStatus((ushort)TailwindStatus)) return knock.Distance;
+        // With neither wind (it ran out, or was taken off earlier) it throws its plain distance.
+        if (!head && !c.HasStatus((ushort)TailwindStatus)) return knock.Plain > 0f ? knock.Plain : knock.Distance;
         var toSource = Shapes.Toward(a.Position, from);
         var facing = MathF.Abs(MathF.IEEERemainder(a.Rotation - toSource, 2f * MathF.PI)) < MathF.PI / 2f;
         return facing == !head ? knock.Distance : knock.Wrong;
@@ -962,14 +1037,21 @@ public sealed class ReplayScript : IFightScript
             if (fallen.Position.Y > -20f) fallen.SetPosition(new Placement(fallen.Position with { Y = -40f }, fallen.Rotation));
         }
 
-        // Walking into something deadly (a black hole) kills.
+        // Walking into a black hole hurts and leaves Damage Down.
         if (file.Deadly.Count > 0)
             foreach (var (key, enemy) in live)
             {
                 if (!enemy.IsActive || !file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var reachOf)) continue;
+                if (spawnOf.TryGetValue(key, out var formed) && Now - baseAt < formed.t + 2.8f) continue;
                 var at = enemy.Position + Middle;
                 foreach (var p in party)
-                    if (p.Alive && Vector2.Distance(Flat(p.Position), Flat(at)) < reachOf) H.Kill(p, $"walked into {Info(key)?.Name ?? "it"}");
+                {
+                    if (!p.Alive || Vector2.Distance(Flat(p.Position), Flat(at)) >= reachOf || Now - touched.GetValueOrDefault(p.Slot, -99f) < 3f) continue;
+                    touched[p.Slot] = Now;
+                    Log($"{p.Slot} walked into {Info(key)?.Name ?? "it"}");
+                    H.Strike(7, p.Position, 0f, false, [(p, 40f)], $"walked into {Info(key)?.Name ?? "it"}");
+                    H.ApplyStatus(p, DamageDownStatus, 0, 180f, "a black hole");
+                }
             }
 
         // Arrows: stepping on one carries you the way it points, and it is used up.
@@ -1345,7 +1427,8 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "put":
             {
-                if (Fixed(e.a)) break;
+                // v: a jump of the boss's own (Umbra Smash), not where a recorded tank had dragged it.
+                if (Fixed(e.a) && !e.v) break;
                 var (px, pz) = Follow(e, e.x, e.z);
                 if (e.a != null && toSpawn.FindIndex(x => x.a == e.a) is >= 0 and var queued) toSpawn[queued] = Moved(toSpawn[queued], new Event { x = px, z = pz, f = e.f });
                 else Enemy(e.a)?.SetPosition(new Placement(Local(px, pz), Rot(e.f)));
@@ -1398,7 +1481,7 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "status":
                 if (Enemy(e.who) is { } buffed) { if (e.id <= ushort.MaxValue) buffed.AddStatus((ushort)e.id, e.d, e.par == 0 ? null : (ushort)e.par); }
-                else if (Seat(e.who) is { Alive: true } target)
+                else if ((dealtTo.TryGetValue(e, out var dealtSlot) ? H.Party().FirstOrDefault(p => p.Slot == dealtSlot) : Seat(e.who)) is { Alive: true } target)
                 {
                     if (file!.Markers is { } handed && handed.Statuses.TryGetValue(e.id.ToString(), out var handedKind))
                     {
@@ -1506,6 +1589,16 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "mark":
                 // Where a player stands as their debuff runs out: what it leaves goes there, wherever they go next.
+                // "far": whoever stands furthest from an actor right now (Umbra Smash).
+                if (e.a != null && e.who == "far" && Enemy(e.b) is { } farFrom)
+                {
+                    var furthest = H.Party().Where(p => p.Alive).OrderByDescending(p => Vector2.Distance(Flat(p.Position), Flat(farFrom.Position + Middle))).FirstOrDefault();
+                    if (furthest == null) break;
+                    marks[e.a] = furthest.Position with { Y = Middle.Y };
+                    farFrom.SetRotation(Shapes.Toward(farFrom.Position + Middle, furthest.Position));
+                    Log($"mark {e.a}: {furthest.Slot} is the furthest");
+                    break;
+                }
                 if (e.a != null && e.who != null && Seat(e.who) is { } markedSeat) marks[e.a] = markedSeat.Position with { Y = Middle.Y };
                 break;
             case "spot":
@@ -1513,6 +1606,23 @@ public sealed class ReplayScript : IFightScript
                 {
                     // A spot can be where a mark was taken (a player held where they stood when something picked them).
                     var spotAt = e.at != null && e.at.StartsWith("mark:") && marks.TryGetValue(e.at[5..], out var markedAt) ? markedAt : World3(e.x, e.z);
+                    // Taking one or two tethers and then holding them on the spot, or holding one until someone takes it
+                    // and only then going to the spot: worked out as it goes (Holds).
+                    if (e.at != null && (e.at.StartsWith("take:") || e.at.StartsWith("leave:")))
+                        holds[Part(e.who)] = (e.at.StartsWith("take:"), e.at[(e.at.IndexOf(':') + 1)..].Split(','), e.f > 0f ? e.f : 3.6f, spotAt, Now + MathF.Max(0.1f, e.d));
+                    else holds.Remove(Part(e.who));
+                    // Behind an enemy facing whoever it picked (Damning Edict): the spot, or if that is in front of it, as far across its back.
+                    // (v: straight across from it instead, where either side of the room will do.)
+                    if (e.at != null && e.at.StartsWith("back:") && Enemy(e.at[5..]) is { } turnedOn)
+                    {
+                        var ahead = Shapes.Direction(turnedOn.Rotation);
+                        var root = turnedOn.Position + Middle;
+                        if (e.v && Vector3.Dot(spotAt - root, ahead) > 0f) spotAt = root * 2f - spotAt;
+                        var depth = Vector3.Dot(spotAt - root, ahead);
+                        if (depth > -3f) spotAt -= ahead * (depth + 3f);
+                        var off = Flat(spotAt) - Flat(Middle);
+                        if (off.Length() > 18f) { off = Vector2.Normalize(off) * 18f; spotAt = new Vector3(Middle.X + off.X, spotAt.Y, Middle.Z + off.Y); }
+                    }
                     spots[Part(e.who)] = (spotAt, Now + MathF.Max(0.1f, e.d));
                     // Worked out ahead to be safe from what comes (the tower sets): held exactly, not nudged.
                     if (e.rel == 1) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
@@ -1526,6 +1636,16 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "pop":
                 PopAll(e.id);
+                break;
+            case "expire":
+                // Out of time with it still on (Primordial Crust not taken off).
+                if (Seat(e.who) is { Alive: true, Handle: SimCharacter late } lateOne && late.HasStatus((ushort)e.id)) H.Kill(lateOne, e.text ?? "ran out of time");
+                break;
+            case "lbfull":
+                World.Party.LimitBreak.Set(3f);
+                break;
+            case "lb":
+                TankLimitBreak();
                 break;
             case "hold":
                 holdFacing = e.v ? e.f : null;
@@ -1704,6 +1824,7 @@ public sealed class ReplayScript : IFightScript
         if (info.Centre == "caster") area = area with { At = at };
         else if (info.Centre == "target") area = area with { At = onTarget };
         else if (info.Centre == "aimed" && aimed is { } spot) area = area with { At = spot };
+        if (Marked(e.at) is { } onMark) area = area with { At = onMark };
         if (info.Radius > 0f) area = area with { Radius = info.Radius };
         if (info.Inner > 0f) area = area with { Inner = info.Inner };
         if (info.Length > 0f) area = area with { Length = info.Length };
@@ -1750,10 +1871,12 @@ public sealed class ReplayScript : IFightScript
         // The boss's swings follow who it was hitting in the pull: when that moves to a bot tank, the bot
         // provokes it (from where the recorded tank stood, so the boss does not turn). A player tank
         // takes it over only by provoking themselves.
-        if (info.Auto && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
+        // A written fight with two bosses says which tank each one swings at.
+        var ownTank = file.Written && e.on is "T1" or "T2" && file.Written;
+        if (info.Auto && !ownTank && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
             && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
             ctx.Provoke?.Invoke(swinger.Slot);
-        var main = info.Auto ? Seat("MT") : RangedTarget(e, caster) ?? Aimed(e);
+        var main = info.Auto ? ownTank ? Seat(e.on) is { Alive: true } own ? own : Seat(e.on == "T1" ? "T2" : "T1") : Seat("MT") : RangedTarget(e, caster) ?? Aimed(e);
         if (file.Holders.ContainsKey(e.id.ToString())) main = HolderFor(e) ?? main;
         if (e.a != null && held.TryGetValue(e.a, out var grabbed) && H.Party().FirstOrDefault(p => p.Slot == grabbed.Slot) is { } taker) main = taker;
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
@@ -1843,8 +1966,17 @@ public sealed class ReplayScript : IFightScript
             if (percent <= 0f && info.Most == 0 && isArea) percent = tank ? UnseenPercent * 0.42f : UnseenPercent;
             if (forced > 0f) percent = forced;
             if (info.Split && caught.Count > 0) percent /= caught.Count;
+            if (info.Falloff > 0f)
+                percent = info.FarPercent + (info.Percent - info.FarPercent) * (1f - Math.Clamp(Vector2.Distance(Flat(actor.Position), Flat(area.At)) / info.Falloff, 0f, 1f));
+            if (info.NeedsFull)
+            {
+                var (health, most) = PartyHealth.Read(member);
+                percent = most == 0 || health >= most * (actor.IsLocal ? 0.99f : 0.4f) ? 0f : 2000f;
+            }
+            if (file.Beams.TryGetValue(e.id.ToString(), out var beam)) percent = Beam(actor, member, beam, percent);
             if (percent <= 0f) { targets.Add(new ActionEffectTarget(member.GameObjectId)); continue; }
             var amount = PartyHealth.Amount(member, percent, row.AttackType <= 0 ? null : row.AttackType == 5);
+            if (info.ToOne) amount = Math.Max(1u, PartyHealth.Read(member).Health) - 1u;
             targets.Add(new ActionEffectTarget(member.GameObjectId, [ActionEffectEntry.Damage(amount, (byte)Math.Max((sbyte)0, row.AttackType), row.Aspect)]));
             results.Add((member, amount));
         }
@@ -1898,6 +2030,24 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
+    // One beam taken: a status further on, or the crust off with the last. What it does to their health.
+    private float Beam(Actor actor, SimCharacter member, BeamInfo beam, float percent)
+    {
+        var at = Array.FindLastIndex(beam.Stacks, st => member.HasStatus((ushort)st));
+        if (at == beam.Stacks.Length - 1)
+        {
+            if (!member.HasStatus((ushort)beam.Crust)) return 2000f;
+            foreach (var st in beam.Clears.Append(beam.Crust))
+                if (member.HasStatus((ushort)st)) H.RemoveStatus(actor, st);
+            Log($"{actor.Slot} is through its crust");
+            return percent;
+        }
+        if (at >= 0) H.RemoveStatus(actor, beam.Stacks[at]);
+        H.ApplyStatus(actor, beam.Stacks[at + 1], 0, 0f, "a black hole");
+        // Still in its crust when the time runs out is a death: seen to by the event that ends it.
+        return percent;
+    }
+
     // ---- what the bosses say: the real line through the game's own battle talk when the
     // recording has its row, otherwise the words in chat.
     // Lets a test harness see each line said (it has no chat window).
@@ -1937,6 +2087,84 @@ public sealed class ReplayScript : IFightScript
         }
     }
     private readonly Dictionary<string, Vector3> marks = new();
+
+    // Where a seat taking or giving up tethers should be right now.
+    private void Holds()
+    {
+        foreach (var (slot, (take, from, reach, to, until)) in holds.ToList())
+        {
+            if (Now > until || H.Party().FirstOrDefault(p => p.Slot == slot) is not { Alive: true } me) { holds.Remove(slot); continue; }
+            var at = to;
+            if (take)
+                foreach (var key in from)
+                {
+                    if (held.TryGetValue(key, out var mine) && mine.Slot == slot) continue;
+                    if (Enemy(key) is not { } source) continue;
+                    var root = source.Position + Middle;
+                    // Before it has anyone: in front of the source, on the way to the middle.
+                    var end = held.TryGetValue(key, out var line) && H.Party().FirstOrDefault(p => p.Slot == line.Slot) is { } holder ? holder.Position : Middle;
+                    var along = end - root;
+                    at = root + along * Math.Clamp(reach / MathF.Max(1f, along.Length()), 0.15f, 0.85f);
+                    break;
+                }
+            else if (from.Any(key => held.TryGetValue(key, out var mine) && mine.Slot == slot)) at = me.Position;
+            spots[slot] = (at, until);
+        }
+    }
+
+    // The next corner on the way to a spot round whatever must not be walked into (black holes).
+    private Vector3 Round(Vector3 from, Vector3 to)
+    {
+        if (file == null || file.Deadly.Count == 0) return to;
+        var holes = new List<(Vector2 At, float Keep)>();
+        foreach (var enemy in live.Values)
+            if (enemy.IsActive && file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var reach)) holes.Add((Flat(enemy.Position + Middle), reach + 0.9f));
+        if (holes.Count == 0) return to;
+        var a = Flat(from);
+        var b = Flat(to);
+        bool Clear(Vector2 p, Vector2 q)
+        {
+            var d = q - p;
+            var len = d.LengthSquared();
+            foreach (var (h, keep) in holes)
+            {
+                var near = Vector2.Distance(h, p + d * (len < 1e-4f ? 0f : Math.Clamp(Vector2.Dot(h - p, d) / len, 0f, 1f)));
+                // Standing closer than that already (or having to end there): no closer than it is.
+                if (near < MathF.Min(keep, MathF.Min(Vector2.Distance(h, a), Vector2.Distance(h, b)) - 0.02f)) return false;
+            }
+            return true;
+        }
+        if (Clear(a, b)) return to;
+        var nodes = new List<Vector2> { a, b };
+        foreach (var (h, keep) in holes)
+            for (var k = 0; k < 8; k++)
+            {
+                var p = h + new Vector2(MathF.Cos(k * MathF.PI / 4f), MathF.Sin(k * MathF.PI / 4f)) * (keep * 1.12f);
+                if (Vector2.Distance(p, Flat(Middle)) < 18.5f && holes.All(o => Vector2.Distance(o.At, p) > o.Keep + 0.02f)) nodes.Add(p);
+            }
+        var cost = Enumerable.Repeat(float.MaxValue, nodes.Count).ToArray();
+        var came = new int[nodes.Count];
+        var done = new bool[nodes.Count];
+        cost[0] = 0f;
+        while (true)
+        {
+            var i = -1;
+            for (var n = 0; n < nodes.Count; n++) if (!done[n] && cost[n] < float.MaxValue && (i < 0 || cost[n] < cost[i])) i = n;
+            if (i < 0) return to;
+            if (i == 1) break;
+            done[i] = true;
+            for (var n = 1; n < nodes.Count; n++)
+            {
+                var way = cost[i] + Vector2.Distance(nodes[i], nodes[n]) + 0.2f;
+                if (done[n] || way >= cost[n] || !Clear(nodes[i], nodes[n])) continue;
+                cost[n] = way;
+                came[n] = i;
+            }
+        }
+        var next = 1;
+        while (came[next] != 0) next = came[next];
+        return new Vector3(nodes[next].X, to.Y, nodes[next].Y);
+    }
 
     private Vector3? Marked(string? at) => at != null && at.StartsWith("mark:") && marks.TryGetValue(at[5..], out var m) ? m : null;
 
@@ -1992,6 +2220,7 @@ public sealed class ReplayScript : IFightScript
             threats.Add(new Threat(MathF.Max(0f, due), area, main, onPlayer, wanted, info.Split, hazards));
         }
 
+        Holds();
         var (sides, drops) = Strategy(party);
         if (drops.Count > 0 && Now - lastPlanLog >= 1f)
         {
@@ -2070,10 +2299,10 @@ public sealed class ReplayScript : IFightScript
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
                 if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by
                     && Now < by - Vector2.Distance(Flat(bot.Position), Flat(safeSpot)) / BotRun - 1.0f) continue;
-                dropAt = Around(bot.Position, safeSpot, floor);
-                if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < 0.6f) continue;
+                dropAt = Around(bot.Position, Round(bot.Position, safeSpot), floor);
+                if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < (holds.ContainsKey(bot.Slot) ? 0.25f : 0.6f)) continue;
                 var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
-                if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < 0.5f) continue;
+                if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < (holds.ContainsKey(bot.Slot) ? 0.2f : 0.5f)) continue;
                 planned[bot.Slot] = dropAt;
                 ctx.Bots.Order(bot.Slot, dropAt, 7f);
                 continue;

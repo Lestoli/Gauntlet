@@ -302,7 +302,10 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
 
     public void ObjectControl(int handle, uint category, uint arg1, uint arg2, uint arg3, uint arg4)
     {
-        if (objects.TryGetValue(handle, out var spawned)) spawned.Control(category, arg1, arg2, arg3, arg4);
+        if (!objects.TryGetValue(handle, out var spawned)) return;
+        // Fading out names the object itself: this run's id, not the recorded one's.
+        if (category == 607) spawned.FadeOut();
+        else spawned.Control(category, arg1, arg2, arg3, arg4);
     }
 
     public void RemoveObject(int handle)

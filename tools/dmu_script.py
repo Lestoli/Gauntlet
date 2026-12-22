@@ -10,6 +10,7 @@ usage: dmu_script.py <dmu.json>   (replaces the Kefka stretch's pulls in place)
 """
 import json, math, random, sys
 import p2_plan as P2
+import dmu_p3_script as P3
 
 SUP = ["T1", "T2", "H1", "H2"]
 # Waymark colour partners (0 red A/1, 1 yellow B/2, 2 blue C/3, 3 purple D/4): one melee and one ranged,
@@ -718,6 +719,7 @@ def main():
         second.append({"Source": f"written/kefka-2/{n}", "Boss": B2, "End": 180.5, "Length": 180.5, "BossLost": 0.0,
                        "Killed": True, "Whole": True, "Actors": actors2(), "Events": p.ev})
     d["Segments"][1]["Variants"] = second
+    third = P3.write(d, FIXTURES)
     d["Written"] = True
     # Double-trouble Trap goes off around its marked player without hitting them: only the three beside them.
     d["Actions"]["47783"]["Spares"] = True
@@ -743,7 +745,7 @@ def main():
     # An arrow takes whoever is on it for a fifth of a second, not someone thrown across it mid-flight.
     d["Teleporters"]["2015267"]["Grace"] = 0.2
     json.dump(d, open(path, "w"), separators=(",", ":"))
-    print(f"Kefka phases 1 and 2: {len(variants)} + {len(second)} written pulls")
+    print(f"Kefka phases 1 and 2, Chaos and Exdeath: {len(variants)} + {len(second)} + {third} written pulls")
 
 
 if __name__ == "__main__":

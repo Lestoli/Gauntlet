@@ -2614,6 +2614,12 @@ public sealed class ReplayScript : IFightScript
                 }
                 continue;
             }
+            // Landed: whatever it was walking to before it was thrown is forgotten.
+            if (file.Strat?.Loose == true && braced.Remove(bot.Slot) && planned.ContainsKey(bot.Slot))
+            {
+                planned[bot.Slot] = bot.Position;
+                ctx.Bots.Order(bot.Slot, bot.Position, 7f);
+            }
             var home = Home(bot.Slot, aggro, bossAt, facing, reach, arena);
             if (zones.Count > 0)
             {

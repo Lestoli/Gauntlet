@@ -26,10 +26,12 @@ def law(p, t, light, spots, until=None):
 def jury(p, t, law_t):
     """A line at each; then where they stood, circles to be out of or rings to be out of; then together."""
     light = p.coin(); p.move(t - 7.0, BOSS, 0, 0); p.cast(t, 33254 if light else 33255, 6.0); p.aimed(t + 0.2, 33256 if light else 33257, rect(50, 8), ALL, 0, 0, name="Jury Overruling", base=160, by=BOSS)
-    r = 8.0 if light else 3.6; p.clock(t + 0.1, r, until=t + 0.35)
+    r = 8.0 if light else 6.8; p.clock(t + 0.1, r, until=t + 0.35)
     for s in ALL: k = f"JR{int(t)}{s}"; p.drop(t + 0.3, k, s); p.aoe(t + 3.4, 33258 if light else 33259, circle(5) if light else donut(2, 9), s=3.1, name="Illusory Glare" if light else "Illusory Gloom", mark=k, base=200)
-    p.clock(t + 3.3, 15.5)
-    law(p, law_t, light, ((-12, 0), (12, 0)) if light else ((-9, -9), (9, -9), (-9, 9), (9, 9)))
+    p.clock(t + 3.3, 15.5 if light else 16.6)
+    # Whoever is next to whom on the clock.
+    if light: [(p.stack(law_t, 33276, g[0], g, 6.0, name="Inevitable Law"), p.camp(law_t, [(g, q)])) for g, q in ((["H1", "D1", "D4", "T1"], (-10.5, -2)), (["H2", "D2", "D3", "T2"], (10.5, 2)))]
+    else: [(p.stack(law_t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(law_t, [(pr, at(a, 13.0))])) for pr, a in ((("T1", "D4"), 337.5), (("H2", "D3"), 67.5), (("T2", "D2"), 157.5), (("H1", "D1"), 247.5))]
 
 
 def upheld(p, t, law_t):

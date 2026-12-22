@@ -1,0 +1,97 @@
+{
+ "Name": "P5S - Proto-Carbuncle",
+ "TerritoryId": 1082,
+ "Center": {
+  "X": 100.0,
+  "Y": -300.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 15.0,
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Ruby Glow 1",
+   "At": 18
+  },
+  {
+   "Name": "Venom Towers",
+   "At": 68
+  },
+  {
+   "Name": "Ruby Glow 2",
+   "At": 111
+  },
+  {
+   "Name": "Ruby Glow 3",
+   "At": 155
+  },
+  {
+   "Name": "Venom Squall",
+   "At": 207
+  },
+  {
+   "Name": "Starving Stampede",
+   "At": 241
+  },
+  {
+   "Name": "Ruby Glow 4",
+   "At": 288
+  },
+  {
+   "Name": "Ruby Glow 5",
+   "At": 348
+  },
+  {
+   "Name": "Ruby Glow 6",
+   "At": 438
+  },
+  {
+   "Name": "Venom Squall 2",
+   "At": 507
+  },
+  {
+   "Name": "Sonic Shatter",
+   "At": 560
+  },
+  {
+   "Name": "Acidic Slaver (enrage)",
+   "At": 588
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Proto-Carbuncle",
+   "BossBaseId": 14826,
+   "BossName": "Proto-Carbuncle",
+   "HpMillions": 170.4,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:p5s",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 632.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

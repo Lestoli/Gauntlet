@@ -100,7 +100,7 @@ def touchdown(p, t):
     p.cast(t, 33421, 8.0); p.aoe(t + 1.0, 33422, circle(20), 0, 0, s=9.0, name="Touchdown", base=500); over(p, t + 0.8, t + 7.0)
 
 
-SIDE8 = {s: ((-1 if s in G1 else 1) * 25, -28 + 7.6 * (G1 if s in G1 else G2).index(s)) for s in ALL}
+SIDE8 = {s: ((-1 if s in G1 else 1) * 25, -22 + 6.7 * (G1 if s in G1 else G2).index(s)) for s in ALL}
 SIDE4 = ((-25, -11), (25, -11), (-25, -2), (25, -2))
 
 
@@ -120,7 +120,7 @@ def turrets(p, t, rounds):
         for i in pr: e = p.enemy(t, f"TU{i}", 0x3F20, "Pandaemoniac Pillar", *seat[names[i]], 90 if i % 2 == 0 else 270, until=rounds[n] + 0.8); p.icon(t + 2.0, e, 336 + n)
     for n, (w, pr) in enumerate(zip(rounds, prs)):
         who = [ALL[(2 * n + k) % 8] for k in (0, 1)]
-        for i, s in zip(pr, who): x, z = seat[names[i]]; p.F.info(33416, "Peal of Condemnation", 220, rect(50, 5), AimFirst=True); p.E(w, "act", a=f"0.0:TU{i}", id=33416, x=0, z=0, f=90.0 if x < 0 else 270.0, on=s, hits=[s]); p.go(w - 0.1, {s: (-x * 0.7, z + (2.8 if z < 0 else -2.8) * (0 if i % 2 == 0 else 2))}, w + 0.3)
+        for i, s in zip(pr, who): x, z = seat[names[i]]; p.F.info(33416, "Peal of Condemnation", 220, rect(50, 5), AimFirst=True); p.E(w, "act", a=f"0.0:TU{i}", id=33416, x=0, z=0, f=90.0 if x < 0 else 270.0, on=s, hits=[s]); p.go(w - 0.1, {s: (7.7, z + (5.5 if z < 0 else -5.5)) if x < 0 else (0, z)}, w + 0.3)
         zz = seat[names[pr[0]]][1]; p.camp(w - 0.1, [([s for s in ALL if s not in who], (0, zz + (13 if zz < 0 else -13)))], w + 0.3)
 
 

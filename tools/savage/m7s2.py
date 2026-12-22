@@ -1,13 +1,10 @@
-"""AAC Cruiserweight M3 (Savage), the second room: between the buildings.
-
-Played on the first room's floor, cut down to the second one's width: how high the real one stands isn't in any of
-the sources, and a wrong guess would drop everyone through it."""
+"""AAC Cruiserweight M3 (Savage), the second room: between the buildings."""
 from m7_common import *
 
 T = 158.0
 HOME = {"T1": (0, -8), "T2": (4, -7), "D1": (-4, -5), "D2": (4, -3), "H1": (-4, 4), "H2": (4, 4), "D3": (-3, 8), "D4": (3, 8)}
-FIGHT = Fight("m7s2", "M7S Part 2 - Brute Abombinator", 1261, 0x4783, "Brute Abombinator", 198.0, square=True, auto=42330, start=(0, -18), begin=12.0, homes=HOME)
-WALLS = {0: (0, -20), 90: (12.5, 0), 180: (0, 20), 270: (-12.5, 0)}
+FIGHT = Fight("m7s2", "M7S Part 2 - Brute Abombinator", 1261, 0x4783, "Brute Abombinator", 198.0, center=(100.0, 5.0), y=-200.0, radius=25.0, square=True, auto=42330, start=(0, -22), begin=12.0, homes=HOME)
+WALLS = {0: (0, -25), 90: (12.5, 0), 180: (0, 25), 270: (-12.5, 0)}
 
 
 def swing(p, t, club, glower=True):
@@ -22,7 +19,7 @@ def swing(p, t, club, glower=True):
     b = t + 4.9
     p.aoe(b, 43340, rect(65, 14), x, z, w + 180, s=4.0, name="Glower Power", base=330)
     p.spread(b - 0.1, 42374, ALL, 6.0, name="Electrogenetic Force", base=180)
-    if w in (0, 180): spots = [(-10.5, -18), (-10.5, -6), (-10.5, 6), (-10.5, 18), (10.5, -18), (10.5, -6), (10.5, 6), (10.5, 18)]
+    if w in (0, 180): spots = [(-10.5, -19), (-10.5, -6.5), (-10.5, 6.5), (-10.5, 19), (10.5, -19), (10.5, -6.5), (10.5, 6.5), (10.5, 19)]
     else: spots = [(-8, -18.5), (0, -11), (8, -18.5), (-11, -9.5), (-8, 18.5), (0, 11), (8, 18.5), (11, 9.5)]
     p.go(b - 0.1, dict(zip(ALL, spots)))
 
@@ -32,12 +29,12 @@ def flare(p, t):
     s = p.one(HEALS + DPS); p.icon(t - 6.5, s, 327)
     p.aoe(t, 43156, circle(23, Centre="target"), name="Abominable Blink", base=200, hits=[s], dd=False); p.ev[-1]["on"] = s
     side = p.one([-1, 1])
-    p.go(t, {s: (0, 19 * side)}); p.camp(t, [([o for o in ALL if o != s], (0, -8 * side))])
+    p.go(t, {s: (0, 23.5 * side)}); p.camp(t, [([o for o in ALL if o != s], (0, -8 * side))])
 
 
 def pull(p):
     r = p.r
-    p.zone(0.05, "room", "outrect", 0, 0, 12.5, 20.5, why="fell between the buildings")
+    p.zone(0.05, "room", "outrect", 0, 0, 12.5, 25.0, why="fell between the buildings")
     p.F.info(42367, "", 0, dict(Kind="none")); p.F.info(42368, "", 0, dict(Kind="none"))
     p.mark(168 - T, "Brutish Swing")
     club = ring(p, 170.4 - T, (42367, 42368)); swing(p, 184.4 - T, club)
@@ -47,8 +44,8 @@ def pull(p):
     club = ring(p, 210.4 - T, (42367, 42368)); flare(p, 222.5 - T)
     p.say_cast(231.6 - T, 42378, 4.0)
     for _ in range(60):
-        hz = [(237.6 + 2 * n - T, circle(8), r.uniform(-12, 12), r.uniform(-19, 19), 0) for n in range(3) for _ in range(6)]
-        path = route(p, hz, (0.0, 0.0), 232.0 - T, size=19, step=1.5, grow=0.7, bad=lambda t, x, z: abs(x) > 11.5)
+        hz = [(237.6 + 2 * n - T, circle(8), r.uniform(-12, 12), r.uniform(-24, 24), 0) for n in range(3) for _ in range(6)]
+        path = route(p, hz, (0.0, 0.0), 232.0 - T, size=24, step=1.5, grow=0.7, bad=lambda t, x, z: abs(x) > 11.5)
         if path: break
     for t, sh, x, z, _ in hz: p.aoe(t, 42379, sh, x, z, s=5.0, name="Sporesplosion", base=230)
     follow(p, path or [])
@@ -62,7 +59,7 @@ def pull(p):
     order = list(zip(p.mix(SUP), p.mix(DPS)))
     for n, t in enumerate((294.2, 299.2, 304.2, 309.2)):
         two = order[n]; turned = p.coin()
-        z = p.one([-18, 18]); spots = [(-10.5, z), (10.5, z)]
+        z = p.one([-20, 20]); spots = [(-10.5, z), (10.5, z)]
         p.icon(t - 5 - T, two, 466); p.spread(t - T, 42392, two, 6.0, name="Strange Seeds", s=5.0)
         p.go(t - T, dict(zip(two, spots))); p.camp(t - T, [([s for s in ALL if s not in two], (0, -4 if z > 0 else 4))])
         plants(p, t + 4.7 - T, spots, turned, (42393, 42394))

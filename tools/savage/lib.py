@@ -275,8 +275,8 @@ class Pull:
     def map(self, t, i, val): self.E(t, "map", i=i, val=val)
 
     # ---- the floor
-    def zone(self, t, key, kind, x, z, s, l=0.0, f=0.0, d=0.0, kills=True, hurts=None, why=None, mark=None):
-        self.E(t, "zone", at=f"mark:{mark}" if mark else None, a=key, n=kind, x=self.X(x), z=self.Z(z), s=s, l=l, f=f, d=d, v=kills, od=hurts, text=why)
+    def zone(self, t, key, kind, x, z, s, l=0.0, f=0.0, d=0.0, kills=True, hurts=None, why=None, mark=None, count=None):
+        self.E(t, "zone", i=count, at=f"mark:{mark}" if mark else None, a=key, n=kind, x=self.X(x), z=self.Z(z), s=s, l=l, f=f, d=d, v=kills, od=hurts, text=why)
     def unzone(self, t, key): self.E(t, "unzone", a=key)
 
     # ---- where the bots stand: there by `by`, until `until`
@@ -391,6 +391,16 @@ def clear(hazards, near, size, square=False, grow=1.0, step=1.0, apart=None):
             d = math.hypot(x - near[0], z - near[1])
             if best is None or d < best[0]: best = (d, (x, z))
     return best[1] if best else near
+
+
+def fan(hazards, r, n, grow=1.0, start=0.0):
+    """n spots evenly round a circle, turned as little as it takes to clear what is coming."""
+    for k in range(0, 61):
+        for sign in (1, -1):
+            a = start + sign * 1.5 * k
+            spots = [at(a + 360.0 / n * i, r) for i in range(n)]
+            if not any(inside(s, x, z, f, *q, grow) for q in spots for s, x, z, f in hazards): return spots
+    return [at(start + 360.0 / n * i, r) for i in range(n)]
 
 
 def follow(p, path, seats=ALL):

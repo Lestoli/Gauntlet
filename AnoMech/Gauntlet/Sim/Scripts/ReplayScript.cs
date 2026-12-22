@@ -2262,8 +2262,38 @@ public sealed class ReplayScript : IFightScript
             "donut" => off.Length() <= e.s && off.Length() >= e.l,
             "rect" => across <= e.s && along <= e.l,
             "outrect" => across > e.s || along > e.l,
+            // All but i round platforms, s across from middle to edge, l out from the middle, the first of them f round.
+            "islands" => Enumerable.Range(0, Math.Max(1, e.i)).All(k => Vector2.Distance(Flat(p), Island(e, k)) > e.s),
             _ => off.Length() <= e.s,
         };
+    }
+
+    private static Vector2 Island(Event e, int k) => new Vector2(e.x, e.z) + Flat(Shapes.Direction(Rot(e.f + 360f / Math.Max(1, e.i) * k))) * e.l;
+
+    // Platforms with nothing between them: walking up to the edge that faces the next one carries a player over, as
+    // the winds there do.
+    private float leaptAt = -99f;
+    private void Leaps()
+    {
+        if (Now - leaptAt < 2f) return;
+        foreach (var z in zones.Values.Where(z => z.E.n == "islands").Select(z => z.E).ToList())
+            foreach (var p in H.Party().Where(p => p.Alive && p.Handle is not SimPartyNpc))
+            {
+                var at = Flat(p.Position);
+                var from = Enumerable.Range(0, z.i).OrderBy(k => Vector2.Distance(at, Island(z, k))).First();
+                var here = Island(z, from);
+                if (Vector2.Distance(at, here) < z.s - 1.6f) continue;
+                foreach (var k in new[] { (from + 1) % z.i, (from + z.i - 1) % z.i })
+                {
+                    var there = Island(z, k);
+                    if (Vector2.Dot(Vector2.Normalize(at - here), Vector2.Normalize(there - here)) < 0.94f) continue;
+                    if (zones.Values.Any(o => o.E != z && o.E.v && Now >= o.From && InZone(o.E, new Vector3(there.X, p.Position.Y, there.Y)))) continue;
+                    var way = Vector2.Normalize(there - at);
+                    leaptAt = Now;
+                    H.Knockback(p, p.Position - new Vector3(way.X, 0f, way.Y), Vector2.Distance(at, there) - z.s + 3.5f);
+                    return;
+                }
+            }
     }
 
     // How far off a zone a bot keeps: the same shape, a little larger.
@@ -2271,6 +2301,7 @@ public sealed class ReplayScript : IFightScript
     {
         var w = e.Copy();
         if (e.n == "outrect") { w.s -= by; w.l -= by; }
+        else if (e.n == "islands") w.s -= by;
         else if (e.n == "donut") { w.s += by; w.l = MathF.Max(0f, w.l - by); }
         else { w.s += by; if (e.n == "rect") w.l += by; }
         return w;
@@ -2282,6 +2313,7 @@ public sealed class ReplayScript : IFightScript
     {
         foreach (var key in zones.Where(z => Now > z.Value.Until).Select(z => z.Key).ToList()) zones.Remove(key);
         if (zones.Count == 0) { inZone.Clear(); return; }
+        Leaps();
         var tick = (zoneTick += delta) >= 1f;
         if (tick) zoneTick = 0f;
         foreach (var p in H.Party())
@@ -2578,7 +2610,12 @@ public sealed class ReplayScript : IFightScript
             var firstThreats = heldFor.TryGetValue(bot.Slot, out var holdingFor) ? threats.Where(t => t.Due <= holdingFor + 0.3f).ToList() : threats;
             // Where the party goes together, each to their own spot: what is aimed at someone is taken care of by the
             // spots, and says nothing yet while they are all still on their way.
-            if (file.Strat?.Loose == true) firstThreats = firstThreats.Where(t => t.Main == null).ToList();
+            // Nor does what lands once they have moved on from there.
+            if (file.Strat?.Loose == true)
+            {
+                var leaves = spots.TryGetValue(bot.Slot, out var held) ? held.Until - Now + 0.2f : 99f;
+                firstThreats = firstThreats.Where(t => t.Main == null && t.Due <= leaves).ToList();
+            }
             if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
             // Not time to go yet: it keeps where it is, and out of the way of whatever comes before (what comes with
             // or after its part is what its spot is for).

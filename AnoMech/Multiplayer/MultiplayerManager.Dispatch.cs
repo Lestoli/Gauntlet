@@ -448,10 +448,10 @@ public sealed partial class MultiplayerManager
                 break;
             }
             case GauntletVitalsMessage vitals when PeerInRun:
-                Gauntlet.Sim.PartyHealth.OnHostVitals(Plugin.Game.World, vitals.Health, vitals.MaxHealth, vitals.Shield);
+                Gauntlet.Sim.PartyHealth.OnHostVitals(Plugin.Game.World, vitals.Health, vitals.MaxHealth, vitals.Shield, vitals.HealPercent);
                 break;
             case GauntletHealTestMessage practice when PeerInRun:
-                Gauntlet.Sim.HealTest.OnHost(NetGuard.Cap(practice.Rounds, 40), NetGuard.Cap(practice.Rows, 400), NetGuard.Clean(practice.Coming), practice.Now);
+                Gauntlet.Sim.HealTest.OnHost(NetGuard.Cap(practice.Rounds, 40), NetGuard.Cap(practice.Rows, 400), NetGuard.Clean(practice.Coming), practice.Now, NetGuard.Cap(practice.Hits ?? [], 60));
                 break;
             case GauntletRaisedMessage raised when PeerInRun:
                 Gauntlet.Sim.PartyHealth.OnHostRaised(Plugin.Game.World, raised.Seat);

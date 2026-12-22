@@ -25,10 +25,11 @@ public sealed class HealTestWindow : Window
 
     public override void Draw()
     {
-        ImGui.TextUnformatted(HealTest.Coming.Length > 0 ? $"Now: {HealTest.Coming}" : "Heal up; the next hit is on its way.");
+        ImGui.TextUnformatted(HealTest.Dummies ? $"{HealTest.DummyName} is the dummy: 20,000,000 health, kept near half." : HealTest.Coming.Length > 0 ? $"Now: {HealTest.Coming}" : "Heal up; the next hit is on its way.");
         if (!ImGui.BeginTabBar("##healtesttabs")) return;
         if (ImGui.BeginTabItem("Hits")) { DrawRounds(); ImGui.EndTabItem(); }
         if (ImGui.BeginTabItem("Healing")) { DrawHealing(); ImGui.EndTabItem(); }
+        if (ImGui.BeginTabItem("Every heal")) { DrawHits(); ImGui.EndTabItem(); }
         ImGui.EndTabBar();
     }
 
@@ -59,6 +60,25 @@ public sealed class HealTestWindow : Window
             else ImGui.TextColored(Good, $"{round.FullAfter:0.0}s");
             ImGui.TableNextColumn();
             if (round.Deaths > 0) ImGui.TextColored(Off, round.Deaths.ToString());
+        }
+        ImGui.EndTable();
+    }
+
+    private static void DrawHits()
+    {
+        ImGui.TextDisabled("Each heal, tick and barrier as it landed, newest first; the amount is what one player got.");
+        if (!Table("##healtesthits", "Time", "Seat", "Heal", "What", "On", "Potency", "Amount", "Per 100 potency")) return;
+        foreach (var hit in Enumerable.Reverse(HealTest.Hits).ToList())
+        {
+            ImGui.TableNextRow();
+            Cell($"{hit.At:0.0}");
+            Cell(HealTest.Seats[hit.Seat]);
+            Cell(hit.Name);
+            Cell(hit.What);
+            Cell(hit.Count >= 8 ? "everyone" : hit.On);
+            Cell(hit.Potency > 0 ? $"{hit.Potency:0}" : "");
+            Cell($"{hit.Amount:N0}");
+            Cell(hit.Potency > 0 ? $"{100 * hit.Amount / hit.Potency:N0}" : "");
         }
         ImGui.EndTable();
     }

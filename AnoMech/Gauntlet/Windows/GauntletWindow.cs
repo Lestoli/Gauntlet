@@ -159,6 +159,8 @@ public sealed class GauntletWindow : Window, IDisposable
         if (Sim.HealTest.Selected)
         {
             ImGui.TextWrapped("One hit after another to heal through, sized like the level 100 fights' and drawn at random from the kinds ticked below. The bots mitigate and stand where they should; the healing is yours.");
+            var still = Store.HealTestDummy;
+            if (ImGui.Checkbox("Healing dummy: no hits, a tank with 20 million health kept near half, and every heal's number listed (from the next start)##gauntlethealdummy", ref still)) { Store.HealTestDummy = still; changed = true; }
             var gap = Store.HealTestGap;
             ImGui.SetNextItemWidth(120);
             if (ImGui.InputFloat("Seconds to heal before the next cast##gauntlethealgap", ref gap, 1f, 5f, "%.0f")) { Store.HealTestGap = Math.Clamp(gap, 2f, 60f); changed = true; }

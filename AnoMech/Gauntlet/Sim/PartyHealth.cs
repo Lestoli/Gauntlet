@@ -82,6 +82,8 @@ public static unsafe class PartyHealth
     public static void Reset()
     {
         PlayerKit.Reset();
+        HealTest.PutBack();
+        expected.Clear();
         Array.Clear(healIn);
         Array.Clear(deadFor);
         Array.Clear(weakUntil);
@@ -115,12 +117,12 @@ public static unsafe class PartyHealth
     private static readonly byte[] sentShield = new byte[8];
     private static float sinceVitals, sinceVitalsSent;
 
-    // Four times a second while anything changed, and every two seconds regardless.
+    // At once when anything changed (no more than twenty times a second), and every two seconds regardless.
     private static void SyncVitals(SimWorld world, float deltaSeconds)
     {
         if (Plugin.Multiplayer is not { IsHost: true } session) return;
         sinceVitalsSent += deltaSeconds;
-        if ((sinceVitals += deltaSeconds) < 0.25f) return;
+        if ((sinceVitals += deltaSeconds) < 0.05f) return;
         sinceVitals = 0f;
         var health = new uint[8];
         var max = new uint[8];
@@ -138,14 +140,28 @@ public static unsafe class PartyHealth
         sinceVitalsSent = 0f;
         health.CopyTo(sentHealth, 0);
         shield.CopyTo(sentShield, 0);
-        session.GauntletBroadcast(new AnoMech.Multiplayer.GauntletVitalsMessage(health, max, shield));
+        session.GauntletBroadcast(new AnoMech.Multiplayer.GauntletVitalsMessage(health, max, shield, GauntletCore.Store.HealPercentPer100Potency));
     }
 
     // On another player's client: each seat's health and barrier set to the host's, scaled to
     // this client's own maximum for that seat. The dead are left to the packets that kill and raise.
-    public static void OnHostVitals(SimWorld world, uint[]? health, uint[]? max, byte[]? shield)
+    public static void OnHostVitals(SimWorld world, uint[]? health, uint[]? max, byte[]? shield, float healPercent = 0f)
     {
         if (health is not { Length: 8 } || max is not { Length: 8 } || shield is not { Length: 8 }) return;
+        PlayerKit.HostHealPercent = float.IsFinite(healPercent) ? healPercent : 0f;
+        // The host's number has gone up by a heal of ours: it is in there now.
+        if (held is { } before)
+            for (var i = 0; i < 8; i++)
+            {
+                if (max[i] == 0 || before.Max[i] == 0) continue;
+                var rise = (double)health[i] / max[i] - (double)before.Health[i] / before.Max[i];
+                for (var e = 0; e < expected.Count && rise > 0; e++)
+                {
+                    if (expected[e].Seat != i || rise < expected[e].Share * 0.5 && health[i] < max[i]) continue;
+                    rise -= expected[e].Share;
+                    expected.RemoveAt(e--);
+                }
+            }
         held = (health, max, shield);
         ShowVitals(world, health, max, shield);
     }
@@ -154,9 +170,24 @@ public static unsafe class PartyHealth
     // their own (none, usually) and would blank it here until the host next sends one.
     private static (uint[] Health, uint[] Max, byte[] Shield)? held;
 
-    // Every frame, on every client of a run.
-    public static void KeepShown(SimWorld world)
+    // This client's own heals the host has not answered yet, as shares of each member's health: shown at once
+    // rather than a round trip later, and dropped if the host doesn't bear them out.
+    private static readonly List<(int Seat, double Share, long Until)> expected = new();
+
+    public static void Expect(SimWorld world, SimCharacter member, uint amount)
     {
+        var chara = Of(member);
+        if (chara == null || chara->MaxHealth == 0 || amount == 0) return;
+        for (var i = 0; i < 8; i++)
+            if (ReferenceEquals(world.Party.Get(i), member)) expected.Add((i, (double)amount / chara->MaxHealth, Environment.TickCount64 + 800));
+    }
+
+    // Every frame, on every client of a run.
+    public static void KeepShown(SimWorld world, float deltaSeconds)
+    {
+        if (Plugin.Multiplayer is { GauntletIsPeer: true }) PlayerKit.PeerTick(world, deltaSeconds);
+        else expected.Clear();
+        expected.RemoveAll(e => e.Until < Environment.TickCount64);
         if (Plugin.Multiplayer is not { GauntletIsPeer: true }) held = null;
         else if (held is { } last) ShowVitals(world, last.Health, last.Max, last.Shield);
         MirrorToPartyList(world);
@@ -194,7 +225,11 @@ public static unsafe class PartyHealth
             if (max[i] == 0 || health[i] == 0 || world.Party.Get(i) is not { } member) continue;
             var chara = Of(member);
             if (chara == null || chara->MaxHealth == 0 || chara->Health == 0) continue;
-            var scaled = (uint)Math.Clamp((ulong)Math.Min(health[i], max[i]) * chara->MaxHealth / max[i], 1UL, chara->MaxHealth);
+            // The healing practice's dummy has far more health than the seat would here, or had until now.
+            if (max[i] > chara->MaxHealth * 5UL || chara->MaxHealth > max[i] * 5UL) chara->MaxHealth = max[i];
+            var share = (double)Math.Min(health[i], max[i]) / max[i];
+            foreach (var e in expected) if (e.Seat == i) share += e.Share;
+            var scaled = (uint)Math.Clamp(share * chara->MaxHealth, 1.0, chara->MaxHealth);
             if (chara->Health != scaled) chara->Health = scaled;
             var barrier = Math.Min(shield[i], (byte)100);
             if (chara->ShieldValue != barrier) chara->ShieldValue = barrier;

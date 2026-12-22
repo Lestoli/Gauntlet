@@ -38,13 +38,13 @@ public sealed class HealTestScript(ScriptContext context) : FightScriptBase(cont
         HealTest.Begin(World);
         GauntletCore.HealTestWindow.IsOpen = true;
         BotRotation.ExtraUpcoming = within => coming.Where(c => c.Lands >= Now && c.Lands <= Now + within).Select(c => (c.Lands - Now, c.Hit)).ToList();
-        World.Announce("Healing practice: the first hit comes in about ten seconds.");
+        World.Announce(HealTest.Dummies ? "Healing dummy: nothing will hit you. Heal the tank." : "Healing practice: the first hit comes in about ten seconds.");
     }
 
     protected override void Schedule()
     {
         Home();
-        At(Now + 6f, NextHit);
+        if (!HealTest.Dummies) At(Now + 6f, NextHit);
         At(Now, Watch);
     }
 
@@ -56,7 +56,8 @@ public sealed class HealTestScript(ScriptContext context) : FightScriptBase(cont
         var since = watched > 0f && Now > watched ? Now - watched : 0f;
         watched = Now;
         var person = World.Party.Get(2) is { } first && first is not SimPartyNpc || World.Party.Get(3) is { } second && second is not SimPartyNpc;
-        BotRotation.HealersHold = person && !GauntletCore.Store.HealTestCoHealer;
+        BotRotation.HealersHold = HealTest.Dummies || person && !GauntletCore.Store.HealTestCoHealer;
+        HealTest.HoldDummies(MathF.Min(since, 1f));
         HealTest.Tick(MathF.Min(since, 1f));
         coming.RemoveAll(c => c.Lands < Now - 1f);
         After(0.05f, Watch);

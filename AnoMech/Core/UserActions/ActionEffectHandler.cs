@@ -14,7 +14,7 @@ namespace AnoMech.Core.UserActions;
 // sees actual, once-per-execution calls.
 internal sealed unsafe class ActionEffectHandler : IUserActionHandler
 {
-    public void OnAction(ActionType actionType, uint actionId)
+    public void OnAction(ActionType actionType, uint actionId, ulong targetId)
     {
         if (actionType != ActionType.Action) return;
         var role = PlayerCombo.RoleOf(actionId);
@@ -25,6 +25,10 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
         if (am == null) return;
         // SourceSequence makes the client treat it as that action resolving.
         var target = DeliveryTarget(player);
+        // Aimed at a party member who isn't the target (a mouseover or a <tt> macro): that member.
+        if (Plugin.Game is { } aiming)
+            for (var i = 0; i < 8; i++)
+                if (aiming.World.Party.Get(i) is { } picked && (ulong)picked.GameObjectId == targetId) target = picked.GameObjectId;
         if (Plugin.Game?.World.Party.Player is { } acting)
         {
             Gauntlet.Sim.PartyHealth.Acted(acting);

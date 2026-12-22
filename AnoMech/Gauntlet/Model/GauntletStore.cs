@@ -35,6 +35,7 @@ public sealed class GauntletStore
     public float HealTestGap = 8f;
     public List<string> HealTestOff = [];
     public bool HealTestCoHealer;
+    public bool HealTestDummy;
     // Inn runs keep everyone at their own level instead of syncing to the duty's.
     public bool Unsynced = true;
     // With Unsynced: a job below level 100 is played as level 100 for the run (this client only).

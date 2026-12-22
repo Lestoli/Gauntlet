@@ -75,7 +75,7 @@ public static class GauntletCore
         Vfx.Tick(deltaSeconds);
         Training.Tick(deltaSeconds);
         if (inSim && Training.Armed && Plugin.Game is { } game)
-            try { Sim.PartyHealth.KeepShown(game.World); } catch (Exception) { }
+            try { Sim.PartyHealth.KeepShown(game.World, deltaSeconds); } catch (Exception) { }
         Live.Tick(deltaSeconds);
         Sim.PartyHealth.PeerTick(deltaSeconds);
         try { Recorder?.Tick(); } catch (System.Exception) { }

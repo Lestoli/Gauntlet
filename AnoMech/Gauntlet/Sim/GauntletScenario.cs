@@ -420,7 +420,7 @@ public sealed class GauntletScenario : IScenario
         if (boss.IsCasting) sinceAuto = MathF.Min(sinceAuto, MathF.Max(1f, def.AutoAttackInterval) - 1.5f);
         // Nor does it swing on top of another attack of its own: cutting one animation short with the next is what made it jerk.
         if (simHost != null && runSeconds - simHost.BossActedAt < 1.8f) sinceAuto = MathF.Min(sinceAuto, MathF.Max(1f, def.AutoAttackInterval) - 0.9f);
-        if (GauntletCore.Store.BossAutoAttacks && def.AutoAttackId != 0 && tank != null && sinceAuto >= MathF.Max(1f, def.AutoAttackInterval) && !boss.IsCasting
+        if (GauntletCore.Store.BossAutoAttacks && !HealTest.Dummies && def.AutoAttackId != 0 && tank != null && sinceAuto >= MathF.Max(1f, def.AutoAttackInterval) && !boss.IsCasting
             && Natives.Data.Action(def.AutoAttackId) != null)
         {
             sinceAuto = 0f;

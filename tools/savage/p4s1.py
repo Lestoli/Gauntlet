@@ -59,11 +59,11 @@ def pinax(p, t, where, e, at_=None, toward=None):
         p.raid(t, 27091, 0, 230, "Mekhane Levinstrike"); p.camp(t, [(ALL, (opp[0] * 1.5, opp[1] * 1.5))]); return {s: (opp[0] * 1.5, opp[1] * 1.5) for s in ALL}
 
 
-def shift(p, t, jump, d):
+def shift(p, t, jump, d, start):
     """He crosses to one wall. A sword: a cleave out from it. A cloak: everyone thrown away from it."""
     x, z = at(d, 17.0); sword = p.coin(); k = CARD.index(d); aid = (27138, 27140, 27139, 27141)[k] if sword else (27133, 27135, 27134, 27136)[k]
     p.cast(jump, aid, 7.5, f=d); p.move(jump, BOSS, x, z, d + 180, speed=40)
-    if sword: p.aoe(t, 27142, cone(50, 120), x, z, d + 180, name="Shifting Strike", base=330); p.camp(t, [(G1, turn((-17.5, -15.5), d)), (G2, turn((17.5, -15.5), d))])
+    if sword: p.aoe(t, 27142, cone(50, 120), x, z, d + 180, name="Shifting Strike", base=330); p.camp(t, [(ALL, min((turn((-17.5, -15.5), d), turn((17.5, -15.5), d)), key=lambda q: math.dist(q, start["T1"])))])
     else: p.push(t, 27137, 25.0, x, z, name="Shifting Strike", base=230); u = at(d + 180, 2.0); p.go(t, {s: (x + u[0] + (0.15 * (i - 4) * (u[1] != 0 and abs(u[1]) > 1)), z + u[1] + (0.15 * (i - 4) * (abs(u[0]) > 1))) for i, s in enumerate(ALL)}, t + 0.3, exact=True)
 
 
@@ -72,8 +72,8 @@ def pinaxes(p, t):
     w = scene(p, t); a, b = p.mix([WATER, BOLT]); c, d = p.mix([ACID, FIRE]); p.mark(t + 8, "Pinax"); p.cast(t + 13.2, 27087, 5.0)
     q = pinax(p, t + 23.2, w, a); pinax(p, t + 26.3, w, c, q); p.move(t + 28.2, BOSS, 0, 0); x, z = CORNER[w[b]]
     # He goes to a wall by where that leaves the party: the far corner's for the lightning; for the water, wherever they let it throw them.
-    d = p.one([(90 if x < 0 else 270), (180 if z < 0 else 0)]) if b == BOLT else p.one(CARD)
-    pinax(p, t + 36.1, w, b, toward=d); shift(p, t + 39.8, t + 38.2, d); pinax(p, t + 47.0, w, d); p.move(t + 50.0, BOSS, 0, 0)
+    wall = p.one([(90 if x < 0 else 270), (180 if z < 0 else 0)]) if b == BOLT else p.one(CARD)
+    q = pinax(p, t + 36.1, w, b, toward=wall); shift(p, t + 39.8, t + 38.2, wall, q); pinax(p, t + 47.0, w, d); p.move(t + 50.0, BOSS, 0, 0)
 
 
 def roles(p, t):

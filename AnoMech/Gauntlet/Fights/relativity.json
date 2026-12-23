@@ -1,0 +1,71 @@
+{
+ "Name": "Ultimate Relativity (FRU)",
+ "TerritoryId": 1238,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {
+  "40": 1,
+  "41": 1
+ },
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Ultimate Relativity",
+   "At": 8
+  },
+  {
+   "Name": "First fires",
+   "At": 27.8
+  },
+  {
+   "Name": "Return",
+   "At": 56.8
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Oracle of Darkness",
+   "BossBaseId": 17831,
+   "BossName": "Oracle of Darkness",
+   "HpMillions": 60.0,
+   "TankSeat": "T1",
+   "BossMainHand": 4295237459,
+   "BossEquipment": [
+    0,
+    65537
+   ],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:relativity",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 108.8,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

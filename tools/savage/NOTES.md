@@ -49,3 +49,11 @@ Floor effects: `looks.py` lists any switched on and never off, and towers with n
 Every new or changed fight is filmed and watched before it is called done. Put its key on line 3 of `check.txt`: the check plays one pull with `--film` and prints it on its log as `FILM <key> <base64 gzip>` lines. Join them, then `film.py <key> <film.json> <out.mp4> --data <sheets>` (`--stills 20,56.2` for single moments). Send the video to Anthony with the fight. It draws only what the game is told to show; a hit nothing explains is a dashed white outline. A floor effect needs a line in `floor_effect` to be drawn, else it is only named.
 
 Arenas loaded by id put down A B C D on the cardinals and 1 2 3 4 on the intercardinals (1 north-east) at 0.6 of the radius (`CustomZone`).
+
+## Hello, World 2 (`hello2`) and Ultimate Relativity (`relativity`)
+
+Short fights of one mechanic each, written here from the duties' own timings (cactbot's and BossMod's data), not from AnoMech's scenario.
+
+- `hello2`: the debuffs are rules (`BUGS`, `ReplayScript.Bug`), not a list of who gets hit: they go off at whoever holds them, pass to whoever they hit or touch, and leave a ward. The bots hold each spot until they must leave: drifting back to the boss in between passes Underflow around.
+- `relativity`: `save`/`rewind` put everyone back; the later beams are `like` the first with a `spin`. It plays in the FRU arena (`OwnMarks` puts the standard waymarks and the edge there, `FloorStates` its third phase's floor).
+- `build.py` fails if an attack is `like` one nothing keeps. It had no shape then and could never hit: ten clean pulls said nothing, and only the film showed it.

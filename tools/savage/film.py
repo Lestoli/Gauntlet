@@ -338,7 +338,7 @@ def frame(p, t):
         if any(e["who"] == s and 0 <= t - e["t"] < 3 for e in by["death"]) and s in party: p.text("DEAD", *pos(*party[s][:2]), 15, RED, 1, True, True)
     # ---- the side
     x0 = A + 24; w = W - x0 - 28; c.set_source_rgb(.085, .092, .125); c.rectangle(A + 4, 0, W - A - 4, H); c.fill()
-    p.text(fight["Name"], x0, 36, 19, WHITE, 1, True); sec = [j for j in JUMPS if j[0] <= t][-1]; p.text(sec[1], x0, 64, 17, GOLD, 1, True); p.text(f"{int(t) // 60}:{t % 60:04.1f}", W - 28, 64, 17, WHITE, .9, True, right=True)
+    p.text(fight["Name"] if len(fight["Name"]) < 48 else fight["Name"][:46] + "…", x0, 36, 19, WHITE, 1, True); sec = [j for j in JUMPS if j[0] <= t][-1]; p.text(sec[1], x0, 64, 17, GOLD, 1, True); p.text(f"{int(t) // 60}:{t % 60:04.1f}", W - 28, 64, 17, WHITE, .9, True, right=True)
     y = 92
     casts = [e for e in by["cast"] if not hidden(e["a"]) and e["t"] <= t < e["t"] + e["s"] and e["s"] > 1.1 and LOOKS.get(base(e["a"]), ("",))[0] == ""]
     p.text("CASTING", x0, y, 11, WHITE, .5, True); y += 8

@@ -1184,45 +1184,51 @@ class Heavensfall(Pull):
             return d2(p, (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
         start = {s: at((0.0, 0.0), *dodge[s]) for s in ALL}; out = {s: at((0.0, 0.0), mine[s], 16.0) for s in ALL}
         away = {s: at((0.0, 0.0), dodge[s][0], 15.0) for s in ALL}      # straight out first, clear of the ones beside them
+        def reached(seat, secs):
+            if secs <= 0.85: return away[seat]
+            secs -= 0.85; a, b = away[seat], out[seat]; u = min(1.0, secs * 6.2 / max(0.1, d2(a, b)))
+            return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        def ways(twisted, puddled):
+            """Where each waits off the puddles and twisters, and where from the knockback takes them to their tower."""
+            drops, pools = [start[s] for s in twisted], [reached(s, 1.5) for s in puddled]
+            way = lambda a, b, by: all(off(w, a, b) > by for w in drops)
+            plan, bad = {}, 0
+            for seat in ALL:
+                here, best = reached(seat, 1.9), None
+                if not way(away[seat], out[seat], 2.5): bad += 1
+                last = [q for q in (at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 6, -6, 12, -12, 18, -18) for dr in (10.0, 9.0, 8.0, 7.0)) if way(q, q, 2.3)]
+                for db in (0, 9, -9, 18, -18, 27, -27, 36, -36, 45, -45):
+                    for dr in (13.0, 14.5, 11.5, 16.0, 17.5, 10.0, 8.0, 6.5):
+                        w = at((0.0, 0.0), mine[seat] + db, dr)
+                        if d2(here, w) > 14.0 or any(d2(w, q) < 4.7 for q in pools) or not way(here, w, 2.2): continue
+                        best = next(((w, q) for q in last if d2(w, q) < 7.5 and way(w, q, 2.1)), None)
+                        if best: break
+                    if best: break
+                if not best: bad += 1; best = (at((0.0, 0.0), mine[seat], 13.0), at((0.0, 0.0), mine[seat], 10.0))
+                plan[seat] = best
+            return bad, plan
         fewest = 99
-        for _ in range(300):
-            some = r.sample(ALL, 4)
-            close = sum(off(start[w], away[s], out[s]) < 2.6 for w in some for s in ALL)
-            if close < fewest: fewest, twisted = close, some
-            if not close: break
-        twisters = [at((0.0, 0.0), *dodge[s]) for s in twisted]
+        for _ in range(120):
+            some, others = r.sample(ALL, 4), r.sample(ALL, 4)
+            bad, plan = ways(some, others)
+            if bad < fewest: fewest, twisted, puddled, routes = bad, some, others, plan
+            if not bad: break
+        self.unclean = fewest
         for i, seat in enumerate(twisted):
             key = f"0.0:HW{i}"
             self.E(13.55, "mark", a=key, who=seat)
             self.E(13.77, "obj", a=key, id=2001168, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=4, tgt=5, rot=32767, at=f"mark:{key}")
             self.E(19.5, "octl", a=key, c=106, p=[7, 0, 0, 0])
             self.E(19.9, "unobj", a=key)
-        # Straight out the way of their towers (off the twisters, well apart for the Megaflares); Heavensfall's
-        # knockback then throws them to it.
-        for seat in ALL:
-            self.spot(13.6, seat, away[seat], 14.45, hold=True)
-            self.spot(14.45, seat, out[seat], 20.0, hold=True)
-        # Megaflare's puddles under four wherever they have got to; everyone waits off all of them, near their way out.
-        puddled = r.sample(ALL, 4)
-        def reached(seat, secs):
-            if secs <= 0.85: return away[seat]
-            secs -= 0.85; a, b = away[seat], out[seat]; u = min(1.0, secs * 6.2 / max(0.1, d2(a, b)))
-            return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
-        pools = [reached(s, 1.45) for s in puddled]
         for i, seat in enumerate(puddled):
             self.E(15.09, "put", a=BPH(9 + i), x=0.0, z=0.0, f=0.0, at=seat)
             self.E(15.39, "cast", a=BPH(9 + i), id=9949, s=2.7, f=0.0)
             self.E(18.4, "act", a=BPH(9 + i), id=9949, x=0.0, z=0.0, f=0.0, hits=[])
         for seat in ALL:
-            tries = [at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 9, -9, 18, -18, 27, -27) for dr in (13.0, 14.5, 11.5, 16.0, 17.5, 10.0)]
-            here = reached(seat, 1.9)
-            way = lambda a, b, by=2.3: all(off(w, a, b) > by for w in twisters)
-            last = [at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 6, -6, 12, -12, 18, -18) for dr in (10.0, 9.3, 8.6)]
-            clear = [p for p in tries if all(d2(p, q) > 4.6 for q in pools) and way(here, p)]
-            both = [(p, q) for p in clear for q in last if way(p, q)]
-            wait, final = both[0] if both else ((clear or tries)[0], next((p for p in last if way(p, p)), last[0]))
-            self.spot(15.5, seat, wait, 18.5, by=18.0, hold=True)
-            self.spot(18.5, seat, final, 20.05, hold=True)      # where the knockback throws them to their tower
+            self.spot(13.6, seat, away[seat], 14.45, hold=True)
+            self.spot(14.45, seat, out[seat], 15.5, hold=True)
+            self.spot(15.5, seat, routes[seat][0], 18.5, by=18.0, hold=True)
+            self.spot(18.5, seat, routes[seat][1], 20.05, hold=True)
         for i, b in enumerate(towers):
             p = at((0.0, 0.0), b, 22.0)
             soaker = [s for s, x in mine.items() if x == b][0]
@@ -1346,8 +1352,11 @@ def main():
         cls, actors, boss = PHASES[seg["Name"]]
         variants = []
         for n in range(40):
-            p = cls(random.Random(7000 + 100 * n_seg + n))
-            p.play()
+            # (dealt again if somebody would have no clean way through)
+            for again in range(200):
+                p = cls(random.Random(7000 + 100 * n_seg + n + 100000 * again))
+                p.play()
+                if not getattr(p, "unclean", 0): break
             variants.append({"Source": f"written/{seg['Name'].lower().replace(' ', '-')}/{n}", "Boss": boss, "End": p.length, "Length": p.length,
                              "BossLost": 0.0, "Killed": False, "Whole": True, "Actors": actors(), "Events": p.ev, "Pushes": p.pushes, "Ends": p.ends})
         for v in variants: pop_ins(v)

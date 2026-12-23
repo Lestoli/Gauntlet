@@ -21,11 +21,11 @@ public class UcobConstants
         new(WaymarkSlot.A,     new Vector3( 20.986f, 0f, -11.020f)),
         new(WaymarkSlot.B,     new Vector3(  9.315f, 0f,  21.971f)),
         new(WaymarkSlot.C,     new Vector3(-19.999f, 0f,  11.772f)),
-        new(WaymarkSlot.D,     new Vector3(      0f, 0f,   9.000f)),
+        new(WaymarkSlot.D,     new Vector3(      0f, 0f,   0.000f)),
         new(WaymarkSlot.One,   new Vector3(      0f, 0f,  -8.000f)),
         new(WaymarkSlot.Two,   new Vector3( -8.000f, 0f,   5.000f)),
         new(WaymarkSlot.Three, new Vector3(  8.000f, 0f,   5.000f)),
-        new(WaymarkSlot.Four,  new Vector3(      0f, 0f,   0.000f)),
+        new(WaymarkSlot.Four,  new Vector3(      0f, 0f,   9.000f)),
     ];
 
     // The arena's SharedGroup EObjs (UcobZone), by the layout each binds to; the pieces are only

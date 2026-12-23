@@ -7,6 +7,8 @@
   "Z": 100.0
  },
  "ArenaRadius": 30.0,
+ "OwnMarks": true,
+ "FloorStates": {},
  "SquareArena": true,
  "BotsDodge": false,
  "Jumps": [
@@ -74,6 +76,8 @@
    "BossName": "Pandaemonium",
    "HpMillions": 182.3,
    "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
    "BossX": 0,
    "BossZ": -35,
    "BossFacing": 180.0,

@@ -7,6 +7,8 @@
   "Z": 100.0
  },
  "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {},
  "SquareArena": true,
  "BotsDodge": false,
  "Jumps": [
@@ -58,6 +60,8 @@
    "BossName": "Lindwurm",
    "HpMillions": 124.5,
    "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
    "BossX": 0,
    "BossZ": -22,
    "BossFacing": 180.0,

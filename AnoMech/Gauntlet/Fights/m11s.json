@@ -7,6 +7,8 @@
   "Z": 100.0
  },
  "ArenaRadius": 26.0,
+ "OwnMarks": true,
+ "FloorStates": {},
  "SquareArena": true,
  "BotsDodge": false,
  "Jumps": [
@@ -70,6 +72,8 @@
    "BossName": "The Tyrant",
    "HpMillions": 187.3,
    "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
    "BossX": 0,
    "BossZ": 0,
    "BossFacing": 0.0,

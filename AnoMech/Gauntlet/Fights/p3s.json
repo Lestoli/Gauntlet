@@ -7,6 +7,8 @@
   "Z": 100.0
  },
  "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {},
  "SquareArena": false,
  "BotsDodge": false,
  "Jumps": [
@@ -78,6 +80,8 @@
    "BossName": "Phoinix",
    "HpMillions": 189.6,
    "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
    "BossX": 0,
    "BossZ": 0,
    "BossFacing": 0.0,

@@ -54,7 +54,7 @@ def pull(p):
     # Behind the one with Aero, on the line to the stack: thrown right across.
     push = SOUTH(far, 28, 19); dx, dz = dest[0] - push[0], dest[1] - push[1]; n = math.hypot(dx, dz); u = (dx / n, dz / n)
     throw = {q: (push[0] + u[0] * a, push[1] + u[1] * a) for q, a in ((wet, 1.3), (dark, 2.0), (cold, 2.7))}
-    go(25.5, {air[far]: push, air[s]: SOUTH(s, 28, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.3, 1.9), ice[-1]: (-13.3, 1.9), erupt: dest}, 26.45)
+    go(25.5, {air[far]: push, air[s]: SOUTH(s, 28, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.3, 1.9), ice[-1]: (-13.3, 1.9), erupt: dest}, 26.35)
     F.info(40280, "Dark Aero III", 60, circle(15, Centre="target")); F.knocks["40280"] = dict(Distance=30.0, From="main", Delay=0.8, All=False)
     for q in airs: p.E(T(25.9), "act", a=p.helper(T(25.6), T(26.0), 0, 0, on=q), id=40280, x=0, z=0, f=0.0, on=q, hits=[q] + ([wet, dark, cold] if q == air[far] else []))
     p.spread(T(25.9), 40274, [erupt], 6.0, base=190, name="Dark Eruption"); F.info(40279, "Dark Blizzard III", 230, donut(3, 12, Centre="target"))
@@ -62,11 +62,11 @@ def pull(p):
     p.mark(T(20), "Dragon heads")
     # ---- one stack by the slow glass, while the second pair goes off; the other Blizzard goes west or east of it
     together = [dark, wet, cold, erupt, ice[s]]; p.stack(T(28.8), 40277, dark, together, 6.0, name="Unholy Darkness")
-    go(28.4, near(together[:4], *(c * 0.96 for c in dest)), 28.9); go(28.55, {ice[s]: (dest[0] * 0.98, dest[1] * 0.72)}, 28.9)
+    go(28.4, near(together[:4], *(c * 0.96 for c in dest)), 28.9); go(28.25, {ice[s]: (s * 13.6, -7.2)}, 28.52); go(28.75, {ice[s]: (s * 12.9, -8.9)}, 28.9)
     go(28.2, {ice[far]: SOUTH(far, 80, 19), air[s]: SOUTH(s, 20, 19)}, 28.6)
     catch = {side: at(side * 147.0, 12.6) for side in (1, -1)}; go(30.1, {air[1]: catch[1], air[-1]: catch[-1], ice[far]: (far * 12.0, -3.0)}, 30.8)
     # ---- between the last two glasses, then through the first wave of light
-    others = [q for q in ALL if q not in airs]; go(33.1, {**near(others, far * 3.0, -5.6, 0.4), **near([air[s], air[far]], s * 3.0, 5.6, 0.4)}, 33.52)
+    others = [q for q in ALL if q not in airs]; go(32.2, {**near(others, far * 3.4, -5.7, 0.4), **near([air[s], air[far]], s * 3.4, 5.7, 0.4)}, 33.5)
     boss_at = lambda t, x, z, f: p.move(t, frost, x, z, f)
     p.E(T(25.8), "line", a=frost, id=7747); p.move(T(25.75), frost, 0, 0, 180)
     for t, (x, z), jump in ((29.3, (w, 0), 28.7), (35.7, (0, v), 35.1)):
@@ -75,7 +75,7 @@ def pull(p):
         for k in (1, 2, 3): p.aoe(T(t + 3.1 + 2 * k), 40253, rect(10, 40), x * (20 - 10 * k), z * (20 - 10 * k), f, s=2.0, base=420, name="Tidal Light")
     p.mark(T(29), "Tidal Light")
     rows = {q: (-5.6 if q in others else 5.6) + 0.5 * (i % 4 - 1.5) for i, q in enumerate(ALL)}
-    go(34.25, {q: (-w * 0.9, z) for q, z in rows.items()}, 34.5)
+    go(34.25, {q: (-w * 0.6, z) for q, z in rows.items()}, 34.5)
     # ---- the pools: eruption and blizzard the western pair, darkness and water the eastern
     pool = {erupt: ("W0", -12.6, 0.3), dark: ("E0", 12.6, 0.3), cold: ("W1", *catch[-1]), wet: ("E1", *catch[1])}
     for q in ALL:

@@ -40,7 +40,7 @@ def cross_examination(p, t):
 def dike(p, t, north=True):
     """Both tanks, twice over."""
     p.cast(t, 33325, 7.0); p.icon(t - 7.0, TANKS, 475)
-    for w, a, b in ((t, 33327, 33328), (t + 3.1, 33330, 33329)): p.buster(w, a, 0, 820, "Dike", on="T1", icon=None); p.buster(w, b, 0, 820, "Dike", on="T2", icon=None)
+    for w, a, b in ((t, 33327, 33328), (t + 3.1, 33330, 33329)): p.buster(w, a, 0, 640, "Dike", on="T1", icon=None); p.buster(w, b, 0, 640, "Dike", on="T2", icon=None)
     if north: p.go(t, {"T1": (-4, -7), "T2": (4, -7)}, t + 3.3)
 
 

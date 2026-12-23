@@ -97,7 +97,7 @@ def ruling(p, t):
     # Hers go to whoever they are tied to: the tank takes theirs north, the party south.
     d, a, b = p.one(CARD), at(0, 13.5), at(180, 13.5)
     for i, (q, aid, tie) in enumerate(((a, 34769, "T1"), (b, 34768, "H1"))): e = p.enemy(t - 12.5, f"UR{int(t)}{i}", 0x3EF3, "Illusory Themis", *at(d + 90 + 180 * i, 15.0), d, until=t + 4.6); p.cast(t - 0.3, aid, 10.8, by=e); p.tether(t - 9.0, e, tie, 249, 9.0)
-    p.spread(t, 33313, ["T1"], 13.0, by=f"0.0:UR{int(t)}0", lands=True, name="Upheld Ruling", base=850); rest = [s for s in ALL if s != "T1"]; p.stack(t, 33312, "H1", rest, 6.0, by=f"0.0:UR{int(t)}1", lands=True, name="Upheld Ruling", base=1050); p.go(t, {"T1": a}, t + 0.3); p.camp(t, [(rest, b)], t + 0.3)
+    p.spread(t, 33313, ["T1"], 13.0, by=f"0.0:UR{int(t)}0", lands=True, name="Upheld Ruling", base=620); rest = [s for s in ALL if s != "T1"]; p.stack(t, 33312, "H1", rest, 6.0, by=f"0.0:UR{int(t)}1", lands=True, name="Upheld Ruling", base=1050); p.go(t, {"T1": a}, t + 0.3); p.camp(t, [(rest, b)], t + 0.3)
     p.aoe(t + 4.0, 33316, circle(13), *b, s=3.5, name="Lightburst", base=330); p.aoe(t + 4.0, 33317, donut(8, 50), *a, s=3.5, name="Dark Perimeter", base=330); p.camp(t + 3.9, [(ALL, at(0, 9.0))])
 
 

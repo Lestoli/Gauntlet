@@ -67,7 +67,7 @@ SINGLE = dict(Kind="single")
 
 class Fight:
     def __init__(self, key, name, territory, boss, boss_name, length, radius=20.0, square=False, center=(100.0, 100.0),
-                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None, bugs=None, floors=None, wears=None, heads=None):
+                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None, bugs=None, floors=None, wears=None, heads=None, still=None, cleanse=()):
         self.key, self.name, self.territory, self.boss, self.boss_name = key, name, territory, boss, boss_name
         self.length, self.radius, self.square, self.center = length, radius, square, center
         self.auto, self.auto_every, self.auto_base = auto, auto_every, auto_base
@@ -77,6 +77,7 @@ class Fight:
         self.homes = homes or {}
         self.bugs = bugs or []            # debuffs that spread by their own rules (ReplayScript.Bug)
         self.heads = heads                # heads that fly round, and the pools they leave (ReplayScript.HeadInfo)
+        self.still, self.cleanse = still, list(cleanse)      # a debuff nobody may move with; debuffs a healer has to take off
         self.floors = floors or {}        # what the arena's floor effects rest in: {slot: state}
         self.wears = wears or (0, [])     # what the boss carries, and wears
         self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
@@ -150,7 +151,7 @@ class Pull:
         self.E(t0 - 0.12, "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
         return h["a"]
 
-    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False, wears=None, parts=None, scale=0, model=0):
+    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False, wears=None, parts=None, scale=0, model=0, copies=None):
         """Someone else on the field: a clone, an add, a sword."""
         a = f"0.0:{key}"
         self.actors[a] = dict(Base=base, Name=name, Hidden=False, First=round(t, 2), HpMillions=hp)
@@ -160,6 +161,7 @@ class Pull:
         if wears: self.actors[a]["Wears"] = wears
         if parts is not None: self.actors[a]["Parts"] = parts
         if scale: self.actors[a]["Scale"] = scale
+        if copies: self.actors[a]["Copies"] = copies
         self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False, model=model or None)
         if until: self.E(until, "gone", a=a)
         return a
@@ -279,18 +281,18 @@ class Pull:
             who = by or self.helper(hit - 0.3, hit, x, z)
             self.E(hit, "act", one=True, a=who, id=aid, x=0, z=0, f=0.0, hits=[stands[i]] if stands else [], on=stands[i] if stands else None, gives=self.g("T1", gives), keep=f"{keep}{i}" if keep else None)
 
-    def tower(self, hit, aid, x, z, r, seats, s=0.0, base=170, name="", count=None, fail=300, gives=None, exact=False, knock=None):
+    def tower(self, hit, aid, x, z, r, seats, s=0.0, base=170, name="", count=None, fail=300, gives=None, exact=False, knock=None, need=None):
         if knock: self.F.knocks[str(aid)] = dict(Distance=knock, From="caster", Delay=0.3, All=False)
         n = count or len(seats)
         self.F.info(aid, name or "tower", base * n if n > 1 else base, circle(r, Centre="caster"), **({"Split": True} if n > 1 else {}))
-        rule = dict(Assigned=True, Count=n, Max=n if exact else 0, Unsoaked=fail)
+        rule = dict(Assigned=True, Count=need or n, Max=n if exact else 0, Unsoaked=fail)
         if self.F.soaks.setdefault(str(aid), rule) != rule: raise ValueError(f"{self.F.key}: tower {aid} soaked two ways")
         # Many draw nothing of their own (the duty puts the tower up some other way): the plain marker, then.
         mark = None if DRAWN.get(aid, [0] * 4)[3] and s else tower_marker(n, r)
         if mark: s = s or 5.0
         who = self.helper(hit - max(s, 0.3), hit, x, z)
         if s: self.E(hit - s, "cast", a=who, id=mark or aid, s=max(0.2, s - 0.3), f=0.0)
-        self.E(hit, "act", one=True, a=who, id=aid, x=self.X(x), z=self.Z(z), f=0.0, hits=list(seats), gives=self.g(seats[0], gives))
+        return self.E(hit, "act", one=True, a=who, id=aid, x=self.X(x), z=self.Z(z), f=0.0, hits=list(seats), gives=self.g(seats[0], gives))
 
     def push(self, hit, aid, dist, x=0.0, z=0.0, s=0.0, base=0, name="", by=None, facing=None, shape=None, delay=0.3):
         """A knockback on everyone, from a spot or all one way (facing)."""

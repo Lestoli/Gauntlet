@@ -33,6 +33,8 @@ public sealed class ReplayScript : IFightScript
         public bool Pair;
         // How it is dressed: its size row, what it is spawned with ([status, what comes with it]) and which parts show.
         public byte Scale;
+        // Whose shape it takes ("U3": whoever that clone was bound to).
+        public string? Copies;
         public uint[][] Wears = [];
         public int Parts = -1; }
 
@@ -151,7 +153,21 @@ public sealed class ReplayScript : IFightScript
         // Dangerous floor ("zone", until "unzone" or d seconds): n its shape (circle, donut, rect, outrect: all but
         // the rect), s its radius or half-width, l its length each way or the donut's hole, v if it kills.
         public float l;
+        // Goes with whoever ends up holding something (a clone's tether, a tower): the seat it names is changed to theirs
+        // the moment that is settled ("lock", "bind", a tower's "take").
+        public string? link, take;
+        // Only if what this clone's player did was this ("U3:slam"); its other self waits as an "off" event.
+        public string? when;
+        // Deadly to anyone it catches with this debuff.
+        public uint bane;
+        // Throws whoever it catches this far from its middle.
+        public float push;
+        // On whoever is nearest or furthest from its caster, not counting "who" ("near", "far").
+        public string? pick;
     }
+
+    // Moving with this on burns, once a second.
+    public sealed class StillInfo { public uint Status; public float Percent = 60f; public string Why = "moved"; }
 
     // One stretch of one recorded pull. A fight is cut where everything on the field is replaced at
     // once (a phase change), and each stretch has as many versions as there are pulls that got
@@ -188,6 +204,9 @@ public sealed class ReplayScript : IFightScript
         public Dictionary<string, ActionInfo> Actions = new();
         public List<Bug> Bugs = [];
         public HeadInfo? Heads;
+        public StillInfo? Still;
+        // Debuffs that kill as they run out ("expire") unless a healer takes them off: a bot healer sees to one each.
+        public uint[] Cleanse = [];
         // "status:4192" -> handed to the N nearest to (or farthest from) an actor, "Chaos#4C34".
         public Dictionary<string, DealRule> Rules = new();
         // Enemy base id (hex) -> the status a player must hold to hurt it.
@@ -478,6 +497,8 @@ public sealed class ReplayScript : IFightScript
         if (now == null) return;
         WatchTanks();
         Spread();
+        Burning();
+        Cleansing();
         Fly();
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
@@ -488,6 +509,13 @@ public sealed class ReplayScript : IFightScript
             {
                 if (e.deal is { } passed) dealt.Add(passed);
                 // A status handed out before the start that would still be on: on, for what is left of it.
+                // Settled as it was written, if the run starts after it.
+                if (e.k is "bind" or "lock" && e.link != null && e.on != null)
+                {
+                    owners[e.link] = e.on;
+                    if (e.k == "lock" && e.n != null) { if (!carried.TryGetValue(e.on, out var does)) carried[e.on] = does = []; does.Add(e.n); }
+                    continue;
+                }
                 if (e.k == "status" && baseAt + e.t + e.d > startedAt + 0.5f)
                 {
                     var still = e.Copy();
@@ -744,6 +772,12 @@ public sealed class ReplayScript : IFightScript
         var versions = file!.Segments[index].Variants;
         now = versions.Count == 0 ? null : versions[H.Random(versions.Count)];
         if (now != null && file.Coins.Count > 0) now = Tossed(now);
+        // Who some of it goes to is settled as it is played: on a copy, so the next pull starts from the script again.
+        if (now != null && now.Events.Any(e => e.link != null || e.when != null))
+        {
+            now = now.Copy();
+            now.Events = now.Events.Select(e => e.link != null || e.when != null ? e.Copy() : e).ToList();
+        }
         // Started past the first stretch, the run's own first boss is standing there with no stretch having
         // taken it on: it is this one's boss, or it goes like anything else left over.
         if (index > 0 && now != null && ctx.Boss() is { IsActive: true } unclaimed && !old.Contains(unclaimed) && !now.Events.Any(e => e.k == "spawn" && e.boss))
@@ -781,6 +815,7 @@ public sealed class ReplayScript : IFightScript
         hitAlone.Clear();
         bugs.Clear();
         stood.Clear();
+        owners.Clear(); carried.Clear(); anchors.Clear(); burnt.Clear(); cleansing.Clear();
         flying.Clear();
         pools.Clear();
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
@@ -1959,6 +1994,9 @@ public sealed class ReplayScript : IFightScript
                     if (H.Party().FirstOrDefault(p => p.Slot == slot) is { Alive: true, Handle: SimCharacter taken } back)
                         taken.TeleportTo(new Placement(at, taken.Rotation));
                 break;
+            case "bind": Bind(e); break;
+            case "lock": Lock(e); break;
+            case "settle": Settle(); break;
             case "head":
                 if (e.a != null) flying.Add(new Flying { Key = e.a, Side = e.f, Off = Now, Out = Now + e.d });
                 break;
@@ -2050,6 +2088,7 @@ public sealed class ReplayScript : IFightScript
             DisplayFlags: e.df != 0 ? e.df : null,
             InitialModeAttributeFlags: info.Parts >= 0 ? (byte)info.Parts : null,
             Statuses: info.Wears.Length > 0 ? info.Wears.Select(w => new SpawnStatus((ushort)w[0], (ushort)w[1])).ToList() : null,
+            Appearance: info.Copies is { } whose && Seat(owners.GetValueOrDefault(whose, whose))?.Handle is SimCharacter model ? Looks.Of(model) : null,
             ModelScale: info.Scale,
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
@@ -2286,6 +2325,118 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
+    // ---- things settled by who holds what
+    private readonly Dictionary<string, string> owners = new();          // clone or tower -> whose it is
+    private readonly Dictionary<string, HashSet<string>> carried = new();     // seat -> what the tethers they ended with do
+    private readonly Dictionary<string, (Vector3 At, float Since)> anchors = new();
+    private readonly Dictionary<string, float> burnt = new();
+    private readonly Dictionary<string, (string On, float At)> cleansing = new();
+
+    private void Relink(string key, string slot)
+    {
+        owners[key] = slot;
+        if (now == null) return;
+        foreach (var e in now.Events)
+        {
+            if (e.link != key || e.k is "lock" or "bind") continue;
+            var was = e.pick != null ? e.who : e.on ?? e.who;
+            if (was == null || was == slot) continue;
+            if (e.on == was) e.on = slot;
+            if (e.who == was) e.who = slot;
+            if (e.at == was) e.at = slot;
+            if (e.hits is { Length: 1 } one && one[0] == was) e.hits = [slot];
+            if (e.gives != null) e.gives = e.gives.Select(g => g.Length > 0 && g[0]?.ToString() == was ? g.Select((x, i) => i == 0 ? (object)slot : x).ToArray() : g).ToArray();
+        }
+    }
+
+    // A clone picks whoever is nearest it and has none yet.
+    private void Bind(Event e)
+    {
+        if (e.link == null || Enemy(e.a) is not { } clone) return;
+        var at = Flat(clone.Position + Middle);
+        var taken = now!.Events.Where(x => x.k == "bind" && x.link != null && x.link != e.link && MathF.Abs(x.t - e.t) < 0.1f && owners.ContainsKey(x.link!)).Select(x => owners[x.link!]).ToHashSet();
+        var mine = H.Party().Where(p => p.Alive && !taken.Contains(p.Slot)).OrderBy(p => Vector2.Distance(Flat(p.Position), at)).FirstOrDefault();
+        if (mine?.Handle is not SimCharacter body) return;
+        World.Tether(clone, body, (ushort)e.id, MathF.Max(0.5f, e.d));
+        Log($"bound {e.link} to {mine.Slot}" + (mine.Slot != e.on ? $" (written for {e.on})" : ""));
+        Relink(e.link, mine.Slot);
+    }
+
+    // The tether stays with whoever has it now, and so does all it will do.
+    private void Lock(Event e)
+    {
+        if (e.a == null || e.link == null || e.on == null) return;
+        var slot = e.on;
+        if (held.TryGetValue(e.a, out var line))
+        {
+            // Two bots that never got their tethers the right way round (nobody was in the way of it): as the party plans it.
+            if (line.Slot == e.on || Seat(line.Slot) is { IsLocal: true } || Seat(e.on) is null or { IsLocal: true } or { Alive: false }) slot = line.Slot;
+            else Log($"lock {e.link}: {line.Slot} had it, given to {e.on}");
+            try { line.Tether.Despawn(); } catch (Exception) { }
+            held.Remove(e.a);
+        }
+        Log($"lock {e.link} ({e.n}): {slot}" + (slot != e.on ? $" (written for {e.on})" : ""));
+        if (Enemy(e.a) is { } clone && Seat(slot)?.Handle is SimCharacter body) World.Tether(clone, body, (ushort)e.id, MathF.Max(0.5f, e.d));
+        Relink(e.link, slot);
+        if (!carried.TryGetValue(slot, out var does)) carried[slot] = does = [];
+        if (e.n != null) does.Add(e.n);
+    }
+
+    // What each clone will do again is what its own player ended up doing.
+    private void Settle()
+    {
+        foreach (var e in now!.Events)
+        {
+            if (e.when == null || e.when.IndexOf(':') is var cut && cut < 0) continue;
+            if (!owners.TryGetValue(e.when[..cut], out var slot)) continue;
+            e.k = carried.TryGetValue(slot, out var does) && does.Contains(e.when[(cut + 1)..]) ? "act" : "off";
+        }
+    }
+
+    private void Burning()
+    {
+        if (file!.Still is not { } rule) return;
+        foreach (var p in H.Party())
+        {
+            if (!p.Alive || !H.HasStatus(p, rule.Status)) { anchors.Remove(p.Slot); continue; }
+            if (!anchors.TryGetValue(p.Slot, out var anchor) || Now - anchor.Since < 0.35f && Vector3.Distance(p.Position, anchor.At) > 0.02f)
+            {
+                // A moment to come to a stop.
+                if (!anchors.ContainsKey(p.Slot)) anchors[p.Slot] = (p.Position, Now); else anchors[p.Slot] = (p.Position, anchor.Since);
+                continue;
+            }
+            if (Vector2.Distance(Flat(p.Position), Flat(anchor.At)) < 0.3f || Now < burnt.GetValueOrDefault(p.Slot)) continue;
+            Log($"{p.Slot} moved with {rule.Status} on");
+            anchors[p.Slot] = (p.Position, anchor.Since);
+            burnt[p.Slot] = Now + 1f;
+            H.Strike(7, p.Position, 0f, false, [(p, rule.Percent)], rule.Why);
+        }
+    }
+
+    private void Cleansing()
+    {
+        if (file!.Cleanse.Length == 0) return;
+        var party = H.Party();
+        foreach (var (healer, (on, at)) in cleansing.ToList())
+        {
+            if (Now < at) continue;
+            cleansing.Remove(healer);
+            if (party.FirstOrDefault(p => p.Slot == healer) is not { Alive: true, Handle: SimPartyNpc presser } || party.FirstOrDefault(p => p.Slot == on) is not { Alive: true, Handle: SimCharacter sick } ill) continue;
+            presser.UseAction(7568, sick);
+            foreach (var status in file.Cleanse) H.RemoveStatus(ill, status);
+            Log($"{healer} cleansed {on}");
+        }
+        // One each, whoever is nearer them; the other healer has the other.
+        foreach (var healer in party.Where(p => p.Slot is "H1" or "H2" && p is { Alive: true, IsLocal: false } && !cleansing.ContainsKey(p.Slot)))
+        {
+            var ill = party.Where(p => p.Alive && file.Cleanse.Any(s => H.HasStatus(p, s)) && cleansing.Values.All(c => c.On != p.Slot)).ToList();
+            var other = party.FirstOrDefault(p => p.Slot != healer.Slot && p.Slot is "H1" or "H2" && p.Slot != healer.Slot && p.Alive);
+            var mine = ill.Where(p => ill.Count > 1 || other == null || Vector2.Distance(Flat(p.Position), Flat(healer.Position)) <= Vector2.Distance(Flat(p.Position), Flat(other.Position)))
+                .OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(healer.Position))).FirstOrDefault();
+            if (mine != null) cleansing[healer.Slot] = (mine.Slot, Now + 1.6f);
+        }
+    }
+
     // ---- heads that fly round, and the pools they leave
     private sealed class Flying { public string Key = ""; public float Side, Off, Out, Ready; public int Caught; public string Last = ""; }
     private readonly List<Flying> flying = [];
@@ -2446,6 +2597,13 @@ public sealed class ReplayScript : IFightScript
                     if (a.Alive && !Immune(a)) H.Knockback(a, from, WindDistance(a, from, knock));
             });
         }
+        if (e.take != null && caught.Count == 1) Relink(e.take, caught[0].Slot);
+        if (e.push > 0f && forced <= 0f)
+        {
+            var thrown = caught.ToList();
+            var middle = area.At;
+            After(0.6f, () => { foreach (var a in thrown) if (a.Alive) H.Knockback(a, middle, e.push); });
+        }
         // Thrown off the arena: everyone it caught but the one it was meant for.
         if (file.KnockOff.Contains(e.id))
         {
@@ -2468,6 +2626,7 @@ public sealed class ReplayScript : IFightScript
                 : info.Percent > 0f ? info.Percent : info.TankPercent > 0f ? MathF.Min(400f, info.TankPercent / 0.42f) : 0f;
             if (percent <= 0f && info.Most == 0 && isArea) percent = tank ? UnseenPercent * 0.42f : UnseenPercent;
             if (forced > 0f) percent = forced;
+            if (e.bane != 0 && member.HasStatus((ushort)e.bane)) percent = 2000f;
             if (info.Split && caught.Count > 0) percent /= caught.Count;
             if (info.Falloff > 0f)
                 percent = info.FarPercent + (info.Percent - info.FarPercent) * (1f - Math.Clamp(Vector2.Distance(Flat(actor.Position), Flat(area.At)) / info.Falloff, 0f, 1f));
@@ -3520,8 +3679,9 @@ public sealed class ReplayScript : IFightScript
             var picks = new List<string?>();
             for (var i = 0; i < burst.Count; i++)
             {
-                var want = rule.Order[Math.Min(i, rule.Order.Length - 1)];
-                var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl));
+                var want = burst[i].pick ?? rule.Order[Math.Min(i, rule.Order.Length - 1)];
+                var not = burst[i].pick != null ? burst[i].who : null;
+                var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl) && sl != not);
                 if (pick != null) used.Add(pick);
                 picks.Add(pick);
             }

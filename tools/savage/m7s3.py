@@ -9,7 +9,7 @@ def swing(p, t, club):
     """From one side of the room. Returns which."""
     w = p.one(CARD); x, z = at(w, 20.0)
     p.say_cast(t - 3.8, p.one([42402, 42411, 42412]), 3.0); p.move(t - 3.6, BOSS, x, z, w + 180)
-    p.aoe(t, 42403 if club else 42405, cone(25, 180) if club else donut(21.7, 88), x, z, w + 180, s=6.7, name="Brutish Swing", base=330)
+    p.aoe(t, 42403 if club else 42405, cone(25, 180) if club else donut(21.7, 88), x, z, w + 180, s=6.7, name="Brutish Swing", base=290)
     return w
 
 

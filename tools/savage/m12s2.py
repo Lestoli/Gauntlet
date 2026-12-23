@@ -80,21 +80,23 @@ def pull(p):
     prs = [(TANKS[0], "H1"), (TANKS[1], "H2")]
     turn0 = r.randrange(0, 180, 45)
     kinds = p.mix(["burst", "slam", "cone", "splash"])
+    was = None
+    near_ = lambda two: two if was is None or max(map(math.dist, was, two)) <= max(map(math.dist, was, two[::-1])) else two[::-1]      # each party to whichever is nearer them
     for n, (t, k) in enumerate(zip((159.4, 163.3, 167.4, 171.4), kinds)):
         d = turn0 + 45 * n; a, b = at(d, 15.0), at(d + 180, 15.0)
         for i, (qx, qz) in enumerate((a, b)): c = clone(p, t - 5.0, f"RE{n}{i}", qx, qz, d + 180 * (1 - i), t + 1.6)
-        side = (at(d + 90, 13.0), at(d + 270, 13.0))
+        side = near_((at(d + 90, 13.0), at(d + 270, 13.0)))
         if k == "burst": [p.aoe(t + 0.6, 48099, circle(15), *q, s=2.0, name="Mana Burst", base=280) for q in (a, b)]
         elif k == "cone": [p.aoe(t + 0.6, 47394, cone(50, 45), *q, f, s=2.0, name="Hemorrhagic Projection", base=280) for q, f in ((a, d + 180), (b, d))]
         elif k == "splash":
             [p.aoe(t, 46317, circle(5), *q, name="Firefall Splash", base=250) for q in (a, b)]
             for q, f in ((a, d + 180), (b, d)): [p.aoe(t + 0.7, 47329, cone(50, 10), *q, f + o, name="Scalding Waves", base=200) for o in (-30, -10, 10, 30)]
         else:
-            [p.tower(t + 0.8, 48733, *q, 5.0, g, s=2.0, name="Heavy Slam", base=170) for q, g in ((a, G1), (b, G2))]; p.camp(t + 0.7, [(G1, a), (G2, b)], t + 1.0)
+            [p.tower(t + 0.8, 48733, *q, 5.0, g, s=2.0, name="Heavy Slam", base=170) for q, g in zip(near_((a, b)), (G1, G2))]; was = near_((a, b)); p.camp(t + 0.7, [(G1, was[0]), (G2, was[1])], t + 1.0)
             continue
         if n == 0:
             for pr, q in zip((G1, G2), side): p.stack(160.6, 46384, pr[0 if near else 1], pr, 6.0, name="Timeless Spite")
-        p.camp(t + 0.5, [(G1, side[0]), (G2, side[1])], t + 1.3)
+        p.camp(t + 0.5, [(G1, side[0]), (G2, side[1])], t + 1.3); was = side
 
     p.mark(180, "Blood Mana")
     p.say_cast(183.8, 46341, 3.0); alpha, beta = p.role(); p.status(184.2, alpha, 4769, 47.0); p.status(184.2, beta, 4771, 47.0); p.say_cast(190.0, 46331, 3.0)

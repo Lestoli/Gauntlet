@@ -86,7 +86,7 @@ def pull(p):
     # She goes to each in the order of their numbers, and drives through to the next.
     for i, s in enumerate(o): p.icon(268.5, s, (336, 337, 338, 339, 437, 438, 439, 440)[i])
     for n in range(8):
-        t = 290.6 + 3.1 * n; x = -15 if n % 2 == 0 else 15; two = [o[n], o[(n + 4) % 8]]; p.stack(t, 33526, o[n], two, 6.0, name="Palladion"); p.camp(t - 0.1, [(two, (x, 0))], t + 0.2); p.move(t - 0.2, BOSS, x, 0, 90 if x < 0 else 270, speed=80)
+        t = 290.6 + 3.1 * n; x = -15 if n % 2 == 0 else 15; two = [o[n], o[(n + 4) % 8]]; p.stack(t, 33526, o[n], two, 6.0, name="Palladion", base=430); p.camp(t - 0.1, [(two, (x, 0))], t + 0.2); p.move(t - 0.2, BOSS, x, 0, 90 if x < 0 else 270, speed=80)
         if n < 7: p.go(t + 1.4, {o[(n + 4) % 8]: (x, 11 if n % 4 < 2 else -11)}); p.aoe(t + 1.0, 33527, rect(26, 4), x * 0.6, 0, 90 if x < 0 else 270, name="Shockwave", base=250); p.go(t + 1.5, {o[n]: (x, 11 if n % 4 < 2 else -11)})
     p.show(321.5, 33529); p.move(323.0, BOSS, 0, 0); p.raid(333.2, 33530, 7.0, 400, "Theos's Ultima")
 

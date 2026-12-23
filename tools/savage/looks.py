@@ -4,6 +4,7 @@
 
 vanished    a move takes its caster off the screen and nothing brings them back before they act again
 unfinished  a cast bar that ends in nothing
+unseen      a move of somebody's body done by a helper nobody can see, and by nobody else
 elsewhere   the marker or effect is drawn on other ground than what gets hit
 unannounced something to keep out of with nothing shown beforehand: no marker, no cast bar, nobody there, no floor
 Exits 1 if there is anything of the first three.
@@ -49,6 +50,11 @@ def look(path):
                     nxt = next((x for x in list_[i + 1:] if x["t"] > e["t"] + 0.05), None)
                     if nxt and nxt["k"] != "line" and "/show/" not in DRAWN.get(nxt["id"], NONE)[5] and not any(e["t"] < g <= nxt["t"] for g in gone[a]): found["vanished"].add((e["t"], f"{a} by {e['id']}, next does {nxt['id']} at {nxt['t']:.0f}s"))
         shown = sorted(e["t"] for e in ev if e["k"] in ("spawn", "icon", "tether", "map", "zone", "obj", "status") and (e["k"] != "spawn" or not e.get("hid")) or e["k"] == "cast" and (e["a"] in seen or DRAWN.get(e["id"], NONE)[3]))
+        doing = [(x["id"], x["t"]) for x in ev if x["k"] in ("act", "play") and x.get("a") in seen]
+        for e in ev:
+            if e["k"] == "act" and e["a"] not in seen and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not any(i == e["id"] and abs(t - e["t"]) < 0.5 for i, t in doing):
+                found["unseen"].add((e["t"], f"{acts.get(str(e['id']), {}).get('Name')} ({e['id']})"))
+            if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF not in (4,): found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
         for e in ev:
             info = acts.get(str(e["id"])) if e["k"] == "act" else None
             if not info or info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue
@@ -56,10 +62,10 @@ def look(path):
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
             if not e.get("hits") and not e.get("on") and not any(e["t"] - 10 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
     out, bad = [], 0
-    for kind in ("vanished", "unfinished", "elsewhere", "unannounced"):
+    for kind in ("vanished", "unfinished", "unseen", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)
         for t, what in found[kind]: group[what].append(t)
-        if kind != "unannounced": bad += len(group)
+        if kind not in ("unannounced", "lasting"): bad += len(group)
         out += [f"  {kind}: {what} [{min(ts):.0f}s{'' if len(ts) == 1 else f', {len(ts)} times'}]" for what, ts in sorted(group.items(), key=lambda kv: min(kv[1]))]
     return book["Key"], out, bad
 

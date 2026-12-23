@@ -7,6 +7,8 @@ from p11s import current, dismissal, messengers, ruling, styx, WIDE, NARROW
 
 FIGHT = Fight("verdict", "The Final Verdict (Ultimate, original)", 1152, 0x3EF2, "Themis", 188.0, hp=52.0, auto=33332, auto_base=170, start=(0, 0))
 
+LAW = FIGHT.law = 900      # shared by four or by six
+
 
 def eunomia(p, t): p.raid(t, 33323, 5.0, 400, "Eunomia")
 
@@ -30,15 +32,16 @@ def cross_examination(p, t):
     for side, who in sides.items():
         who = [s for _, s in sorted(who, reverse=side < 0)]; x = side * (16.0 if clones else 4.8)
         if hers:
-            q = turn((x, 0), f); p.stack(t + 9.0, 33276, next(s for s in who if s in HEALS), who, 6.0, name="Inevitable Law"); p.camp(half - 0.1, [(who, q)], t + 9.2)
+            q = turn((x, 0), f); p.stack(t + 9.0, 33276, next(s for s in who if s in HEALS), who, 6.0, name="Inevitable Law", base=LAW); p.camp(half - 0.1, [(who, q)], t + 9.2)
         else:
             for i, z in enumerate((-6, 6)): pr = who[2 * i:2 * i + 2]; q = turn((x, z), f); p.stack(t + 9.0, 33277, next(s for s in pr if s in DPS), pr, 3.0, name="Inevitable Sentence"); p.camp(half - 0.1, [(pr, q)], t + 9.2)
 
 
-def dike(p, t):
+def dike(p, t, north=True):
     """Both tanks, twice over."""
     p.cast(t, 33325, 7.0); p.icon(t - 7.0, TANKS, 475)
     for w, a, b in ((t, 33327, 33328), (t + 3.1, 33330, 33329)): p.buster(w, a, 0, 900, "Dike", on="T1", icon=None); p.buster(w, b, 0, 900, "Dike", on="T2", icon=None)
+    if north: p.go(t, {"T1": (-4, -7), "T2": (4, -7)}, t + 3.3)
 
 
 def contempt(p, t):
@@ -46,11 +49,13 @@ def contempt(p, t):
     lanes = [(-10, 0), (0, 0), (10, 0), (-10, 90), (0, 90), (10, 90)]
     for _ in range(300):
         waves = [p.mix(lanes)[:4], p.mix(lanes)[:4]]; hz = [(t + 0.6 + 3.0 * n, rect(50, 10), *turn((x, -22), f), f + 180) for n, w in enumerate(waves) for x, f in w]
-        path = route(p, hz, (0.0, 0.0), t - 3.0, step=1.0, grow=0.9)
-        if path and math.dist(path[0][1:], path[1][1:]) > 4: break
-    dike(p, t)
+        # The tanks take theirs on the north side, everyone else on the south.
+        path = route(p, hz, (0.0, 8.0), t - 3.0, step=1.0, grow=0.9, near=(0.0, 8.0), bad=lambda _, x, z: z < 1)
+        north = route(p, hz, (0.0, -8.0), t - 3.0, step=1.0, grow=0.9, near=(0.0, -8.0), bad=lambda _, x, z: z > -4)
+        if path and north and math.dist(path[0][1:], path[1][1:]) > 4: break
+    dike(p, t, False)
     for i, h in enumerate(hz): lit = i < 4; e = p.enemy(h[0] - 6.5, f"MR{i}", 0x3EF5 if lit else 0x3EF6, "", h[2], h[3], h[4], until=h[0] + 0.8); p.aoe(h[0], 33299 if lit else 33300, *h[1:], s=5.5 if lit else 4.0, name="Arche", base=300, by=e)
-    follow(p, path or [])
+    follow(p, path or [], HEALS + DPS); follow(p, north or [], TANKS)
 
 
 BEAT = 4.6
@@ -68,8 +73,8 @@ def order_of_the_court(p, t):
         p.aoe(w, 33301 if light else 33302, circle(15), *q, s=2.6, name="Unlucky Lot", base=330, by=o)
         p.aoe(w, 33270 if light else 33271, circle(13) if light else donut(8, 50), 0, 0, s=2.6, name="Lightburst" if light else "Dark Perimeter", base=330)
         rest = [s for s in ALL if s not in pr]; on = p.one([s for s in rest if s in HEALS]); back = d + 180; r, wide = (15.6, 50) if light else (6.4, 72)
-        p.aimed(w + 0.1, 33256 if light else 33257, rect(50, 8), pr, 0, 0, name="Jury Overruling", base=170, copies=(0x3EF4, "Themis"), gives=[(VULN, 3.0)])
-        p.stack(w + 0.1, 33312, on, rest, 6.0, name="Upheld Ruling", base=1050)
+        p.aimed(w + 0.1, 33256 if light else 33257, rect(50, 8), pr, 0, 0, name="Jury Overruling", base=170, copies=(0x3EF4, "Themis"))
+        p.stack(w + 0.1, 33276, on, rest, 6.0, name="Inevitable Law", base=LAW)
         if not n: p.camp(w - 1.6, [(rest, at(back, 7.0)), (pr[:1], at(back + wide, 7.0)), (pr[1:], at(back - wide, 7.0))])
         p.camp(w - 0.1, [(rest, at(back, r))], w + 0.25, exact=True); p.go(w - 0.1, {pr[0]: at(back + wide, r), pr[1]: at(back - wide, r)}, w + 0.25, exact=True)
 

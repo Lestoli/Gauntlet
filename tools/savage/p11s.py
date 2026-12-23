@@ -19,7 +19,7 @@ def styx(p, t, n):
 
 def law(p, t, light, spots, until=None):
     """Fours on the healers, or twos on the damage dealers. spots: two for the one, four for the other."""
-    if light: [(p.stack(t, 33276, g[1], g, 6.0, name="Inevitable Law"), p.camp(t, [(g, q)], until)) for g, q in zip((G1, G2), spots)]
+    if light: [(p.stack(t, 33276, g[1], g, 6.0, base=getattr(p.F, "law", None), name="Inevitable Law"), p.camp(t, [(g, q)], until)) for g, q in zip((G1, G2), spots)]
     else: [(p.stack(t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(t, [(pr, q)], until)) for pr, q in zip(PR, spots)]
 
 
@@ -30,7 +30,7 @@ def jury(p, t, law_t):
     for s in ALL: k = f"JR{int(t)}{s}"; p.drop(t + 0.3, k, s); p.aoe(t + 3.4, 33258 if light else 33259, circle(5) if light else donut(2, 9), s=3.1, name="Illusory Glare" if light else "Illusory Gloom", mark=k, base=200)
     p.clock(t + 3.3, 15.5 if light else 16.6)
     # Whoever is next to whom on the clock.
-    if light: [(p.stack(law_t, 33276, g[0], g, 6.0, name="Inevitable Law"), p.camp(law_t, [(g, q)])) for g, q in ((["H1", "D1", "D4", "T1"], (-10.5, -2)), (["H2", "D2", "D3", "T2"], (10.5, 2)))]
+    if light: [(p.stack(law_t, 33276, g[0], g, 6.0, base=getattr(p.F, "law", None), name="Inevitable Law"), p.camp(law_t, [(g, q)])) for g, q in ((["H1", "D1", "D4", "T1"], (-10.5, -2)), (["H2", "D2", "D3", "T2"], (10.5, 2)))]
     else: [(p.stack(law_t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(law_t, [(pr, at(a, 13.0))])) for pr, a in ((("T1", "D4"), 337.5), (("H2", "D3"), 67.5), (("T2", "D2"), 157.5), (("H1", "D1"), 247.5))]
 
 
@@ -38,9 +38,9 @@ def upheld(p, t, law_t):
     """He jumps on someone: everyone together and then out, or a tank alone and then in close."""
     light = p.coin(); p.move(t - 8.0, BOSS, 0, 0); p.cast(t - 0.4, 34771 if light else 34772, 7.3)
     if light:
-        p.tether(t - 7.0, BOSS, "H1", 249, 7.0); p.stack(t, 33266, "H1", ALL, 6.0, name="Upheld Overruling", base=1100); p.camp(t, [(ALL, (0, 0))]); p.move(t, BOSS, 0, 0); p.aoe(t + 4.0, 33270, circle(13), 0, 0, s=3.5, name="Lightburst", base=330); p.camp(t + 3.9, [(G1, (-16, 0)), (G2, (16, 0))]); law(p, law_t, True, ((-16, 0), (16, 0)))
+        p.tether(t - 7.0, BOSS, "H1", 249, 7.0); p.stack(t, 33266, "H1", ALL, 6.0, by=BOSS, lands=True, name="Upheld Overruling", base=1100); p.camp(t, [(ALL, (0, 0))]); p.aoe(t + 4.0, 33270, circle(13), 0, 0, s=3.5, name="Lightburst", base=330); p.camp(t + 3.9, [(G1, (-16, 0)), (G2, (16, 0))]); law(p, law_t, True, ((-16, 0), (16, 0)))
     else:
-        d = p.one(CARD); q = at(d, 13.0); p.tether(t - 7.0, BOSS, "T1", 249, 7.0); p.spread(t, 33267, ["T1"], 13.0, name="Upheld Overruling", base=950); p.go(t, {"T1": q}, t + 0.3); p.camp(t, [([s for s in ALL if s != "T1"], at(d + 180, 6.0))]); p.move(t, BOSS, *q, d + 180, speed=60)
+        d = p.one(CARD); q = at(d, 13.0); p.tether(t - 7.0, BOSS, "T1", 249, 7.0); p.spread(t, 33267, ["T1"], 13.0, by=BOSS, lands=True, name="Upheld Overruling", base=950); p.go(t, {"T1": q}, t + 0.3); p.camp(t, [([s for s in ALL if s != "T1"], at(d + 180, 6.0))])
         p.aoe(t + 4.0, 33271, donut(8, 50), *q, s=3.5, name="Dark Perimeter", base=330); p.camp(t + 3.9, [(ALL, (q[0] * 0.75, q[1] * 0.75))]); law(p, law_t, False, [tuple(a + b for a, b in zip(q, turn(w, d))) for w in ((-5, 1), (5, 1), (-2.6, 6.2), (2.6, 6.2))])
 
 
@@ -95,8 +95,8 @@ def messengers(p, t1, t2, law_t):
 def ruling(p, t):
     """One of her for the party, one for a tank; then out from the one and in close to the other."""
     d = p.one(CARD); a, b = at(d, 13.5), at(d + 180, 13.5)
-    for i, (q, aid, tie) in enumerate(((a, 34769, "T1"), (b, 34768, "H1"))): e = p.enemy(t - 11.0, f"UR{int(t)}{i}", 0x3EF3, "Illusory Themis", *at(d + 90 + 180 * i, 15.0), d, until=t + 4.6); p.cast(t - 0.3, aid, 10.8, by=e); p.tether(t - 9.0, e, tie, 249, 9.0); p.move(t, e, *q, d, speed=60)
-    p.spread(t, 33313, ["T1"], 13.0, name="Upheld Ruling", base=950); rest = [s for s in ALL if s != "T1"]; p.stack(t, 33312, "H1", rest, 6.0, name="Upheld Ruling", base=1050); p.go(t, {"T1": a}, t + 0.3); p.camp(t, [(rest, b)], t + 0.3)
+    for i, (q, aid, tie) in enumerate(((a, 34769, "T1"), (b, 34768, "H1"))): e = p.enemy(t - 11.0, f"UR{int(t)}{i}", 0x3EF3, "Illusory Themis", *at(d + 90 + 180 * i, 15.0), d, until=t + 4.6); p.cast(t - 0.3, aid, 10.8, by=e); p.tether(t - 9.0, e, tie, 249, 9.0)
+    p.spread(t, 33313, ["T1"], 13.0, by=f"0.0:UR{int(t)}0", lands=True, name="Upheld Ruling", base=950); rest = [s for s in ALL if s != "T1"]; p.stack(t, 33312, "H1", rest, 6.0, by=f"0.0:UR{int(t)}1", lands=True, name="Upheld Ruling", base=1050); p.go(t, {"T1": a}, t + 0.3); p.camp(t, [(rest, b)], t + 0.3)
     p.aoe(t + 4.0, 33316, circle(13), *b, s=3.5, name="Lightburst", base=330); p.aoe(t + 4.0, 33317, donut(8, 50), *a, s=3.5, name="Dark Perimeter", base=330); p.camp(t + 3.9, [(ALL, at(d, 9.0))])
 
 
@@ -114,6 +114,8 @@ def stream(p, cast, t):
 
 def current(p, cast, t, blind=None):
     p.say_cast(cast, 33284, 4.0); a, w = p.one([0, 90]), p.one([1, -1]); p.map(t - 7.1, 2 if a == 90 else 1, 0x00020001 if w > 0 else 0x00200010)
+    # Which way it goes round, on her as well; and the floor's own mark goes with the last of it.
+    p.icon(t - 7.1, BOSS, 156 if w > 0 else 157); p.map(t + 7.8, 2 if a == 90 else 1, 0x00080004 if w > 0 else 0x00800004)
     for n in range(8):
         for q in ((0, 0), at(a + 22.5 * w * n, 13.0), at(a + 180 + 22.5 * w * n, 13.0)): p.aoe(t + 1.05 * n, 33289 if n == 0 else 33290, circle(8), *q, s=7.0 if n == 0 else 0.0, name="Dark Current", base=280)
     # In the two gaps, going round with it.

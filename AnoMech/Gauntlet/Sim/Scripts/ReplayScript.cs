@@ -96,6 +96,10 @@ public sealed class ReplayScript : IFightScript
         public int tl, tgt, rot;
         public bool tg, hid, boss, v, list;
         public uint id, val, par, df;
+        // Meant for one person, or for those who share it (a line, a spread, a stack, a tower): whoever takes one
+        // takes ten times as much from another in the same moment, or for vuln seconds after.
+        public bool one;
+        public float vuln;
         public int i, c, model;
         // A status event's copy number: a second copy of a status held at once, with its own timer.
         public int inst;
@@ -206,6 +210,9 @@ public sealed class ReplayScript : IFightScript
         // rocks to the wall spots the puddles don't use; everyone else to the middle.
         public uint Puddle, Rock;
         public float Wall = 18f;
+        // The way a boss with no tank to hold it for anything faces as the fight starts (compass degrees), so its
+        // tanks stand on that side; a "front" event changes it.
+        public float? Front;
         // Each seat's waymark colour (0 red: A north / 1 north-east, 1 yellow: B east / 2 south-east,
         // 2 blue: C south / 3 south-west, 3 purple: D west / 4 north-west). Partners share a colour.
         public Dictionary<string, int> Colors = new();
@@ -381,7 +388,10 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, string> part = new();
     // The way the tank holds the boss facing from now on (compass degrees), set by a "hold" event: a fight
     // whose boss is dragged between spots (Twintania to each neurolink) faces it a new way at each.
-    private float? holdFacing;
+    private float? holdFacing, front;
+    // Who took something meant for one, and until when another is ten times worse (Event.one).
+    private readonly Dictionary<string, float> hitAlone = new();
+    private const ushort HitAloneStatus = 3414;     // Magic Vulnerability Up
 
     private SimHost H => ctx.Host;
     private SimWorld World => ctx.World;
@@ -679,7 +689,8 @@ public sealed class ReplayScript : IFightScript
         ClearObjects();
 
         part.Clear();
-        holdFacing = null;
+        holdFacing = front = null;
+        hitAlone.Clear();
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
         {
             var order = group.ToList();
@@ -1831,6 +1842,9 @@ public sealed class ReplayScript : IFightScript
             case "lb":
                 TankLimitBreak();
                 break;
+            case "front":
+                front = e.f;
+                break;
             case "hold":
                 holdFacing = e.v ? e.f : null;
                 break;
@@ -2205,10 +2219,19 @@ public sealed class ReplayScript : IFightScript
             if (percent <= 0f) { targets.Add(new ActionEffectTarget(member.GameObjectId)); continue; }
             var hit = info.Base > 0f && forced <= 0f && percent < 2000f ? info.Base / (info.Split && caught.Count > 0 ? caught.Count : 1) : JobStats.Base(percent, tank);
             var amount = PartyHealth.Amount(member, hit, row.AttackType <= 0 ? null : row.AttackType == 5);
+            if (e.one && hitAlone.TryGetValue(actor.Slot, out var until) && Now < until) amount = (uint)Math.Min(uint.MaxValue, amount * 10ul);
             if (info.ToOne) amount = Math.Max(1u, PartyHealth.Read(member).Health) - 1u;
             targets.Add(new ActionEffectTarget(member.GameObjectId, [ActionEffectEntry.Damage(amount, (byte)Math.Max((sbyte)0, row.AttackType), row.Aspect)]));
             results.Add((member, amount));
         }
+        if (e.one)
+            foreach (var actor in caught)
+            {
+                hitAlone[actor.Slot] = Now + MathF.Max(0.3f, e.vuln);
+                if (e.vuln <= 0f) continue;
+                var slot = actor.Slot;
+                After(0.25f, () => { if (H.Party().FirstOrDefault(p => p.Slot == slot) is { Alive: true } still) H.ApplyStatus(still, HitAloneStatus, 0, e.vuln, info.Name); });
+            }
         var shownOn = (main?.Handle as SimCharacter)?.GameObjectId ?? (caught.FirstOrDefault()?.Handle as SimCharacter)?.GameObjectId ?? caster.GameObjectId;
         // A ring round a player spares the one in the middle, who is still who it is drawn on.
         if (area.Kind == "donut" && H.Party().Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(area.At)) < 1f)
@@ -2240,7 +2263,8 @@ public sealed class ReplayScript : IFightScript
                 }
             });
         // A copy that jumped onto its target stays where it landed.
-        if (info.Lands && main is { } landedOn) caster.SetPosition(new Placement(landedOn.Position - Middle, Shapes.Toward(caster.Position + Middle, landedOn.Position)));
+        if (info.Lands && main is { } leapt && file.Written) caster.MoveTo(leapt.Position - Middle, MathF.Max(20f, Vector3.Distance(caster.Position + Middle, leapt.Position) / 0.45f));
+        else if (info.Lands && main is { } landedOn) caster.SetPosition(new Placement(landedOn.Position - Middle, Shapes.Toward(caster.Position + Middle, landedOn.Position)));
         // What it leaves on those it caught, as the recording has it (each kind once).
         if (e.gives is { Length: > 0 } gives && caught.Count > 0)
         {
@@ -2589,7 +2613,7 @@ public sealed class ReplayScript : IFightScript
         }
         var boss = ctx.Boss();
         var bossAt = boss is { IsActive: true } ? boss.Position + Middle : Middle;
-        var facing = (holdFacing ?? file.Strat?.TankFacing) is { } held ? Rot(held) : boss is { IsActive: true } ? boss.Rotation : 0f;
+        var facing = (holdFacing ?? file.Strat?.TankFacing ?? front ?? file.Strat?.Front) is { } held ? Rot(held) : boss is { IsActive: true } ? boss.Rotation : 0f;
         var reach = boss is { IsActive: true } ? MathF.Max(1f, boss.HitboxRadius) : 3f;
         var arena = MathF.Max(8f, ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) - 1f;
         var aggro = ctx.Aggro() ?? "T1";

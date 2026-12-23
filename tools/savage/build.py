@@ -35,14 +35,14 @@ def build(key, rolls, sheets):
         variants.append(dict(Source=f"written/{key}/{n}", Boss=lib.BOSS, End=F.length, Length=F.length, BossLost=0.0, Killed=False, Whole=True, Actors=p.actors, Events=p.ev))
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,
                Segments=[dict(Name=F.name, Start=0.0, Variants=variants)], Actions=F.actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
-               Grab=F.grab, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0))
+               Grab=F.grab, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))
     text = json.dumps(out, separators=(",", ":")).encode()
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as g: g.write(text)
     open(os.path.join(root, "Replays", key + ".json.gz"), "wb").write(buf.getvalue())
     fight = dict(Name=F.name, TerritoryId=F.territory, Center=dict(X=F.center[0], Y=F.y, Z=F.center[1]), ArenaRadius=F.radius, SquareArena=F.square, BotsDodge=False,
                  Jumps=[dict(Name=n, At=round(max(0.0, t), 1)) for t, n in jumps],
-                 Phases=[dict(Name=F.boss_name, BossBaseId=F.boss, BossName=F.boss_name, HpMillions=F.hp, TankSeat="T1", BossX=F.start[0], BossZ=F.start[1], BossFacing=180.0,
+                 Phases=[dict(Name=F.boss_name, BossBaseId=F.boss, BossName=F.boss_name, HpMillions=F.hp, TankSeat="T1", BossX=F.start[0], BossZ=F.start[1], BossFacing=F.faces(*F.start),
                               BossKeepsFacing=False, BossFollowsTank=False, AutoAttackId=0)],
                  Script="replay:" + key, DamageTakenByStatus=F.status_damage,
                  Mechanics=[dict(Enabled=True, Name="End of the fight", MechanicType=3, Shape=0, Phase=0, MechanicDelay=F.length + 30.0, Attack=0, Consequences=[], PlayerNames=[], Positions=[])],

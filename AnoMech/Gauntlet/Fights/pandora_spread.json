@@ -1,0 +1,91 @@
+{
+ "Name": "Pandora (FRU P5) - spreads on every line",
+ "TerritoryId": 1238,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {
+  "47": 1
+ },
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Fulgent Blade ",
+   "At": 5.3
+  },
+  {
+   "Name": "Paradise Regained ",
+   "At": 42.4
+  },
+  {
+   "Name": "Polarizing Strikes",
+   "At": 71.5
+  },
+  {
+   "Name": "Pandora's Box",
+   "At": 98
+  },
+  {
+   "Name": "Fulgent Blade ",
+   "At": 118.4
+  },
+  {
+   "Name": "Paradise Regained ",
+   "At": 159.7
+  },
+  {
+   "Name": "Polarizing Strikes",
+   "At": 183.5
+  },
+  {
+   "Name": "Fulgent Blade ",
+   "At": 209.0
+  },
+  {
+   "Name": "Paradise Lost (enrage)",
+   "At": 250.3
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Pandora",
+   "BossBaseId": 17839,
+   "BossName": "Pandora",
+   "HpMillions": 73.0,
+   "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:pandora_spread",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 303.5,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

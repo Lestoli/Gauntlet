@@ -32,9 +32,13 @@ NUMBER = {336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1
 LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0), 17832: ("Hourglass", (.8, .75, .55), 1.3), 17837: ("Hourglass", (.8, .75, .55), 1.3), 17836: ("Dragon head", (.55, .85, .8), 1.5)}
 # Debuffs worth a badge over whoever holds them: (short name, colour).
 BLUE, GREEN = (.35, .7, 1), (.45, .9, .55)
+LOOKS.update({19210: ("", (.45, .85, .8), 1.15), 19211: ("Tear", VIOLET, 1.2)})
+CLONES = {368: (RED, "DEFAM"), 369: (BLUE, "STACK")}      # what a clone's tether will do
+METEORS = {0x1EBF25: ("WIND", (.6, .95, .75)), 0x1EBF26: ("DARK", VIOLET), 0x1EBF27: ("EARTH", (.85, .7, .4)), 0x1EBF28: ("FIRE", (1, .4, .25))}
 HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
         2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 3263: ("CLAW", (1, .35, .3)), 3264: ("FANG", (.4, .65, 1)), 2463: ("AERO", GREEN), 4174: ("QUIETUS", VIOLET), 4208: ("RETURN", GOLD), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
 RADIUS = {2461: 6, 2460: 6, 2463: 15, 1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
+HELD.update({3364: ("DOOM", (1, .25, .6)), 4164: ("LIGHT DOWN", GOLD), 4766: ("FAR", GREEN), 4767: ("NEAR", VIOLET), 4768: ("DON'T MOVE", (1, .4, .25))})
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 frames = [e for e in EV if e["k"] == "film"]
 by = defaultdict(list)
@@ -149,6 +153,22 @@ def arrow_ring(p, x, y, r, cw, col, a, t, n=3):
         c.move_to(hx + 13 * math.cos(d), hy + 13 * math.sin(d)); [c.line_to(hx + 10 * math.cos(d + q), hy + 10 * math.sin(d + q)) for q in (2.1, -2.1)]; c.close_path(); c.fill()
 
 
+# Whose shape each player clone has: by where it stood when it was bound to them.
+OWNED = []
+if fight["TerritoryId"] == 1327:
+    for e in by["tether"]:
+        if e.get("id") == 373 and base(e["a"]) == 19210:
+            f = next((f for f in frames if f["t"] >= e["t"] and e["a"] in f["e"]), None)
+            if f: OWNED.append((*f["e"][e["a"]][:2], e["b"], e["t"]))
+
+
+def isles(t):
+    """The room's floor as two platforms (M12S), or None."""
+    if fight["TerritoryId"] != 1327: return None
+    last = [e for e in by["map"] if e["i"] == 33 and e["t"] <= t]
+    return last[-1]["val"] if last and last[-1]["val"] in (0x00200010, 0x00800040, 0x02000040) else None
+
+
 def floor_effect(p, i, val, since, t):
     """The room's own effects this knows how to draw; the rest are only named at the side."""
     if fight["TerritoryId"] == 1152 and i in (1, 2):
@@ -158,6 +178,7 @@ def floor_effect(p, i, val, since, t):
         return "Dark Current ring, turning " + ("clockwise" if cw else "counter-clockwise")
     if fight["TerritoryId"] == 1238 and 26 <= i <= 39: return None      # the hourglasses, drawn where they stand
     if fight["TerritoryId"] == 1238 and i == 40: return "Time stopped (the floor frozen)" if val == 0x00200010 else None
+    if fight["TerritoryId"] == 1327 and i == 33: return {0x00200010: "The room is about to break up", 0x00800040: "Two platforms", 0x02000040: "Two platforms"}.get(val)
     return f"Effect {i} ({val:08X})"
 
 
@@ -165,12 +186,17 @@ def frame(p, t):
     c = p.c; party, foes = state(t); c.set_source_rgb(.055, .06, .085); c.paint()
     # ---- the arena
     c.save(); c.new_path()
+    split = isles(t); apart = split not in (None, 0x00200010)
     if SQ: c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K)
+    elif apart:
+        for dx in (-14, 14): c.new_sub_path(); c.arc(A / 2 + dx * K, A / 2, 10 * K, 0, 7)
     else: c.arc(A / 2, A / 2, R * K, 0, 7)
     c.set_source_rgb(.115, .125, .17); c.fill_preserve(); c.clip()
     c.set_source_rgba(1, 1, 1, .045); c.set_line_width(1)
     for k in range(-30, 31, 5): c.move_to(*pos(CX + k, CZ - 40)); c.line_to(*pos(CX + k, CZ + 40)); c.move_to(*pos(CX - 40, CZ + k)); c.line_to(*pos(CX + 40, CZ + k))
     c.stroke()
+    if split == 0x00200010:
+        for dx in (-14, 14): c.new_path(); c.arc(A / 2 + dx * K, A / 2, 10 * K, 0, 7); c.set_source_rgba(*ORANGE, .8); c.set_line_width(2); c.set_dash([8, 6]); c.stroke(); c.set_dash([])
     for slot, x, z in film["Waymarks"]:
         n, col = MARKS[int(slot)]; x, y = pos(x, z); r = 17
         c.new_path(); c.arc(x, y, r, 0, 7) if int(slot) < 4 else c.rectangle(x - r, y - r, 2 * r, 2 * r); c.set_source_rgba(*col, .16); c.fill_preserve(); c.set_source_rgba(*col, .6); c.set_line_width(1.5); c.stroke()
@@ -204,6 +230,8 @@ def frame(p, t):
     c.restore()
     c.new_path(); c.set_source_rgba(1, .5, .12, .9); c.set_line_width(3)
     if SQ: c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K)
+    elif apart:
+        for dx in (-14, 14): c.new_sub_path(); c.arc(A / 2 + dx * K, A / 2, 10 * K, 0, 7)
     else: c.arc(A / 2, A / 2, R * K, 0, 7)
     c.stroke()
     for s in SEATS:
@@ -212,6 +240,10 @@ def frame(p, t):
             if i in RADIUS and u - t < 2: x, y = pos(*party[s][:2]); c.save(); c.arc(A / 2, A / 2, R * K, 0, 7) if not SQ else c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K); c.clip(); p.disc(x, y, RADIUS[i] * K, HELD[i][1], .10); p.disc(x, y, RADIUS[i] * K, HELD[i][1], .6, 2); c.restore()
     for f, u, s in SAVED:
         if f <= t < u: x, y = pos(*state(f)[0][s][:2]); p.disc(x, y, 9, GOLD, .9, 2); p.text(s, x, y + 4, 9, GOLD, .9, True, True)
+    for e in by["obj"]:
+        if e["id"] not in METEORS: continue
+        off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9)
+        if e["t"] <= t < off: nm, col = METEORS[e["id"]]; x, y = pos(e["x"], e["z"]); p.disc(x, y, 3 * K, col, .2); p.disc(x, y, 3 * K, col, .95, 3); p.text(nm, x, y - 3 * K - 6, 12, col, 1, True, True)
     # ---- the pools dragon heads leave: there until someone steps in
     for i, e in enumerate(by["obj"]):
         if e["id"] != 0x1EBD41: continue
@@ -221,7 +253,7 @@ def frame(p, t):
     def spot(n): v = party.get(n) or foes.get(n); return pos(v[0], v[1]) if v else None
     for e in by["tether"]:
         if e["t"] <= t < e["t"] + e.get("d", 5) and spot(e["a"]) and spot(e["b"]):
-            c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else (.95, .75, .3)), .8); c.stroke()
+            c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else CLONES[e["id"]][0] if e.get("id") in CLONES else (.8, .82, .9) if e.get("id") == 373 else (.95, .75, .3)), .8); c.stroke()
     # ---- enemies
     for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] == BOSS):
         fade = 1
@@ -240,6 +272,11 @@ def frame(p, t):
         label = act[1] if act else name(cast["id"]) if cast and size > 2 else ""
         ex, ey = min(max(px, 70), A - 70), min(max(py - r * 1.5 - 6, 24), A - 20)
         if label: p.text(label, ex, ey, 14, GOLD if act else WHITE, fade, True, True)
+        if base(a) == 19210:
+            whose = next((s for ox, oz, s, u in OWNED if math.hypot(ox - x, oz - z) < 1 and t >= u), None)
+            if whose: p.disc(px, py, 10, ROLE[whose[0]], .85 * fade); p.text(whose, px, py + 4, 11, (.03, .03, .05), fade, True, True)
+        tied = next((e for e in by["tether"] if e["a"] == a and e.get("id") in CLONES and e["t"] <= t < e["t"] + e.get("d", 5)), None)
+        if tied: p.text(CLONES[tied["id"]][1], ex, ey, 13, CLONES[tied["id"]][0], 1, True, True)
         for e in TURNS:
             if e["who"] == a and 0 <= t - e["t"] < 14: arrow_ring(p, px, py, r + 9, e["par"] == 0x15C, ORANGE, min(1, 14 - (t - e["t"])), t, 2)
         for e in by["icon"]:

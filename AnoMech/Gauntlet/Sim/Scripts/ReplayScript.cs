@@ -2559,6 +2559,7 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
         if (info.Spares && main != null) caught.RemoveAll(p => p.Slot == main.Slot);
+        if (e.pick != null) caught.RemoveAll(p => p.Slot == e.who);      // it goes out from them
 
         if (area.Kind is not "none")
         {

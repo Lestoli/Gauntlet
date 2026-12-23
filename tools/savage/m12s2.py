@@ -1,8 +1,9 @@
 """AAC Heavyweight M4 (Savage), second half: Lindwurm II.
 
 Which clone does what to whom is a web of tethers in the real fight. Here each attack goes off on the schedule and in the
-shape it has there, but the pairings are rolled rather than carried over from who was tethered to what."""
+shape it has there, but until Idyllic Dream (idyllic.py) the pairings are rolled rather than carried over from who was tethered to what."""
 import itertools
+import idyllic
 from lib import *
 
 T = 3000.0
@@ -85,14 +86,14 @@ def pull(p):
     for n, (t, k) in enumerate(zip((159.4, 163.3, 167.4, 171.4), kinds)):
         d = turn0 + 45 * n; a, b = at(d, 15.0), at(d + 180, 15.0)
         for i, (qx, qz) in enumerate((a, b)): c = clone(p, t - 5.0, f"RE{n}{i}", qx, qz, d + 180 * (1 - i), t + 1.6)
-        side = near_((at(d + 90, 13.0), at(d + 270, 13.0)))
-        if k == "burst": [p.aoe(t + 0.6, 48099, circle(15), *q, s=2.0, name="Mana Burst", base=280) for q in (a, b)]
+        side = near_((at(d + 90, 14.5), at(d + 270, 14.5)))
+        if k == "burst": [p.aoe(t + 0.6, 48099, circle(20), *q, s=2.0, name="Mana Burst", base=280) for q in (a, b)]
         elif k == "cone": [p.aoe(t + 0.6, 47394, cone(50, 45), *q, f, s=2.0, name="Hemorrhagic Projection", base=280) for q, f in ((a, d + 180), (b, d))]
         elif k == "splash":
             [p.aoe(t, 46317, circle(5), *q, name="Firefall Splash", base=250) for q in (a, b)]
             for q, f in ((a, d + 180), (b, d)): [p.aoe(t + 0.7, 47329, cone(50, 10), *q, f + o, name="Scalding Waves", base=200) for o in (-30, -10, 10, 30)]
         else:
-            [p.tower(t + 0.8, 48733, *q, 5.0, g, s=2.0, name="Heavy Slam", base=170) for q, g in zip(near_((a, b)), (G1, G2))]; was = near_((a, b)); p.camp(t + 0.7, [(G1, was[0]), (G2, was[1])], t + 1.0)
+            [p.tower(t + 0.8, 48733, *q, 5.0, g, s=2.0, name="Heavy Slam", base=140, need=2) for q, g in zip(near_((a, b)), (G1, G2))]; was = near_((a, b)); p.camp(t + 0.7, [(G1, was[0]), (G2, was[1])], t + 1.0)
             continue
         if n == 0:
             for pr, q in zip((G1, G2), side): p.stack(160.6, 46384, pr[0 if near else 1], pr, 6.0, name="Timeless Spite")
@@ -121,67 +122,8 @@ def pull(p):
     for g, d in zip((["T1", "H1", "D1"], ["T2", "D2", "D4"], ["H2", "D3"]), (0, 120, 240)): p.stack(228.8, 46381, g[0], g, 6.0, name="Wailing Wave", base=540); p.camp(228.8, [(g, at(d, 9.0))])
     p.raid(231.8, 46343, 0, 160, "Dramatic Lysis"); p.raid(235.8, 46376, 5.0, 380, "Arcadia Aflame"); sobat(p, 245.6); p.move(260.7, BOSS, 0, 0)
 
-    p.mark(263, "Idyllic Dream")
-    p.raid(268.8, 46345, 5.0, 360, "Idyllic Dream"); p.say_cast(275.0, 46305, 3.0)
-    for i, s in enumerate(ALL): p.enemy(276.3 + 2.0 * (i // 4), f"UT{i}", 0x4B0A, "Understudy", *at(45 * i, 17.5), 45 * i + 180, until=462.0)
-    def vision(t): p.say_cast(t, 48098, 4.0)
-    vision(290.1); p.say_cast(296.2, 46296, 3.0)
-    def play(t, hz):
-        for s, x, z, f in hz: p.aoe(t, 46358 if s["Kind"] == "cone" else 48789, s, x, z, f, s=0, name="Power Gusher" if s["Kind"] == "cone" else "Snaking Kick", base=280)
-        p.camp(t, [(ALL, clear(hz, (0, 0), 18.5))])
-    def some(t, key):
-        for _ in range(60):
-            a = r.randrange(0, 360, 45); hz = []
-            for i in range(2):
-                x, z = at(a + 180 * i, 12.0); f = a + 90 * r.randrange(2); hz += [(cone(60, 90), x, z, f + h) for h in (0, 180)]
-            hz.append((circle(10), *at(a + 90, 9.0), 0)); q = clear(hz, (0, 0), 18.5)
-            if not any(inside(s, x, z, f, *q, 0.9) for s, x, z, f in hz): break
-        for i in range(2): x, z = hz[2 * i][1:3]; c = clone(p, t - 9.0, f"{key}{i}", x, z, hz[2 * i][3], t + 1.5)
-        clone(p, t - 9.0, f"{key}K", hz[4][1], hz[4][2], 0, t + 1.5)
-        return hz
-    vision(308.6); play(309.6, some(309.6, "G1")); p.say_cast(314.7, 46296, 3.0)
-    order = p.mix(ALL)
-    for i in range(8): c = clone(p, 317.9 + (i // 2), f"DC{i}", *at(45 * i, 14.0), 45 * i + 180, 336.0); p.tether(326.1, c, order[i], 368 if i % 2 else 369, 8.0)
-    vision(334.3); play(338.9, some(338.9, "G2"))
-    p.raid(342.8, 46322, 5.0, 340, "Lindwurm's Meteor"); p.say_cast(348.9, 46323, 3.0)
-    p.cast(355.0, 46377, 3.0); p.spread(356.2, 47577, ALL, 6.0, name="Arcadian Arcanum"); p.clock(356.2, 14.0)
-    vision(363.0)
-    # The clones' turns: a pair shared, a pair hurled away, four times over.
-    cl = p.mix(range(4))
-    for n in range(4):
-        t = 369.6 + 5.0 * n; d = 45 * cl[n]; far = [order[2 * n], order[(2 * n + 1) % 8]]
-        for i in range(2): clone(p, t - 4.0, f"HS{n}{i}", *at(d + 180 * i, 16.0), d + 180 * (1 - i), t + 2.0)
-        near_ = [s for s in ALL if s not in far]; g = [near_[::2], near_[1::2]]
-        for i in range(2): p.stack(t, 46361, g[i][0], g[i], 5.0, name="Heavy Slam", base=560); p.camp(t, [(g[i], at(d + 90 + 180 * i, 5.5))])
-        p.show(t + 0.8, 46359, by=f"0.0:HS{n}0"); p.spread(t + 1.2, 46360, far, 14.0, name="Mana Burst", base=180); p.go(t + 1.1, {far[0]: at(d, 19.0), far[1]: at(d + 180, 19.0)}); p.camp(t + 1.1, [(near_, (0, 0))])
-    vision(393.6)
-    p.mark(390, "Cosmic Kiss")
-    p.zone(391.0, "isles", "islands", 0, 0, 10.0, 14.0, f=270, d=78.0, count=2, why="fell between the platforms"); p.move(389.0, BOSS, 0, -26)
-    p.camp(390.5, [(G1, (-14, 0)), (G2, (14, 0))])
-    for x, g in ((-14, G1), (14, G2)):
-        spots = [(x - 5, -5), (x + 5, -5), (x + 5, 5), (x - 5, 5)]; g = p.mix(g)
-        for s, q in zip(g, spots): p.tower(398.0, 46324, *q, 3.0, [s], name="Cosmic Kiss", base=150); p.go(397.9, {s: q})
-        for o, q in zip((0x1EBF25, 0x1EBF26, 0x1EBF27, 0x1EBF28), spots): p.E(385.0, "obj", a=f"0.0:EL{x}{o}", id=o, x=p.X(q[0]), z=p.Z(q[1])); p.E(398.3, "unobj", a=f"0.0:EL{x}{o}")
-        dark = g[1]; fz = 90 if x < 0 else 270
-        p.F.info(46326, "Lindwurm's Dark II", 200, rect(50, 10)); h = p.helper(398.3, 398.7, 0, 0, on=dark); p.E(398.7, "act", a=h, id=46326, x=0, z=0, f=0.0, hits=[dark]); p.status(398.6, g[3], 4768, 5.0); p.status(398.9, g[1], 3364, 8.0)
-        k = f"ST{x}"; p.drop(398.7, k, g[2]); p.aoe(403.7, 46327, circle(4), s=5.0, name="Lindwurm's Stone III", mark=k, base=230)
-        p.camp(403.6, [(g, (x, -4))]); p.aimed(408.7, 46330, cone(60, 30), [g[0], g[3]], x, 0, name="Lindwurm's Thunder II", base=170); o = 1 if x > 0 else -1; p.go(408.7, {g[0]: (x + 4 * o, -6.5), g[3]: (x + 4 * o, 6.5)}); p.camp(408.7, [([g[1], g[2]], (x - 6 * o, 0))])
-    p.say_cast(417.1, 46364, 3.0); vision(429.6)
-    def isle(t, aid1=46358):
-        for x, g in ((-14, G1), (14, G2)):
-            f = p.one([0, 45, 90, 135]); c = clone(p, t - 6.0, f"IS{int(t)}{x}", x, 0, f, t + 1.4)
-            if p.coin():
-                for h in (0, 180): p.aoe(t, 46354, cone(12, 90), x, 0, f + h, name="Power Gusher", base=280)
-                q = at(f + 90, 6.5); p.camp(t, [(g, (x + q[0], q[1]))])
-            else:
-                q = at(f, 8.0); p.move(t - 3.0, c, x + q[0], q[1]); p.aoe(t, 48789, circle(10), x + q[0], q[1], name="Snaking Kick", base=280); q = at(f + 180, 7.0); p.camp(t, [(g, (x + q[0], q[1]))])
-    def replay(t):
-        for x, g in ((-14, G1), (14, G2)):
-            d = p.one(CARD); a, b = at(d, 6.0), at(d + 180, 8.5)
-            p.show(t, 48099); p.aoe(t, 46318, circle(8), x + a[0], a[1], name="Mana Burst", base=250); p.tower(t + 0.3, 48733, x + b[0] * 0.7, b[1] * 0.7, 5.0, g, name="Heavy Slam", base=170); p.camp(t - 0.1, [(g, (x + b[0], b[1]))], t + 0.5)
-    # Beams from one platform reach the other: only ever along the gap here.
-    isle(430.6); p.say_cast(435.7, 46316, 3.0); replay(439.0); vision(444.8); isle(449.4); vision(452.3); replay(459.8); isle(464.8)
-    p.raid(470.7, 46345, 5.0, 360, "Idyllic Dream"); p.move(471.5, BOSS, 0, 0); sobat(p, 479.6)
+    idyllic.dream(p, 260.0)
+    p.move(471.5, BOSS, 0, 0); sobat(p, 479.6)
     p.mark(496, "Replication 5"); p.say_cast(499.8, 46188, 5.0)
     p.raid(513.2, 46387, 5.0, 230, "Arcadian Hell"); p.raid(513.3, 46388, 0, 230, "Arcadian Hell"); p.raid(529.4, 46387, 5.0, 230, "Arcadian Hell"); p.raid(529.5, 46389, 0, 230, "Arcadian Hell")
     for i in range(4): c = clone(p, 503.0, f"AH{i}", *at(45 + 90 * i, 15.0), 225 + 90 * i, 553.0); p.cast(513.2, 46388, 5.0, by=c)

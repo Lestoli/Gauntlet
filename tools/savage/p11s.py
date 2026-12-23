@@ -89,7 +89,7 @@ def messengers(p, t1, t2, law_t):
     for i in (0, 1): q = turn((xs[i], -21), f); e = p.enemy(t1 - 10.0, f"SM{int(t1)}{i}", 0x3EF3, "Illusory Themis", *q, f + 180, until=t1 + 4.0); p.cast(t1 - 0.5, 33306 if kinds[i] else 33307, 8.7, by=e, f=f + 180)
     for h in hz:
         own = h in hz[-(2 if kinds[2] else 3):]; first = h[0] in (t1, t2); aid = (34741 if own else 33308) if first else ((34742 if own else 33309) if h[1] is WIDE else (34743 if own else 33310)); p.aoe(h[0], aid, *h[1:], s=9.0, name="Divisive Ruling" if first else "Divine Ruination" if h[1] is WIDE else "Ripples of Gloom", base=330)
-    p.move(t2 - 9.0, BOSS, 0, 0); p.cast(t2 - 0.5, 34739 if kinds[2] else 34740, 7.8, f=f + 90); follow(p, path or []); law(p, law_t, kinds[2], [turn(q, f + 90) for q in (((-15.5, 0), (15.5, 0)) if kinds[2] else ((0, -13), (0, -4.5), (0, 4.5), (0, 13)))])
+    p.move(t2 - 9.0, BOSS, 0, 0); p.cast(t2 - 0.5, 34739 if kinds[2] else 34740, 7.8, f=(f + 90) % 180); follow(p, path or []); law(p, law_t, kinds[2], [turn(q, f + 90) for q in (((-15.5, 0), (15.5, 0)) if kinds[2] else ((0, -13), (0, -4.5), (0, 4.5), (0, 13)))])
 
 
 def ruling(p, t):

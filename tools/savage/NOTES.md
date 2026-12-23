@@ -43,3 +43,9 @@ Run both on every fight as it is written (`check.yml` does too); a new one is no
 The arena's edge: `ArenaEdge.cs` draws the line `CustomZone` kills past, on every arena loaded by id. Give a fight the radius and shape of the floor the player sees, or the line and the room will disagree.
  
 Floor effects: `looks.py` lists any switched on and never off, and towers with nothing marking them. `check.yml` also stops each fight while one is on and starts it again (`--cut`): whatever was showing must be off. `ReplayScript.FloorsOff` does that; an arena loaded by id has no resting state of its own to go back to.
+
+## Watching a pull
+
+Every new or changed fight is filmed and watched before it is called done. Put its key on line 3 of `check.txt`: the check plays one pull with `--film` and prints it on its log as `FILM <key> <base64 gzip>` lines. Join them, then `film.py <key> <film.json> <out.mp4> --data <sheets>` (`--stills 20,56.2` for single moments). Send the video to Anthony with the fight. It draws only what the game is told to show; a hit nothing explains is a dashed white outline. A floor effect needs a line in `floor_effect` to be drawn, else it is only named.
+
+Arenas loaded by id put down A B C D on the cardinals and 1 2 3 4 on the intercardinals (1 north-east) at 0.6 of the radius (`CustomZone`).

@@ -411,11 +411,13 @@ class Pull:
             F.info(F.auto, "", F.auto_base, SINGLE, Auto=True)
             t = 1.5
             gone = sorted((e["t"], e["v"]) for e in self.ev if e["k"] == "tg" and e["a"] == BOSS)
+            # No swing on top of a tank buster: the tank gets a moment to be healed.
+            heavy = [e["t"] for e in self.ev if e["k"] == "act" and set(e.get("hits") or ["-"]) <= {"MT", "OT", "T1", "T2"} and (F.actions.get(str(e["id"])) or {}).get("Base", 0) >= 700_000]
             while t < F.length - 2:
                 up = True
                 for g, v in gone:
                     if g <= t: up = v
-                if up and not any(a - 0.3 <= t <= b for a, b in self.busy):
+                if up and not any(a - 0.3 <= t <= b for a, b in self.busy) and not any(-1.6 < t - h < 2.6 for h in heavy):
                     self.E(t, "act", a=BOSS, id=F.auto, x=0, z=0, f=0.0, on="MT", hits=["MT"])
                 t += F.auto_every
         order = {"spawn": 0, "zone": 1, "mark": 2, "put": 2, "tg": 2, "status": 3}

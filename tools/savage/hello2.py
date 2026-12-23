@@ -20,7 +20,7 @@ FIGHT = Fight("hello2", "Hello, World 2 (O12S)", 805, 0x247F, "Omega", T + 48.0,
 
 def pull(p):
     F = p.F
-    F.info(13168, "Critical Overflow Bug", 240, circle(20, Centre="caster")); F.info(13167, "Critical Synchronization Bug", 520, circle(5, Centre="caster"), Split=True)
+    F.info(13168, "Critical Overflow Bug", 165, circle(20, Centre="caster")); F.info(13167, "Critical Synchronization Bug", 210, circle(5, Centre="caster"), Split=True)
     F.info(13169, "Critical Underflow Bug", 0, circle(5, Centre="caster")); F.info(13170, "Latent Defect", 0, SINGLE); F.info(13172, "Cascading Latent Defect", 0, circle(100, Centre="caster"))
     # A tank has Overflow and the other a Latent Defect; a healer a Latent Defect and the other Underflow; two of the
     # damage dealers Synchronization, short and long, one a Latent Defect and one nothing at all.

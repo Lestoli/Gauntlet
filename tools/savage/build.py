@@ -22,6 +22,9 @@ def ids(folder, name):
         return {int(r[0]): (r[col] if col is not None else "") for r in rows if r and r[0].isdigit()}
 
 
+TAKEN = 0.7
+
+
 def build(key, rolls, sheets):
     m = importlib.import_module(key)
     F = m.FIGHT
@@ -35,8 +38,12 @@ def build(key, rolls, sheets):
         for w in p.warn: warned[w] = warned.get(w, 0) + 1
         jumps = jumps or sorted(p.marks)
         variants.append(dict(Source=f"written/{key}/{n}", Boss=lib.BOSS, End=F.length, Length=F.length, BossLost=0.0, Killed=False, Whole=True, Actors=p.actors, Events=p.ev))
+    # The strengths in these files were settled with 30% off every hit; the game takes nothing off. What is meant to be
+    # taken is written that much weaker; what can be avoided stays as strong as it says.
+    meant = {str(e["id"]) for v in variants for e in v["Events"] if e["k"] == "act" and e.get("hits")}
+    actions = {i: dict(a, Base=round(a["Base"] * TAKEN)) if i in meant and a.get("Base") and a["Base"] < 9e6 else a for i, a in F.actions.items()}
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,
-               Segments=[dict(Name=F.name, Start=0.0, Variants=variants)], Actions=F.actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
+               Segments=[dict(Name=F.name, Start=0.0, Variants=variants)], Actions=actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
                Grab=F.grab, Bugs=F.bugs, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))
     text = json.dumps(out, separators=(",", ":")).encode()
     buf = io.BytesIO()

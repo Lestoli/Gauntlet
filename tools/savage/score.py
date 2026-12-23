@@ -29,6 +29,7 @@ for seg in trace["Segments"]:
             if e["k"] == "pos" and e.get("hp") and e["t"] > 0:
                 w = min(e["hp"], key=e["hp"].get); health[round(e["t"] / 2) * 2].append((e["hp"][w], w))
             if e["k"] == "death" and acts and "nrage" in e.get("cause", ""): continue
+            if e["k"] == "death" and not e.get("cause"): continue
             if e["k"] == "death":
                 died += 1
                 note(f"DEATH {e.get('cause', '')[:60]}" + (f" (already down to {round(e['hp'] / 20) * 20:.0f}%)" if e.get("hp", 100) < 85 else ""), [e["who"]], 0)

@@ -3,8 +3,8 @@
     "Author": "kiyo",
     "Name": "Gauntlet",
     "InternalName": "Gauntlet",
-    "AssemblyVersion": "0.2.176.0",
-    "TestingAssemblyVersion": "0.2.176.0",
+    "AssemblyVersion": "0.2.177.0",
+    "TestingAssemblyVersion": "0.2.177.0",
     "Punchline": "Custom mechanics on top of real fights, and an inn-room simulator with a party and a boss you can hit.",
     "Description": "Build mechanics as data (Mythic-format JSON imports and exports) and play them on top of a real duty or inside an inn-room copy of an arena, solo, with bots or with a party over a relay, against bosses with health bars for rotation practice.",
     "ApplicableVersion": "any",
@@ -22,17 +22,17 @@
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798045260,
-    "DownloadLinkInstall": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.176.0/Gauntlet.zip",
-    "DownloadLinkUpdate": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.176.0/Gauntlet.zip",
-    "DownloadLinkTesting": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.176.0/Gauntlet.zip"
+    "LastUpdate": 1798045491,
+    "DownloadLinkInstall": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.177.0/Gauntlet.zip",
+    "DownloadLinkUpdate": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.177.0/Gauntlet.zip",
+    "DownloadLinkTesting": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.177.0/Gauntlet.zip"
   },
   {
     "Author": "kiyo",
     "Name": "Tally",
     "InternalName": "Tally",
-    "AssemblyVersion": "0.1.176.0",
-    "TestingAssemblyVersion": "0.1.176.0",
+    "AssemblyVersion": "0.1.177.0",
+    "TestingAssemblyVersion": "0.1.177.0",
     "Punchline": "A DPS/HPS meter with per-skill breakdowns and pull history.",
     "Description": "Counts damage and healing for you and your party straight from the game's combat data (including DoT and HoT ticks and pets), shows a live DPS meter, lets you click a player to see every skill's damage, hits, crit and direct-hit rates, and keeps previous pulls to look back at.",
     "ApplicableVersion": "any",
@@ -49,9 +49,9 @@
     "IsHide": false,
     "IsTestingExclusive": false,
     "DownloadCount": 0,
-    "LastUpdate": 1798045260,
-    "DownloadLinkInstall": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.176.0/Tally.zip",
-    "DownloadLinkUpdate": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.176.0/Tally.zip",
-    "DownloadLinkTesting": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.176.0/Tally.zip"
+    "LastUpdate": 1798045491,
+    "DownloadLinkInstall": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.177.0/Tally.zip",
+    "DownloadLinkUpdate": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.177.0/Tally.zip",
+    "DownloadLinkTesting": "https://github.com/Lestoli/Gauntlet/releases/download/v0.2.177.0/Tally.zip"
   }
 ]

@@ -21,7 +21,7 @@ book = json.load(gzip.open(os.path.join(root, "Replays", key + ".json.gz"))); fi
 film = json.load(open(src)); V = film["Segments"][0]["Variants"][0]; EV = V["Events"]; WHO = V["Actors"]; END = V["Length"]
 CX, CZ = book["Center"]; R = fight["ArenaRadius"]; SQ = fight["SquareArena"]; K = (A / 2 - 26) / (R + 3.0)
 NAMES = {int(r[0]): r[1] for r in csv.reader(open(os.path.join(sheets, "Action.csv"), encoding="utf-8-sig")) if r[0].isdigit()}
-NAMES.update({40244: "(head leaves)", 40177: "Hallowed Wings", 40178: "Hallowed Wings"})
+NAMES.update({46297: "(clones move)", 46365: "(into the tear)", 46366: "(out of the tear)", 40244: "(head leaves)", 40177: "Hallowed Wings", 40178: "Hallowed Wings"})
 JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight["Jumps"]]
 RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (.66, .42, 1), (1, 1, 1)
 ROLE = {"T": (.35, .58, 1), "H": (.35, .85, .5), "D": (1, .42, .42)}

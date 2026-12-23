@@ -59,7 +59,7 @@ def agonies(p, t, a=None, trade=True):
     side = [s for s in ALL if s not in far]
     p.stack(t, 30830, h, side, 6.0, name="Unholy Darkness", base=960); p.spread(t, 30833, far, 15.0, name="Darkburst", base=200)
     p.aoe(t, 30837, donut(6, 15), name="Dark Perimeter", base=250, by=p.helper(t - 0.4, t + 0.1, 0, 0, on=ring))
-    p.camp(t, [(side, at(a + 90, 9.0))]); p.go(t, {far[0]: at(a + 270 + 26, 20.5), far[1]: at(a + 270 - 26, 20.5)}); return side, far
+    p.camp(t, [(side, at(a + 90, 9.0))], exact=True); p.go(t, {far[0]: at(a + 270 + 26, 20.5), far[1]: at(a + 270 - 26, 20.5)}); return side, far
 
 
 def domes(p, t0, t, spot=None):

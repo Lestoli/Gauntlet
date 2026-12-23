@@ -1,5 +1,6 @@
 """Anabaseios: The Twelfth Circle (Savage), second half. Pallas Athena. Forty by thirty, with her at the north of it."""
-from lib import *
+from lib import itertools
+import *
 
 HOME = {"T1": (-3, -9), "T2": (3, -9), "D1": (-5, -7), "D2": (5, -7), "H1": (-5, 5), "H2": (5, 5), "D3": (-9, 3), "D4": (9, 3)}
 FIGHT = Fight("p12s2", "P12S Part 2 - Pallas Athena", 1154, 0x3F35, "Pallas Athena", 528.0, center=(100.0, 95.0), square=True, auto=34424, start=(0, -22), homes=HOME)
@@ -56,12 +57,16 @@ def concepts(p, t, implode, ray, flip=False):
     for s in order: q = min(g, key=lambda q: math.dist(q, sit[s])); p.tether(t + 9.0, f"0.0:CC{int(t)}{g.index(q)}", s, 1, 7.0)
     p.raid(hold, 33588, 0, 180, "Aspect Effect")
     if flip: p.cast(t + 17.1, 33590, 10.0); [p.move(t + 18.0, f"0.0:CC{int(t)}{i}", -q[0], -q[1], speed=10) for i, q in enumerate(g)]
-    if flip: p.go(implode - 0.1, sit)
     for q in g: p.aoe(implode, 33587, circle(4), *q, name="Implode", base=300)
     p.say_cast(ray - 0.3, 33571, 2.0); w, e_ = ["T1", "H1", "D1", "D3"], ["T2", "H2", "D2", "D4"]
     p.F.info(33572, "Palladian Ray", 170, cone(100, 26), AimFirst=True)
+    at_ray = {}
     for gg, x, fan_ in ((w, -8, (190, 218, 246, 162)), (e_, 8, (170, 142, 114, 198))):
-        for s, f in zip(gg, fan_): p.E(ray, "act", a=p.helper(ray - 0.4, ray + 0.2, x, -3), id=33572, x=0, z=0, f=float(f), on=s, hits=[s]); u, v = at(f, 7.0 if f not in (246, 114) else 8.0); p.go(ray - 0.05, {s: (x + u, -3 + v)}, ray + 0.2)
+        for s, f in zip(gg, fan_): p.E(ray, "act", a=p.helper(ray - 0.4, ray + 0.2, x, -3), id=33572, x=0, z=0, f=float(f), on=s, hits=[s]); u, v = at(f, 7.0 if f not in (246, 114) else 8.0); p.go(ray - 0.05, {s: (x + u, -3 + v)}, ray + 0.2); at_ray[s] = (x + u, -3 + v)
+    if flip:
+        # The shapes have crossed over, so any gap will do: each to the ones on their own side, the shortest way round.
+        for gg, gaps in ((w, [(-8, -4), (-8, 4), (-16, 4), (0, -4)]), (e_, [(8, -4), (8, 4), (16, 4), (0, 4)])):
+            p.go(implode - 0.1, dict(zip(gg, min(itertools.permutations(gaps), key=lambda o: max(math.dist(at_ray[s], q) for s, q in zip(gg, o))))))
 
 
 def ekpyrosis(p, cast, t, t2):

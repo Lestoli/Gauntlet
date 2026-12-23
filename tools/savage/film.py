@@ -20,7 +20,7 @@ DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json")))
 book = json.load(gzip.open(os.path.join(root, "Replays", key + ".json.gz"))); fight = json.load(open(os.path.join(root, "Fights", key + ".json")))
 film = json.load(open(src)); V = film["Segments"][0]["Variants"][0]; EV = V["Events"]; WHO = V["Actors"]; END = V["Length"]
 CX, CZ = book["Center"]; R = fight["ArenaRadius"]; SQ = fight["SquareArena"]; K = (A / 2 - 26) / (R + 3.0)
-NAMES = {int(r[0]): r[1] for r in csv.reader(open(os.path.join(sheets, "Action.csv"), encoding="utf-8-sig")) if r[0].isdigit()}
+NAMES = {40244: "(it leaves)", int(r[0]): r[1] for r in csv.reader(open(os.path.join(sheets, "Action.csv"), encoding="utf-8-sig")) if r[0].isdigit()}
 JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight["Jumps"]]
 RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (.66, .42, 1), (1, 1, 1)
 ROLE = {"T": (.35, .58, 1), "H": (.35, .85, .5), "D": (1, .42, .42)}
@@ -67,7 +67,7 @@ if roll:
             if a: TURNS.append(dict(t=e["t"], who=a, par=e["par"]))
 VANISH = {}
 for e in by["act"]:
-    if "/hide/" in DRAWN.get(e["id"], [0] * 5 + [""])[5] and not hidden(e["a"]): VANISH.setdefault(e["a"], e["t"])
+    if "/hide/" in DRAWN.get(e["id"], [0] * 5 + [""])[5] and not hidden(e["a"]): VANISH.setdefault(e["a"], []).append((e["t"], min((x["t"] for k in ("act", "cast") for x in by[k] if x["a"] == e["a"] and x["t"] > e["t"] + .5), default=1e9)))
 POSED = defaultdict(list)
 for e in by["act"]:
     if not hidden(e["a"]) and not book["Actions"].get(str(e["id"]), {}).get("Auto"): POSED[e["a"]].append((e["t"], name(e["id"])))
@@ -223,7 +223,9 @@ def frame(p, t):
             c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else (.95, .75, .3)), .8); c.stroke()
     # ---- enemies
     for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] == BOSS):
-        gone = VANISH.get(a); fade = 1 if gone is None or t < gone or a == BOSS else max(0, 1 - (t - gone) / .9)
+        fade = 1
+        for off, back in VANISH.get(a, []):
+            if off <= t < back and a != BOSS: fade = max(0, 1 - (t - off) / .9)
         born = next((e["t"] for e in by["spawn"] if e["a"] == a), 0); fade *= min(1, max(.15, (t - born) / .4))
         if unseen or fade <= 0: continue
         px, py = pos(x, z); nm, col, size = LOOKS.get(base(a), ("", (.93, .9, .82) if a == BOSS else (.72, .74, .85), 2.6 if a == BOSS else 2.1)); r = size * K

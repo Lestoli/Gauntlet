@@ -61,3 +61,7 @@ Short fights of one mechanic each, written here from the duties' own timings (ca
 ## What the test pulls take and heal
 
 As in the game: full damage, only what the bots themselves heal and mitigate, and the dead stay down until raised. `--easy` is the old way (healers who never miss, 30% off every hit, nobody dying), for the mechanics alone. The score lists the lowest health of any seat over all pulls.
+
+## Crystallize Time (`crystallize`)
+
+Heads and pools are rules (`HEADS`, `ReplayScript.HeadInfo`): a head goes off on whoever it touches, kills anyone near without Wyrmclaw, and leaves a pool where that was; bots go to where the pool really is (`exact="pool:E0"`). Being thrown 30 yalms makes a yalm three, so `exact` spots are now stood on to the inch, by the wall too. Left out: the Fragment of Fate and its health.

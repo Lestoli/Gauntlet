@@ -2329,7 +2329,7 @@ public sealed class ReplayScript : IFightScript
             if (f.Caught < 2) { head.Activate(4); continue; }
             flying.Remove(f);
             Act(new Event { t = Now - baseAt, k = "act", a = f.Key, id = rule.Gone });
-            After(4.2f, () => { if (head.IsActive) head.Despawn(); });
+            After(4.2f, () => Run(new Event { k = "gone", a = f.Key }));
         }
         foreach (var (key, pool) in pools.ToList())
         {

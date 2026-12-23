@@ -5,6 +5,7 @@
 vanished    a move takes its caster off the screen and nothing brings them back before they act again
 unfinished  a cast bar that ends in nothing
 unseen      a move of somebody's body done by a helper nobody can see, and by nobody else
+bare        a tower with nothing on the floor to show where it is
 elsewhere   the marker or effect is drawn on other ground than what gets hit
 unannounced something to keep out of with nothing shown beforehand: no marker, no cast bar, nobody there, no floor
 Exits 1 if there is anything of the first three.
@@ -50,6 +51,14 @@ def look(path):
                     nxt = next((x for x in list_[i + 1:] if x["t"] > e["t"] + 0.05), None)
                     if nxt and nxt["k"] != "line" and "/show/" not in DRAWN.get(nxt["id"], NONE)[5] and not any(e["t"] < g <= nxt["t"] for g in gone[a]): found["vanished"].add((e["t"], f"{a} by {e['id']}, next does {nxt['id']} at {nxt['t']:.0f}s"))
         shown = sorted(e["t"] for e in ev if e["k"] in ("spawn", "icon", "tether", "map", "zone", "obj", "status") and (e["k"] != "spawn" or not e.get("hid")) or e["k"] == "cast" and (e["a"] in seen or DRAWN.get(e["id"], NONE)[3]))
+        spot, marks = {}, []
+        for e in ev:
+            if e["k"] in ("spawn", "put", "move") and "x" in e and not e.get("at"): spot[e["a"]] = (e["x"], e["z"])
+            if e["k"] == "cast" and DRAWN.get(e["id"], NONE)[3] and e["a"] in spot: marks.append((e["t"], *spot[e["a"]]))
+            if e["k"] in ("obj", "zone") and "x" in e: marks.append((e["t"], e["x"], e["z"]))
+        for e in ev:
+            if e["k"] == "act" and str(e["id"]) in book["Soaks"] and e["x"] and not any(e["t"] - 40 < t < e["t"] - 1 and abs(x - e["x"]) < 1.5 and abs(z - e["z"]) < 1.5 for t, x, z in marks):
+                found["bare"].add((e["t"], f"{acts[str(e['id'])]['Name']} ({e['id']})"))
         doing = [(x["id"], x["t"]) for x in ev if x["k"] in ("act", "play") and x.get("a") in seen]
         for e in ev:
             if e["k"] == "act" and e["a"] not in seen and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not any(i == e["id"] and abs(t - e["t"]) < 0.5 for i, t in doing):
@@ -62,7 +71,7 @@ def look(path):
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
             if not e.get("hits") and not e.get("on") and not any(e["t"] - 10 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
     out, bad = [], 0
-    for kind in ("vanished", "unfinished", "unseen", "elsewhere", "lasting", "unannounced"):
+    for kind in ("vanished", "unfinished", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)
         for t, what in found[kind]: group[what].append(t)
         if kind not in ("unannounced", "lasting"): bad += len(group)

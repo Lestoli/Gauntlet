@@ -52,6 +52,13 @@ _d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawn.json")
 DRAWN = {int(k): v for k, v in json.load(open(_d)).items()} if os.path.exists(_d) else {}
 def vanishes(aid): return "/hide/" in DRAWN.get(aid, [0] * 5 + [""])[5]
 def appears(aid): return "/show/" in DRAWN.get(aid, [0] * 5 + [""])[5]
+# The game's own tower markers, which show how many each wants: {how many: {radius: an action that draws it}}.
+TOWERS = {1: {2: 41910, 3: 30314, 4: 21480, 5: 6049, 6: 21266}, 2: {2: 42095, 3: 47321, 4: 40122, 5: 26392},
+          3: {2: 42120, 3: 47322, 4: 40123, 5: 26393}, 4: {4: 40124, 5: 26394}}
+def tower_marker(n, r):
+    for m in (n, 1):
+        fits = [k for k in TOWERS.get(m, {}) if k <= r + 0.01]
+        if fits and n <= 4: return TOWERS[m][max(fits)]
 COMES_BACK = 7747      # warp/warp_end
 TILES = dict(Kind="checker", HalfWidth=2.5)      # f 0: the tiles that start at the middle and south-east; 90: the others
 CELLS = dict(Kind="cells", Inner=12.0)      # eighths of a ring, and those between them past it; f where the first inner one starts
@@ -248,8 +255,11 @@ class Pull:
         self.F.info(aid, name or "tower", base * n if n > 1 else base, circle(r, Centre="caster"), **({"Split": True} if n > 1 else {}))
         rule = dict(Assigned=True, Count=n, Max=n if exact else 0, Unsoaked=fail)
         if self.F.soaks.setdefault(str(aid), rule) != rule: raise ValueError(f"{self.F.key}: tower {aid} soaked two ways")
+        # Many draw nothing of their own (the duty puts the tower up some other way): the plain marker, then.
+        mark = None if DRAWN.get(aid, [0] * 4)[3] and s else tower_marker(n, r)
+        if mark: s = s or 5.0
         who = self.helper(hit - max(s, 0.3), hit, x, z)
-        if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=0.0)
+        if s: self.E(hit - s, "cast", a=who, id=mark or aid, s=max(0.2, s - 0.3), f=0.0)
         self.E(hit, "act", one=True, a=who, id=aid, x=self.X(x), z=self.Z(z), f=0.0, hits=list(seats), gives=self.g(seats[0], gives))
 
     def push(self, hit, aid, dist, x=0.0, z=0.0, s=0.0, base=0, name="", by=None, facing=None, shape=None, delay=0.3):

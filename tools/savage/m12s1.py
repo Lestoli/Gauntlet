@@ -98,7 +98,7 @@ def pull(p):
     mate = [4, 7, 6, 5, 0, 3, 2, 1]
     for i, m in enumerate(seats): q = spots[mate[i]]; p.tower(220.6, 47395, *q, 3.0, [m], s=1.8, name="Metamitosis", base=140); p.go(220.5, {m: q}, 220.8)
     p.map(225.0, 0, 0x00020001); p.target(220.6, True)
-    for i, x in enumerate((-10, 10)): h = p.enemy(221.0, f"SH{i}", 0x4AFC, "Lindwurm", x, -17, 180, until=231.5); p.cast(226.9, 46247, 3.0, by=h, f=180); p.aimed(228.0, 46251, rect(60, 10), [TANKS[i]], x, -15, name="Split Scourge", base=720); p.go(228.0, {TANKS[i]: (x, -9)})
+    for i, x in enumerate((-10, 10)): h = p.enemy(221.0, f"SH{i}", 0x4AFC, "Lindwurm", x, -17, 180, until=231.5); p.cast(226.9, 46247, 3.0, by=h, f=180); p.aimed(228.0, 46251, rect(60, 10), [TANKS[i]], x, -15, name="Split Scourge", base=600); p.go(228.0, {TANKS[i]: (x, -9)})
     p.camp(227.9, [(HEALS + DPS, (0, 6))]); p.spread(230.4, 46248, HEALS + DPS, 5.0, name="Venomous Scourge", base=170); p.go(230.4, dict(zip(HEALS + DPS, [(-14, 10), (14, 10), (-5, 0), (5, 0), (-4.5, 13), (4.5, 13)])))
     fixer(p, 239.6)
 

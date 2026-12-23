@@ -67,10 +67,3 @@ for (rank, what), hits in sorted(found.items(), key=lambda kv: (kv[0][0], -len(k
 text = "\n".join(out)
 if "--github" in sys.argv: print("::notice title=" + book["Key"] + "::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 else: print(text)
-for seg in trace["Segments"]:
-    for v in seg["Variants"]:
-        bad = any(e["k"] == "death" for e in v["Events"]) or v["Actors"].get("_rolled", {}).get("Name", "").split("/")[-1] in ("8", "15")
-        if bad:
-            print("PULL", v["Source"], v["Actors"].get("_rolled", {}).get("Name"))
-            for e in v["Events"]:
-                if 52 < e["t"] < 58.6 and e["k"] in ("pos", "act", "death", "status", "press", "ctl", "cast"): print("TR", json.dumps({k: ({a: [round(c, 1) for c in b] for a, b in x.items()} if k == "ps" else x) for k, x in e.items() if k not in ("x", "z", "cx", "cz")}))

@@ -68,7 +68,7 @@ def order_of_the_court(p, t):
         p.aimed(w + 0.1, 33256 if light else 33257, rect(50, 8), pr, 0, 0, name="Jury Overruling", base=170, by=BOSS, gives=[(VULN, 3.0)])
         p.stack(w + 0.1, 33312, on, rest, 6.0, name="Upheld Ruling", base=1050)
         if not n: p.camp(w - 1.6, [(rest, at(back, 7.0)), (pr[:1], at(back + wide, 7.0)), (pr[1:], at(back - wide, 7.0))])
-        p.camp(w - 0.1, [(rest, at(back, r))], w + 0.25); p.go(w - 0.1, {pr[0]: at(back + wide, r), pr[1]: at(back - wide, r)}, w + 0.25)
+        p.camp(w - 0.1, [(rest, at(back, r))], w + 0.25, exact=True); p.go(w - 0.1, {pr[0]: at(back + wide, r), pr[1]: at(back - wide, r)}, w + 0.25, exact=True)
 
 
 def pull(p):

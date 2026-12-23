@@ -82,3 +82,19 @@ the hole beside them has closed). `caught ...` when building means no way was fo
 `bearable()` in `build.py` weakens attacks that land too close together to be healed through: no more than `SOFT` (healers,
 damage) or `HARD` (tanks) of their health inside 3, 6 and 12 seconds. It does not see autos or floors that hurt, so leave room
 for those by hand. Tests run on real damage and only the bots' own healing.
+
+## Idyllic Dream (`idyllic`, and the same stretch of `m12s2`)
+
+`idyllic.dream(p, O)` writes all of it from second O. What goes to whom is settled as it is played:
+- `bind`: each player clone takes whoever is nearest. `Copies="U3"` spawns a clone in the shape of whoever U3 is bound to (`Likeness`).
+- Tethers 368 (defamation) and 369 (stack) start on anyone and are taken by walking through them (`exact="take:<clone>"` for
+  bots). `lock` fixes each on its holder, and every later event with that `link` is moved to them. Two bots that got crossed
+  up are put right; a player's mistake stays.
+- `settle`: of each player clone's two selves (`when="U3:slam"` / `"U3:burst"`, one written as `off`) the one its player really did goes off.
+- A tower's `take` moves what follows it (Doom, Hot-blooded, near and far) to whoever stood in it; `bane` kills whoever has
+  Light Resistance Down; `push` is the wind's throw. `pick="near"/"far"` leaves out the one it comes from.
+- `Still`: moving with Hot-blooded burns. `Cleanse`: each bot healer takes one Doom off; a player healer has to do their own.
+- While the platforms are up the wall at 20 yalms is gone (`Widen`): they reach out to 24.
+Map effect 33 is the room: 00200010 it is about to break up, 00800040 / 02000040 two platforms, 01000001 whole again.
+Not known, so left out: whatever turns the room from red to blue at the first and second Twisted Vision.
+`idyllic_wrong.py` is the same with mistakes put in; run it in the check after touching any of this: every pull should have deaths.

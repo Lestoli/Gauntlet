@@ -212,7 +212,7 @@ public static class Trace
 
     public static void Object(FakeEventObject o) => Add("obj", new() { ["id"] = o.ObjectId, ["a"] = $"obj:{o.EntityId:X}", ["x"] = MathF.Round(o.Position.X, 1), ["z"] = MathF.Round(o.Position.Z, 1) });
 
-    public static void ObjectGone(FakeEventObject o) => Add("unobj", new() { ["id"] = o.ObjectId });
+    public static void ObjectGone(FakeEventObject o) => Add("unobj", new() { ["id"] = o.ObjectId, ["a"] = $"obj:{o.EntityId:X}" });
 
     public static void ObjectControl(FakeEventObject o, uint category, uint a1, uint a2, uint a3, uint a4)
         => Add("octl", new() { ["a"] = $"obj:{o.EntityId:X}", ["c"] = category, ["p"] = new[] { a1, a2, a3, a4 } });

@@ -67,7 +67,7 @@ SINGLE = dict(Kind="single")
 
 class Fight:
     def __init__(self, key, name, territory, boss, boss_name, length, radius=20.0, square=False, center=(100.0, 100.0),
-                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None, bugs=None, floors=None, wears=None):
+                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None, bugs=None, floors=None, wears=None, heads=None):
         self.key, self.name, self.territory, self.boss, self.boss_name = key, name, territory, boss, boss_name
         self.length, self.radius, self.square, self.center = length, radius, square, center
         self.auto, self.auto_every, self.auto_base = auto, auto_every, auto_base
@@ -76,6 +76,7 @@ class Fight:
         self.begin = begin or min(17.0, radius - 1.5)      # how far south the party starts
         self.homes = homes or {}
         self.bugs = bugs or []            # debuffs that spread by their own rules (ReplayScript.Bug)
+        self.heads = heads                # heads that fly round, and the pools they leave (ReplayScript.HeadInfo)
         self.floors = floors or {}        # what the arena's floor effects rest in: {slot: state}
         self.wears = wears or (0, [])     # what the boss carries, and wears
         self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
@@ -107,6 +108,10 @@ class Pull:
             # One unseen caster each, for what goes off at them as a debuff runs out.
             for s in ALL:
                 a = f"0.0:BUG{s}"; self.actors[a] = dict(Base=9020, Name=fight.boss_name, Hidden=True, First=0.0, Radius=0.0)
+                self.E(0.0, "spawn", a=a, x=self.X(0), z=self.Z(0), f=180.0, tg=False, hid=True)
+        if fight.heads:
+            for s in "EW":
+                a = f"0.0:HEAD{s}"; self.actors[a] = dict(Base=9020, Name=fight.boss_name, Hidden=True, First=0.0, Radius=0.0)
                 self.E(0.0, "spawn", a=a, x=self.X(0), z=self.Z(0), f=180.0, tg=False, hid=True)
         self.actors[BOSS] = dict(Base=fight.boss, Name=fight.boss_name, Hidden=False, First=0.0, HpMillions=fight.hp)
         self.E(0.0, "spawn", a=BOSS, x=self.X(fight.start[0]), z=self.Z(fight.start[1]), f=fight.faces(*fight.start), tg=True, hid=False, boss=True)
@@ -141,14 +146,17 @@ class Pull:
         self.E(t0 - 0.12, "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
         return h["a"]
 
-    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False):
+    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False, wears=None, parts=None, scale=0, model=0):
         """Someone else on the field: a clone, an add, a sword."""
         a = f"0.0:{key}"
         self.actors[a] = dict(Base=base, Name=name, Hidden=False, First=round(t, 2), HpMillions=hp)
         if add or pair: self.actors[a]["Add"] = tg = True
         if pair: self.actors[a]["Pair"] = True
         if radius is not None: self.actors[a]["Radius"] = radius
-        self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False)
+        if wears: self.actors[a]["Wears"] = wears
+        if parts is not None: self.actors[a]["Parts"] = parts
+        if scale: self.actors[a]["Scale"] = scale
+        self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False, model=model or None)
         if until: self.E(until, "gone", a=a)
         return a
 
@@ -222,6 +230,10 @@ class Pull:
         """Where these stand now, to be put back there by rewind()."""
         self.E(t, "save", id=vfx, hits=list(seats)); self.status(t, seats, 2452, d)
     def rewind(self, t): self.E(t, "rewind")
+    def head(self, t, who, side, d):
+        """Off it flies, half round the room by the east (1) or the west (-1); not touched twice in d seconds, a wipe."""
+        self.E(t, "head", a=who, f=float(side), d=d)
+    def vfx(self, t, i, x, z): self.E(t, "vfx", id=i, x=self.X(x), z=self.Z(z))
     def drop(self, t, key, seat): self.E(t, "mark", a=key, who=seat)
 
     def spread(self, hit, aid, seats, r, base=190, name="", s=0.0, icon=None, gives=None, icon_at=None, by=None, lands=False):
@@ -352,7 +364,7 @@ class Pull:
             room = min((abs(g) for g in gaps), default=99.0)
             if room < 0.35: continue
             e["one"] = True
-            if room > 1.4: e["vuln"] = round(min(3.0, room - 0.5), 2)
+            if room > 1.4: e["vuln"] = round(min(e.pop("long", 3.0), room - 0.5), 2)
 
     def visuals(self):
         """Every cast bar ends in its move, and whoever a move makes vanish comes back before they next do anything."""
@@ -404,7 +416,7 @@ class Pull:
                 start = max(free, by - 7.0)
                 if pos is not None and math.hypot(x - pos[0], z - pos[1]) / 6.3 > by - free + 0.4:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
-                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=1 if exact else None)
+                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=1 if exact else None, at=exact if isinstance(exact, str) else None)
                 free, pos = until + 0.01, (x, z)
         self.alone(); self.visuals()
         if F.auto:

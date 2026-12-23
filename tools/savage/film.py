@@ -28,12 +28,12 @@ MARKS = [("A", (.95, .3, .3)), ("B", (.95, .8, .25)), ("C", (.3, .65, 1)), ("D",
 TOWER = {120: 1, 205: 1, 335: 2, 336: 3, 337: 4, 487: 1}
 NUMBER = {336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1, 335: 2}
 # What the clones, orbs and mirrors are, where the sheets give them no name of their own.
-LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0), 17832: ("Hourglass", (.8, .75, .55), 1.3)}
+LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0), 17832: ("Hourglass", (.8, .75, .55), 1.3), 17837: ("Hourglass", (.8, .75, .55), 1.3), 17836: ("Dragon head", (.55, .85, .8), 1.5)}
 # Debuffs worth a badge over whoever holds them: (short name, colour).
 BLUE, GREEN = (.35, .7, 1), (.45, .9, .55)
 HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
-        2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
-RADIUS = {1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
+        2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 3263: ("CLAW", (1, .35, .3)), 3264: ("FANG", (.4, .65, 1)), 2463: ("AERO", GREEN), 4174: ("QUIETUS", VIOLET), 4208: ("RETURN", GOLD), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
+RADIUS = {2461: 6, 2460: 6, 2463: 15, 1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 frames = [e for e in EV if e["k"] == "film"]
 by = defaultdict(list)
@@ -155,7 +155,7 @@ def floor_effect(p, i, val, since, t):
         for k in (0, 1): d = (0 if i == 1 else math.pi / 2) + k * math.pi; p.disc(x + 13 * K * math.sin(d), y - 13 * K * math.cos(d), 9, VIOLET, a)
         p.disc(x, y, 9, VIOLET, a); arrow_ring(p, x, y, 13 * K + 11, cw, VIOLET, a, t, 2)
         return "Dark Current ring, turning " + ("clockwise" if cw else "counter-clockwise")
-    if fight["TerritoryId"] == 1238 and 26 <= i <= 33: return None      # the hourglasses, drawn where they stand
+    if fight["TerritoryId"] == 1238 and 26 <= i <= 39: return None      # the hourglasses, drawn where they stand
     if fight["TerritoryId"] == 1238 and i == 40: return "Time stopped (the floor frozen)" if val == 0x00200010 else None
     return f"Effect {i} ({val:08X})"
 
@@ -211,6 +211,11 @@ def frame(p, t):
             if i in RADIUS and u - t < 2: x, y = pos(*party[s][:2]); c.save(); c.arc(A / 2, A / 2, R * K, 0, 7) if not SQ else c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K); c.clip(); p.disc(x, y, RADIUS[i] * K, HELD[i][1], .10); p.disc(x, y, RADIUS[i] * K, HELD[i][1], .6, 2); c.restore()
     for f, u, s in SAVED:
         if f <= t < u: x, y = pos(*state(f)[0][s][:2]); p.disc(x, y, 9, GOLD, .9, 2); p.text(s, x, y + 4, 9, GOLD, .9, True, True)
+    # ---- the pools dragon heads leave: there until someone steps in
+    for i, e in enumerate(by["obj"]):
+        if e["id"] != 0x1EBD41: continue
+        off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9)
+        if e["t"] <= t < off: x, y = pos(e["x"], e["z"]); p.disc(x, y, 1.6 * K, (.35, .75, 1), .45); p.disc(x, y, 1.6 * K, (.7, .9, 1), .95, 2); p.text("pool", x, y + 4, 10, WHITE, .9, True, True)
     # ---- tethers
     def spot(n): v = party.get(n) or foes.get(n); return pos(v[0], v[1]) if v else None
     for e in by["tether"]:

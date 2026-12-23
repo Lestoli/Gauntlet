@@ -44,7 +44,7 @@ def build(key, rolls, sheets):
     actions = {i: dict(a, Base=round(a["Base"] * TAKEN)) if i in meant and a.get("Base") and a["Base"] < 9e6 else a for i, a in F.actions.items()}
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,
                Segments=[dict(Name=F.name, Start=0.0, Variants=variants)], Actions=actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
-               Grab=F.grab, Bugs=F.bugs, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))
+               Grab=F.grab, Bugs=F.bugs, Heads=F.heads, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))
     text = json.dumps(out, separators=(",", ":")).encode()
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as g: g.write(text)

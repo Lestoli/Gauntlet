@@ -30,7 +30,11 @@ public sealed class ReplayScript : IFightScript
 {
     public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; public bool Add;
         // A second boss, fought beside the first: the second light party and its tank are on it.
-        public bool Pair; }
+        public bool Pair;
+        // How it is dressed: its size row, what it is spawned with ([status, what comes with it]) and which parts show.
+        public byte Scale;
+        public uint[][] Wears = [];
+        public int Parts = -1; }
 
     public sealed class ActionInfo
     {
@@ -90,10 +94,23 @@ public sealed class ReplayScript : IFightScript
         public uint Ward;                   // left on its holder as it runs out, and keeps the next one off...
         public float WardSeconds = 60f;
         public bool WardOnce;               // ...but only one of them
+        public string Why = "";
         public string Dies = "";            // as it runs out: "holder", "near" (all it hits but the holder), "all"
         public uint[] Cures = [];           // taken off whoever its blast hits
         public uint Lifts;                  // taken off its holder as it runs out
         public uint[] From = [];            // attacks that hand it to whoever they hit
+    }
+
+    // Heads that fly half round the room and go off on the first two they touch: that blast is deadly to anyone without
+    // the debuff Takes, which it takes off; it leaves a pool that takes the debuff Cures off the first to step in it.
+    public sealed class HeadInfo
+    {
+        public float Radius = 12.6f, From = 0.1526f, Speed = 0.237f;    // where it flies: how far out, from what angle, how fast
+        public float Blast = 12f, First = 2f, Next = 1f, Wait = 2f;     // how near it has to come, the first time and after
+        public uint Action, Gone, Wipe;                                 // its blast; as it leaves; as it does not get to
+        public uint Takes, Cures;
+        public uint Pool, PoolEvent;
+        public float PoolAfter = 0.9f, PoolStays = 17.8f, PoolReach = 1f;
     }
 
     public sealed class Event
@@ -170,6 +187,7 @@ public sealed class ReplayScript : IFightScript
         public List<Segment> Segments = [];
         public Dictionary<string, ActionInfo> Actions = new();
         public List<Bug> Bugs = [];
+        public HeadInfo? Heads;
         // "status:4192" -> handed to the N nearest to (or farthest from) an actor, "Chaos#4C34".
         public Dictionary<string, DealRule> Rules = new();
         // Enemy base id (hex) -> the status a player must hold to hurt it.
@@ -457,6 +475,7 @@ public sealed class ReplayScript : IFightScript
         if (now == null) return;
         WatchTanks();
         Spread();
+        Fly();
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
             var e = now.Events[next++];
@@ -759,6 +778,8 @@ public sealed class ReplayScript : IFightScript
         hitAlone.Clear();
         bugs.Clear();
         stood.Clear();
+        flying.Clear();
+        pools.Clear();
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
         {
             var order = group.ToList();
@@ -1874,6 +1895,8 @@ public sealed class ReplayScript : IFightScript
                 {
                     // A spot can be where a mark was taken (a player held where they stood when something picked them).
                     var spotAt = e.at != null && e.at.StartsWith("mark:") && marks.TryGetValue(e.at[5..], out var markedAt) ? markedAt : World3(e.x, e.z);
+                    // At a pool a head left: where it really is, which is wherever the head was touched.
+                    if (e.at != null && e.at.StartsWith("pool:") && pools.TryGetValue(e.at[5..], out var pool)) spotAt = pool.At + Middle;
                     // Taking one or two tethers and then holding them on the spot, or holding one until someone takes it
                     // and only then going to the spot: worked out as it goes (Holds).
                     if (e.at != null && (e.at.StartsWith("take:") || e.at.StartsWith("leave:")))
@@ -1928,6 +1951,13 @@ public sealed class ReplayScript : IFightScript
                 foreach (var (slot, at) in stood)
                     if (H.Party().FirstOrDefault(p => p.Slot == slot) is { Alive: true, Handle: SimCharacter taken } back)
                         taken.TeleportTo(new Placement(at, taken.Rotation));
+                break;
+            case "head":
+                if (e.a != null) flying.Add(new Flying { Key = e.a, Side = e.f, Off = Now, Out = Now + e.d });
+                break;
+            // Something on the floor that is only seen.
+            case "vfx":
+                World.PlaceGroundVfx(e.id, Local(e.x, e.z));
                 break;
             case "front":
                 front = e.f;
@@ -2011,6 +2041,9 @@ public sealed class ReplayScript : IFightScript
             Visibility: (e.df & 0x20) != 0 ? SpawnVisibility.HiddenUntilPopIn : e.hid ? SpawnVisibility.InvisibleHelper : SpawnVisibility.Visible,
             Placement: placement,
             DisplayFlags: e.df != 0 ? e.df : null,
+            InitialModeAttributeFlags: info.Parts >= 0 ? (byte)info.Parts : null,
+            Statuses: info.Wears.Length > 0 ? info.Wears.Select(w => new SpawnStatus((ushort)w[0], (ushort)w[1])).ToList() : null,
+            ModelScale: info.Scale,
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
         live[e.a] = spawned;
@@ -2241,8 +2274,73 @@ public sealed class ReplayScript : IFightScript
         foreach (var (bug, holder, _) in hits)
         {
             if (bug.Ward != 0) H.ApplyStatus(holder, bug.Ward, 0, bug.WardSeconds, Name(bug.Action));
-            if (bug.Dies == "holder") H.Kill(holder, "ran out of time with it still on");
+            if (bug.Dies == "holder") H.Kill(holder, bug.Why.Length > 0 ? bug.Why : "ran out of time with it still on");
             if (bug.Dies == "all") foreach (var one in party.Where(p => p.Alive)) H.Kill(one, "it was not cleared in time");
+        }
+    }
+
+    // ---- heads that fly round, and the pools they leave
+    private sealed class Flying { public string Key = ""; public float Side, Off, Out, Ready; public int Caught; public string Last = ""; }
+    private readonly List<Flying> flying = [];
+    private readonly Dictionary<string, (Vector3 At, string By, float From, float Until, SimEventObject? Seen)> pools = new();
+
+    private void Fly()
+    {
+        if (file!.Heads is not { } rule || flying.Count == 0 && pools.Count == 0) return;
+        var party = H.Party();
+        Vector3 Path(Flying f, float t)
+        {
+            var angle = MathF.Min(MathF.PI, MathF.Max(0f, t - f.Off) * rule.Speed + rule.From);
+            return new(f.Side * rule.Radius * MathF.Sin(angle), 0f, -rule.Radius * MathF.Cos(angle));
+        }
+        foreach (var f in flying.ToList())
+        {
+            if (Enemy(f.Key) is not { } head) { flying.Remove(f); continue; }
+            if (Now >= f.Out)
+            {
+                // It never got its second: it takes everyone.
+                flying.Remove(f);
+                Act(new Event { t = Now - baseAt, k = "act", a = f.Key, id = rule.Wipe, x = 0f, z = 0f });
+                foreach (var one in party.Where(p => p.Alive)) H.Kill(one, "a dragon head was not touched twice");
+                continue;
+            }
+            var south = f.Off + (MathF.PI - rule.From) / rule.Speed;
+            if (Now < south) head.MoveTo(Path(f, Now + 0.5f), rule.Radius * rule.Speed);
+            var at = Path(f, Now);
+            var reach = f.Caught == 0 ? rule.First : rule.Next;
+            if (f.Last != "" && party.FirstOrDefault(p => p.Slot == f.Last) is not { Alive: true } || f.Last != "" && Vector2.Distance(Flat(party.First(p => p.Slot == f.Last).Position), Flat(at + Middle)) > rule.First) f.Last = "";
+            if (Now < f.Off || Now < f.Ready || Now >= south) continue;
+            if (party.Where(p => p.Alive && p.Slot != f.Last && Vector2.Distance(Flat(p.Position), Flat(at + Middle)) <= reach).MinBy(p => Vector2.Distance(Flat(p.Position), Flat(at + Middle))) is not { } touched) continue;
+            f.Last = touched.Slot;
+            f.Ready = Now + rule.Wait;
+            var pool = (f.Side > 0f ? "E" : "W") + f.Caught++;
+            var burst = "0.0:HEAD" + (f.Side > 0f ? "E" : "W");
+            if (Enemy(burst) is { } caster)
+            {
+                caster.SetPosition(new Placement(at, 0f));
+                Act(new Event { t = Now - baseAt, k = "act", a = burst, id = rule.Action, x = at.X, z = at.Z });
+            }
+            foreach (var near in party.Where(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(at + Middle)) <= rule.Blast).ToList())
+                if (bugs.Remove((near.Slot, rule.Takes))) H.RemoveStatus(near, rule.Takes);
+                else H.Kill(near, Name(rule.Action));
+            Log($"head {pool} touched by {touched.Slot} at ({at.X:0.#},{at.Z:0.#})");
+            After(rule.PoolAfter, () => pools[pool] = (at, touched.Slot, Now + 1f, Now + rule.PoolStays, World.SpawnEventObject(new EventObjectSpawnConfig
+                { EObjId = rule.Pool, Placement = new Placement(at, 0f), EventId = rule.PoolEvent, TargetableStatus = 5, Arg2 = (uint)(0x50 + pools.Count) << 16 | 3 })));
+            if (f.Caught < 2) { head.Activate(4); continue; }
+            flying.Remove(f);
+            Act(new Event { t = Now - baseAt, k = "act", a = f.Key, id = rule.Gone });
+            After(4.2f, () => { if (head.IsActive) head.Despawn(); });
+        }
+        foreach (var (key, pool) in pools.ToList())
+        {
+            var gone = pool.Seen;
+            if (Now >= pool.Until) { gone?.Despawn(); pools.Remove(key); continue; }
+            if (Now < pool.From || party.FirstOrDefault(p => p.Alive && p.Slot != pool.By && Vector2.Distance(Flat(p.Position), Flat(pool.At + Middle)) <= rule.PoolReach) is not { } stepped) continue;
+            pools.Remove(key);
+            if (bugs.Remove((stepped.Slot, rule.Cures))) H.RemoveStatus(stepped, rule.Cures);
+            Log($"pool {key} taken by {stepped.Slot}");
+            gone?.DirectorEObjMod(7);
+            After(3.3f, () => gone?.Despawn());
         }
     }
 

@@ -25,17 +25,22 @@ def pull(p):
     # A tank has Overflow and the other a Latent Defect; a healer a Latent Defect and the other Underflow; two of the
     # damage dealers Synchronization, short and long, one a Latent Defect and one nothing at all.
     (o, l1), (l2, u), (s1, s2, l3, n) = p.mix(TANKS), p.mix(HEALS), p.mix(DPS); L = [l1, l2, l3]
-    p.clock(T, 10.0, until=T + 1.0); p.raid(T, 13166, 6.0, 330, "Hello, World"); p.mark(T - 8, "Hello, World 2")
+    p.raid(T, 13166, 6.0, 330, "Hello, World"); p.mark(T - 8, "Hello, World 2")
     for who, bug, d in [(o, OVER, 8.0), (s1, SYNC, 8.0), (s2, SYNC, 13.0), (u, UNDER, 15.1)] + [(s, LATENT, 10.0) for s in L]: p.status(T + 0.1, who, bug, d)
     # Where each has to be, and by when; they hold it, and leave for the next at the last moment (drifting back to the
     # boss in between would pass Underflow around).
     S = {s: [] for s in ALL}
     def at_(t, where, until=None):
         for s, xz in where.items(): S[s].append((T + t, T + (until or t + 0.3), xz))
+    at_(-0.5, {s: at(CLOCK[s], 11.0) for s in ALL}, 0.6)
     # First Overflow south, on the three with a Latent Defect; the short stack north, with whoever has nothing.
-    at_(7.6, {o: (0, 15), l1: (-2, 16.5), l2: (2, 16.5), l3: (0, 18), s1: (-5, -16.5), n: (-4, -17.5), s2: (9, -14), u: (0, -8)}, 8.3)
+    at_(7.6, {o: (0, 15), l1: (-2, 16.5), l2: (2, 16.5), l3: (0, 18), s1: (-5, -16.5), n: (-4, -17.5), s2: (9, -14)}, 8.3)
+    # Whoever has Underflow steps clear first, out of the first Overflow and out of everyone's way.
+    lines = [(S[s][0][2], S[s][1][2]) for s in ALL if s != u]
+    def gap(q, a, b): f = max(0, min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / math.dist(a, b) ** 2)); return math.dist(q, (a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])))
+    at_(4.2, {u: max(((x, z) for x in range(-17, 18) for z in range(-17, -1) if math.hypot(x, z) < 18 and math.dist((x, z), (0, 15)) > 20.5 and math.dist((x, z), (0.4, 3)) < 17 and math.dist((x, z), (-5, -16.5)) > 5.5 and min(gap(S[s][0][2], S[u][0][2], (x, z)) for s in ALL if s != u) > 2), key=lambda q: min(gap(q, *l) for l in lines))}, 8.3)
     # Underflow goes to whoever had Overflow. The long stack: shared with the one the short one came from.
-    at_(10.6, {u: (0.4, 3), o: (-0.4, 3)}, 10.9)
+    at_(11.2, {u: (0.4, 3), o: (-0.4, 3)}, 11.5)
     at_(12.6, {s1: (9.6, -14.6)}, 13.3); at_(12.6, {s2: (9, -14)}, 13.3)
     # Three Overflows, to the edges; the last stack north; Underflow runs out alone, then its holder takes the east one.
     at_(14.6, {u: (10, -4)}, 16.6)
@@ -43,7 +48,7 @@ def pull(p):
     # The three without a ward against Overflow all take Underflow now, so that it runs out after the towers.
     at_(18.6, {o: (0, -14), s1: (0, -14.8), s2: (0.8, -14), n: (0.2, -13.2)}, 19.0)
     at_(23.6, {u: (19, 0), s1: (-3, -9), n: (-4, -2), s2: (-15, -3), o: (-7, -17), l1: (0, 16), l2: (-3, 16.5), l3: (3, 16.5)}, 24.4)
-    at_(25.3, {o: (-7, -17)}, 25.8)
+    at_(25.9, {o: (-7, -17)}, 26.5)
     p.raid(T + 27.3, 13182, 5.0, 250, "Critical Error")
     # Towers: whoever has Underflow, and only them; it takes the Cascading Latent Defect with it.
     for s, x in ((s1, 14), (n, 0), (s2, -14)): p.tower(T + 30.3, 13171, x, 0, 6.0, [s], s=7.0, name="Cascading Latent Defect", base=60, fail=2000)

@@ -1649,6 +1649,10 @@ public sealed class ReplayScript : IFightScript
                     }
                 BotRotation.HoldFacing(e.d);
                 break;
+            // Which way it stands for a cast that has no direction of its own in the sheets, though what comes of it does.
+            case "turn":
+                if (Enemy(e.a) is { } turned) turned.SetRotation(Rot(e.f));
+                break;
             case "cast": Cast(e); break;
             case "act": Act(e); break;
             // A cast's own finishing move, where something else does the damage: only the animation.

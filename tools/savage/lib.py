@@ -159,6 +159,8 @@ class Pull:
         by = by or self.boss
         self.E(hit - s, "cast", a=by, id=aid, s=max(0.2, s - 0.3), f=0.0 if f is None else f, on=on)
         self.finishes.append((hit, aid, by, on))
+        # The sheets call most of these undirected, and the game would leave it standing as it was.
+        if f is not None: self.E(hit - s - 0.05, "turn", a=by, f=float(f))
         if by == self.boss: self.busy.append((hit - s, hit + 0.6))
 
     def show(self, t, aid, by=None, f=None):

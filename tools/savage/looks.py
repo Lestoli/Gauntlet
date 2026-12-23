@@ -4,13 +4,14 @@
 
 vanished    a move takes its caster off the screen and nothing brings them back before they act again
 unfinished  a cast bar that ends in nothing
+turned      a caster on a line it makes, but not standing along it
 unseen      a move of somebody's body done by a helper nobody can see, and by nobody else
 bare        a tower with nothing on the floor to show where it is
 elsewhere   the marker or effect is drawn on other ground than what gets hit
 unannounced something to keep out of with nothing shown beforehand: no marker, no cast bar, nobody there, no floor
 Exits 1 if there is anything of the first three.
 """
-import gzip, json, os, sys
+import gzip, json, math, os, sys
 from collections import defaultdict
 here = os.path.dirname(os.path.abspath(__file__))
 DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json"))).items()}
@@ -51,6 +52,21 @@ def look(path):
                     nxt = next((x for x in list_[i + 1:] if x["t"] > e["t"] + 0.05), None)
                     if nxt and nxt["k"] != "line" and "/show/" not in DRAWN.get(nxt["id"], NONE)[5] and not any(e["t"] < g <= nxt["t"] for g in gone[a]): found["vanished"].add((e["t"], f"{a} by {e['id']}, next does {nxt['id']} at {nxt['t']:.0f}s"))
         shown = sorted(e["t"] for e in ev if e["k"] in ("spawn", "icon", "tether", "map", "zone", "obj", "status") and (e["k"] != "spawn" or not e.get("hid")) or e["k"] == "cast" and (e["a"] in seen or DRAWN.get(e["id"], NONE)[3]))
+        # Which way each stands when its move goes off, and the lines through it just after.
+        way, at_, does = {}, {}, []
+        for e in ev:
+            if e["k"] in ("spawn", "put", "move", "turn") and e.get("a") in seen and not e.get("at"):
+                way[e["a"]] = e.get("f", 0.0)
+                if "x" in e: at_[e["a"]] = (e["x"], e["z"])
+            if e["k"] in ("play", "act") and e.get("a") in at_ and e["id"] not in (0,) and not acts.get(str(e["id"]), {}).get("Auto"): does.append((e["t"], e["a"], e["id"], way[e["a"]], *at_[e["a"]]))
+        for e in ev:
+            info = acts.get(str(e["id"])) if e["k"] == "act" and e.get("a") not in seen and not e.get("on") else None
+            if not info or info["Kind"] not in ("rect", "rect2") or not e["x"]: continue
+            a = math.radians(e.get("f", 0.0)); near = []
+            for t, who_, aid, f, x, z in does:
+                dx, dz = x - e["x"], z - e["z"]
+                if 0 <= e["t"] - t < 2.4 and abs(dx * math.cos(a) + dz * math.sin(a)) < 1.0: near.append((min(abs(f - e["f"]) % 180, 180 - abs(f - e["f"]) % 180), who_, aid))
+            if near and min(near)[0] > 10: found["turned"].add((e["t"], f"{min(near)[1]} doing {min(near)[2]} for {info['Name']} ({e['id']})"))
         spot, marks = {}, []
         for e in ev:
             if e["k"] in ("spawn", "put", "move") and "x" in e and not e.get("at"): spot[e["a"]] = (e["x"], e["z"])
@@ -71,7 +87,7 @@ def look(path):
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
             if not e.get("hits") and not e.get("on") and not any(e["t"] - 10 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
     out, bad = [], 0
-    for kind in ("vanished", "unfinished", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
+    for kind in ("vanished", "unfinished", "turned", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)
         for t, what in found[kind]: group[what].append(t)
         if kind not in ("unannounced", "lasting"): bad += len(group)

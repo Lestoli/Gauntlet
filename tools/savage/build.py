@@ -30,6 +30,8 @@ def build(key, rolls, sheets):
         p = lib.Pull(F, f"{key}/{n}")
         m.pull(p)
         p.finish()
+        lost = {e["like"] for e in p.ev if e.get("like")} - {e["keep"] for e in p.ev if e.get("keep")}
+        assert not lost, f"{key}: aimed like {lost}, which nothing keeps: these would never hit anyone"
         for w in p.warn: warned[w] = warned.get(w, 0) + 1
         jumps = jumps or sorted(p.marks)
         variants.append(dict(Source=f"written/{key}/{n}", Boss=lib.BOSS, End=F.length, Length=F.length, BossLost=0.0, Killed=False, Whole=True, Actors=p.actors, Events=p.ev))

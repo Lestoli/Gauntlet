@@ -48,7 +48,7 @@ def pull(p):
             cw = p.one([1, -1]); x, z = at(north + d, 9.5); k = f"LS{d}"; p.map(A + STARTS[n] - 2.1, slot(d), 0x00800040); p.map(A + STARTS[n], slot(d), 0x02000100)
             p.cast(hit, 40291, hit - A - STARTS[n], by=glass[d]); p.status(A + STARTS[n], glass[d], TURNING, 4.0, par=0x15C if cw > 0 else 0x10D)
             p.baited(hit, 40235, rect(60, 5), ["near"], x, z, base=210, name="Sinbound Meltdown", keep=k, stands=[who[d]])
-            for i in range(1, 10): p.aoe(hit + 2.04 + 1.075 * (i - 1), 40292, rect(50, 5), x, z, 0, base=250, name="Sinbound Meltdown", like=k, spin=15.0 * cw * i)
+            for i in range(1, 10): p.aoe(hit + 2.04 + 1.075 * (i - 1), 40292, rect(50, 5), x, z, 0, base=250, name="Sinbound Meltdown", like=k + "0", spin=15.0 * cw * i)
             q = at(north + d - 67.5 * cw, 1.5); p.go(hit - 0.3, {who[d]: (x + q[0], z + q[1])}, hit + 0.3, exact=True)
         rest = [s for s in ALL if s not in who.values()]
         # Where they will be put back: the eruptions at arm's length, the water and the eyes in the middle.

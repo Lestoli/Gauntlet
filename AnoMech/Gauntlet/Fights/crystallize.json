@@ -1,0 +1,83 @@
+{
+ "Name": "Crystallize Time (FRU)",
+ "TerritoryId": 1238,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {
+  "40": 1,
+  "41": 1
+ },
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Crystallize Time",
+   "At": 5.0
+  },
+  {
+   "Name": "Dragon heads",
+   "At": 24.0
+  },
+  {
+   "Name": "Tidal Light",
+   "At": 33.0
+  },
+  {
+   "Name": "Return",
+   "At": 47.0
+  },
+  {
+   "Name": "Hallowed Wings",
+   "At": 55.0
+  },
+  {
+   "Name": "Akh Morn",
+   "At": 67.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Oracle of Darkness",
+   "BossBaseId": 17835,
+   "BossName": "Oracle of Darkness",
+   "HpMillions": 60.0,
+   "TankSeat": "T1",
+   "BossMainHand": 4295237459,
+   "BossEquipment": [
+    0,
+    65537
+   ],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:crystallize",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 109.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

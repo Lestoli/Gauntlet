@@ -21,7 +21,7 @@ def pull(p):
     s = p.one([1, -1]); w, v = p.one([1, -1]), p.one([1, -1])     # the side of the slow northern glass; where the waves come from: east or west, south or north
     air, ice = {-1: airs[0], 1: airs[1]}, {-1: ices[0], 1: ices[1]}; blues = [erupt, cold, dark, wet]
     def go(t, where, until=None): p.go(T(t), where, T(until or t + 0.3), exact=True)
-    def near(seats, x, z): return {q: (x + a, z + b) for q, (a, b) in zip(seats, ((0, 0), (0.7, 0), (0, 0.7), (-0.7, 0), (0, -0.7), (0.6, 0.6), (-0.6, -0.6), (0.6, -0.6)))}
+    def near(seats, x, z, k=1.0): return {q: (x + a * k, z + b * k) for q, (a, b) in zip(seats, ((0, 0), (0.7, 0), (0, 0.7), (-0.7, 0), (0, -0.7), (0.6, 0.6), (-0.6, -0.6), (0.6, -0.6)))}
     p.E(0.02, "weather", id=105, d=0.0); p.E(T(0.9), "weather", id=106, d=0.0); p.map(T(0.9), 40, 0x00200010)
     p.mark(T(1), "Crystallize Time"); p.raid(T(11), 40298, 10.0, 340, "Crystallize Time")
     frost = p.enemy(0.1, "UF", 17833, "Usurper of Frost", 0, 5, 180, radius=3.5, wears=[[2273, 547]], parts=0xFC, model=4); p.say_cast(T(11), 40240, 10.0, by=frost)
@@ -49,12 +49,12 @@ def pull(p):
     for i in (40241, 40242, 40244): F.info(i, {40241: "Longing of the Lost", 40242: "Joyless Dragonsong"}.get(i, ""), 0, circle({40241: 12, 40242: 40}[i], Centre="caster") if i != 40244 else dict(Kind="none"))
     # ---- south, clear of the north and south glasses; the eruption alone by the slow northern one
     dest, far = SOUTH(s, 140, 19), -s
-    base = SOUTH(far, 40, 19); south = {air[far]: base, air[s]: SOUTH(s, 40, 19), ice[1]: (13.0, 2.3), ice[-1]: (-13.0, 2.3), erupt: dest}; south.update(near([wet, dark, cold], base[0] - far * 1.2, base[1] - 0.8))
+    base = SOUTH(far, 47, 18); south = {air[far]: SOUTH(far, 42, 19), air[s]: SOUTH(s, 42, 19), ice[1]: (13.0, 2.3), ice[-1]: (-13.0, 2.3), erupt: dest}; south.update(near([wet, dark, cold], *base))
     go(22.6, south, 23.1); p.stack(T(23.9), 40271, wet, [wet, dark, cold, air[far]], 6.0, name="Dark Water III")
     # Behind the one with Aero, on the line to the stack: thrown right across.
-    push = SOUTH(far, 30, 19); dx, dz = dest[0] - push[0], dest[1] - push[1]; n = math.hypot(dx, dz); u = (dx / n, dz / n)
+    push = SOUTH(far, 26, 19); dx, dz = dest[0] - push[0], dest[1] - push[1]; n = math.hypot(dx, dz); u = (dx / n, dz / n)
     throw = {q: (push[0] + u[0] * 2.0 + a * -u[1], push[1] + u[1] * 2.0 + a * u[0]) for q, a in ((wet, 0.0), (dark, 0.35), (cold, -0.35))}
-    go(25.5, {air[far]: push, air[s]: SOUTH(s, 30, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.0, 2.3), ice[-1]: (-13.0, 2.3), erupt: dest}, 26.45)
+    go(25.5, {air[far]: push, air[s]: SOUTH(s, 26, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.0, 2.3), ice[-1]: (-13.0, 2.3), erupt: dest}, 26.45)
     F.info(40280, "Dark Aero III", 60, circle(15, Centre="target")); F.knocks["40280"] = dict(Distance=30.0, From="main", Delay=0.8, All=False)
     for q in airs: p.E(T(25.9), "act", a=p.helper(T(25.6), T(26.0), 0, 0, on=q), id=40280, x=0, z=0, f=0.0, on=q, hits=[q] + ([wet, dark, cold] if q == air[far] else []))
     p.spread(T(25.9), 40274, [erupt], 6.0, base=190, name="Dark Eruption"); F.info(40279, "Dark Blizzard III", 230, donut(3, 12, Centre="target"))
@@ -66,7 +66,7 @@ def pull(p):
     go(28.2, {ice[far]: SOUTH(far, 80, 19), air[s]: SOUTH(s, 20, 19)}, 28.6)
     catch = {side: at(side * 147.0, 12.6) for side in (1, -1)}; go(30.1, {air[1]: catch[1], air[-1]: catch[-1], ice[far]: (far * 12.0, -3.0)}, 30.8)
     # ---- between the last two glasses, then through the first wave of light
-    others = [q for q in ALL if q not in airs]; go(33.1, {**near(others, far * 3.2, -5.6), **near([air[s], air[far]], s * 3.2, 5.6)}, 33.55)
+    others = [q for q in ALL if q not in airs]; go(33.1, {**near(others, far * 3.0, -5.6, 0.4), **near([air[s], air[far]], s * 3.0, 5.6, 0.4)}, 33.52)
     boss_at = lambda t, x, z, f: p.move(t, frost, x, z, f)
     p.E(T(25.8), "line", a=frost, id=7747); p.move(T(25.75), frost, 0, 0, 180)
     for t, (x, z), jump in ((29.3, (w, 0), 28.7), (35.7, (0, v), 35.1)):
@@ -82,10 +82,10 @@ def pull(p):
         if q not in pool: go(36.1, {q: (w * 1.0, rows[q])}, 38.2); go(40.5, {q: (w * 5.0, -v * 1.2 + (0.4 if q in ices else 0) * -v)}, 41.0); continue
         key, x, z = pool[q]; outer = abs(x) > 10; first = x * w > 0; inward = (x - math.copysign(0.5, x), z) if outer else (x, z - 0.6)
         if not first: go(36.1, {q: (w * 1.0, 0.3 if outer else 6.0)}, 36.6)
-        by = 37.3 if first else 38.8 if outer else 38.0
+        by = 37.3 if first else 39.1 if outer else 38.0
         p.go(T(by), {q: inward}, T(by + 0.35), exact="pool:" + key)
         if not outer: go(38.6, {q: (x * 0.9, 7.8)}, 38.9)
-        go(40.6, {q: (w * 3.5 if first else -w * 2.0, -v * 1.2)}, 41.0)
+        go(40.6, {q: (w * 3.5 if first else -w * 3.5 if outer else w * 1.0, -v * 1.2)}, 41.0)
     go(42.6, {q: (w * (7.6 - 0.4 * (i % 4)), v * (1.0 + 0.6 * (i // 4))) for i, q in enumerate(ALL)}, 42.95)
     # ---- in the corner both waves came from, a tank in front for each wing: this is where they will be put back
     corner = dict(T1=(12.5, 8.5), H1=(11.2, 7.3), D1=(11.2, 8.7), D3=(11.2, 9.9), T2=(8.5, 12.5), H2=(7.3, 11.2), D2=(8.6, 11.2), D4=(9.8, 11.2))

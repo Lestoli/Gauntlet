@@ -120,6 +120,21 @@ def solve(p, t0, t1, only=None, rounds=10):
     floors = [(e, u) for e, u in floors.values() if e["t"] <= t1 + 1 and u >= t0 and e["n"] != "islands" and (not e.get("at") or e["at"][5:] in drops)]
     whole = [(e, u) for e, u in floors if e["n"] == "rect" and e.get("l", 0) >= F.radius - 1 and e.get("v")]
 
+    # Throws: {when: [(from where, or None with a facing, how far, whom)]}: whoever is thrown goes on from where they land.
+    throws = [(e["t"] + F.knocks[str(e["id"])].get("Delay", 0.3), e, F.knocks[str(e["id"])]) for e in ev if e["k"] == "act" and str(e["id"]) in F.knocks and t0 - 1 <= e["t"] <= t1]
+
+    def landed(s, P, a, b):
+        """Where each of these spots leads to by way of what throws this seat between two moments; None if nothing does."""
+        for t, e, k in throws:
+            if not a - 0.05 <= e["t"] < b - 0.05: continue
+            o = place(e["on"], e["t"]) if k["From"] == "main" else place(e["a"], e["t"]) if not e.get("x") else (e["x"] - cx, e["z"] - cz)
+            if o is None or k["From"] == "main" and name(e["on"]) == s: continue
+            if k["From"] == "facing": f = math.radians(e.get("f", 0.0)); d = np.tile(np.array([[math.sin(f), -math.cos(f)]], np.float32), (len(P), 1))
+            else: d = P - np.array([o], np.float32); d = d / np.maximum(np.hypot(d[:, 0], d[:, 1]), 0.05)[:, None]
+            info = F.actions[str(e["id"])]; hit = np.ones(len(P), bool) if k.get("All") or info["Kind"] not in ("circle", "rect", "cone", "donut") else covered(info, *o, e.get("f", 0.0), P, 0.0)
+            return P + d * k["Distance"] * hit[:, None]
+        return None
+
     def cast_from(e, i, aim=None):
         """(x, z, facing) of what lands, or None."""
         t = e["t"]
@@ -152,6 +167,7 @@ def solve(p, t0, t1, only=None, rounds=10):
         mine = fixed[s]; when, must, ban, on_me = set(), {}, {}, []
         for by, until, _, x, z, exact in mine:
             for t in (by, until):
+                if any(e["t"] <= t <= e["t"] + 0.6 and by <= e["t"] for _, e, _ in throws): continue      # thrown off it by then
                 if t0 - 8 <= t <= t1 + 8: when.add(round(t, 2)); must[round(t, 2)] = (x, z)
         for e, i in things:
             hits = {name(h) for h in e.get("hits") or []} | ({name(e["on"])} if i.get("Spares") else set()); t = e["t"]; when.add(t)
@@ -203,11 +219,11 @@ def solve(p, t0, t1, only=None, rounds=10):
                 some = np.arange(k % 4, len(cost), 4); src = np.union1d(src, some[cost[some] < cost.min() + 900])
                 if where: src = np.union1d(src, np.array(list(where.values()), int))
                 if forced is not None: src = np.union1d(src, np.argsort(cost + 30 * np.maximum(0, D[:, where[forced]] - max(reach, 0)))[:60])
-                d = D[src]
+                far = landed(s, P, steps[k - 1][-1], ts[0]); d = D[src] if far is None else np.hypot(far[src][:, None, 0] - P[None, :, 0], far[src][:, None, 1] - P[None, :, 1])
                 go = cost[src][:, None] + d * np.float32(1.0 - 0.003 * min(k, 100)) + np.where(d <= max(reach, 0.01), np.float32(0), np.where(d <= stretch, np.float32(60) + 30 * np.maximum(0, d - reach), np.float32(4000)))
                 for z, u in whole:
                     if z["t"] <= ts[-1] and u >= steps[k - 1][-1]:
-                        a = math.radians(z.get("f", 0.0)); side = np.sign((P[:, 0] - z["x"] + cx) * math.cos(a) + (P[:, 1] - z["z"] + cz) * math.sin(a)); go = go + np.where(side[src][:, None] * side[None, :] < 0, np.float32(6000), np.float32(0))
+                        a = math.radians(z.get("f", 0.0)); side = np.sign((P[:, 0] - z["x"] + cx) * math.cos(a) + (P[:, 1] - z["z"] + cz) * math.sin(a)); was_ = side if far is None else np.sign((far[:, 0] - z["x"] + cx) * math.cos(a) + (far[:, 1] - z["z"] + cz) * math.sin(a)); go = go + np.where(was_[src][:, None] * side[None, :] < 0, np.float32(6000), np.float32(0))
                 pick = go.argmin(0); back.append(src[pick]); cost = go[pick, np.arange(go.shape[1])] + here
         at_ = int(cost.argmin()); path = [at_]
         for b in reversed(back[1:]): at_ = int(b[at_]); path.append(at_)
@@ -254,13 +270,14 @@ def solve(p, t0, t1, only=None, rounds=10):
                 nxt = legs[n + 1] if n + 1 < len(legs) else ([after[0], after[1], after[3], after[4]] if after else None)
                 end = nxt[0] - math.hypot(nxt[2] - l[2], nxt[3] - l[3]) / RUN - 0.75 if nxt else 1e9
                 end = min(end, max((u for a, u in deadly if a < min(end, l[1] + 60) and u > l[1]), default=l[1]), l[1] + 60)
+                end = min([end] + [e["t"] for _, e, _ in throws if e["t"] > l[1] - 0.5 or l[0] <= e["t"] <= l[1] + 0.05])
                 if end > l[1]: l[1] = end
     for s in order:
         for a, b, x, z in ways[s].legs:
             if b < t0 or a > t1 or any(abs(q[3] - x) < 0.01 and abs(q[4] - z) < 0.01 and q[0] <= a + 0.01 and q[1] >= b - 0.01 for q in fixed[s]): continue
             covers = [q for q in fixed[s] if abs(q[3] - x) < 0.01 and abs(q[4] - z) < 0.01 and q[0] <= b and q[1] >= a]
             for q in covers: p.spots.remove(q) if q in p.spots else None
-            exact = next((q[5] for q in covers if q[5]), "soft")
+            exact = next((q[5] for q in covers if q[5]), "hold" if deadly else "soft")
             p.spots.append([a - (EARLY if not covers else 0.0), b + (LATE if not covers else 0.0), s, x, z, exact])
 
 
@@ -270,7 +287,7 @@ HOME = {"T1": (0, -6), "T2": (-4, -5), "D1": (-4, 4), "D2": (4, 4), "H1": (-5, 9
 # The stretches of each fight where the way through is worked out here: where dodging as it comes gets someone caught.
 STRETCHES = {
     "m10s": [(58, 66), (208, 222), (227, 231), (254, 262), (343, 392), (497, 503), (518, 523)],
-    "m11s": [(83, 92), (109, 117), (222, 228), (389.6, 420.5), (421.8, 458)],
+    "m11s": [(83, 92), (109, 117), (222, 228), (386, 462)],
     "m12s1": [(76, 99), (158, 166), (213, 233), (252, 266)],
     "m12s2": [(125, 140), (158, 170), (336, 341), (401, 406), (484, 490)],
     "m2s": [(27, 32), (45, 50), (273, 299), (341, 363), (386, 391), (469, 479)],
@@ -281,7 +298,7 @@ STRETCHES = {
     "m8s1": [(40, 46), (78, 90), (159, 165), (275, 281), (284, 290), (296, 305)],
     "m9s": [(188, 213.5)],
     "p12s1": [(128, 141), (292, 300)], "p12s2": [(214, 228), (381, 392), (399, 413)],
-    "p1s": [(241, 248), (371, 376)], "p2s": [(48, 60), (231, 246.7), (247.6, 264)], "p3s": [(551, 558), (594, 599)],
+    "p1s": [(241, 248), (371, 376)], "p2s": [(48, 60), (231, 264)], "p3s": [(551, 558), (594, 599)],
     "p4s1": [(374, 393)], "p4s2": [(471, 476)], "p5s": [(174, 179)], "p6s": [(328, 349)], "p7s": [(352, 356), (497, 506)],
     "p8s1": [(157, 162), (219, 231), (296, 307), (438, 462)], "p8s2": [(193, 198), (256, 273), (367, 372)],
 }

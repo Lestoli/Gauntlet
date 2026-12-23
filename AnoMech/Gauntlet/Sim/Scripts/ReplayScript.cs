@@ -2636,6 +2636,9 @@ public sealed class ReplayScript : IFightScript
 
     private bool ClearOfZones(Vector3 p, float by = 0.7f) => zones.Values.All(z => Now > z.Until || z.From - Now > 2.5f || !InZone(Widened(z.E, by), p));
 
+    // Where a script sends someone on purpose may be bad (a step through the water before being thrown over it), never deadly.
+    private bool NotDeadly(Vector3 p) => zones.Values.All(z => !z.E.v || Now > z.Until || z.From - Now > 2.5f || !InZone(Widened(z.E, 0.2f), p));
+
     private void Zones(float delta)
     {
         foreach (var key in zones.Where(z => Now > z.Value.Until).Select(z => z.Key).ToList()) zones.Remove(key);
@@ -2985,7 +2988,7 @@ public sealed class ReplayScript : IFightScript
                 home = bot.Position;
                 before = goBy - Now - 0.8f;
             }
-            if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && ClearOfZones(dropAt) && !(wary.Contains(bot.Slot) && threats.Any(t => t.Main == null && t.Due < 2.5f && !t.Wanted.Contains(bot.Slot) && spots.TryGetValue(bot.Slot, out var stay) && t.Due <= stay.Until - Now && Inside(t.Area, dropAt))) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
+            if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && NotDeadly(dropAt) && !(wary.Contains(bot.Slot) && threats.Any(t => t.Main == null && t.Due < 2.5f && !t.Wanted.Contains(bot.Slot) && spots.TryGetValue(bot.Slot, out var stay) && t.Due <= stay.Until - Now && Inside(t.Area, dropAt))) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
             {
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
                 if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by
@@ -2995,9 +2998,11 @@ public sealed class ReplayScript : IFightScript
                 var near = trusted.ContainsKey(bot.Slot) ? 0.1f : holds.ContainsKey(bot.Slot) ? 0.25f : 0.6f;
                 if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < near) continue;
                 var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
-                if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < MathF.Min(near, 0.5f)) continue;
+                if (!trusted.ContainsKey(bot.Slot) && !float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < MathF.Min(near, 0.5f)) continue;
                 planned[bot.Slot] = dropAt;
-                ctx.Bots.Order(bot.Slot, dropAt, 7f);
+                // Late for it: they sprint, as anyone would.
+                var pace = spotBy.TryGetValue(bot.Slot, out var due) && due > Now ? Vector2.Distance(Flat(bot.Position), Flat(dropAt)) / MathF.Max(0.1f, due - Now - 0.1f) : 7f;
+                ctx.Bots.Order(bot.Slot, dropAt, Math.Clamp(pace, 7f, 8f));
                 continue;
             }
             var side = sides ? bot.Slot is "T1" or "T2" or "H1" or "H2" ? -1 : 1 : 0;

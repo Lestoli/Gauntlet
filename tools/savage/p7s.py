@@ -128,7 +128,7 @@ def pull(p):
     p.mark(474, "Hemitheos's Glare"); p.say_cast(486.4, 30734, 3.0); p.cast(493.5, 30760, 5.0); o = p.mix(PLAT); chased = [p.one(["T1", "T2"]), p.one(DPS)]; rest = [s for s in ALL if s not in chased]
     for n in range(6):
         t = 498.6 + 1.0 * n
-        for i, s in enumerate(chased): key = f"GL{n}{i}"; p.drop(t - 0.9, key, s); p.aoe(t, 30761 if n == 0 else 30762, circle(6), s=0.8 if n else 0.85, name="Hemitheos's Glare", mark=key, base=90, dd=False)
+        for i, s in enumerate(chased): key = f"GL{n}{i}"; p.drop(t - 0.9, key, s); p.aoe(t, 30761 if n == 0 else 30762, circle(6), s=0.8 if n else 0.85, name="Hemitheos's Glare", mark=key, base=45, dd=False)
     for i, s in enumerate(chased): [p.go(497.7 + 1.0 * n, {s: pf(o[i], *turn((0, -7.5), 60 * n))}) for n in range(7)]
     p.camp(498.0, [(rest, pf(o[2], -4.5, 0))], 505.0); birds(p, 481.3, 501.1, "BD", [(*pf(o[2], 5, 9), o[2] + 180)])
 

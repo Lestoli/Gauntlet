@@ -91,7 +91,7 @@ def pull(p):
         for s, x in zip(pr, (1, -1)): p.drop(194.4 + 2.95 * n, f"LD{s}", s); p.aoe(197.5 + 2.95 * n, 31368, circle(8), s=3.0, name="Tyrant's Flare II", mark=f"LD{s}", base=250); q = (x * (15 if n % 2 == 0 else 5), 15 if n < 2 else 5); p.tower(197.5 + 2.95 * n, 31189, *q, 4.0, [s], s=8.0, name="Burst", base=160); p.go(197.4 + 2.95 * n, {s: q}); p.go(194.3 + 2.95 * n, {s: (x * (3.5 if n % 2 else 17), -1 if n < 2 else -5)}, 194.6 + 2.95 * n)
     pyr(p, 213.2); unholy(p, 226.3)
     p.mark(233, "Natural Alignment 2"); two = [p.one(SUP), p.one(DPS)]; aligned(p, 241.5, two); p.say_cast(247.6, 31170, 3.0); inv = p.coin(); p.status(248.5, two if inv else two[:1], 3349, 40.0); p.say_cast(253.7, 31164, 3.0); stack = p.coin()
-    free, _ = lanes(p, 261.5); fires(p, 264.6, "stack" if stack else "spread", 0); fires(p, 270.6, "spread" if stack else "stack", 0); p.camp(261.4, [(G1, (free[0], 2)), (G2, (free[1], 2))]); ice = p.coin(); flip(p, 281.8, 287.9, ice, two); ashing(p, 293.8); pyr(p, 301.9); unholy(p, 315.0)
+    free, _ = lanes(p, 261.5); free = sorted(free); fires(p, 264.6, "stack" if stack else "spread", 0); fires(p, 270.6, "spread" if stack else "stack", 0); p.camp(261.4, [(G1, (free[0], 2)), (G2, (free[1], 2))]); ice = p.coin(); flip(p, 281.8, 287.9, ice, two); ashing(p, 293.8); pyr(p, 301.9); unholy(p, 315.0)
     p.mark(321, "High Concept 2"); concept(p, 331.7, True); p.mark(383, "Ego Death"); p.cast(390.0, 31162, 10.0); p.raid(390.2, 31366, 0, 200, "Ego Death"); p.status(392.0, ALL, 3406, 120.0)
 
     def dominion(t):

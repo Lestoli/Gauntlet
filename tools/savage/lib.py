@@ -420,10 +420,10 @@ class Pull:
                 if i + 1 < len(mine):
                     gap = math.hypot(mine[i + 1][3] - x, mine[i + 1][4] - z)
                     until = min(until, max(by + 0.1, mine[i + 1][0] - gap / 6.3 - 0.3))
-                start = max(free, by - 7.0)
+                start = free if exact == "hold" else max(free, by - 7.0)
                 if pos is not None and math.hypot(x - pos[0], z - pos[1]) / 6.3 > by - free + 0.4:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
-                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=2 if exact == "soft" else 1 if exact else None, at=exact if isinstance(exact, str) and exact != "soft" else None)
+                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=2 if exact in ("soft", "hold") else 1 if exact else None, at=exact if isinstance(exact, str) and exact not in ("soft", "hold") else None)
                 free, pos = until + 0.01, (x, z)
         self.alone(); self.visuals()
         if F.auto:

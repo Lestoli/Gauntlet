@@ -419,7 +419,7 @@ class Pull:
             for i, (by, until, _, x, z, exact) in enumerate(mine):
                 if i + 1 < len(mine):
                     gap = math.hypot(mine[i + 1][3] - x, mine[i + 1][4] - z)
-                    until = min(until, max(by + 0.1, mine[i + 1][0] - gap / 6.3 - 0.3))
+                    until = min(until, max(by + 0.1, mine[i + 1][0] - gap / 7.6 - 0.15))
                 start = free if exact == "hold" else max(free, by - 7.0)
                 if pos is not None and math.hypot(x - pos[0], z - pos[1]) / 6.3 > by - free + 0.4:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")

@@ -92,7 +92,7 @@ def pull(p):
     p.map(215.6, 0, 0x00200010 if card else 0x08000400)
     for i, (aid, w, x, z) in enumerate(hits):
         p.aoe(215.6, aid, rect(10, w), x, z, 180, s=1.0, name="Bring Down the House", base=330); p.zone(216.0, f"hole{i}", "rect", x, z + 5, w / 2, 5.0, d=9.0, why="fell through the floor")
-    seats = SUP + DPS; p.go(215.4, dict(zip(seats, spots)), 218.2)
+    seats = ["T1", "H1", "T2", "H2"] + DPS; p.go(215.4, dict(zip(seats, spots)), 218.2)
     p.spread(218.0, 46256, ALL, 9.0, name="Dramatic Lysis", base=170)
     # What each leaves behind stands a way off: it is the partner's, across the same piece of floor or the next.
     mate = [4, 7, 6, 5, 0, 3, 2, 1]

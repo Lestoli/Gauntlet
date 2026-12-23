@@ -61,4 +61,4 @@ def pull(p):
                 nby, _, nxz = legs[i + 1]; until = max(until, nby - math.dist(xz, nxz) / 6.0 - 0.3)
             p.go(by, {s: xz}, until, exact=True)
     p.paths = S; p.roles = dict(O=o, U=u, S1=s1, S2=s2, N=n, L1=l1, L2=l2, L3=l3)
-    p.raid(T + 43.5, 13141, 0, 380, "Ion Efflux"); p.mark(T + 23, "Towers")
+    p.raid(T + 43.5, 13141, 0, 280, "Ion Efflux"); p.mark(T + 23, "Towers")

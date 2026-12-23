@@ -52,7 +52,7 @@ def coherence(p, t, gone):
 def bubbles(p, t, gone=0, wave=None):
     if wave:
         # Thrown off whatever side he lands on, then two stacks.
-        d = p.one(CARD); x, z = at(d, 12.0); p.move(wave - 4.0, BOSS, x, z, d + 180); p.push(wave, 26671, 13.0, x, z, s=7.5, name="Shockwave", base=250, by=None)
+        d = p.one(CARD); x, z = at(d, 12.0); p.move(wave - 4.0, BOSS, x, z, d + 180); p.push(wave, 26671, 13.0, x, z, s=7.5, name="Shockwave", base=170, by=None)
         p.go(wave, {s: (x + at(d + 180 + (-12 if s in G1 else 12), 4.0)[0], z + at(d + 180 + (-12 if s in G1 else 12), 4.0)[1]) for s in ALL}, wave + 0.3)
     p.say_cast(t - 14.6, 26666, 3.0)
     q = [s for i, s in enumerate(STAND) if i + 1 != gone] if gone else [at((d if wave else 0) + 90, 9.0), at((d if wave else 0) + 270, 9.0)]
@@ -110,7 +110,7 @@ def pull(p):
     p.mark(224, "Shockwave 2"); g = deluge(p, 228.9, 257.0)
     # From the middle of a flooded room: off the side he lands on, onto the stands past it.
     free = [i for i in range(4) if i + 1 != g]; d = p.one([a for a, pair in ((0, (2, 3)), (180, (0, 1)), (90, (0, 2)), (270, (1, 3))) if all(k in free for k in pair)])
-    pair = {0: (2, 3), 180: (0, 1), 90: (0, 2), 270: (1, 3)}[d]; x, z = at(d, 9.5); p.move(242.4, BOSS, x, z, d + 180); p.push(246.4, 26671, 13.0, x, z, s=7.5, name="Shockwave", base=250)
+    pair = {0: (2, 3), 180: (0, 1), 90: (0, 2), 270: (1, 3)}[d]; x, z = at(d, 9.5); p.move(242.4, BOSS, x, z, d + 180); p.push(246.4, 26671, 13.0, x, z, s=7.5, name="Shockwave", base=170)
     for g_, k in zip((G1, G2), pair):
         tx, tz = STAND[k]; l = math.hypot(tx - x, tz - z); u = ((tx - x) / l, (tz - z) / l); p.go(246.3, {s: (x + u[0] * (l - 13.0) + 0.1 * i, z + u[1] * (l - 13.0)) for i, s in enumerate(g_)}, 246.6, exact=True)
     p.say_cast(235.6, 26666, 3.0)

@@ -167,7 +167,7 @@ def solve(p, t0, t1, only=None, rounds=10):
         mine = fixed[s]; when, must, ban, on_me = set(), {}, {}, []
         for by, until, _, x, z, exact in mine:
             for t in (by, until):
-                if any(e["t"] <= t <= e["t"] + 0.6 and by <= e["t"] for _, e, _ in throws): continue      # thrown off it by then
+                if any(e["t"] <= t <= e["t"] + 0.6 and by <= e["t"] and t > by for _, e, _ in throws): continue      # thrown off it by then
                 if t0 - 8 <= t <= t1 + 8: when.add(round(t, 2)); must[round(t, 2)] = (x, z)
         for e, i in things:
             hits = {name(h) for h in e.get("hits") or []} | ({name(e["on"])} if i.get("Spares") else set()); t = e["t"]; when.add(t)
@@ -185,6 +185,10 @@ def solve(p, t0, t1, only=None, rounds=10):
                 when.add(t)
                 if key in own: must.setdefault(round(t, 2), own[key])
         when = sorted(when)
+        # And all the while in between.
+        for by, until, _, x, z, exact in mine:
+            for t in when:
+                if by < t < until and not any(e["t"] <= t and by <= e["t"] for _, e, _ in throws): must.setdefault(round(t, 2), (x, z))
         # Moments a few hundredths apart are one.
         steps = []
         for t in when:
@@ -230,7 +234,7 @@ def solve(p, t0, t1, only=None, rounds=10):
         path.reverse(); legs = []
         for ts, q in zip(steps, path):
             xz = (float(P[q][0]), float(P[q][1]))
-            if legs and legs[-1][2:4] == xz: legs[-1][1] = ts[-1]
+            if legs and tuple(legs[-1][2:4]) == xz: legs[-1][1] = ts[-1]
             else: legs.append([ts[0], ts[-1], *xz])
         ways[s] = Way(legs); return float(cost.min())
 
@@ -300,5 +304,5 @@ STRETCHES = {
     "p12s1": [(128, 141), (292, 300)], "p12s2": [(214, 228), (381, 392), (399, 413)],
     "p1s": [(241, 248), (371, 376)], "p2s": [(48, 60), (231, 264)], "p3s": [(551, 558), (594, 599)],
     "p4s1": [(374, 393)], "p4s2": [(471, 476)], "p5s": [(174, 179)], "p6s": [(328, 349)], "p7s": [(352, 356), (497, 506)],
-    "p8s1": [(157, 162), (219, 231), (296, 307), (438, 462)], "p8s2": [(193, 198), (256, 273), (367, 372)],
+    "p8s1": [(157, 162), (219, 231), (296, 307), (434, 462)], "p8s2": [(193, 198), (256, 273), (367, 372)],
 }

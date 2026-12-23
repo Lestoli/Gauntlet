@@ -98,3 +98,14 @@ for those by hand. Tests run on real damage and only the bots' own healing.
 Map effect 33 is the room: 00200010 it is about to break up, 00800040 / 02000040 two platforms, 01000001 whole again.
 Not known, so left out: whatever turns the room from red to blue at the first and second Twisted Vision.
 `idyllic_wrong.py` is the same with mistakes put in; run it in the check after touching any of this: every pull should have deaths.
+
+## Pandora (`pandora`, FRU's last phase)
+
+Written from BossMod's timings and what replays of the duty show; no recording of our own. `rolls()` lays the six seams (32
+layouts and which half is light); every strip hit is an `aoe`, and `p.solve` finds the ways through.
+- `Skew` on an action: a cleave to one side of whoever it is aimed at (each wing is 240 degrees, its middle 60 off).
+- `leash`: a tether kept on whoever is nearest or furthest. The buster after each cleave really goes on that person.
+- Whoever has her swaps at each Paradise Regained: the other tank provokes during the cast, and keeps her until the next one.
+- `pick="west"/"east"`: the nearest on that side takes the line; `front` leaves its debuff on them alone, `bane` kills a second of a kind.
+- Pandora's Box has no `hits`, so nothing softens it: only the tank limit break (`lb`) does. The party list counts it as a wrong hit.
+- Her health is what the bots can just about do. The limit break fills at 258s, as Ryne's does.

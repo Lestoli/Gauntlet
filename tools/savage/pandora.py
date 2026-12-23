@@ -8,7 +8,7 @@ from lib import *
 SEAM, LIGHTDOWN, DARKDOWN = 0x1EBBF7, 4164, 3323
 LIGHT, DARK = (40307, 40308), (40118, 40309)      # a strip's first hit, and the rest
 GLOW = 47      # the arena as it is for her
-FIGHT = Fight("pandora", "Pandora (FRU P5)", 1238, 17839, "Pandora", 273.5, auto=0, hp=84.0, start=(0, 0), floors={GLOW: 1})
+FIGHT = Fight("pandora", "Pandora (FRU P5)", 1238, 17839, "Pandora", 273.5, auto=0, hp=70.0, start=(0, 0), floors={GLOW: 1})
 STRIP = rect(5, 80)
 
 

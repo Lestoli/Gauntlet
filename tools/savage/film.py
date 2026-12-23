@@ -216,6 +216,7 @@ def frame(p, t):
     for e in by["cast"]:
         left = e["t"] + e["s"] - t
         if not (e["t"] <= t and left > -.12) or e["id"] not in DRAWN or not DRAWN[e["id"]][3]: continue
+        if e["id"] in (40307, 40118) and left > 2.0: continue      # these only show at the end (Fulgent Blade)
         kind, info = omen_shape(e["id"]); om = DRAWN[e["id"]][3]; n = TOWER.get(om)
         if not kind: continue
         a = min(1, (t - e["t"]) / .25) * min(1, max(0, (left + .12) / .12)); col = tint(e["id"]) or ORANGE; k = 1 - max(0, left) / max(.1, e["s"])

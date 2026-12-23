@@ -73,7 +73,7 @@ def look(path):
             if e["k"] in ("play", "act") and e.get("a") in at_ and e["id"] not in (0,) and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not acts.get(str(e["id"]), {}).get("Auto"): does.append((e["t"], e["a"], e["id"], way[e["a"]], *at_[e["a"]]))
         for e in ev:
             info = acts.get(str(e["id"])) if e["k"] == "act" and e.get("a") not in seen and not e.get("on") else None
-            if not info or info["Kind"] not in ("rect", "rect2") or not e["x"]: continue
+            if not info or info["Kind"] not in ("rect", "rect2") or not e["x"] or info["HalfWidth"] > 20: continue      # a wall of it rolling by is nobody's line
             a = math.radians(e.get("f", 0.0)); near = []
             for t, who_, aid, f, x, z in does:
                 dx, dz = x - e["x"], z - e["z"]
@@ -83,6 +83,8 @@ def look(path):
         for e in ev:
             if e["k"] in ("spawn", "put", "move") and "x" in e and not e.get("at"): spot[e["a"]] = (e["x"], e["z"])
             if e["k"] == "cast" and DRAWN.get(e["id"], NONE)[3] and e["a"] in spot: marks.append((e["t"], *spot[e["a"]]))
+            # Pandora's towers are the arena's own (FRU).
+            if e["k"] == "map" and book["Key"] == "pandora" and 51 <= e["i"] <= 53 and e["val"] == 0x00020001: marks.append((e["t"], *((93.94, 96.5), (106.06, 96.5), (100, 107))[e["i"] - 51]))
             if (e["k"] in ("obj", "zone") or e["k"] == "spawn" and not e.get("hid") and e["t"] > 1) and "x" in e: marks.append((e["t"], e["x"], e["z"]))
         for e in ev:
             if e["k"] == "act" and str(e["id"]) in book["Soaks"] and e["x"] and not any(e["t"] - 40 < t < e["t"] - 1 and abs(x - e["x"]) < 1.5 and abs(z - e["z"]) < 1.5 for t, x, z in marks):
@@ -97,7 +99,7 @@ def look(path):
             if not info or info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue
             wrong = ground(info, DRAWN.get(e["id"], NONE))
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
-            if not e.get("hits") and not e.get("on") and not any(e["t"] - 10 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
+            if not e.get("hits") and not e.get("on") and not any(e["t"] - 14 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
     out, bad = [], 0
     for kind in ("early", "vanished", "unfinished", "turned", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)

@@ -38,7 +38,7 @@ METEORS = {0x1EBF25: ("WIND", (.6, .95, .75)), 0x1EBF26: ("DARK", VIOLET), 0x1EB
 HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
         2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 3263: ("CLAW", (1, .35, .3)), 3264: ("FANG", (.4, .65, 1)), 2463: ("AERO", GREEN), 4174: ("QUIETUS", VIOLET), 4208: ("RETURN", GOLD), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
 RADIUS = {2461: 6, 2460: 6, 2463: 15, 1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
-HELD.update({3364: ("DOOM", (1, .25, .6)), 4164: ("LIGHT DOWN", GOLD), 4766: ("FAR", GREEN), 4767: ("NEAR", VIOLET), 4768: ("DON'T MOVE", (1, .4, .25))})
+HELD.update({3323: ("DARK DOWN", VIOLET), 3364: ("DOOM", (1, .25, .6)), 4164: ("LIGHT DOWN", GOLD), 4766: ("FAR", GREEN), 4767: ("NEAR", VIOLET), 4768: ("DON'T MOVE", (1, .4, .25))})
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 frames = [e for e in EV if e["k"] == "film"]
 by = defaultdict(list)
@@ -177,6 +177,11 @@ def floor_effect(p, i, val, since, t):
         p.disc(x, y, 9, VIOLET, a); arrow_ring(p, x, y, 13 * K + 11, cw, VIOLET, a, t, 2)
         return "Dark Current ring, turning " + ("clockwise" if cw else "counter-clockwise")
     if fight["TerritoryId"] == 1238 and 26 <= i <= 39: return None      # the hourglasses, drawn where they stand
+    if fight["TerritoryId"] == 1238 and (i == 47 or 48 <= i <= 50): return None
+    if fight["TerritoryId"] == 1238 and 51 <= i <= 53:
+        x, y = pos(CX + (-6.06, 6.06, 0)[i - 51], CZ + (-3.5, -3.5, 7)[i - 51]); p.disc(x, y, 3 * K, (.35, .8, 1), .16); p.disc(x, y, 3 * K, (.35, .8, 1), .95, 3)
+        for j in (0, 1): p.disc(x + (j - .5) * 15, y, 5, (.6, .9, 1), 1)
+        return "Tower for two"
     if fight["TerritoryId"] == 1238 and i == 40: return "Time stopped (the floor frozen)" if val == 0x00200010 else None
     if fight["TerritoryId"] == 1327 and i == 33: return {0x00200010: "The room is about to break up", 0x00800040: "Two platforms", 0x02000040: "Two platforms"}.get(val)
     return f"Effect {i} ({val:08X})"
@@ -226,7 +231,7 @@ def frame(p, t):
         info = book["Actions"].get(str(e["id"]), {}); kind = info.get("Kind")
         if info.get("Auto") or not info.get("Base") or kind in (None, "none", "single", "listed", "") or kind == "circle" and info["Radius"] > 40: continue
         fade = 1 - dt / .5; at_ = info.get("Centre") == "target"; ok = explained(e); x, z = (e["x"], e["z"]) if at_ or kind in ("circle", "donut") else (e["cx"], e["cz"]) if e["x"] == 0 else (e["x"], e["z"])
-        if kind in ("circle", "donut", "cone", "rect", "rect2", "cross"): p.shape(kind, x, z, e["f"], info, (tint(e["id"]) or (RED if ok else WHITE)), .5 * fade if ok else .05, fade, not ok)
+        if kind in ("circle", "donut", "cone", "rect", "rect2", "cross"): p.shape(kind, x, z, e["f"] - math.radians(info.get("Skew") or 0), info, (tint(e["id"]) or (RED if ok else WHITE)), .5 * fade if ok else .05, fade, not ok)
     c.restore()
     c.new_path(); c.set_source_rgba(1, .5, .12, .9); c.set_line_width(3)
     if SQ: c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K)
@@ -244,6 +249,13 @@ def frame(p, t):
         if e["id"] not in METEORS: continue
         off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9)
         if e["t"] <= t < off: nm, col = METEORS[e["id"]]; x, y = pos(e["x"], e["z"]); p.disc(x, y, 3 * K, col, .2); p.disc(x, y, 3 * K, col, .95, 3); p.text(nm, x, y - 3 * K - 6, 12, col, 1, True, True)
+    for e in by["obj"]:
+        if e["id"] != 0x1EBBF7: continue      # a seam: the lines start from it, both ways
+        off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9); armed = [b["t"] for b in by["octl"] if b.get("a") == e["a"] and b.get("p", [0])[0] == 32]
+        if not e["t"] + 7.9 <= t < off: continue
+        dx, dz = e["x"] - CX, e["z"] - CZ; far = math.hypot(dx, dz) or 1; nx, nz = -dz / far, dx / far; half = math.sqrt(max(0, R * R - far * far)); lit = any(b <= t for b in armed)
+        for wide, a in ((9, .25 if lit else .1), (2.5, .95 if lit else .5)):
+            c.new_path(); c.move_to(*pos(e["x"] - nx * half, e["z"] - nz * half)); c.line_to(*pos(e["x"] + nx * half, e["z"] + nz * half)); c.set_line_width(wide); c.set_source_rgba(*(GOLD if lit else WHITE), a); c.stroke()
     # ---- the pools dragon heads leave: there until someone steps in
     for i, e in enumerate(by["obj"]):
         if e["id"] != 0x1EBD41: continue
@@ -253,7 +265,7 @@ def frame(p, t):
     def spot(n): v = party.get(n) or foes.get(n); return pos(v[0], v[1]) if v else None
     for e in by["tether"]:
         if e["t"] <= t < e["t"] + e.get("d", 5) and spot(e["a"]) and spot(e["b"]):
-            c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else CLONES[e["id"]][0] if e.get("id") in CLONES else (.8, .82, .9) if e.get("id") == 373 else (.95, .75, .3)), .8); c.stroke()
+            c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else (VIOLET if e["id"] == 1 else GOLD) if key == "pandora" else CLONES[e["id"]][0] if e.get("id") in CLONES else (.8, .82, .9) if e.get("id") == 373 else (.95, .75, .3)), .8); c.stroke()
     # ---- enemies
     for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] == BOSS):
         fade = 1

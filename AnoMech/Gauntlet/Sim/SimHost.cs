@@ -286,12 +286,12 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
 
     // An arena object as the duty spawns it: its height, the layout instance it belongs to and the
     // state it starts in (a statue, an orb) - what the recording had in its spawn.
-    public int SpawnObject(uint objectId, Vector3 position, float rotation, uint layoutId, uint eventId, ushort timeline, byte targetable)
+    public int SpawnObject(uint objectId, Vector3 position, float rotation, uint layoutId, uint eventId, ushort timeline, byte targetable, uint arg2 = 0)
     {
         var config = new EventObjectSpawnConfig
         {
             EObjId = objectId, Placement = new Placement(ToLocal(position), rotation), LayoutId = layoutId, EventId = eventId,
-            TimelineState = timeline, TargetableStatus = targetable == 0 ? (byte)1 : targetable,
+            Arg2 = arg2, TimelineState = timeline, TargetableStatus = targetable == 0 ? (byte)1 : targetable,
         };
         var spawned = world.SpawnEventObject(config);
         if (spawned == null) return 0;

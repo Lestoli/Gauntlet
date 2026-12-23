@@ -58,6 +58,8 @@ public sealed class ReplayScript : IFightScript
         public bool Lands;
         // A cleave out of the caster's back: it faces one way and hits the other.
         public bool Behind;
+        // A cleave to one side: its middle is this far (compass degrees) round from whoever it is aimed at.
+        public float Skew;
         // Centred on its marked player but never hitting them (Double-trouble Trap): only those beside them.
         public bool Spares;
         // Hurts but never kills (a gaze that only punishes looking with a status, say).
@@ -162,8 +164,12 @@ public sealed class ReplayScript : IFightScript
         public uint bane;
         // Throws whoever it catches this far from its middle.
         public float push;
-        // On whoever is nearest or furthest from its caster, not counting "who" ("near", "far").
+        // On whoever is nearest or furthest from its caster, not counting "who" ("near", "far"); "west", "east": the
+        // nearest on that side of it.
         public string? pick;
+        // Left on the one it is aimed at alone, not on those who share it.
+        public uint front;
+        public float frontFor;
     }
 
     // Moving with this on burns, once a second.
@@ -499,6 +505,7 @@ public sealed class ReplayScript : IFightScript
         Spread();
         Burning();
         Cleansing();
+        Leash();
         Widen(zones.Values.Any(z => z.E.n == "islands" && z.E.v && Now >= z.From && Now < z.Until));
         Fly();
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
@@ -817,7 +824,7 @@ public sealed class ReplayScript : IFightScript
         hitAlone.Clear();
         bugs.Clear();
         stood.Clear();
-        owners.Clear(); carried.Clear(); anchors.Clear(); burnt.Clear(); cleansing.Clear();
+        leashes.Clear(); owners.Clear(); carried.Clear(); anchors.Clear(); burnt.Clear(); cleansing.Clear();
         flying.Clear();
         pools.Clear();
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
@@ -1882,7 +1889,7 @@ public sealed class ReplayScript : IFightScript
                         if (e.rot == 0) e.rot = 65535;
                     }
                     MakeRoom();
-                    var handle = H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt);
+                    var handle = H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt, e.val);
                     objects[e.a] = (handle, e.id, at);
                     objectSpawned[e.a] = Now;
                     objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
@@ -1997,6 +2004,7 @@ public sealed class ReplayScript : IFightScript
                         taken.TeleportTo(new Placement(at, taken.Rotation));
                 break;
             case "bind": Bind(e); break;
+            case "leash": if (e.a != null) leashes[e.a] = (e, null, ""); break;
             case "lock": Lock(e); break;
             case "settle": Settle(); break;
             case "head":
@@ -2201,6 +2209,7 @@ public sealed class ReplayScript : IFightScript
                  && MathF.Abs(Turn(Shapes.Toward(at, spotThen) - rotation)) < 25f * MathF.PI / 180f)
             area = area with { Rotation = Shapes.Toward(at, main.Position) };
         if (info.Behind && area.Kind is "cone" or "rect") area = area with { Rotation = area.Rotation + MathF.PI };
+        if (info.Skew != 0f) area = area with { Rotation = area.Rotation - info.Skew * MathF.PI / 180f };
         if (info.Centre == "caster") area = area with { At = at };
         else if (info.Centre == "target") area = area with { At = onTarget };
         else if (info.Centre == "aimed" && aimed is { } spot) area = area with { At = spot };
@@ -2384,6 +2393,23 @@ public sealed class ReplayScript : IFightScript
         if (e.n != null) does.Add(e.n);
     }
 
+    // A tether on whoever is nearest or furthest right now, for as long as it lasts.
+    private readonly Dictionary<string, (Event E, SimTether? Line, string On)> leashes = new();
+    private void Leash()
+    {
+        foreach (var (key, (e, line, on)) in leashes.ToList())
+        {
+            var over = Now >= baseAt + e.t + e.d;
+            if (over || Enemy(key) is not { } source) { try { line?.Despawn(); } catch (Exception) { } leashes.Remove(key); continue; }
+            var at = Flat(source.Position + Middle);
+            var order = H.Party().Where(p => p.Alive).OrderBy(p => Vector2.Distance(Flat(p.Position), at)).ToList();
+            var who = e.pick == "far" ? order.LastOrDefault() : order.FirstOrDefault();
+            if (who == null || who.Slot == on || who.Handle is not SimCharacter body) continue;
+            try { line?.Despawn(); } catch (Exception) { }
+            leashes[key] = (e, World.Tether(source, body, (ushort)e.id, MathF.Max(0.3f, baseAt + e.t + e.d - Now)), who.Slot);
+        }
+    }
+
     // What each clone will do again is what its own player ended up doing.
     private void Settle()
     {
@@ -2548,7 +2574,7 @@ public sealed class ReplayScript : IFightScript
         var area = AreaOf(e, info, caster, main);
         if (e.keep != null) aimKept[e.keep] = (area.At, area.Rotation);
         // A cone or a line goes out the way its caster faces: turn it that way first (a back cleave: its back that way).
-        var facing = info.Behind ? area.Rotation + MathF.PI : area.Rotation;
+        var facing = (info.Behind ? area.Rotation + MathF.PI : area.Rotation) + info.Skew * MathF.PI / 180f;
         if (area.Kind is "cone" or "rect" or "rect2" or "cross") caster.SetRotation(facing);
         var alive = H.Party().Where(p => p.Alive).ToList();
         List<Actor> caught;
@@ -2610,6 +2636,11 @@ public sealed class ReplayScript : IFightScript
                 foreach (var a in pushed)
                     if (a.Alive && !Immune(a)) H.Knockback(a, from, WindDistance(a, from, knock));
             });
+        }
+        if (e.front != 0 && main is { Alive: true } foremost)
+        {
+            var before = foremost.Slot;
+            After(0.9f, () => { if (H.Party().FirstOrDefault(p => p.Slot == before) is { Alive: true } hurt) H.ApplyStatus(hurt, e.front, 0, e.frontFor, info.Name); });
         }
         if (e.take != null && caught.Count == 1) Relink(e.take, caught[0].Slot);
         if (e.push > 0f && forced <= 0f)
@@ -3695,7 +3726,9 @@ public sealed class ReplayScript : IFightScript
             {
                 var want = burst[i].pick ?? rule.Order[Math.Min(i, rule.Order.Length - 1)];
                 var not = burst[i].pick != null ? burst[i].who : null;
-                var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl) && sl != not);
+                var side = want is "west" ? -1f : want is "east" ? 1f : 0f;
+                var pick = (want == "far" ? Enumerable.Reverse(byDistance) : byDistance).FirstOrDefault(sl => !used.Contains(sl) && sl != not
+                    && (side == 0f || H.Party().Any(p => p.Slot == sl && (p.Position.X - from.X) * side > 0f)));
                 if (pick != null) used.Add(pick);
                 picks.Add(pick);
             }

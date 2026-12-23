@@ -37,7 +37,7 @@ def waltz(p, t, beats, name):
         if i: way += 90 * turns[i - 1]
         (sf, sw), (df, dw) = (plan["S"][0][i], plan["S"][1][i]), (plan["D"][0][i], plan["D"][1][i])
         left, right = [s for s in SUP if s != sf], [s for s in DPS if s != df]
-        p.spread(b, 40276, [sf, df], 8.0, base=185, name="Dark Fire III")
+        p.spread(b, 40276, [sf, df], 8.0, base=170, name="Dark Fire III")
         p.stack(b, 40271, sw, left, 6.0, name="Dark Water III"); p.stack(b, 40271, dw, right, 6.0, name="Dark Water III")
         p.go(b - 0.15, {sf: at(way, 16.0), df: at(way + 180, 16.0)}, b + 0.15, exact=True)
         p.camp(b - 0.15, [(left, at(way - 90, 8.5)), (right, at(way + 90, 8.5))], b + 0.15, exact=True)
@@ -70,7 +70,7 @@ def rondo(p, t, rounds):
             spots = [q for q, x in zip(CARD, hues) if x == k]; mine = sorted((s for s in go_ if has[s] != k), key=lambda s: s in DPS)
             for q, s in zip(spots, mine):
                 x, z = at(q, 14.0); gives = [(down[k], rounds[i + 2] + 0.9 - r - 0.7)] if i + 2 < len(rounds) else None
-                tw = p.tower(r, 33258 if k == "L" else 36134, x, z, 5.0 if k == "L" else 4.0, [s], s=5.0, base=150, name="Light Tower" if k == "L" else "Dark Tower", fail=260, gives=gives, exact=True)
+                tw = p.tower(r, 33258 if k == "L" else 36134, x, z, 5.0 if k == "L" else 4.0, [s], s=5.0, base=135, name="Light Tower" if k == "L" else "Dark Tower", fail=260, gives=gives, exact=True)
                 tw["bane"] = down[k]
                 # The game's own tower on top of the colour, so it reads as one to stand in.
                 w = p.helper(r - 5.0, r, x, z); p.E(r - 5.0, "cast", a=w, id=21480, s=4.7, f=0.0)
@@ -80,7 +80,7 @@ def rondo(p, t, rounds):
         who = dict(zip((315, 225), sorted((s for s in wait if s in SUP), key=ALL.index))) | dict(zip((45, 135), sorted((s for s in wait if s in DPS), key=ALL.index)))
         for q, s in who.items():
             x, z = at(q, 9.5); p.map(r - 4.0, slot(q), 0x00800040); p.map(r - 1.9, slot(q), 0x02000100); p.cast(r + 0.1, 40291, 3.9, by=glass[q])
-            p.baited(r + 0.1, 40235, rect(60, 5), ["near"], x, z, base=170, name="Sinbound Meltdown", stands=[s]); p.go(r - 0.1, {s: at(q, 12.0)}, r + 0.3, exact=True)
+            p.baited(r + 0.1, 40235, rect(60, 5), ["near"], x, z, base=150, name="Sinbound Meltdown", stands=[s]); p.go(r - 0.1, {s: at(q, 12.0)}, r + 0.3, exact=True)
     for q in INTER: p.map(rounds[-1] + 1.6, slot(q), 0x00080004)
 
 

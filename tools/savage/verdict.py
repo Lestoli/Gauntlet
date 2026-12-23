@@ -5,12 +5,12 @@ then four times from memory, then while being thrown about. Only her own actions
 from lib import *
 from p11s import current, dismissal, messengers, ruling, styx, WIDE, NARROW
 
-FIGHT = Fight("verdict", "The Final Verdict (Ultimate, original)", 1152, 0x3EF2, "Themis", 188.0, hp=52.0, auto=33332, auto_base=170, start=(0, 0))
+FIGHT = Fight("verdict", "The Final Verdict (Ultimate, original)", 1152, 0x3EF2, "Themis", 188.0, hp=52.0, auto=33332, auto_base=140, start=(0, 0))
 
 LAW = FIGHT.law = 900      # shared by four or by six
 
 
-def eunomia(p, t): p.raid(t, 33323, 5.0, 340, "Eunomia")
+def eunomia(p, t): p.raid(t, 33323, 5.0, 310, "Eunomia")
 
 
 def cross_examination(p, t):
@@ -40,7 +40,7 @@ def cross_examination(p, t):
 def dike(p, t, north=True):
     """Both tanks, twice over."""
     p.cast(t, 33325, 7.0); p.icon(t - 7.0, TANKS, 475)
-    for w, a, b in ((t, 33327, 33328), (t + 3.1, 33330, 33329)): p.buster(w, a, 0, 640, "Dike", on="T1", icon=None); p.buster(w, b, 0, 640, "Dike", on="T2", icon=None)
+    for w, a, b in ((t, 33327, 33328), (t + 3.1, 33330, 33329)): p.buster(w, a, 0, 500, "Dike", on="T1", icon=None); p.buster(w, b, 0, 500, "Dike", on="T2", icon=None)
     if north: p.go(t, {"T1": (-4, -7), "T2": (4, -7)}, t + 3.3)
 
 

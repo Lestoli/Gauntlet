@@ -412,7 +412,7 @@ class Pull:
             t = 1.5
             gone = sorted((e["t"], e["v"]) for e in self.ev if e["k"] == "tg" and e["a"] == BOSS)
             # No swing on top of a tank buster: the tank gets a moment to be healed.
-            heavy = [e["t"] for e in self.ev if e["k"] == "act" and set(e.get("hits") or ["-"]) <= {"MT", "OT", "T1", "T2"} and (F.actions.get(str(e["id"])) or {}).get("Base", 0) >= 550_000]
+            heavy = [e["t"] for e in self.ev if e["k"] == "act" and set(e.get("hits") or ["-"]) <= {"MT", "OT", "T1", "T2"} and (F.actions.get(str(e["id"])) or {}).get("Base", 0) >= 450_000]
             while t < F.length - 2:
                 up = True
                 for g, v in gone:

@@ -20,7 +20,7 @@ FIGHT = Fight("hello2", "Hello, World 2 (O12S)", 805, 0x247F, "Omega", T + 48.0,
 
 def pull(p):
     F = p.F
-    F.info(13168, "Critical Overflow Bug", 165, circle(20, Centre="caster")); F.info(13167, "Critical Synchronization Bug", 190, circle(5, Centre="caster"), Split=True)
+    F.info(13168, "Critical Overflow Bug", 135, circle(20, Centre="caster")); F.info(13167, "Critical Synchronization Bug", 190, circle(5, Centre="caster"), Split=True)
     F.info(13169, "Critical Underflow Bug", 0, circle(5, Centre="caster")); F.info(13170, "Latent Defect", 0, SINGLE); F.info(13172, "Cascading Latent Defect", 0, circle(100, Centre="caster"))
     # A tank has Overflow and the other a Latent Defect; a healer a Latent Defect and the other Underflow; two of the
     # damage dealers Synchronization, short and long, one a Latent Defect and one nothing at all.
@@ -49,7 +49,7 @@ def pull(p):
     at_(18.6, {o: (0, -14), s1: (0, -14.8), s2: (0.8, -14), n: (0.2, -13.2)}, 19.0)
     at_(23.6, {u: (19, 0), s1: (-3, -9), n: (-4, -2), s2: (-15, -3), o: (-7, -17), l1: (0, 16), l2: (-3, 16.5), l3: (3, 16.5)}, 24.4)
     at_(25.9, {o: (-7, -17)}, 26.5)
-    p.raid(T + 27.3, 13182, 5.0, 250, "Critical Error")
+    p.raid(T + 27.3, 13182, 5.0, 200, "Critical Error")
     # Towers: whoever has Underflow, and only them; it takes the Cascading Latent Defect with it.
     for s, x in ((s1, 14), (n, 0), (s2, -14)): p.tower(T + 30.3, 13171, x, 0, 6.0, [s], s=7.0, name="Cascading Latent Defect", base=60, fail=2000)
     at_(29.8, {s1: (15, 0), n: (0, 0), s2: (-15, 0), o: (-7, 9), u: (8, 12)}, 30.6)

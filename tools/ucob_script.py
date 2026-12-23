@@ -129,6 +129,8 @@ class Twintania(Pull):
             self.spot(tc - 2.5, seat, stack, tc + 1.8, hold=True)
         if "D1" in free(MELEE): self.spot(tc - 2.5, "D1", at(boss, (face - 90.0) % 360.0, 4.0), tc + 1.8, hold=True)
         if "D2" in free(MELEE): self.spot(tc - 2.5, "D2", at(boss, (face + 90.0) % 360.0, 4.0), tc + 1.8, hold=True)
+        for seat, way in (("T1", 35.0), ("T2", -35.0)):
+            if seat not in self.busy(tc + 2.0): self.spot(tc - 1.5, seat, at(boss, (face + way) % 360.0, 4.0), tc + 1.8, hold=True)
         # Dropped under four of the party, where they stood as the cast went off.
         # (those held on a neurolink for an orb aren't among them: they'd have nowhere to go)
         dropped = r.sample([x for x in ALL if x not in self.busy(tc + 2.0)], 4)
@@ -142,7 +144,7 @@ class Twintania(Pull):
         under = at(boss, behind, 2.0)
         for seat in free(NONTANK):
             self.spot(tc + 1.8, seat, under, tc + 8.6, hold=True)
-        for seat, way in (("T1", 30.0), ("T2", -30.0)):
+        for seat, way in (("T1", 50.0), ("T2", -50.0)):
             if seat in self.busy(tc + 2.0): continue
             self.spot(tc + 1.8, seat, at(boss, (face + way) % 360.0, 6.5), tc + 8.6, hold=True)
 
@@ -257,7 +259,7 @@ class Twintania(Pull):
         self.E(0.0, "weather", id=2, d=0.0)
         self.arena()
         self.E(0.0, "spawn", a=TW, x=0.0, z=-15.0, f=180.0, tg=True, hid=False, boss=True)
-        for i in range(1, 9): self.E(0.0, "spawn", a=RAG(i), x=0.0, z=-15.0, f=180.0, tg=False, hid=True, model=0, anim=[0, 0])
+        for i in range(1, 9): self.E(0.0, "spawn", a=RAG(i), x=0.0, z=0.0, f=180.0, tg=False, hid=True, model=0, anim=[0, 0])
         self.E(0.91, "octl", a=ARENA_OBJ(7109960), c=413, p=[4, 8, 0, 0])
         # Tanked on waymark 1 facing north, then dragged to each next neurolink spot facing out.
         self.E(0.0, "hold", f=0.0, v=True)
@@ -271,7 +273,8 @@ class Twintania(Pull):
         self.one("twister 11", 11.21 + g0 + 8.7, self.twister, 11.21 + g0)
         self.one("fireball 11", 16.38 + g0 + 0.8, self.fireball, 11.11 + g0, 16.38 + g0)
         self.one("death sentence 20", 20.49 + g0 + 4.8, self.death_sentence, 20.49 + g0)
-        self.one("plummet 27", 27.73 + g1 + 0.8, self.plummet, 27.73 + g1)
+        # (not while the tanks are still trading places after Death Sentence)
+        if 27.73 + g1 > 20.49 + g0 + 7.4: self.one("plummet 27", 27.73 + g1 + 0.8, self.plummet, 27.73 + g1)
         self.neurolink(30.09 + g1, 1)
         self.one("liquid hell 38", 38.38 + g1 + 6.2, self.liquid_hell, 38.38 + g1, 90.0)
         self.one("generate 44", 51.67 + g1 + 0.9, self.generate, 44.14 + g1, 1, [51.67 + g1], first=True)
@@ -316,7 +319,11 @@ class Twintania(Pull):
         # Meteor Stream: four of the party, then the other four, each one a spread under them.
         for i in range(1, 5): self.E(hf + 4.81, "spawn", a=GEM(i), x=0.0, z=-15.0, f=180.0, tg=False, hid=True, model=0, anim=[0, 0])
         for k, seat in enumerate(ALL):
-            self.spot(hf + 1.0, seat, at((0.0, 0.0), 45.0 * k, 18.0), hf + 12.4, by=hf + 4.5)
+            # Between the first eight cones, and as those have gone off between the next.
+            a, b = waves[0][0] + 22.5 + 45.0 * k, waves[1][0] + 22.5 + 45.0 * k
+            if b - a > 22.5: b -= 45.0
+            self.spot(hf + 1.0, seat, at((0.0, 0.0), a, 17.0), hf + 7.0, by=hf + 4.5, hold=True)
+            self.spot(hf + 7.0, seat, at((0.0, 0.0), b, 17.0), hf + 12.4, hold=True)
         order = list(ALL); r.shuffle(order)
         for half, ta in ((order[:4], hf + 5.51), (order[4:], hf + 8.71)):
             for i, seat in enumerate(half):
@@ -1165,7 +1172,19 @@ class Heavensfall(Pull):
                  "H1": (B - 98.0, 10.0), "D1": (B - 82.0, 10.0), "H2": (B + 82.0, 10.0), "D2": (B + 98.0, 10.0)}
         for seat, (b, d) in dodge.items():
             self.spot(5.0, seat, at((0.0, 0.0), b, d), 13.6, by=10.8, hold=True)
-        twisted = r.sample(ALL, 4)
+        # Eight towers at the edge; each player's is the next one counter-clockwise from Nael, in party order.
+        tb = sorted(r.sample(range(16), 8))
+        towers = [22.5 * k for k in tb]
+        ccw = sorted(towers, key=lambda b: (Nb - b) % 360.0)
+        mine = dict(zip(ALL, ccw))
+        # The twisters drop under four of them; not where the way out of someone else's goes over them.
+        def off(p, a, b):
+            l = d2(a, b) or 1.0; u = max(0.0, min(1.0, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l ** 2))
+            return d2(p, (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
+        start = {s: at((0.0, 0.0), *dodge[s]) for s in ALL}; out = {s: at((0.0, 0.0), mine[s], 16.0) for s in ALL}
+        for _ in range(400):
+            twisted = r.sample(ALL, 4)
+            if all(off(start[w], start[s], out[s]) > 2.4 and off(start[w], out[s], at((0.0, 0.0), mine[s], 10.5)) > 2.0 for w in twisted for s in ALL if s != w): break
         twisters = [at((0.0, 0.0), *dodge[s]) for s in twisted]
         for i, seat in enumerate(twisted):
             key = f"0.0:HW{i}"
@@ -1173,11 +1192,6 @@ class Heavensfall(Pull):
             self.E(13.77, "obj", a=key, id=2001168, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=4, tgt=5, rot=32767, at=f"mark:{key}")
             self.E(19.5, "octl", a=key, c=106, p=[7, 0, 0, 0])
             self.E(19.9, "unobj", a=key)
-        # Eight towers at the edge; each player's is the next one counter-clockwise from Nael, in party order.
-        tb = sorted(r.sample(range(16), 8))
-        towers = [22.5 * k for k in tb]
-        ccw = sorted(towers, key=lambda b: (Nb - b) % 360.0)
-        mine = dict(zip(ALL, ccw))
         # Straight out the way of their towers (off the twisters, well apart for the Megaflares); Heavensfall's
         # knockback then throws them to it.
         for seat in ALL:
@@ -1188,8 +1202,7 @@ class Heavensfall(Pull):
             self.E(15.09, "put", a=BPH(9 + i), x=0.0, z=0.0, f=0.0, at=seat)
             self.E(15.39, "cast", a=BPH(9 + i), id=9949, s=2.7, f=0.0)
             self.E(18.4, "act", a=BPH(9 + i), id=9949, x=0.0, z=0.0, f=0.0, hits=[])
-            self.spot(15.5, seat, at((0.0, 0.0), mine[seat], 20.5), 18.5, hold=True)
-            self.spot(18.5, seat, at((0.0, 0.0), mine[seat], 16.0), 18.6, hold=True)
+            self.spot(15.5, seat, at((0.0, 0.0), mine[seat], 12.0), 18.5, hold=True)
         # Then in to where the knockback throws them to their tower, clear of the twisters still out.
         for seat in ALL:
             spot = None
@@ -1198,7 +1211,7 @@ class Heavensfall(Pull):
                 if all(d2(p, w) >= 2.8 for w in twisters):
                     spot = p
                     break
-            self.spot(18.55, seat, spot or at((0.0, 0.0), mine[seat], 10.5), 20.0, hold=True)
+            self.spot(18.0 if seat not in puddled else 18.5, seat, spot or at((0.0, 0.0), mine[seat], 10.5), 20.05, hold=True)
         for i, b in enumerate(towers):
             p = at((0.0, 0.0), b, 22.0)
             soaker = [s for s, x in mine.items() if x == b][0]

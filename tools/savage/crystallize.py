@@ -53,7 +53,7 @@ def pull(p):
     go(22.6, south, 23.1); p.stack(T(23.9), 40271, wet, [wet, dark, cold, air[far]], 6.0, name="Dark Water III")
     # Behind the one with Aero, on the line to the stack: thrown right across.
     push = SOUTH(far, 28, 19); dx, dz = dest[0] - push[0], dest[1] - push[1]; n = math.hypot(dx, dz); u = (dx / n, dz / n)
-    throw = {q: (push[0] + u[0] * a, push[1] + u[1] * a) for q, a in ((wet, 1.3), (dark, 2.0), (cold, 2.7))}
+    throw = {q: (push[0] + u[0] * a, push[1] + u[1] * a) for q, a in ((wet, 1.6), (dark, 2.2), (cold, 2.8))}
     go(25.5, {air[far]: push, air[s]: SOUTH(s, 28, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.3, 1.9), ice[-1]: (-13.3, 1.9), erupt: dest}, 26.35)
     F.info(40280, "Dark Aero III", 60, circle(15, Centre="target")); F.knocks["40280"] = dict(Distance=30.0, From="main", Delay=0.8, All=False)
     for q in airs: p.E(T(25.9), "act", a=p.helper(T(25.6), T(26.0), 0, 0, on=q), id=40280, x=0, z=0, f=0.0, on=q, hits=[q] + ([wet, dark, cold] if q == air[far] else []))

@@ -2987,9 +2987,11 @@ public sealed class ReplayScript : IFightScript
                 if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by
                     && Now < by - Vector2.Distance(Flat(bot.Position), Flat(safeSpot)) / BotRun - 1.0f) continue;
                 dropAt = Around(bot.Position, Round(bot.Position, safeSpot), floor);
-                if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < (holds.ContainsKey(bot.Slot) ? 0.25f : 0.6f)) continue;
+                // A spot worked out to the inch is stood on to the inch: a yalm off in front of a knockback is three where it lands.
+                var near = trusted.ContainsKey(bot.Slot) ? 0.1f : holds.ContainsKey(bot.Slot) ? 0.25f : 0.6f;
+                if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < near) continue;
                 var was = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
-                if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < (holds.ContainsKey(bot.Slot) ? 0.2f : 0.5f)) continue;
+                if (!float.IsNaN(was.X) && Vector3.Distance(was, dropAt) < MathF.Min(near, 0.5f)) continue;
                 planned[bot.Slot] = dropAt;
                 ctx.Bots.Order(bot.Slot, dropAt, 7f);
                 continue;

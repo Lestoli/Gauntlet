@@ -67,3 +67,12 @@ for (rank, what), hits in sorted(found.items(), key=lambda kv: (kv[0][0], -len(k
 text = "\n".join(out)
 if "--github" in sys.argv: print("::notice title=" + book["Key"] + "::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 else: print(text)
+for seg in trace["Segments"]:
+    for v in seg["Variants"]:
+        if any(e["k"] == "death" for e in v["Events"]):
+            print("PULL", v["Source"], v["Actors"].get("_rolled", {}).get("Name"))
+            for e in v["Events"]:
+                if e.get("ps") and 39 < e["t"] < 57.4: print("TR", round(e["t"], 2), e["k"], e.get("id"), " ".join(f"{k}:{p[0]-cx:.0f},{p[1]-cz:.0f}" for k, p in e["ps"].items()))
+        kinds = defaultdict(int)
+        for e in v["Events"]: kinds[e["k"]] += 1
+        print("END", max(e["t"] for e in v["Events"]), dict(kinds)) if v is seg["Variants"][0] else None

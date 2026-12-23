@@ -19,7 +19,7 @@ FIGHT = Fight("hello2", "Hello, World 2 (O12S)", 805, 0x247F, "Omega", T + 48.0,
 
 
 def pull(p):
-    F = p.F
+    F = p.F; p.E(0.02, "weather", id=78, d=0.0)      # the zone starts on 77, its other form's sky; 78 is the likeliest for this one (not confirmed)
     F.info(13168, "Critical Overflow Bug", 135, circle(20, Centre="caster")); F.info(13167, "Critical Synchronization Bug", 190, circle(5, Centre="caster"), Split=True)
     F.info(13169, "Critical Underflow Bug", 0, circle(5, Centre="caster")); F.info(13170, "Latent Defect", 0, SINGLE); F.info(13172, "Cascading Latent Defect", 0, circle(100, Centre="caster"))
     # A tank has Overflow and the other a Latent Defect; a healer a Latent Defect and the other Underflow; two of the

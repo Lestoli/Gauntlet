@@ -1209,12 +1209,14 @@ class Heavensfall(Pull):
             self.E(18.4, "act", a=BPH(9 + i), id=9949, x=0.0, z=0.0, f=0.0, hits=[])
         for seat in ALL:
             tries = [at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 9, -9, 18, -18, 27, -27) for dr in (13.0, 14.5, 11.5, 16.0, 17.5, 10.0)]
-            clear = [p for p in tries if all(d2(p, q) > 4.6 for q in pools) and all(d2(p, w) > 2.6 for w in twisters)] or tries
-            self.spot(15.5, seat, clear[0], 18.5, by=18.0, hold=True)
-        # Then in to where the knockback throws them to their tower, clear of the twisters still out.
-        for seat in ALL:
-            tries = [at((0.0, 0.0), mine[seat] + db, dr) for dr, db in ((10.0, 0.0), (10.0, 6.0), (10.0, -6.0), (9.3, 0.0), (9.5, 10.0), (9.5, -10.0), (8.5, 0.0))]
-            self.spot(18.5, seat, next((p for p in tries if all(d2(p, w) >= 2.8 for w in twisters)), tries[0]), 20.05, hold=True)
+            here = reached(seat, 1.9)
+            way = lambda a, b, by=2.3: all(off(w, a, b) > by for w in twisters)
+            last = [at((0.0, 0.0), mine[seat] + db, dr) for dr, db in ((10.0, 0.0), (10.0, 6.0), (10.0, -6.0), (9.3, 0.0), (9.5, 10.0), (9.5, -10.0), (8.5, 0.0))]
+            clear = [p for p in tries if all(d2(p, q) > 4.6 for q in pools) and way(here, p)]
+            both = [(p, q) for p in clear for q in last if way(p, q)]
+            wait, final = both[0] if both else ((clear or tries)[0], next((p for p in last if way(p, p)), last[0]))
+            self.spot(15.5, seat, wait, 18.5, by=18.0, hold=True)
+            self.spot(18.5, seat, final, 20.05, hold=True)      # where the knockback throws them to their tower
         for i, b in enumerate(towers):
             p = at((0.0, 0.0), b, 22.0)
             soaker = [s for s, x in mine.items() if x == b][0]

@@ -57,7 +57,8 @@ def sinister(p, t, size):
             k = f"SS{int(t)}{n}{i}"; p.drop(w - 3.05, k, s)
             p.aoe(w, 42353, circle(7), s=3.0, name="Sinister Seeds", mark=k, base=150)
     p.spread(t, 42350, seeds, 6.0, name="Sinister Seeds", s=7.0)
-    p.go(t, dict(zip(seeds, spots)))
+    # Each party's own on its own side: the stacks come right after.
+    p.go(t, dict(zip(sorted(seeds, key=lambda s: s not in G1), sorted(spots, key=lambda q: q[0]))))
     hz = plants(p, t + 4.6, spots, turned)
     a = clear(hz, (-8, 4), size, True); b = clear(hz, (8, 4), size, True, apart=([a], 12.5))
     for g, q in zip((G1, G2), (a, b)):

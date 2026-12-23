@@ -1,3 +1,3 @@
-m7s1 m3s m12s2 m12s1
+m7s1 m7s3 m3s m12s2 p8s1
 16
-m7s1:9 m3s:10 m12s2:10 p8s1:15
+m12s2:10

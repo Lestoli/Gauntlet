@@ -136,6 +136,6 @@ def pull(p):
     f = blaze(531.6 - C)
     if two: [(p.stack(532.8 - C, 31003, g[1], g, 6.0, name="Emergent Diflare"), p.camp(532.8 - C, [(g, turn((14 * s_, 2), f))])) for g, s_ in ((G1, -1), (G2, 1))]
     else: [(p.stack(532.8 - C, 31001, pr[0], pr, 3.0, name="Emergent Tetraflare"), p.camp(532.8 - C, [(pr, turn(q, f))])) for pr, q in zip((("H1", "D3"), ("T1", "D1"), ("T2", "D2"), ("H2", "D4")), ((-14, -4), (-14, 6), (14, -4), (14, 6)))]
-    quad(p, 537.4 - C, (28934, 28935)); blaze(541.2 - C); quad(p, 545.0 - C, (28934, 28935)); odd = p.r.randrange(2); p.target(547.4 - C, True)
-    torches(p, 548.6 - C, [(x, z) for x in range(4) for z in range(4) if (x + z) % 2 == odd]); p.move(549.0 - C, BOSS, 0, 0); p.camp(548.5 - C, [(ALL, clear([(rect(10, 10), -15 + 10 * x, -20 + 10 * z, 180) for x in range(4) for z in range(4) if (x + z) % 2 == odd], (0, 0), 18, True, 1.2))])
+    quad(p, 537.4 - C, (28934, 28935)); blaze(541.2 - C); land = quad(p, 545.0 - C, (28934, 28935)); odd = p.r.randrange(2); p.target(547.4 - C, True)
+    torches(p, 548.6 - C, [(x, z) for x in range(4) for z in range(4) if (x + z) % 2 == odd]); p.move(549.0 - C, BOSS, 0, 0); p.camp(548.5 - C, [(ALL, clear([(rect(10, 10), -15 + 10 * x, -20 + 10 * z, 180) for x in range(4) for z in range(4) if (x + z) % 2 == odd], land, 18, True, 1.2))])
     genesis(p, 559.9 - C); p.mark(566 - C, "Genesis of Flame (enrage)"); p.enrage(573.1 - C, 31050, 5.0)

@@ -13,7 +13,7 @@ def pull(p):
     p.zone(0.05, "room", "outrect", 0, 0, 20.0, 15.0, why="fell off the platform")
     p.mark(402 - T, "Cross Tail Switch")
     p.cast(408.1 - T, 38386, 5.0)
-    for n in range(9): raid(409.1 - T + 0.95 * n, 38387 if n < 8 else 38388, 0, 110 if n < 8 else 260, "Cross Tail Switch")
+    for n in range(9): raid(409.1 - T + 0.95 * n, 38387 if n < 8 else 38388, 0, 80 if n < 8 else 220, "Cross Tail Switch")
     # Sabertail: rows of fire walking across the platform.
     for i in range(3):
         side = p.one([-1, 1]); z = (-10, 0, 10)[i]

@@ -123,7 +123,7 @@ def pull(p):
         free = p.mix([k for k in PLAT if k != used]); a, b = free[0], free[1]; bonds(p, t, [an[i]], [hn[i]], [pf(a, 0, 5)], [pf(b)]); p.aoe(t + 15.1, 30751, circle(16), *pf(a), s=14.0, name="Hemitheos's Tornado", base=350)
         if i == 0: birds(p, 390.3, 407.9, "BC", [(*pf(b, 8.0, 9), b + 180)]); 
         used = a
-    p.camp(467.3, [(ALL, pf(next(k for k in PLAT if k != used)))]); p.raid(429.7, 30946, 6.0, 280, "Light of Life"); p.raid(460.8, 30946, 6.0, 280, "Light of Life")
+    p.camp(467.3, [(ALL, pf(next(k for k in PLAT if k != used)))]); p.raid(429.7, 30946, 6.0, 230, "Light of Life"); p.raid(460.8, 30946, 6.0, 230, "Light of Life")
 
     p.mark(474, "Hemitheos's Glare"); p.say_cast(486.4, 30734, 3.0); p.cast(493.5, 30760, 5.0); o = p.mix(PLAT); chased = [p.one(["T1", "T2"]), p.one(DPS)]; rest = [s for s in ALL if s not in chased]
     for n in range(6):

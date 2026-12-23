@@ -11,8 +11,8 @@ def glow(p, t): p.raid(t, 30452, 5.0, 330, "Ruby Glow", by=p.helper(t - 5.5, t +
 
 
 def mass(p, t):
-    p.cast(t, 30493, 5.0); p.buster(t + 0.8, 30494, 0, 900, "Venomous Mass", r=6.0); p.go(t + 0.7, {"T1": (0, -10)}); p.camp(t + 0.7, [([s for s in ALL if s != "T1"], (0, 6))])
-    p.buster(t + 7.6, 30495, 0, 950, "Toxic Crunch", voke=True); p.cast(t + 7.2, 30794, 5.0)
+    p.cast(t, 30493, 5.0); p.buster(t + 0.8, 30494, 0, 900, "Venomous Mass", r=6.0); p.go(t + 0.7, {"T1": (0, -10), "T2": (9, -4)}); p.camp(t + 0.7, [([s for s in ALL if s not in TANKS], (0, 7))])
+    p.buster(t + 7.6, 30495, 0, 780, "Toxic Crunch", voke=True); p.cast(t + 7.2, 30794, 5.0)
 
 
 def stones(p, t, spots, end):

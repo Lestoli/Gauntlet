@@ -50,6 +50,22 @@ def covered(shape, ox, oz, f, P, grow):
 def deg(x, z): return math.degrees(math.atan2(x, -z)) % 360.0
 
 
+def zoned(e, P, cx, cz, by, at_=None):
+    """Which of these spots a dangerous floor covers (ReplayScript.InZone)."""
+    ox, oz = at_ or (e["x"] - cx, e["z"] - cz); dx, dz = P[:, 0] - ox, P[:, 1] - oz; r = np.hypot(dx, dz); s, l = e.get("s", 0.0), e.get("l", 0.0)
+    a = math.radians(e.get("f", 0.0)); ax, az = math.sin(a), -math.cos(a); along, across = np.abs(dx * ax + dz * az), np.abs(dx * az - dz * ax); k = e["n"]
+    if k == "circle": return r <= s + by
+    if k == "donut": return (r <= s + by) & (r >= l - by)
+    if k == "rect": return (across <= s + by) & (along <= l + by)
+    if k == "outrect": return (across > s - by) | (along > l - by)
+    if k == "flood":
+        x, z = np.abs(dx), np.abs(dz); gone = ((dx > 0) * 1 + (dz > 0) * 2 + 1 == e.get("i", 0)) & (x > 5.5 - by) & (z > 5.5 - by)
+        stand = (x >= 5.5 + by) & (x <= 13.5 - by) & (z >= 5.5 + by) & (z <= 13.5 - by)
+        walk = (x >= 7.5 + by / 2) & (x <= 11.5 - by / 2) & (z < 5.5 + by) | (z >= 7.5 + by / 2) & (z <= 11.5 - by / 2) & (x < 5.5 + by)
+        return gone | ~(stand | walk)
+    return np.zeros(len(P), bool)
+
+
 class Way:
     """Where someone is, and when: [(from, until, x, z)], in order."""
     def __init__(self, legs): self.legs = legs
@@ -96,7 +112,15 @@ def solve(p, t0, t1, only=None, rounds=10):
         if str(e["id"]) in F.soaks: continue
         things.append((e, i))
 
-    def cast_from(e, i):
+    # Dangerous floor: {key: (event, until)}. A gap right across the room cannot be crossed.
+    floors = {}
+    for e in ev:
+        if e["k"] == "zone": floors[e["a"]] = [e, e["t"] + (e.get("d") or 9999)]
+        elif e["k"] == "unzone" and e["a"] in floors: floors[e["a"]][1] = min(floors[e["a"]][1], e["t"])
+    floors = [(e, u) for e, u in floors.values() if e["t"] <= t1 + 1 and u >= t0 and e["n"] != "islands" and (not e.get("at") or e["at"][5:] in drops)]
+    whole = [(e, u) for e, u in floors if e["n"] == "rect" and e.get("l", 0) >= F.radius - 1 and e.get("v")]
+
+    def cast_from(e, i, aim=None):
         """(x, z, facing) of what lands, or None."""
         t = e["t"]
         if i.get("Centre") == "target" and e.get("on"):
@@ -111,7 +135,7 @@ def solve(p, t0, t1, only=None, rounds=10):
             if k is None: return None
             return (k[0], k[1], (k[2] + e.get("spin", 0.0)) % 360)
         if i.get("AimFirst") and e.get("on"):
-            who = place(e["on"], t)
+            who = place(aim or e["on"], t)
             if who is None: return None
             f = deg(who[0] - o[0], who[1] - o[1])
         return (*o, f)
@@ -134,8 +158,9 @@ def solve(p, t0, t1, only=None, rounds=10):
             if s not in hits:
                 src = e.get("at", "")[5:] if e.get("at") else None
                 if src in drops and drops[src][1] == s and src not in own and t0 <= drops[src][0] <= t1: continue
-                c = cast_from(e, i)
-                if c: ban.setdefault(t, []).append((i, *c))
+                for aim in ("T1", "T2") if e.get("on") in ("MT", "OT") and i.get("AimFirst") else (None,):
+                    c = cast_from(e, i, aim) if aim != s else None
+                    if c: ban.setdefault(t, []).append((i, *c))
             if e.get("at") and drops.get(e["at"][5:], (0, 0))[1] == s and i["Kind"] == "circle":
                 td = drops[e["at"][5:]][0]; on_me.append((td, i["Radius"], [o for o in ALL if o != s and o not in hits and o in ways], t))
             if name(e.get("on") or "") == s and i.get("Centre") == "target" and i["Kind"] == "circle": on_me.append((t, i["Radius"], [o for o in ALL if o != s and o not in hits and o in ways], t))
@@ -164,6 +189,11 @@ def solve(p, t0, t1, only=None, rounds=10):
                 for u, r, others, lands in on_me:
                     if u == t:
                         for o in others: ox, oz = ways[o].at(lands); here += np.where(np.hypot(P[:, 0] - ox, P[:, 1] - oz) <= r + MARGIN, 1200.0, 0.0)
+            for z, u in floors:
+                if z["t"] - 0.3 <= ts[-1] and u >= ts[0]:
+                    o = place(z["at"][5:], ts[0]) if z.get("at") else None
+                    if z.get("at") and (o is None or drops[z["at"][5:]][1] == s and drops[z["at"][5:]][0] > ts[0] - 1): continue
+                    here += np.where(zoned(z, P, cx, cz, 0.8, o), 3000.0 if z.get("v") else 700.0, 0.0)
             if forced is not None: only_ = np.full(len(P), 1e7); only_[where[forced]] = 0.0; here = np.minimum(here, 3000) + only_
             if cost is None: cost = here; back.append(None)
             else:
@@ -175,6 +205,9 @@ def solve(p, t0, t1, only=None, rounds=10):
                 if forced is not None: src = np.union1d(src, np.argsort(cost + 30 * np.maximum(0, D[:, where[forced]] - max(reach, 0)))[:60])
                 d = D[src]
                 go = cost[src][:, None] + d * np.float32(1.0 - 0.003 * min(k, 100)) + np.where(d <= max(reach, 0.01), np.float32(0), np.where(d <= stretch, np.float32(60) + 30 * np.maximum(0, d - reach), np.float32(4000)))
+                for z, u in whole:
+                    if z["t"] <= ts[-1] and u >= steps[k - 1][-1]:
+                        a = math.radians(z.get("f", 0.0)); side = np.sign((P[:, 0] - z["x"] + cx) * math.cos(a) + (P[:, 1] - z["z"] + cz) * math.sin(a)); go = go + np.where(side[src][:, None] * side[None, :] < 0, np.float32(6000), np.float32(0))
                 pick = go.argmin(0); back.append(src[pick]); cost = go[pick, np.arange(go.shape[1])] + here
         at_ = int(cost.argmin()); path = [at_]
         for b in reversed(back[1:]): at_ = int(b[at_]); path.append(at_)
@@ -227,18 +260,18 @@ HOME = {"T1": (0, -6), "T2": (-4, -5), "D1": (-4, 4), "D2": (4, 4), "H1": (-5, 9
 # The stretches of each fight where the way through is worked out here: where dodging as it comes gets someone caught.
 STRETCHES = {
     "m10s": [(58, 66), (208, 222), (227, 231), (254, 262), (343, 392), (497, 503), (518, 523)],
-    "m11s": [(83, 92), (109, 117), (222, 228), (397, 403), (430, 462)],
-    "m12s1": [(76, 99), (158, 166), (224, 233), (252, 266)],
+    "m11s": [(83, 92), (109, 117), (222, 228), (389.6, 420.5), (421.8, 458)],
+    "m12s1": [(76, 99), (158, 166), (213, 233), (252, 266)],
     "m12s2": [(125, 140), (158, 170), (336, 341), (401, 406), (484, 490)],
     "m2s": [(27, 32), (45, 50), (273, 299), (341, 363), (386, 391), (469, 479)],
-    "m4s1": [(43, 48)], "m4s2": [(24, 33), (134, 139)],
+    "m4s1": [(43, 48)], "m4s2": [(17, 33), (134, 139)],
     "m5s": [(96, 118), (236, 252), (524, 541)],
     "m6s": [(473, 510), (555, 560), (584, 594)],
-    "m7s1": [(54, 73)], "m7s2": [(138, 158)], "m7s3": [(56, 61), (125, 134), (162, 177), (260, 265)],
+    "m7s1": [(54, 73)], "m7s2": [(138, 170)], "m7s3": [(56, 61), (125, 134), (162, 177), (260, 265)],
     "m8s1": [(40, 46), (78, 90), (159, 165), (275, 281), (284, 290), (296, 305)],
     "m9s": [(188, 213.5)],
-    "p12s1": [(136, 141), (292, 300)], "p12s2": [(214, 228), (381, 392), (399, 413)],
-    "p1s": [(241, 248), (371, 376)], "p2s": [(244, 264)], "p3s": [(551, 558), (594, 599)],
+    "p12s1": [(128, 141), (292, 300)], "p12s2": [(214, 228), (381, 392), (399, 413)],
+    "p1s": [(241, 248), (371, 376)], "p2s": [(48, 60), (231, 246.7), (247.6, 264)], "p3s": [(551, 558), (594, 599)],
     "p4s1": [(374, 393)], "p4s2": [(471, 476)], "p5s": [(174, 179)], "p6s": [(328, 349)], "p7s": [(352, 356), (497, 506)],
-    "p8s1": [(157, 162), (219, 231), (299, 304), (438, 462)], "p8s2": [(193, 198), (262, 273), (367, 372)],
+    "p8s1": [(157, 162), (219, 231), (296, 307), (438, 462)], "p8s2": [(193, 198), (256, 273), (367, 372)],
 }

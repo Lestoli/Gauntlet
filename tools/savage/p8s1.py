@@ -131,7 +131,7 @@ def pull(p):
     def blaze(t):
         """Straight through the middle: nobody in his way, and everyone thrown to the sides."""
         ns = p.coin(); f = 0 if ns else 90; q = turn((0, -20), f); p.move(t - 0.5, BOSS, *q, f + 180, speed=80); p.aoe(t, 31038, rect(42, 14), *q, f + 180, s=0.6, name="Trailblaze", base=400); p.move(t, BOSS, -q[0], -q[1], f + 180, speed=80)
-        for sgn, g in ((-1, G1), (1, G2)): p.camp(t, [(g, turn((8.6 * sgn, 2), f))], t + 0.1)
+        for sgn, g in ((-1, G1), (1, G2)): p.camp(t - 0.9, [(g, turn((9.0 * sgn, 2), f))], t + 0.1)
         return f
     f = blaze(531.6 - C)
     if two: [(p.stack(532.8 - C, 31003, g[1], g, 6.0, name="Emergent Diflare"), p.camp(532.8 - C, [(g, turn((14 * s_, 2), f))])) for g, s_ in ((G1, -1), (G2, 1))]

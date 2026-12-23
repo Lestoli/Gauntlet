@@ -45,11 +45,11 @@ def pinax(p, t, where, e, at_=None, toward=None):
     if e == ACID:
         hot = lambda u, v: abs(u - x) < 11.2 and abs(v - z) < 11.2
         at_ = at_ or {s: at(45 * i, 8.0) for i, s in enumerate(FLAT)}
-        p.spread(t, 27088, ALL, 5.0, name="Mekhane Acid"); p.go(t, dict(zip(FLAT, scatter([at_[s] for s in FLAT], hot, 6.0))))
+        p.spread(t, 27088, ALL, 5.0, name="Mekhane Acid"); p.go(t, dict(zip(FLAT, scatter([at_[s] for s in FLAT], hot, 6.0))), exact=True)
     elif e == FIRE:
         hot = lambda u, v: abs(u - x) < 11.5 and abs(v - z) < 11.5
         at_ = at_ or {s: at(45 * i, 8.0) for i, s in enumerate(FLAT)}
-        for pr, q in zip(PAIRS, scatter([at_[pr[0]] for pr in PAIRS], hot, 8.5, 17.5)): p.stack(t, 27089, pr[0], pr, 6.0, name="Mekhane Lava"); p.camp(t, [(pr, q)])
+        for pr, q in zip(PAIRS, scatter([at_[pr[0]] for pr in PAIRS], hot, 8.5, 17.5)): p.stack(t, 27089, pr[0], pr, 6.0, name="Mekhane Lava"); p.camp(t, [(pr, q)], exact=True)
     elif e == WATER:
         p.push(t, 27090, 13.0, 0, 0, name="Mekhane Well", base=230); 
         # Thrown out all round but over the quarter that goes up with it; or all one way.

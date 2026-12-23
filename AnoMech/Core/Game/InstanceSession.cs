@@ -149,6 +149,7 @@ public sealed class InstanceSession
     {
         if (fallCloseIn >= 0f && (fallCloseIn -= deltaSeconds) < 0f) CloseFall();
         TickArenaColliders(deltaSeconds);
+        if (Zone is Gauntlet.Sim.CustomZone && Natives.Zone.IsReady(mapEffects: false)) Gauntlet.Sim.ArenaEdge.Tick(deltaSeconds);
         if (entranceBarrierOpenIn < 0 || (entranceBarrierOpenIn -= deltaSeconds) >= 0) return;
         entranceBarrier?.ActorControl(DirectorEObjModCategory, EntranceBarrierOpenState);
     }

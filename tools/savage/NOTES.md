@@ -39,3 +39,5 @@ The harness draws nothing, so bots standing right says nothing about what a play
 - `reads.py`: rolls the fight 90 times; wherever an attack differs between pulls, something on the screen at least 1.2 s before has to tell which one it is.
 
 Run both on every fight as it is written (`check.yml` does too); a new one is not finished until both are clean. They cannot tell whether a model or an effect really shows in the game, only that it is asked for. An animation under `/hide/` takes its caster off the screen: it belongs to a copy (`aimed(copies=...)`), or `lib.py` brings them back.
+
+The arena's edge: `ArenaEdge.cs` draws the line `CustomZone` kills past, on every arena loaded by id. Give a fight the radius and shape of the floor the player sees, or the line and the room will disagree.

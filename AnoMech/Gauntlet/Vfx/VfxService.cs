@@ -39,6 +39,7 @@ public sealed unsafe class VfxService : IDisposable
         public nint Address;
         public bool Actor;
         public float Remaining;
+        public string? Tag;
         public Func<(Vector3 Position, float Rotation)?>? Follow;
     }
 
@@ -94,7 +95,7 @@ public sealed unsafe class VfxService : IDisposable
 
     // follow: called every frame; a null answer leaves the effect where it is.
     public void Ground(string path, Vector3 position, float rotation, Vector3 scale, float seconds,
-        Func<(Vector3 Position, float Rotation)?>? follow = null)
+        Func<(Vector3 Position, float Rotation)?>? follow = null, string? tag = null)
     {
         if (!Available || string.IsNullOrEmpty(path) || !Plugin.DataManager.FileExists(path)) return;
         var vfx = VfxObject.Create(path, VfxPool);
@@ -104,7 +105,7 @@ public sealed unsafe class VfxService : IDisposable
         vfx->Scale = scale;
         vfx->UpdateTransforms(true);
         vfx->SomeFlags &= 0xF7;
-        live.Add(new Live { Address = (nint)vfx, Remaining = MathF.Max(0.1f, seconds), Follow = follow });
+        live.Add(new Live { Address = (nint)vfx, Remaining = MathF.Max(0.1f, seconds), Follow = follow, Tag = tag });
     }
 
     public void OnCharacter(string path, nint character, float seconds) => Between(path, character, character, seconds);
@@ -138,6 +139,16 @@ public sealed unsafe class VfxService : IDisposable
             Place(vfx, at.Position, at.Rotation);
             vfx->UpdateTransforms(true);
         }
+    }
+
+    // Effects put up under one name: whether any still stand, and taking them all down.
+    public bool AnyTagged(string tag) => live.Exists(l => l.Tag == tag);
+
+    public void ClearTagged(string tag)
+    {
+        var all = live.FindAll(l => l.Tag == tag);
+        live.RemoveAll(l => l.Tag == tag);
+        foreach (var item in all) Remove(item);
     }
 
     public void Clear()

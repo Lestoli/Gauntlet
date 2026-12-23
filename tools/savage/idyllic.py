@@ -62,7 +62,7 @@ def dream(p, O):
     def foretell(t0, spots, who):
         """The cast bars and their markers, cut off as the room turns over."""
         for k, (x, z) in spots.items():
-            p.E(T(t0), "cast", a=who[k], id=trio[k][2] if k != "K" or t0 < 100 else 48303, s=5.0, f=0.0)
+            p.E(T(t0), "cast", a=who[k], id=trio[k][2] if k != "K" or t0 < 100 else 48303, s=5.0, f=0.0, tell=True)
             for f in trio[k][4] or (): h = p.helper(T(t0), T(t0 + 5.0), x, z, f); p.E(T(t0), "cast", a=h, id=46354, s=5.0, f=float(f))
     three = {k: p.enemy(T(39.4), f"RT{k}", WURM, "Lindschrat", x, z, 180, until=T(49.7)) for k, (x, z, *_) in trio.items()}
     foretell(44.6, {k: v[:2] for k, v in trio.items()}, three); vision(48.6)

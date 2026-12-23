@@ -7,7 +7,7 @@ vanished    a move takes its caster off the screen and nothing brings them back 
 unfinished  a cast bar that ends in nothing
 turned      a caster on a line it makes, but not standing along it
 unseen      a move of somebody's body done by a helper nobody can see, and by nobody else
-bare        a tower with nothing on the floor to show where it is
+bare        a tower with nothing on the floor, and nobody standing there, to show where it is
 lasting     a floor effect switched on and never off
 elsewhere   the marker or effect is drawn on other ground than what gets hit
 unannounced something to keep out of with nothing shown beforehand: no marker, no cast bar, nobody there, no floor
@@ -83,7 +83,7 @@ def look(path):
         for e in ev:
             if e["k"] in ("spawn", "put", "move") and "x" in e and not e.get("at"): spot[e["a"]] = (e["x"], e["z"])
             if e["k"] == "cast" and DRAWN.get(e["id"], NONE)[3] and e["a"] in spot: marks.append((e["t"], *spot[e["a"]]))
-            if e["k"] in ("obj", "zone") and "x" in e: marks.append((e["t"], e["x"], e["z"]))
+            if (e["k"] in ("obj", "zone") or e["k"] == "spawn" and not e.get("hid") and e["t"] > 1) and "x" in e: marks.append((e["t"], e["x"], e["z"]))
         for e in ev:
             if e["k"] == "act" and str(e["id"]) in book["Soaks"] and e["x"] and not any(e["t"] - 40 < t < e["t"] - 1 and abs(x - e["x"]) < 1.5 and abs(z - e["z"]) < 1.5 for t, x, z in marks):
                 found["bare"].add((e["t"], f"{acts[str(e['id'])]['Name']} ({e['id']})"))

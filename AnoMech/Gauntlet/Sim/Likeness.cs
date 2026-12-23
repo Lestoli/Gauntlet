@@ -1,11 +1,12 @@
 using System;
+using AnoMech;
 using AnoMech.Core.SimObjects;
 using FFXIVClientStructs.FFXIV.Client.Game.Character;
 
 namespace Gauntlet.Sim;
 
 // What someone in the party looks like right now, for a clone that takes their shape.
-public static unsafe class Looks
+public static unsafe class Likeness
 {
     public static NpcAppearance? Of(SimCharacter member)
     {

@@ -2088,7 +2088,7 @@ public sealed class ReplayScript : IFightScript
             DisplayFlags: e.df != 0 ? e.df : null,
             InitialModeAttributeFlags: info.Parts >= 0 ? (byte)info.Parts : null,
             Statuses: info.Wears.Length > 0 ? info.Wears.Select(w => new SpawnStatus((ushort)w[0], (ushort)w[1])).ToList() : null,
-            Appearance: info.Copies is { } whose && Seat(owners.GetValueOrDefault(whose, whose))?.Handle is SimCharacter model ? Looks.Of(model) : null,
+            Appearance: info.Copies is { } whose && Seat(owners.GetValueOrDefault(whose, whose))?.Handle is SimCharacter model ? Likeness.Of(model) : null,
             ModelScale: info.Scale,
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
@@ -2600,9 +2600,9 @@ public sealed class ReplayScript : IFightScript
         if (e.take != null && caught.Count == 1) Relink(e.take, caught[0].Slot);
         if (e.push > 0f && forced <= 0f)
         {
-            var thrown = caught.ToList();
-            var middle = area.At;
-            After(0.6f, () => { foreach (var a in thrown) if (a.Alive) H.Knockback(a, middle, e.push); });
+            var blown = caught.ToList();
+            var pushedFrom = area.At;
+            After(0.6f, () => { foreach (var a in blown) if (a.Alive) H.Knockback(a, pushedFrom, e.push); });
         }
         // Thrown off the arena: everyone it caught but the one it was meant for.
         if (file.KnockOff.Contains(e.id))

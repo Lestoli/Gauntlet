@@ -125,9 +125,13 @@ Pandora with Sinbound Thunder III (5y) on everyone at each of the eight pulses b
 
 ## The Last Waltz (`waltz`): an original fight
 
-Not one of the game's: the Oracle of Darkness in FRU's arena, 187 s to the enrage, everything read off debuffs and timers.
-- Waltz / Encore: Fires and Waters by timer, the hourglass at the edge is north and slides a quarter round after each beat, its arrows (status 2970, as FRU's) saying which way; in the Encore it may turn about. The arrows were on the boss at first (lockon 156/157): nobody saw them there.
-- Rondo: Light / Dark Resistance Down running out means take a tower of the other colour (`bane` kills on its own); it leaves its own for the round after next. The others bait the hourglasses.
-- Pass the Powder: `BUGS`: Powder Mark (2451) passes to whoever its blast hits and takes Wyrmfang (3264, KO as it runs out) off them.
-- `waltz_wrong.py` is the same with a mistake a pull; put it on line 1 of `check.txt` after touching the fight: every kind of mistake should cost a death. Never commit what it builds.
+Not one of the game's: the Oracle of Darkness in FRU's arena, 185 s to the enrage. Rewritten from nothing after the first one was rightly called baby mode.
+What was wrong with it, for any fight written here:
+- Never a sign of where to stand (an hourglass that was "north"). Eight people play these: what is on the screen is attacks, towers and debuffs, and the positions are theirs to work out.
+- "One gets out, the rest stack" is not a mechanic. Everybody has a job at every beat, the jobs limit each other's room, and a mistake is still there a round later.
+How it works now:
+- Danse Macabre: two debuffs pass by whoever their blast hits (`BUGS`) and leave a ward for two rounds, so each goes caught, Aero, second, Powder. One- and two-player towers and two beams on the nearest hold everyone in place meanwhile. Wards end after two beats and before three.
+- Retrograde: four attacks shown (`tell`), then for real last one first, 1.4 s of warning each; four apart and four together, pairs, light parties or the ring of ice fall on any of them. `spots()` has room for every one in every shape.
+- Finale: both at once, no towers.
+- `waltz_wrong.py`: a mistake a pull; put it on line 1 of `check.txt` after touching the fight. Never commit what it builds.
 

@@ -63,7 +63,7 @@ class Chain:
 
 
 def setup(p):
-    p.F.info(40280, "Dark Aero III", 60, circle(15, Centre="caster")); p.F.info(40250, "Powder Blast", 235, circle(5, Centre="caster"), Split=True)
+    p.F.info(40280, "Dark Aero III", 48, circle(15, Centre="caster")); p.F.info(40250, "Powder Blast", 235, circle(5, Centre="caster"), Split=True)
 
 
 def danse(p, t, first, rounds, floor):
@@ -84,7 +84,7 @@ def danse(p, t, first, rounds, floor):
         S, D = c.now["S"], c.now["D"]
         for q, j in zip(turn_(ones), (S, D)): p.tower(b, 40237, *at(q, 15.0), 4.0, [j["aero"]], s=6.0, base=95, name="Lone Step", exact=True)
         for q, j in zip(turn_(twos), (S, D)): p.tower(b, 40320, *at(q, 15.0), 4.0, [j["powder"], j["second"]], s=6.0, base=42, name="Paired Step", exact=True)
-        p.baited(b + 0.4, 40235, rect(60, 5), ["near", "near"], 0, 0, base=125, name="Sinbound Meltdown", stands=[S["caught"], D["caught"]])
+        p.baited(b + 0.4, 40235, rect(60, 5), ["near", "near"], 0, 0, base=108, name="Sinbound Meltdown", stands=[S["caught"], D["caught"]])
         c.on()
     b = first + BEAT * rounds; p.go(b - 0.25, c.last(floor), b + 0.4, exact=True)
 

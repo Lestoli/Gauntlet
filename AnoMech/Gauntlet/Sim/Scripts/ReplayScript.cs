@@ -2981,7 +2981,7 @@ public sealed class ReplayScript : IFightScript
                 home = bot.Position;
                 before = goBy - Now - 0.8f;
             }
-            if (hard.Contains(bot.Slot) && assigned && SafeNear(bot, party, firstThreats, dropAt, arena) is { } safeSpot)
+            if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && ClearOfZones(dropAt) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
             {
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
                 if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by

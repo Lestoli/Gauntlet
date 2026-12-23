@@ -91,7 +91,7 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
             // Never walk through something on the way: round its side instead.
             if (fight.BotsDodge) target = Around(ToFight(bot.Position), target, Slots[seat]);
             var local = target - Center;
-            if (Vector3.DistanceSquared(bot.MoveDestination ?? bot.Position, local) > 0.09f)
+            if (Vector3.DistanceSquared(bot.MoveDestination ?? bot.Position, local) > 0.01f)
                 bot.MoveTo(local, MathF.Max(speed[seat], dodging[seat] ? AiManager.RunSpeed : 0f));
         }
     }

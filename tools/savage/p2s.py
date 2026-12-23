@@ -110,7 +110,7 @@ def pull(p):
     p.mark(224, "Shockwave 2"); g = deluge(p, 228.9, 257.0)
     # From the middle of a flooded room: off the side he lands on, onto the stands past it.
     free = [i for i in range(4) if i + 1 != g]; d = p.one([a for a, pair in ((0, (2, 3)), (180, (0, 1)), (90, (0, 2)), (270, (1, 3))) if all(k in free for k in pair)])
-    pair = {0: (2, 3), 180: (0, 1), 90: (0, 2), 270: (1, 3)}[d]; x, z = at(d, 9.5); p.move(242.4, BOSS, x, z, d + 180); p.push(246.4, 26671, 13.0, x, z, s=7.5, name="Shockwave", base=170)
+    pair = {0: (2, 3), 180: (0, 1), 90: (0, 2), 270: (1, 3)}[d]; x, z = at(d, 9.5); p.move(242.4, BOSS, x, z, d + 180); p.push(246.4, 26671, 13.0, x, z, s=7.5, name="Shockwave", base=130)
     for g_, k in zip((G1, G2), pair):
         tx, tz = STAND[k]; l = math.hypot(tx - x, tz - z); u = ((tx - x) / l, (tz - z) / l); p.go(246.3, {s: (x + u[0] * (l - 13.0) + 0.1 * i, z + u[1] * (l - 13.0)) for i, s in enumerate(g_)}, 246.6, exact=True)
     p.say_cast(235.6, 26666, 3.0)

@@ -92,7 +92,7 @@ def pull(p):
         if i: p.go(71.6, {s: (-9 if i % 2 else 9, 1.5)}, 71.7 + 1.94 * (i - 1) + 0.1)
         if i < 7: p.go(71.7 + 1.94 * (i + 1), {s: (9 if i % 2 else -9, 1.5)}, 85.6)
     p.mark(93, "Exchange of Agonies"); p.move(95.0, BOSS, 0, 0); p.say_cast(97.7, 30797, 3.0); b = choros(p, 111.6); side, far = agonies(p, 112.3, b)
-    p.camp(111.5, [(side, at(b + 90, 9.0))], 112.5); p.camp(114.6, [(side, at(b + 142, 11.0)), (far[:1], at(b + 325, 20.5)), (far[1:], at(b + 215, 20.5))])
+    p.camp(111.5, [(side, at(b + 90, 9.0))], 112.8, exact=True); p.camp(114.6, [(side, at(b + 142, 11.0)), (far[:1], at(b + 325, 20.5)), (far[1:], at(b + 215, 20.5))])
     synergy(p, 129.2); dark4(p, 141.4)
     p.mark(148, "Transmission"); p.move(149.0, BOSS, 0, 0); p.cast(153.2, 30817, 5.0); m = p.mix(ALL); snake, wing = m[:4], m[4:]
     for s in snake: p.status(153.8, s, 3400, 14.2); p.tether(153.6, s, BOSS, 208, 2.5)
@@ -129,7 +129,7 @@ def pull(p):
     ctr = max(safe, key=lambda c: min(math.dist(mid(c), (mid(o)[0] * 1.15, mid(o)[1] * 1.15)) for o in out)); p.spread(407.9, 30864, two, 10.0, name="Dark Sphere", s=6.0, icon=328, base=200)
     p.go(407.8, {s: (mid(o)[0] * 1.15, mid(o)[1] * 1.15) for s, o in zip(two, out)}); p.camp(407.8, [(rest, mid(ctr))], 408.8, exact=True)
     p.say_cast(407.7, 30859, 4.0); p.go(408.5, {s: (mid(o)[0], mid(o)[1]) for s, o in zip(two, out)}, 408.8); [(p.drop(408.8, f"DN{s}", s), p.aoe(412.6, 30860, circle(5), s=3.7, name="Dark Dome", mark=f"DN{s}", base=160)) for s in ALL]
-    p.mark(420, "Exchange of Agonies 3"); p.move(421.0, BOSS, 0, 0); p.say_cast(423.4, 30797, 3.0); b = choros(p, 437.3); side, far = agonies(p, 437.8, b); p.camp(437.2, [(side, at(b + 90, 9.0))], 438.0); p.camp(440.3, [(side, at(b + 142, 11.0)), (far[:1], at(b + 325, 20.5)), (far[1:], at(b + 215, 20.5))])
+    p.mark(420, "Exchange of Agonies 3"); p.move(421.0, BOSS, 0, 0); p.say_cast(423.4, 30797, 3.0); b = choros(p, 437.3); side, far = agonies(p, 437.8, b); p.camp(437.2, [(side, at(b + 90, 9.0))], 438.1, exact=True); p.camp(440.3, [(side, at(b + 142, 11.0)), (far[:1], at(b + 325, 20.5)), (far[1:], at(b + 215, 20.5))])
     p.mark(447, "Polyominoid Sigma 3"); p.say_cast(449.9, 30797, 3.0); b = choros(p, 468.3)
     hz = [(cone(40, 90), 0, 0, b + h) for h in (0, 180)]; safe, hot = poly(p, 456.6, 469.6, True, hz); q = mid(safe[0]); p.camp(468.2, [(ALL, q)], 469.8, exact=True)
     d = deg(*q); p.camp(471.3, [(ALL, at(min((b, b + 180), key=lambda w: abs((d - w + 180) % 360 - 180)), 9.0))])

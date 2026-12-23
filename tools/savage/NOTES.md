@@ -65,3 +65,20 @@ As in the game: full damage, only what the bots themselves heal and mitigate, an
 ## Crystallize Time (`crystallize`)
 
 Heads and pools are rules (`HEADS`, `ReplayScript.HeadInfo`): a head goes off on whoever it touches, kills anyone near without Wyrmclaw, and leaves a pool where that was; bots go to where the pool really is (`exact="pool:E0"`). Being thrown 30 yalms makes a yalm three, so `exact` spots are now stood on to the inch, by the wall too. Left out: the Fragment of Fate and its health.
+
+## Working out the way through (solve.py), and what a party can take (bearable)
+
+`STRETCHES` in `solve.py` lists the windows of each fight where dodging as it comes gets someone caught. For those, every
+seat's way is worked out ahead against all that lands, the others' drops, deadly floors, gaps and knockbacks, and written as
+spots: `soft` (kept to exactly, unless something really is about to land there) or `hold` (the same, and they stay put until
+the hole beside them has closed). `caught ...` when building means no way was found for someone: look at that moment first.
+- One stay in one place is one leg. Two legs in the same place overwrite each other's start.
+- What a script gives (`p.go`, `p.camp`) is kept to. The start of a spot counts even when a knockback lands on the same moment.
+- A bot that has set off keeps going (`setOff` in ReplayScript). Before, getting close early made it think again, and with a
+  knockback coming it walked off elsewhere just before being thrown.
+- A bot that is late sprints (7 to 8 yalms a second). More than about 20 yalms in three seconds is not walkable: give the
+  nearest spots (P12S concepts).
+
+`bearable()` in `build.py` weakens attacks that land too close together to be healed through: no more than `SOFT` (healers,
+damage) or `HARD` (tanks) of their health inside 3, 6 and 12 seconds. It does not see autos or floors that hurt, so leave room
+for those by hand. Tests run on real damage and only the bots' own healing.

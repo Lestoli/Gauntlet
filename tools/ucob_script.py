@@ -271,7 +271,7 @@ class Twintania(Pull):
 
         self.one("plummet 7", 7.07 + 0.8, self.plummet, 7.07)
         self.one("twister 11", 11.21 + g0 + 8.7, self.twister, 11.21 + g0)
-        self.one("fireball 11", 16.38 + g0 + 0.8, self.fireball, 11.11 + g0, 16.38 + g0)
+        self.one("fireball 11", 16.38 + g0 + 0.8, self.fireball, 11.11 + g0, 16.38 + g0, tank=False)
         self.one("death sentence 20", 20.49 + g0 + 4.8, self.death_sentence, 20.49 + g0)
         # (not while the tanks are still trading places after Death Sentence)
         if 27.73 + g1 > 20.49 + g0 + 7.4: self.one("plummet 27", 27.73 + g1 + 0.8, self.plummet, 27.73 + g1)
@@ -643,7 +643,8 @@ class Nael(Pull):
             if seat in icons: continue
             self.E(118.0, "spot", who=seat, x=ring[seat][0], z=ring[seat][1], d=21.0, s=6.0)
         if q4 == 6500:
-            gem = r.sample(ALL, 4)
+            # (those with a dragon are still on their way back in)
+            gem = r.sample([s for s in ALL if s not in icons], 4)
             for i, seat in enumerate(gem):
                 # Nael's copies, come down on four of the party.
                 self.E(131.2, "spawn", a=NGEM(i + 1), x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
@@ -1196,22 +1197,24 @@ class Heavensfall(Pull):
         # knockback then throws them to it.
         for seat in ALL:
             self.spot(13.6, seat, at((0.0, 0.0), mine[seat], 16.0), 20.0, hold=True)
-        # Megaflare's puddles under four as they stand; they step in off them and back.
+        # Megaflare's puddles under four wherever they have got to; everyone waits off all of them, near their way out.
         puddled = r.sample(ALL, 4)
+        def reached(seat, secs):
+            a, b = start[seat], out[seat]; u = min(1.0, secs * 6.2 / max(0.1, d2(a, b)))
+            return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
+        pools = [reached(s, 1.45) for s in puddled]
         for i, seat in enumerate(puddled):
             self.E(15.09, "put", a=BPH(9 + i), x=0.0, z=0.0, f=0.0, at=seat)
             self.E(15.39, "cast", a=BPH(9 + i), id=9949, s=2.7, f=0.0)
             self.E(18.4, "act", a=BPH(9 + i), id=9949, x=0.0, z=0.0, f=0.0, hits=[])
-            self.spot(15.5, seat, at((0.0, 0.0), mine[seat], 12.0), 18.5, hold=True)
+        for seat in ALL:
+            tries = [at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 9, -9, 18, -18, 27, -27) for dr in (13.0, 14.5, 11.5, 16.0, 17.5, 10.0)]
+            clear = [p for p in tries if all(d2(p, q) > 4.6 for q in pools) and all(d2(p, w) > 2.6 for w in twisters)] or tries
+            self.spot(15.5, seat, clear[0], 18.5, by=18.0, hold=True)
         # Then in to where the knockback throws them to their tower, clear of the twisters still out.
         for seat in ALL:
-            spot = None
-            for dr, db in ((10.5, 0.0), (10.5, 6.0), (10.5, -6.0), (9.5, 0.0), (11.0, 0.0), (10.0, 10.0), (10.0, -10.0)):
-                p = at((0.0, 0.0), mine[seat] + db, dr)
-                if all(d2(p, w) >= 2.8 for w in twisters):
-                    spot = p
-                    break
-            self.spot(18.0 if seat not in puddled else 18.5, seat, spot or at((0.0, 0.0), mine[seat], 10.5), 20.05, hold=True)
+            tries = [at((0.0, 0.0), mine[seat] + db, dr) for dr, db in ((10.0, 0.0), (10.0, 6.0), (10.0, -6.0), (9.3, 0.0), (9.5, 10.0), (9.5, -10.0), (8.5, 0.0))]
+            self.spot(18.5, seat, next((p for p in tries if all(d2(p, w) >= 2.8 for w in twisters)), tries[0]), 20.05, hold=True)
         for i, b in enumerate(towers):
             p = at((0.0, 0.0), b, 22.0)
             soaker = [s for s, x in mine.items() if x == b][0]
@@ -1250,7 +1253,7 @@ class Heavensfall(Pull):
         for hk, seats in halves.items():
             fb = (f0 + 180.0 * hk) % 360.0
             for n, seat in enumerate(seats):
-                d = 4.5 + 5.0 * n
+                d = 3.5 + 2.6 * n
                 self.spot(22.7, seat, at((0.0, 0.0), fb - 28.0 * (1 if turn > 0 else -1), d), 27.05, by=26.0, hold=True)
                 self.spot(27.05, seat, at((0.0, 0.0), fb, d), 32.5, hold=True)
         # Hypernova on three, one after another.
@@ -1357,7 +1360,7 @@ def main():
     a["9897"]["SwapAfter"] = True
     # What each does in points, before armour and mitigation (the recordings' shares of health, on the scale the savage
     # fights use); those left out kill whoever is in them. Then weakened where they come too close together to be healed.
-    for i, k in {9895: 110, 9896: 300, 9900: 650, 9897: 640, 9901: 25, 9903: 45, 9912: 220, 9920: 170, 9921: 600, 9909: 110, 9908: 110, 9927: 40, 9926: 40, 9925: 80,
+    for i, k in {9895: 110, 9896: 300, 9900: 650, 9897: 640, 9901: 25, 9903: 45, 9912: 220, 9920: 170, 9921: 520, 9909: 95, 9908: 110, 9927: 40, 9926: 40, 9925: 80,
                  9917: 190, 9918: 80, 9910: 640, 9919: 25, 9937: 220, 9938: 60, 9939: 220, 9936: 110, 9940: 300, 9941: 640, 9948: 180, 9950: 190, 9946: 180, 9943: 400,
                  9951: 60, 9942: 230, 9905: 110}.items(): a[str(i)]["Base"] = float(k * 1000)
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "savage"))

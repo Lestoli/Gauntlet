@@ -8,7 +8,7 @@ from lib import *
 SEAM, LIGHTDOWN, DARKDOWN = 0x1EBBF7, 4164, 3323
 LIGHT, DARK = (40307, 40308), (40118, 40309)      # a strip's first hit, and the rest
 GLOW = 47      # the arena as it is for her
-FIGHT = Fight("pandora", "Pandora (FRU P5)", 1238, 17839, "Pandora", 273.5, auto=0, hp=70.0, start=(0, 0), floors={GLOW: 1})
+FIGHT = Fight("pandora", "Pandora (FRU P5)", 1238, 17839, "Pandora", 273.5, auto=0, hp=73.0, start=(0, 0), floors={GLOW: 1})
 STRIP = rect(5, 80)
 
 
@@ -132,10 +132,10 @@ def pull(p):
     blade(p, 5.3, "A ")
     tank = paradise(p, 42.4, "T1", "A "); strikes(p, 78.0)
     # ---- the box: only a tank's limit break keeps anyone alive
-    p.mark(98, "Pandora's Box"); p.E(100.2, "lbfull"); p.cast(112.2, 40326, 12.0); p.E(109.6, "lb"); F.info(40326, "Pandora's Box", 1250, circle(100, Centre="caster")); p.E(112.2, "act", a=BOSS, id=40326, x=0, z=0, f=0.0)
+    p.mark(98, "Pandora's Box"); p.E(100.2, "lbfull"); p.cast(112.2, 40326, 12.0); p.E(109.6, "lb"); F.info(40326, "Pandora's Box", 1000, circle(100, Centre="caster")); p.E(112.2, "act", a=BOSS, id=40326, x=0, z=0, f=0.0)
     p.camp(110.0, [(ALL, (0, 4))], 112.5)
     blade(p, 118.4, "B 2"); paradise(p, 159.7, tank, "B 2"); strikes(p, 190.0)
     blade(p, 209.0, "C 3")
     p.mark(250.3, "Paradise Lost (enrage)"); p.E(258.0, "lbfull"); p.cast(262.3, 40327, 12.0)
-    F.info(40328, "Paradise Lost", 9999, circle(100, Centre="caster"), Percent=9999.0, TankPercent=9999.0); p.show(262.3, 40327)
+    F.info(40328, "Paradise Lost (enrage)", 9999, circle(100, Centre="caster"), Percent=9999.0, TankPercent=9999.0); p.show(262.3, 40327)
     h = p.helper(250.4, 271.8, 0, 0); p.E(250.4, "cast", a=h, id=40328, s=21.4, f=0.0); p.E(271.8, "act", a=h, id=40328, x=0, z=0, f=0.0)

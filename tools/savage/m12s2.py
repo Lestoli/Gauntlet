@@ -70,7 +70,7 @@ def pull(p):
     p.go(127.7, {one: deep(base, 19.2)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
     stood = {s: tuple(u + v for u, v in zip((x, z), at(base + 180 + (-45 + 15 * i), 9.0))) for i, s in enumerate([s for s in ALL if s != one])}
     p.go(127.7, stood, 128.7, exact=True)
-    p.show(131.0, 46310); bursts(p, 131.5, three, r_=14.0, spots=min(itertools.permutations([at(base + 60, 18.0), at(base + 180, 9.0), at(base + 300, 18.0)]), key=lambda o: max(math.dist(stood[s], q) for s, q in zip(three, o)))); p.camp(131.4, [([s for s in ALL if s not in three], at(base, 5.5))])
+    p.show(131.0, 46310); bursts(p, 131.5, three, r_=13.0, spots=min(itertools.permutations([at(base + 60, 18.0), at(base + 180, 9.0), at(base + 300, 18.0)]), key=lambda o: max(math.dist(stood[s], q) for s, q in zip(three, o)))); p.camp(131.4, [([s for s in ALL if s not in three], at(base, 6.5))])
     groups = [[slam[0], one, three[0], proj[0]], [slam[1], three[1], three[2], proj[1]]]
     for g, d in zip(groups, (90, 270)): p.stack(135.5, 46312, g[0], g, 5.0, name="Heavy Slam"); p.camp(135.5, [(g, at(base + d, 11.0))])
     for m, d in zip(proj, (90, 270)): h = p.helper(136.9, 137.3, 0, 0, on=m); p.F.info(46315, "Hemorrhagic Projection", 220, cone(50, 50), Spares=True); p.E(137.3, "act", a=h, id=46315, on=m, x=0, z=0, f=float((base + d) % 360)); p.go(137.2, {m: at(base + d, 15.5)}); p.show(136.7, 46313, by="0.0:RC5")

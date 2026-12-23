@@ -427,12 +427,30 @@ internal sealed class MultiplayerUi
             ? $"⚠ You can't start a run yet: {blocked}."
             : null;
 
+    // Staying in the zone only works for a fight in the same one.
+    private static bool OtherArena(IScenario scenario)
+        => Plugin.Game.World.Map is { IsInInstance: true } map && scenario.Phase.Zone.TerritoryId != map.TerritoryId;
+
+    // Stop and start again in one press, everyone staying where they are.
+    internal void DrawRestartButton(Vector2 size, ScenarioSelection? selection)
+    {
+        var blocked = !mp.CanRestart ? "The run is still starting." : mp.IsHost ? StartBlockedReason(selection) : null;
+        ImGui.BeginDisabled(blocked != null);
+        MainWindow.PushSemanticColors(MainWindow.StartColor);
+        if (ImGui.Button("Restart###restart", size)) mp.RequestRestart(selection);
+        MainWindow.PopSemanticColors();
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
+            ImGui.SetTooltip(blocked ?? "Starts the fight over for everyone, without going back to the inn.");
+    }
+
     private string? StartBlockedReason(ScenarioSelection? selection)
     {
         if (!mp.IsConnected) return "Not connected to the server.";
         if (selection is not { Scenario: { SupportsMultiplayer: true } scenario })
             return "Select a multiplayer-supported scenario.";
         if (selection.Strat is null) return "No strat available for the selected scenario/region.";
+        if (OtherArena(scenario)) return "That fight is in another arena: return to the inn first.";
         var conflicts = scenario.SettingsConflicts;
         if (conflicts.Count > 0)
             return $"The fight can't produce these settings together:\n{string.Join("\n", conflicts)}";

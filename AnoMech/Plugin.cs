@@ -341,6 +341,10 @@ public sealed class Plugin : IAsyncDalamudPlugin
             case "reset":
                 Runs.Reset();
                 break;
+            case "restart":
+                if (Multiplayer.InSession) Multiplayer.RequestRestart();
+                else Runs.Start(MainWindow.Selection, solo: false);
+                break;
             case "leave":
                 Runs.Leave();
                 break;

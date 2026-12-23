@@ -759,6 +759,9 @@ public unsafe class MainWindow : Window, IDisposable
             DrawStartButton(game, actionSize);
         else if (RunActive)
         {
+            actionSize.X = 110f * uiScale;
+            multiplayerUi.DrawRestartButton(actionSize, Selection);
+            ImGui.SameLine();
             if (DrawSemanticButton("Stop", actionSize, StopColor))
                 plugin.Runs.Reset();
         }

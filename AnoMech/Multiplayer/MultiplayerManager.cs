@@ -442,6 +442,7 @@ public sealed partial class MultiplayerManager : IDisposable
         recorder?.Uninstall();
         recorder = null;
         hostRunParams = null;
+        lastSelection = restartWith = null;
         pendingEntered = null;
         hostStageSetFor = null;
         peerRunParams = null;
@@ -601,6 +602,33 @@ public sealed partial class MultiplayerManager : IDisposable
         if (IsHost || relay is not { IsConnected: true }) return false;
         _ = Send(new ResetRequestMessage(MyPeerId));
         return true;
+    }
+
+    // Stops this run and starts it again for everyone, without going back to the inn. The new start waits for the
+    // old run's end to have gone out (TickRestart).
+    private ScenarioSelection? lastSelection, restartWith;
+
+    public bool CanRestart => running && (IsHost ? hostScenarioStarted && Plugin.Game.ActiveScenario != null : peerRunStarted);
+
+    public void RequestRestart(ScenarioSelection? selection = null)
+    {
+        if (!CanRestart || relay is not { IsConnected: true }) return;
+        if (!IsHost)
+        {
+            _ = Send(new RestartRequestMessage(MyPeerId));
+            return;
+        }
+        if ((selection ?? lastSelection) is not { } again) return;
+        DiagnosticLog.Info("[Multiplayer] Restart: ending this run, then starting it again in the zone.");
+        restartWith = again;
+        Plugin.Game.Reset();
+    }
+
+    private void TickRestart()
+    {
+        if (restartWith is not { } again || running) return;
+        restartWith = null;
+        if (IsHost && Plugin.Game.World.Map.IsInInstance) StartScenario(again);
     }
 
     // False unless a connected peer, whose own Game.Leave() would leave the host simulating for a
@@ -949,6 +977,7 @@ public sealed partial class MultiplayerManager : IDisposable
         Session.SelectedAi = strat;
         Session.SelectedWaymark = selection.Waymark;
         hostSeed = selection.Seed;
+        lastSelection = selection;
         // ApplyClaim already rejects these; this closes the race.
         if (Session.ClaimedBy.Values.Any(IsVersionMismatched))
         {

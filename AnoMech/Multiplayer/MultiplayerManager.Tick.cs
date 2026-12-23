@@ -179,6 +179,7 @@ public sealed partial class MultiplayerManager
 
         if (relay is { IsConnected: true } && !TickLink(deltaSeconds)) return;
         TickRun(deltaSeconds);
+        TickRestart();
     }
 
     // What needs the link up: the Hello until it's answered, the ping cycle and the liveness it

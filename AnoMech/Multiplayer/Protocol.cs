@@ -41,6 +41,7 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(PeerStatusMessage), "status")]
 [JsonDerivedType(typeof(SessionEndedMessage), "sessionEnded")]
 [JsonDerivedType(typeof(ResetRequestMessage), "resetRequest")]
+[JsonDerivedType(typeof(RestartRequestMessage), "restartRequest")]
 [JsonDerivedType(typeof(LeaveRequestMessage), "leaveRequest")]
 [JsonDerivedType(typeof(AiReplayStateMessage), "aiReplayState")]
 [JsonDerivedType(typeof(P2AiReplayStateMessage), "p2AiReplayState")]
@@ -236,6 +237,9 @@ public sealed record SessionEndedMessage(Guid PeerId) : MpMessage, IPeerMessage;
 
 // Peer -> host. The host resets its authoritative run, which reaches everyone via EndMessage.
 public sealed record ResetRequestMessage(Guid PeerId) : MpMessage, IPeerMessage;
+
+// A player asks the host to stop this run and start it again where everyone stands.
+public sealed record RestartRequestMessage(Guid PeerId) : MpMessage, IPeerMessage;
 
 // Peer -> host: end the run for everyone; the session stays up. SessionEndedMessage instead
 // disconnects the sender.

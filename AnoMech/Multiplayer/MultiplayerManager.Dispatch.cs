@@ -408,6 +408,10 @@ public sealed partial class MultiplayerManager
                 LobbyChanged?.Invoke();
                 break;
             // Only a seated peer can end the run for everyone.
+            case RestartRequestMessage again when IsHost && Session.RoleOf(again.PeerId) != null:
+                DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(again.PeerId)} asked to restart the run.");
+                RequestRestart();
+                break;
             case ResetRequestMessage req when IsHost && Session.RoleOf(req.PeerId) != null:
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(req.PeerId)} requested a reset.");
                 Plugin.Game.Reset();

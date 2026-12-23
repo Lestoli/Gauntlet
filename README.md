@@ -10,7 +10,7 @@ A Dalamud plugin by kiyo that does three things:
 3. **Play them in an inn room.** The inn loads a copy of an arena, solo or with a party over a relay,
    with an optional boss that has a health bar your real rotation takes down.
 
-`/gauntlet` opens the fights window. `/gauntlet sim` opens the inn simulator.
+`/gauntlet` opens the fights window. `/gauntlet sim` opens the inn simulator. `/gauntlet restart` starts the current run over without leaving the arena, in multiplayer too (for everyone).
 
 ## Installing
 

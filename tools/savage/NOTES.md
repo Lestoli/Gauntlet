@@ -42,3 +42,4 @@ Run both on every fight as it is written (`check.yml` does too); a new one is no
 
 The arena's edge: `ArenaEdge.cs` draws the line `CustomZone` kills past, on every arena loaded by id. Give a fight the radius and shape of the floor the player sees, or the line and the room will disagree.
  
+Floor effects: `looks.py` lists any switched on and never off, and towers with nothing marking them. `check.yml` also stops each fight while one is on and starts it again (`--cut`): whatever was showing must be off. `ReplayScript.FloorsOff` does that; an arena loaded by id has no resting state of its own to go back to.

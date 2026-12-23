@@ -12,6 +12,7 @@ on:
       - '.github/workflows/relay.yml'
       - '.github/workflows/check.yml'
       - 'tools/**'
+      - 'Gauntlet.Harness/**'
   workflow_dispatch:
 
 permissions:

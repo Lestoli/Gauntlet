@@ -128,7 +128,7 @@ public static class Program
             while (clock < maxSeconds && !ended)
             {
                 Step(dt);
-                if (cutAt > 0f && pull == 0 && clock >= cutAt) break;
+                if (cutAt > 0f && pull == 0 && clock >= cutAt && (FakeMapEffects.Showing.Count > 0 || clock > cutAt + 40f)) break;
                 if (cutAt > 0f && pull == 1 && clock >= 3f)
                 {
                     Console.WriteLine("RESTART " + (FakeMapEffects.Showing.Count == 0 ? "clean" : "left on: " + string.Join(", ", FakeMapEffects.Showing.Select(x => $"{x.Key}={x.Value:X8}"))));

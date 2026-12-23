@@ -62,7 +62,7 @@ def dive(p, t, near=None, spread=None):
     b = t + 3.1
     if spread:
         p.spread(b, 37858, ALL, 5.0, name="Diveboom")
-        spots = [(-10.4, 13), (-5.2, 10.4), (0, 13), (5.2, 10.4), (10.4, 13), (-10, 6.6), (10, 6.6), (0, 6.5)]
+        spots = [(-8.2, 13.5), (-2.75, 13.5), (0, 8.7), (2.75, 13.5), (8.2, 13.5), (-5.5, 8.7), (5.5, 8.7), (2.75, 3.9)]
         order = ["D3", "T1", "T2", "D1", "D4", "H1", "H2", "D2"]
         p.go(b, {s: turn(q, f) for s, q in zip(order, spots)})
     else:

@@ -18,7 +18,7 @@ public static class ArenaEdge
     public static void Tick(float deltaSeconds)
     {
         var settings = GauntletCore.Store.Settings;
-        if (settings.Arena >= 0 || GauntletCore.Vfx is not { Available: true } vfx) return;
+        if (settings.Arena >= 0 && !settings.OwnMarks || GauntletCore.Vfx is not { Available: true } vfx) return;
         var now = (new Vector3(settings.CenterX, settings.CenterY, settings.CenterZ), settings.ArenaRadius, settings.SquareArena);
         // Another fight picked: its edge is elsewhere. Otherwise put up afresh before the last one runs out,
         // or if the game threw them away.

@@ -38,6 +38,7 @@ def ground(info, d):
 def look(path):
     book = json.load(gzip.open(path)); acts = book["Actions"]; found = defaultdict(set)
     rolls = book["Segments"][0]["Variants"]
+    about = path.replace("Replays", "Fights").replace(".json.gz", ".json"); rests = json.load(open(about)).get("FloorStates", {}) if os.path.exists(about) else {}
     for v in rolls:
         ev, who = v["Events"], v["Actors"]
         seen = {a for a, i in who.items() if not i.get("Hidden")}
@@ -69,7 +70,7 @@ def look(path):
             if e["k"] in ("spawn", "put", "move", "turn") and e.get("a") in seen and not e.get("at"):
                 way[e["a"]] = e.get("f", 0.0)
                 if "x" in e: at_[e["a"]] = (e["x"], e["z"])
-            if e["k"] in ("play", "act") and e.get("a") in at_ and e["id"] not in (0,) and not acts.get(str(e["id"]), {}).get("Auto"): does.append((e["t"], e["a"], e["id"], way[e["a"]], *at_[e["a"]]))
+            if e["k"] in ("play", "act") and e.get("a") in at_ and e["id"] not in (0,) and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not acts.get(str(e["id"]), {}).get("Auto"): does.append((e["t"], e["a"], e["id"], way[e["a"]], *at_[e["a"]]))
         for e in ev:
             info = acts.get(str(e["id"])) if e["k"] == "act" and e.get("a") not in seen and not e.get("on") else None
             if not info or info["Kind"] not in ("rect", "rect2") or not e["x"]: continue
@@ -90,7 +91,7 @@ def look(path):
         for e in ev:
             if e["k"] == "act" and e["a"] not in seen and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not any(i == e["id"] and abs(t - e["t"]) < 0.5 for i, t in doing):
                 found["unseen"].add((e["t"], f"{acts.get(str(e['id']), {}).get('Name')} ({e['id']})"))
-            if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF not in (4,): found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
+            if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF not in (4, rests.get(str(e["i"]), 4)): found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
         for e in ev:
             info = acts.get(str(e["id"])) if e["k"] == "act" else None
             if not info or info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue

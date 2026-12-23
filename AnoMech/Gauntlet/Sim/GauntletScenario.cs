@@ -150,6 +150,7 @@ public sealed class GauntletScenario : IScenario
                 NameId: NameIdOf(def),
                 LayoutId: def.BossLayoutId,
                 Level: 100,
+                Appearance: def.BossMainHand != 0 || def.BossEquipment.Length > 0 ? new NpcAppearance(MainHand: def.BossMainHand, Equipment: def.BossEquipment) : null,
                 Targetable: def.TargetableAfter <= 0f,
                 EnemyList: EnemyListMode.Always,
                 Placement: new Placement(new Vector3(def.BossX, 0f, def.BossZ), Shapes.GroundRotation(def.BossFacing))));

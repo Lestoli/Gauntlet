@@ -32,7 +32,7 @@ public sealed class CustomZone : IZone
     public Vector3 Origin => Preset?.Origin ?? Center;
 
     public IReadOnlyList<WaymarkLayout> WaymarkPresets
-        => Preset?.WaymarkPresets ?? [
+        => (Settings.OwnMarks ? null : Preset?.WaymarkPresets) ?? [
             // Letters on the cardinals, numbers on the intercardinals, 1 north-east: put down unless another is picked.
             new WaymarkLayout("Standard (letters cardinal, numbers intercardinal)", AnoMech.Core.Game.WaymarkPresets.Ring(Settings.ArenaRadius * 0.6f)),
             new WaymarkLayout("Standard, closer in", AnoMech.Core.Game.WaymarkPresets.Ring(Settings.ArenaRadius * 0.4f)),

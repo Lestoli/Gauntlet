@@ -13,7 +13,7 @@ moves = {r[0]: r[1] for r in rows("ActionTimeline")}
 r = rows("Action"); head = next(r); at = {n: head.index(n) for n in ("CastType", "EffectRange", "XAxisModifier", "Omen", "VFX", "AnimationEnd")}
 out = {}
 for x in r:
-    if x[0].isdigit() and int(x[0]) in near and int(x[0]) > 20000:
+    if x[0].isdigit() and int(x[0]) in near and int(x[0]) > 12000:
         out[int(x[0])] = [int(x[at["CastType"]]), int(x[at["EffectRange"]]), int(x[at["XAxisModifier"]]), int(x[at["Omen"]]), int(x[at["VFX"]]), moves.get(x[at["AnimationEnd"]], "")]
 json.dump(out, open(os.path.join(here, "drawn.json"), "w"), separators=(",", ":"))
 print(len(out), "actions")

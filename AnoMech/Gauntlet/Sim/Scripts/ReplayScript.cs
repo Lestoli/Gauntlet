@@ -78,6 +78,24 @@ public sealed class ReplayScript : IFightScript
         public bool NeedsFull;
     }
 
+    // A debuff that spreads by its own rules, whoever has it: it goes off (or kills) as it runs out, passes to those
+    // it hits or touches, and leaves something that keeps it from being caught again.
+    public sealed class Bug
+    {
+        public uint Status, Action;         // what it is; what goes off at its holder as it runs out (0: nothing)
+        public float Seconds = 8f;          // how long a copy caught from another lasts
+        public float Radius;                // of what goes off
+        public bool Passes;                 // to everyone that hits
+        public float Touch;                 // to anyone this near its holder
+        public uint Ward;                   // left on its holder as it runs out, and keeps the next one off...
+        public float WardSeconds = 60f;
+        public bool WardOnce;               // ...but only one of them
+        public string Dies = "";            // as it runs out: "holder", "near" (all it hits but the holder), "all"
+        public uint[] Cures = [];           // taken off whoever its blast hits
+        public uint Lifts;                  // taken off its holder as it runs out
+        public uint[] From = [];            // attacks that hand it to whoever they hit
+    }
+
     public sealed class Event
     {
         public Event Copy() => (Event)MemberwiseClone();
@@ -99,6 +117,8 @@ public sealed class ReplayScript : IFightScript
         // Meant for one person, or for those who share it (a line, a spread, a stack, a tower): whoever takes one
         // takes ten times as much from another in the same moment, or for vuln seconds after.
         public bool one;
+        // Turned this far (compass degrees) from the attack it is "like".
+        public float spin;
         public float vuln;
         public int i, c, model;
         // A status event's copy number: a second copy of a status held at once, with its own timer.
@@ -149,6 +169,7 @@ public sealed class ReplayScript : IFightScript
         public float End;
         public List<Segment> Segments = [];
         public Dictionary<string, ActionInfo> Actions = new();
+        public List<Bug> Bugs = [];
         // "status:4192" -> handed to the N nearest to (or farthest from) an actor, "Chaos#4C34".
         public Dictionary<string, DealRule> Rules = new();
         // Enemy base id (hex) -> the status a player must hold to hurt it.
@@ -435,6 +456,7 @@ public sealed class ReplayScript : IFightScript
         }
         if (now == null) return;
         WatchTanks();
+        Spread();
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
             var e = now.Events[next++];
@@ -553,7 +575,7 @@ public sealed class ReplayScript : IFightScript
         if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
         {
             ended = true;
-            World.Announce($"End of the recording ({(int)endsAt / 60}:{(int)endsAt % 60:00}): this is as far as any recorded pull went.");
+            if (!file.Written) World.Announce($"End of the recording ({(int)endsAt / 60}:{(int)endsAt % 60:00}): this is as far as any recorded pull went.");
             ctx.End?.Invoke(true);
         }
     }
@@ -619,7 +641,8 @@ public sealed class ReplayScript : IFightScript
 
     private void FloorsOff()
     {
-        if (floorStay == World.Map.Stay)
+        // One of the simulator's own arenas is put back to its resting state by each run's start.
+        if (floorStay == World.Map.Stay && GauntletCore.Store.Settings.Arena < 0)
             foreach (var (slot, off) in floorOn) { World.Map.AddEffect(off, slot); Log($"floor effect {slot} was left on by the last run; off ({off:X8})"); }
         floorOn.Clear();
     }
@@ -734,6 +757,8 @@ public sealed class ReplayScript : IFightScript
         part.Clear();
         holdFacing = front = null;
         hitAlone.Clear();
+        bugs.Clear();
+        stood.Clear();
         foreach (var group in new[] { new[] { "T1", "T2" }, new[] { "H1", "H2" }, new[] { "D1", "D2", "D3", "D4" } })
         {
             var order = group.ToList();
@@ -1730,6 +1755,7 @@ public sealed class ReplayScript : IFightScript
                         else if (!markersDealt) DealMarkers();
                         break;
                     }
+                    if (BugOf(e.id) is { } caught) { Catch(target, caught, e.d, true); break; }
                     H.ApplyStatus(target, e.id, e.par, e.d, "recording", e.inst);
                     if (file.Holders.ContainsValue(e.id)) given.Add((Now, target.Slot, e.id));
                     if (e.id == ConfusedStatus) Confuse(target, e.d);
@@ -1888,6 +1914,20 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "lb":
                 TankLimitBreak();
+                break;
+            // Where each stands now, to be put back there later ("rewind").
+            case "save":
+                foreach (var seat in e.hits ?? [])
+                    if (Seat(seat) is { Alive: true } here)
+                    {
+                        stood[here.Slot] = here.Position - Middle;
+                        World.PlaceGroundVfx(e.id, here.Position - Middle);
+                    }
+                break;
+            case "rewind":
+                foreach (var (slot, at) in stood)
+                    if (H.Party().FirstOrDefault(p => p.Slot == slot) is { Alive: true, Handle: SimCharacter taken } back)
+                        taken.TeleportTo(new Placement(at, taken.Rotation));
                 break;
             case "front":
                 front = e.f;
@@ -2094,7 +2134,7 @@ public sealed class ReplayScript : IFightScript
         if (area.Kind == "checker") area = area with { At = Middle, Radius = 0f, Inner = MathF.Abs(e.f) > 45f ? 1f : 0f };
         // Again where an earlier one went; until that one has gone off nobody can know where.
         if (e.like != null)
-            area = aimKept.TryGetValue(e.like, out var before) ? area with { At = before.At, Rotation = before.Rotation } : area with { Kind = "none" };
+            area = aimKept.TryGetValue(e.like, out var before) ? area with { At = before.At, Rotation = before.Rotation - e.spin * MathF.PI / 180f } : area with { Kind = "none" };
         if (described.Add(e.id))
             Log($"action {e.id} \"{info.Name}\": cast type {castType} range {range} width {width} omen '{omen}' -> {area.Kind} r {area.Radius:0.#} inner {area.Inner:0.#} len {area.Length:0.#} half-width {area.HalfWidth:0.#} half-angle {area.HalfAngle:0.#}; "
                 + $"seen {info.Percent:0}% / tank {info.TankPercent:0}%, most {info.Most} hit, angle {info.Angle:0} near {info.Near:0.#} far {info.Far:0.#}");
@@ -2136,6 +2176,74 @@ public sealed class ReplayScript : IFightScript
         var (px, pz) = (point.X - area.At.X, point.Z - area.At.Z);
         var by = area.Radius;
         return Hot(px, pz) || by > 0f && (Hot(px + by, pz) || Hot(px - by, pz) || Hot(px, pz + by) || Hot(px, pz - by));
+    }
+
+    // ---- debuffs that spread
+    private readonly Dictionary<(string Slot, uint Status), float> bugs = new();
+    private readonly Dictionary<string, Vector3> stood = new();
+    private Bug? BugOf(uint status) => file?.Bugs.FirstOrDefault(b => b.Status == status);
+
+    private void Catch(Actor who, Bug bug, float seconds, bool dealt)
+    {
+        if (!who.Alive || who.Handle is not SimCharacter body) return;
+        if (!dealt)
+        {
+            if (bug.Ward != 0 && body.HasStatus((ushort)bug.Ward))
+            {
+                if (bug.WardOnce) H.RemoveStatus(who, bug.Ward);
+                return;
+            }
+            if (bugs.ContainsKey((who.Slot, bug.Status))) return;
+        }
+        bugs[(who.Slot, bug.Status)] = Now + seconds;
+        H.ApplyStatus(who, bug.Status, 0, seconds, Name(bug.Action));
+    }
+
+    private void Spread()
+    {
+        if (file!.Bugs.Count == 0) return;
+        var party = H.Party();
+        foreach (var (key, _) in bugs.ToList())
+        {
+            if (party.FirstOrDefault(p => p.Slot == key.Slot) is not { Alive: true } holder) { bugs.Remove(key); continue; }
+            if (BugOf(key.Status) is not { Touch: > 0f } touching) continue;
+            foreach (var near in party.Where(p => p.Alive && p.Slot != key.Slot && Vector2.Distance(Flat(p.Position), Flat(holder.Position)) <= touching.Touch)) Catch(near, touching, touching.Seconds, false);
+        }
+        // Everything due at once goes off together: what one hands out does not go off, or save anyone, in the same moment.
+        var due = bugs.Where(b => b.Value <= Now).OrderBy(b => b.Value).Select(b => b.Key).ToList();
+        if (due.Count == 0) return;
+        foreach (var key in due) bugs.Remove(key);
+        var hits = new List<(Bug Bug, Actor Holder, List<Actor> Caught)>();
+        foreach (var (slot, status) in due)
+            if (party.FirstOrDefault(p => p.Slot == slot) is { Alive: true } holder && BugOf(status) is { } bug)
+                hits.Add((bug, holder, party.Where(p => p.Alive && bug.Radius > 0f && Vector2.Distance(Flat(p.Position), Flat(holder.Position)) <= bug.Radius).ToList()));
+        foreach (var (bug, holder, caught) in hits)
+        {
+            H.RemoveStatus(holder, bug.Status);
+            Log($"{Name(bug.Action)} ({bug.Status}) runs out on {holder.Slot}: [{string.Join(",", caught.Select(c => c.Slot))}]");
+            if (bug.Action != 0 && Enemy($"0.0:BUG{holder.Slot}") is { } caster)
+            {
+                caster.SetPosition(new Placement(holder.Position - Middle, 0f));
+                Act(new Event { t = Now - baseAt, k = "act", a = $"0.0:BUG{holder.Slot}", id = bug.Action, on = holder.Slot, hits = [holder.Slot] });
+            }
+        }
+        foreach (var (bug, holder, caught) in hits)
+        {
+            foreach (var other in caught.Where(c => c.Slot != holder.Slot))
+            {
+                foreach (var cured in bug.Cures)
+                    if (bugs.Remove((other.Slot, cured))) H.RemoveStatus(other, cured);
+                if (bug.Dies == "near") H.Kill(other, Name(bug.Action));
+                else if (bug.Passes) Catch(other, bug, bug.Seconds, false);
+            }
+            if (bug.Lifts != 0 && bugs.Remove((holder.Slot, bug.Lifts))) H.RemoveStatus(holder, bug.Lifts);
+        }
+        foreach (var (bug, holder, _) in hits)
+        {
+            if (bug.Ward != 0) H.ApplyStatus(holder, bug.Ward, 0, bug.WardSeconds, Name(bug.Action));
+            if (bug.Dies == "holder") H.Kill(holder, "ran out of time with it still on");
+            if (bug.Dies == "all") foreach (var one in party.Where(p => p.Alive)) H.Kill(one, "it was not cleared in time");
+        }
     }
 
     private void Play(Event e)
@@ -2241,6 +2349,8 @@ public sealed class ReplayScript : IFightScript
             if (thrown.Count > 0) After(HitLands, () => { foreach (var a in thrown) if (a.Alive) H.Knockback(a, centre, 30f); });
         }
 
+        foreach (var bug in file.Bugs.Where(b => b.From.Contains(e.id)))
+            foreach (var hitBy in caught.ToList()) Catch(hitBy, bug, bug.Seconds, false);
         var isArea = area.Kind is not ("single" or "none" or "listed");
         var targets = new List<ActionEffectTarget>();
         var results = new List<(SimCharacter Member, uint Amount)>();
@@ -2455,6 +2565,12 @@ public sealed class ReplayScript : IFightScript
     private bool Looks(SimCharacter who, Event e)
     {
         var to = Local(e.x, e.z) - who.Position;
+        // Out of a player: from where they are, and never into their own eyes.
+        if (file is { Written: true } && Seat(e.on) is { Handle: SimCharacter from })
+        {
+            if (from == who) return false;
+            to = from.Position - who.Position;
+        }
         var way = MathF.IEEERemainder(MathF.Atan2(to.X, to.Z) - who.Rotation, MathF.Tau);
         return MathF.Abs(way) <= MathF.PI / 4f;
     }

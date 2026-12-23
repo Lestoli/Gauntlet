@@ -25,10 +25,15 @@ JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight["Jumps"]]
 RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (.66, .42, 1), (1, 1, 1)
 ROLE = {"T": (.35, .58, 1), "H": (.35, .85, .5), "D": (1, .42, .42)}
 MARKS = [("A", (.95, .3, .3)), ("B", (.95, .8, .25)), ("C", (.3, .65, 1)), ("D", (.75, .45, 1)), ("1", (.95, .3, .3)), ("2", (.95, .8, .25)), ("3", (.3, .65, 1)), ("4", (.75, .45, 1))]
-TOWER = {120: 1, 335: 2, 336: 3, 337: 4, 487: 1}
+TOWER = {120: 1, 205: 1, 335: 2, 336: 3, 337: 4, 487: 1}
 NUMBER = {336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1, 335: 2}
 # What the clones, orbs and mirrors are, where the sheets give them no name of their own.
-LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0)}
+LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0), 17832: ("Hourglass", (.8, .75, .55), 1.3)}
+# Debuffs worth a badge over whoever holds them: (short name, colour).
+BLUE, GREEN = (.35, .7, 1), (.45, .9, .55)
+HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
+        2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
+RADIUS = {1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 frames = [e for e in EV if e["k"] == "film"]
 by = defaultdict(list)
@@ -51,6 +56,15 @@ for e in by["act"]:
     line = next((f for f in FEED if abs(f[0] - e["t"]) < 1.3 and f[1] == name(e["id"])), None)
     if line: line[2] |= set(hits); line[3] |= seen
     else: FEED.append([e["t"], name(e["id"]), set(hits), seen, info.get("Base", 0) > 0])
+# Hourglasses turning (a status on an enemy is not in the pull's record: from the fight as written).
+TURNS = []
+roll = next((v for v in book["Segments"][0]["Variants"] if v["Source"] == WHO.get("_rolled", {}).get("Name")), None)
+if roll:
+    where = {e["a"]: (e["x"], e["z"]) for e in roll["Events"] if e["k"] == "spawn"}
+    for e in roll["Events"]:
+        if e["k"] == "status" and e["id"] == 2970:
+            x, z = where[e["who"]]; a = next((n for n, v in frames[len(frames) // 2]["e"].items() if math.hypot(v[0] - x, v[1] - z) < .6), None)
+            if a: TURNS.append(dict(t=e["t"], who=a, par=e["par"]))
 VANISH = {}
 for e in by["act"]:
     if "/hide/" in DRAWN.get(e["id"], [0] * 5 + [""])[5] and not hidden(e["a"]): VANISH.setdefault(e["a"], e["t"])
@@ -63,6 +77,14 @@ def explained(e):
     if d[3] and any(c["a"] == e["a"] and c["id"] == e["id"] and 0 < e["t"] - c["t"] < 20 for c in by["cast"]): return True
     if d[4] or (d[5] and "hitclip" not in d[5] and "[SKL_ID]" not in d[5]): return True
     return any(abs(t - e["t"]) < 1.6 for a in POSED for t, _ in POSED[a])
+
+
+HOLDS = defaultdict(list)      # seat -> [(from, until, status)]
+for e in by["status"]:
+    if e["id"] in HELD and e["who"] in SEATS:
+        off = min((x["t"] for x in by["lost"] if x["who"] == e["who"] and x["id"] == e["id"] and x["t"] >= e["t"] - .01), default=1e9); HOLDS[e["who"]].append((e["t"], min(e["t"] + (e["d"] or 999), off), e["id"], e["d"]))
+SAVED = [(e["t"], e["t"] + e["d"], e["who"]) for e in by["status"] if e["id"] == 2452]
+def held(s, t): return sorted({i: (u, i, d) for f, u, i, d in HOLDS[s] if f <= t < u}.values())
 
 
 def pos(x, z): return A / 2 + (x - CX) * K, A / 2 + (z - CZ) * K
@@ -133,6 +155,8 @@ def floor_effect(p, i, val, since, t):
         for k in (0, 1): d = (0 if i == 1 else math.pi / 2) + k * math.pi; p.disc(x + 13 * K * math.sin(d), y - 13 * K * math.cos(d), 9, VIOLET, a)
         p.disc(x, y, 9, VIOLET, a); arrow_ring(p, x, y, 13 * K + 11, cw, VIOLET, a, t, 2)
         return "Dark Current ring, turning " + ("clockwise" if cw else "counter-clockwise")
+    if fight["TerritoryId"] == 1238 and 26 <= i <= 33: return None      # the hourglasses, drawn where they stand
+    if fight["TerritoryId"] == 1238 and i == 40: return "Time stopped (the floor frozen)" if val == 0x00200010 else None
     return f"Effect {i} ({val:08X})"
 
 
@@ -154,7 +178,7 @@ def frame(p, t):
     lit = {}
     for e in by["map"]:
         if e["t"] <= t: lit[e["i"]] = e
-    on_floor = [floor_effect(p, i, e["val"], t - e["t"], t) for i, e in lit.items() if e["val"] & 0xFFFF != 4]
+    on_floor = [floor_effect(p, i, e["val"], t - e["t"], t) for i, e in lit.items() if e["val"] & 0xFFFF != 4]; on_floor = [x for x in on_floor if x]
     # telegraphs
     tele = {}
     for e in by["cast"]:
@@ -181,6 +205,12 @@ def frame(p, t):
     if SQ: c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K)
     else: c.arc(A / 2, A / 2, R * K, 0, 7)
     c.stroke()
+    for s in SEATS:
+        if s not in party: continue
+        for u, i, d in held(s, t):
+            if i in RADIUS and u - t < 2: x, y = pos(*party[s][:2]); c.save(); c.arc(A / 2, A / 2, R * K, 0, 7) if not SQ else c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K); c.clip(); p.disc(x, y, RADIUS[i] * K, HELD[i][1], .10); p.disc(x, y, RADIUS[i] * K, HELD[i][1], .6, 2); c.restore()
+    for f, u, s in SAVED:
+        if f <= t < u: x, y = pos(*state(f)[0][s][:2]); p.disc(x, y, 9, GOLD, .9, 2); p.text(s, x, y + 4, 9, GOLD, .9, True, True)
     # ---- tethers
     def spot(n): v = party.get(n) or foes.get(n); return pos(v[0], v[1]) if v else None
     for e in by["tether"]:
@@ -202,6 +232,8 @@ def frame(p, t):
         label = act[1] if act else name(cast["id"]) if cast and size > 2 else ""
         ex, ey = min(max(px, 70), A - 70), min(max(py - r * 1.5 - 6, 24), A - 20)
         if label: p.text(label, ex, ey, 14, GOLD if act else WHITE, fade, True, True)
+        for e in TURNS:
+            if e["who"] == a and 0 <= t - e["t"] < 14: arrow_ring(p, px, py, r + 9, e["par"] == 0x15C, ORANGE, min(1, 14 - (t - e["t"])), t, 2)
         for e in by["icon"]:
             if e["who"] == a and 0 <= t - e["t"] < 8 and e["id"] in (156, 157): arrow_ring(p, px, py, r * 1.9, e["id"] == 156, ORANGE, min(1, 8 - (t - e["t"])), t)
     # ---- the party
@@ -219,6 +251,9 @@ def frame(p, t):
             if e["who"] != s or not 0 <= t - e["t"] < 8: continue
             if e["id"] in NUMBER: p.disc(px, py - 25, 11, (.1, .3, .75)); p.text(str(NUMBER[e["id"]]), px, py - 20, 15, WHITE, 1, True, True)
             elif t - e["t"] < 5.5: c.new_path(); c.move_to(px, py - 17); c.line_to(px - 8, py - 31); c.line_to(px + 8, py - 31); c.close_path(); c.set_source_rgba(*RED, 1); c.fill()
+        mine = [h for h in held(s, t) if not HELD[h[1]][0].startswith("safe")]
+        if mine:
+            u, i, d = mine[0]; label = HELD[i][0] + (f" {max(0, u - t):.0f}" if u < 900 else ""); w_ = 8 + 6.4 * len(label); c.set_source_rgba(.04, .04, .06, .85); c.rectangle(px - w_ / 2, py + 14, w_, 14); c.fill(); p.text(label, px, py + 25, 10.5, HELD[i][1], 1, True, True)
     for s in SEATS:
         if any(e["who"] == s and 0 <= t - e["t"] < 3 for e in by["death"]) and s in party: p.text("DEAD", *pos(*party[s][:2]), 15, RED, 1, True, True)
     # ---- the side
@@ -231,7 +266,7 @@ def frame(p, t):
     for e in casts: rows.setdefault((e["a"] == BOSS, name(e["id"]), round(e["t"], 1), DRAWN.get(e["id"], [0] * 5)[4]), e)
     for (boss, nm, *_), e in sorted(rows.items(), key=lambda kv: not kv[0][0])[:3]:
         k = (t - e["t"]) / e["s"]; c.set_source_rgba(1, 1, 1, .1); c.rectangle(x0, y, w, 24); c.fill(); c.set_source_rgba(*(ORANGE if boss else (.45, .5, .7)), .8); c.rectangle(x0, y, w * k, 24); c.fill()
-        tone = {393: "  (light)", 394: "  (dark)"}.get(DRAWN.get(e["id"], [0] * 5)[4], ""); p.text(nm + tone, x0 + 9, y + 17, 14, WHITE, 1, True); p.text("Themis" if boss and "Themis" in fight["Name"] else "Boss" if boss else "Clone / add", x0 + w - 8, y + 17, 12, WHITE, .75, right=True); y += 29
+        tone = {393: "  (light)", 394: "  (dark)"}.get(DRAWN.get(e["id"], [0] * 5)[4], ""); p.text(nm + tone, x0 + 9, y + 17, 14, WHITE, 1, True); p.text("Boss" if boss else "Clone / add", x0 + w - 8, y + 17, 12, WHITE, .75, right=True); y += 29
     y = 205; p.text("SHOWN ON THE FLOOR", x0, y, 11, WHITE, .5, True); y += 20
     for s in on_floor[:2]: p.text(s, x0, y, 14, (.8, .65, 1)); y += 20
     for s, left in sorted(tele.items(), key=lambda kv: kv[1])[:5 - min(2, len(on_floor))]: p.text(s, x0, y, 14, WHITE, .95); p.text(f"{max(0, left):.1f}s", W - 28, y, 14, WHITE, .7, right=True); y += 20
@@ -242,9 +277,11 @@ def frame(p, t):
     y = 520; p.text("PARTY", x0, y, 11, WHITE, .5, True)
     for i, s in enumerate(SEATS):
         x, yy = x0 + (i % 2) * (w / 2 + 5), y + 12 + i // 2 * 27; hp = party.get(s, (0, 0, 0, 0))[3]; col = ROLE[s[0]]; bw = w / 2 - 5
-        c.set_source_rgba(1, 1, 1, .09); c.rectangle(x, yy, bw, 21); c.fill(); c.set_source_rgba(*col, .6); c.rectangle(x, yy, bw * hp, 21); c.fill(); p.text(s, x + 7, yy + 15, 13, WHITE, 1, True); p.text(f"{hp * 100:.0f}%", x + bw - 7, yy + 15, 12, WHITE, .85, right=True)
+        c.set_source_rgba(1, 1, 1, .09); c.rectangle(x, yy, bw, 21); c.fill(); c.set_source_rgba(*col, .6); c.rectangle(x, yy, bw * hp, 21); c.fill(); p.text(s, x + 7, yy + 15, 13, WHITE, 1, True); p.text(f"{hp * 100:.0f}%" if not held(s, t) else "", x + bw - 7, yy + 15, 12, WHITE, .85, right=True)
         v = next((e for e in by["status"] if e["who"] == s and e["id"] == 3414 and e["t"] <= t < e["t"] + e["d"]), None)
-        if v: p.text(f"x10  {v['t'] + v['d'] - t:.0f}s", x + 40, yy + 15, 12, (.95, .75, 1), 1, True)
+        labels = " · ".join(HELD[i][0].lower() + (f" {u - t:.0f}" if u - t < 100 and not HELD[i][0].startswith("safe") else "") for u, i, d in held(s, t))
+        if labels: p.text(labels[:34], x + 32, yy + 15, 11, WHITE, .95)
+        if v and not labels: p.text(f"x10  {v['t'] + v['d'] - t:.0f}s", x + 40, yy + 15, 12, (.95, .75, 1), 1, True)
     p.text("Drawn from what the game is told to show. Dashed white: a hit with nothing on screen.", x0, 652, 11.5, WHITE, .5)
     # chapters
     y = 676; c.set_source_rgba(1, 1, 1, .1); c.rectangle(x0, y, w, 8); c.fill(); c.set_source_rgba(*GOLD, .9); c.rectangle(x0, y, w * t / END, 8); c.fill()

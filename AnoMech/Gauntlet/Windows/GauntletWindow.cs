@@ -252,6 +252,8 @@ public sealed class GauntletWindow : Window, IDisposable
         (settings.CenterX, settings.CenterY, settings.CenterZ) = (fight.Center.X, fight.Center.Y, fight.Center.Z);
         settings.ArenaRadius = fight.ArenaRadius;
         settings.SquareArena = fight.SquareArena;
+        settings.OwnMarks = fight.OwnMarks;
+        settings.FloorStates = new(fight.FloorStates);
         Store.ReplayStartAt = 0f;
         // One of the simulator's own arenas when the fight is for that duty; otherwise by id.
         var presets = CustomZone.Presets;

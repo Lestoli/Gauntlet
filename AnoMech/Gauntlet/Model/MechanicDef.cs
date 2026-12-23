@@ -251,6 +251,10 @@ public sealed class FightDef
     public float ArenaRadius = 20f;
     // The arena is a square, ArenaRadius from its middle to each side.
     public bool SquareArena;
+    // Written here: draw the edge, put down the standard waymarks.
+    public bool OwnMarks;
+    // What the arena's floor effects rest in (slot -> state), in one of the simulator's own arenas.
+    public Dictionary<string, int> FloorStates = new();
     // Where to start from in the run settings: a mechanic's name and the second it starts at.
     public List<JumpDef> Jumps = [];
     public List<MechanicDef> Mechanics = [];
@@ -306,6 +310,9 @@ public sealed class PhaseDef
     public string TankSeat = "T1";
     // The duty's own layout instance for the boss, as for a chaser.
     public uint BossLayoutId;
+    // What a boss that is dressed like a character carries and wears.
+    public ulong BossMainHand;
+    public uint[] BossEquipment = [];
     // The boss walks after whoever it is on, so the tank places it.
     public bool BossFollowsTank;
     // The boss holds the way it faces instead of turning to whoever it is on (its front and rear cleaves are read off it).

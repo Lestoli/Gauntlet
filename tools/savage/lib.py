@@ -67,7 +67,7 @@ SINGLE = dict(Kind="single")
 
 class Fight:
     def __init__(self, key, name, territory, boss, boss_name, length, radius=20.0, square=False, center=(100.0, 100.0),
-                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None):
+                 auto=0, auto_every=3.1, auto_base=150, hp=None, start=(0, -5), y=0.0, begin=None, homes=None, bugs=None, floors=None, wears=None):
         self.key, self.name, self.territory, self.boss, self.boss_name = key, name, territory, boss, boss_name
         self.length, self.radius, self.square, self.center = length, radius, square, center
         self.auto, self.auto_every, self.auto_base = auto, auto_every, auto_base
@@ -75,6 +75,9 @@ class Fight:
         self.start, self.y = start, y
         self.begin = begin or min(17.0, radius - 1.5)      # how far south the party starts
         self.homes = homes or {}
+        self.bugs = bugs or []            # debuffs that spread by their own rules (ReplayScript.Bug)
+        self.floors = floors or {}        # what the arena's floor effects rest in: {slot: state}
+        self.wears = wears or (0, [])     # what the boss carries, and wears
         self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
         self.uneven = {}       # an action has one strength: those given several
         self.status_damage = {str(VULN): 6.0}
@@ -100,6 +103,11 @@ class Pull:
         self.warn = []
         self.finishes = []      # (when, action, who, on whom): the move each cast bar ends in
         self.boss = BOSS
+        if fight.bugs:
+            # One unseen caster each, for what goes off at them as a debuff runs out.
+            for s in ALL:
+                a = f"0.0:BUG{s}"; self.actors[a] = dict(Base=9020, Name=fight.boss_name, Hidden=True, First=0.0, Radius=0.0)
+                self.E(0.0, "spawn", a=a, x=self.X(0), z=self.Z(0), f=180.0, tg=False, hid=True)
         self.actors[BOSS] = dict(Base=fight.boss, Name=fight.boss_name, Hidden=False, First=0.0, HpMillions=fight.hp)
         self.E(0.0, "spawn", a=BOSS, x=self.X(fight.start[0]), z=self.Z(fight.start[1]), f=fight.faces(*fight.start), tg=True, hid=False, boss=True)
 
@@ -193,7 +201,7 @@ class Pull:
 
     def g(self, who, gives): return [[who, s, d, 0] for s, d in gives] if gives else None
 
-    def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None, hits=None):
+    def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None, hits=None, spin=None):
         """Something on the floor to keep out of. by: who casts it (an unseen helper otherwise)."""
         d = DRAWN.get(aid)
         if shape["Kind"] == "rect2" and d and d[0] == 12 and d[1] >= shape["Length"] and not (by or mark or like):
@@ -207,9 +215,13 @@ class Pull:
         if s and by == self.boss: self.busy.append((hit - s, hit + 0.6))
         own = by is not None or mark is not None
         g = list(gives or []) + ([(DDOWN, 20.0)] if dd and base else [])
-        self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, gives=self.g("T1", g), hits=hits,
+        self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, spin=spin, gives=self.g("T1", g), hits=hits,
                at=f"mark:{mark}" if mark else None)
 
+    def save(self, t, seats, d, vfx=1013):
+        """Where these stand now, to be put back there by rewind()."""
+        self.E(t, "save", id=vfx, hits=list(seats)); self.status(t, seats, 2452, d)
+    def rewind(self, t): self.E(t, "rewind")
     def drop(self, t, key, seat): self.E(t, "mark", a=key, who=seat)
 
     def spread(self, hit, aid, seats, r, base=190, name="", s=0.0, icon=None, gives=None, icon_at=None, by=None, lands=False):

@@ -271,6 +271,10 @@ public sealed class GauntletSettings
     public float CenterZ { get; set; } = 100f;
     public float ArenaRadius { get; set; } = 20f;
     public bool SquareArena { get; set; }
+    // A fight written here: its edge is drawn and the standard waymarks put down, in the simulator's own arenas too.
+    public bool OwnMarks { get; set; }
+    // What the arena's floor effects rest in for this fight (slot -> state), over the arena's own.
+    public System.Collections.Generic.Dictionary<string, int> FloorStates { get; set; } = new();
     public bool Boss { get; set; } = true;
     public uint BossBaseId { get; set; } = 8727;
     public uint BossNameId { get; set; } = 1801;

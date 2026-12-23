@@ -87,6 +87,8 @@ public static class Program
         (settings.CenterX, settings.CenterY, settings.CenterZ) = (fight.Center.X, fight.Center.Y, fight.Center.Z);
         settings.ArenaRadius = fight.ArenaRadius;
         settings.SquareArena = fight.SquareArena;
+        settings.OwnMarks = fight.OwnMarks;
+        settings.FloorStates = new(fight.FloorStates);
         settings.Arena = -1;
         var presets = Gauntlet.Sim.CustomZone.Presets;
         for (var i = 0; i < presets.Count; i++)

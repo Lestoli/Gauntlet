@@ -133,6 +133,8 @@ public static class Trace
         Add("use", new() { ["who"] = seat, ["id"] = e.ActionId, ["dmg"] = dealt });
     }
 
+    public static void StatusOff(FakeChara c, uint id) { if (c.IsParty && SeatOf(c.EntityId) is { } seat) Add("lost", new() { ["who"] = seat, ["id"] = id }); }
+
     public static void Status(FakeChara c, StatusSlot s)
     {
         if (!c.IsParty) return;

@@ -132,7 +132,7 @@ public sealed class FakeChara : IBattleCharaProxy
             if (!expiry.TryGetValue(id, out var was) || MathF.Abs(ends - was) > 0.5f) Trace.Status(this, s);
             expiry[id] = ends;
         }
-        foreach (var id in expiry.Keys.Where(k => !now.ContainsKey(k)).ToList()) expiry.Remove(id);
+        foreach (var id in expiry.Keys.Where(k => !now.ContainsKey(k)).ToList()) { expiry.Remove(id); Trace.StatusOff(this, id); }
         Statuses.Clear();
         foreach (var kv in now) Statuses[kv.Key] = kv.Value;
     }

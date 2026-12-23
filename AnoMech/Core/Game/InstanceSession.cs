@@ -275,6 +275,9 @@ public sealed class InstanceSession
         var states = Zone.DutyInitData.MapEffectSnapshot.ToArray();
         foreach (var (slot, state) in phase.ArenaMapEffectOverrides)
             states[slot] = state;
+        if (Zone is Gauntlet.Sim.CustomZone)
+            foreach (var (slot, state) in Gauntlet.GauntletCore.Store.Settings.FloorStates)
+                if (int.TryParse(slot, out var i) && i >= 0 && i < states.Length) states[i] = (ushort)state;
         return states;
     }
 }

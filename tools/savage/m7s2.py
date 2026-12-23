@@ -23,7 +23,7 @@ def swing(p, t, club, glower=True):
     p.spread(b - 0.1, 42374, ALL, 6.0, name="Electrogenetic Force", base=180)
     if w in (0, 180): spots = [(-10.5, -19), (-10.5, -6.5), (-10.5, 6.5), (-10.5, 19), (10.5, -19), (10.5, -6.5), (10.5, 6.5), (10.5, 19)]
     else: spots = [(-8, -18.5), (0, -11), (8, -18.5), (-11, -9.5), (-8, 18.5), (0, 11), (8, 18.5), (11, 9.5)]
-    p.go(b - 0.1, dict(zip(ALL, spots)))
+    p.go(b - 0.1, dict(zip(ALL, spots)), exact=True)
 
 
 def flare(p, t):

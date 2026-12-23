@@ -29,7 +29,7 @@ def fires(p, t, kind, s, who=None, side=0):
         for g, x in ((G1, -8), (G2, 8)): p.stack(t, 31167, g[1], g, 6.0, name="Forcible Fire III"); p.camp(t, [(g, (x, 0) if not side else (side * 10, -8 if x < 0 else 9))])
     else:
         spots = [(-15, -13), (-15, 0), (-15, 13), (-5, 8), (5, 8), (15, 13), (15, 0), (15, -13)] if not side else [(side * a, b) for a in (4.5, 16) for b in (-16, -6, 5, 16)]
-        p.spread(t, 31168, ALL, 6.0, name="Forcible Fire II"); p.go(t, dict(zip(["H1", "T1", "D3", "D1", "D2", "D4", "T2", "H2"], spots)))
+        p.spread(t, 31168, ALL, 6.0, name="Forcible Fire II"); p.go(t, dict(zip(["H1", "T1", "D3", "D1", "D2", "D4", "T2", "H2"], spots)), exact=True)
 
 
 def aligned(p, t, two): p.cast(t, 31163, 5.0); p.status(t + 1.0, two, 3412, 60.0)

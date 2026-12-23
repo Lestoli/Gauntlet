@@ -59,11 +59,11 @@ def pull(p):
     p.mark(138, "Act 3"); p.move(138.0, BOSS, 0, 0); p.say_cast(142.9, 28341, 4.0); p.say_cast(155.1, 27185, 4.0); p.cast(161.9, 27170, 4.5); d = p.one(CARD)
     far, near = HEALS + ["D3", "D4"], TANKS + ["D1", "D2"]
     def jump(t, who, q, others): p.move(t - 0.3, BOSS, *q, deg(-q[0], -q[1]), speed=60); p.spread(t, 27171, [who], 10.0, name="Kothornos Kick", base=190); p.go(t, {who: q}, t + 0.2)
-    def quake(t, aid, who, q, off): p.show(t - 0.2, aid); p.aimed(t, 27173, cone(50, 45), who, *q, name="Kothornos Quake", base=170); p.go(t, {s: (q[0] + at(off + 52 * (i - 1.5), 6.0)[0], q[1] + at(off + 52 * (i - 1.5), 6.0)[1]) for i, s in enumerate(who)}, t + 0.2)
-    q1 = at(d, 14.0); jump(163.3, "T1", q1, None); p.camp(163.3, [([s for s in near if s != "T1"], at(d + 180, 3.0)), (far, at(d + 180, 8.0))]); quake(167.4, 28276, near, q1, d + 180)
+    def quake(t, aid, who, q, off): p.show(t - 0.2, aid); p.aimed(t, 27173, cone(50, 45), who, *q, name="Kothornos Quake", base=170); p.go(t, {s: (q[0] + at(off + 52 * (i - 1.5), 5.0)[0], q[1] + at(off + 52 * (i - 1.5), 5.0)[1]) for i, s in enumerate(who)}, t + 0.2)
+    q1 = at(d, 14.0); jump(163.3, "T1", q1, None); p.camp(163.3, [([s for s in near if s != "T1"], at(d + 180, 3.0)), (far, at(d + 180, 8.0))]); quake(167.4, 28276, near, q1, d)
     soak(p, 156.0, 168.2, "H", [(s, d + 180 + (-66, -118, 66, 118)[i], 17.0) for i, s in enumerate(far)])
     thorn(p, 156.0, 170.2, "K", d, 20.0, False); p.push(170.2, 27152, 13.0, *at(d, 20.0), name="Hemitheos's Water IV", base=180); p.go(170.1, {s: (at(d, 20.0)[0] + at(d + 180 + 7 * (i - 3.5), 9.0)[0], at(d, 20.0)[1] + at(d + 180 + 7 * (i - 3.5), 9.0)[1]) for i, s in enumerate(ALL)}, 170.4)
-    q2 = at(d + 180, 15.0); jump(173.8, "H1", q2, None); soak(p, 156.0, 174.4, "L", [(s, d + (-75, -25, 25, 75)[i], 12.0) for i, s in enumerate(near)]); p.camp(173.7, [(["H2", "D3", "D4"], (0, 0))]); quake(177.8, 27172, far, q2, d)
+    q2 = at(d + 180, 15.0); jump(173.8, "H1", q2, None); soak(p, 156.0, 174.4, "L", [(s, d + (-75, -25, 25, 75)[i], 12.0) for i, s in enumerate(near)]); p.camp(173.7, [(["H2", "D3", "D4"], (0, 0))]); quake(177.8, 27172, far, q2, d + 180)
     sight(p, 187.7); p.cast(201.8, 27179, 5.0); p.buster(201.8, 27179, 0, 850, "Heart Stake", gives=[(2939, 5.0)]); p.buster(205.0, 28279, 0, 850, "Heart Stake", on="OT", icon=None)
 
     p.mark(209, "Act 4"); p.move(208.0, BOSS, 0, 0); p.say_cast(214.1, 28342, 4.0); stream(p, 223.3); p.say_cast(232.5, 27186, 4.0); stream(p, 240.6)

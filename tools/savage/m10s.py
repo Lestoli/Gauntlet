@@ -217,8 +217,8 @@ def pull(p):
     for n, t in enumerate((484.2, 494.7, 505.1, 515.5)):
         side = 1 if insane(p, t, n, True) >= 0 else -1; s = runners[n]
         # Whoever's turn it is gets clear of everyone as the blast on them goes.
-        p.spread(t + 2.7 + 1.4, 46513 if n == 2 else 46512, [s], 15.0, name="Bailout", s=1.0, base=190)
-        p.go(t + 4.0, {s: (0, -19 * side)}); p.camp(t + 4.0, [([o for o in g if o != s], (x, -3 * side)) for g, x in ((W, -13), (E_, 13))])
+        p.spread(t + 5.4, 46513 if n == 2 else 46512, [s], 15.0, name="Bailout", s=1.0, base=190)
+        p.go(t + 5.3, {s: (0, -19 * side)}, exact=True); p.camp(t + 5.3, [([o for o in g if o != s], (x, -3 * side)) for g, x in ((W, -13), (E_, 13))])
     p.move(521.0, RED, -4, -5); p.move(521.0, BLUE, 4, -5); dare(p, 527.0); p.show(532.2, 46458); p.show(532.2, 46459, by=BLUE)
     dip(p, 542.1, E_, 6, 0, [22.5, 67.5, 112.5, 157.5], 9.0); inferno(p, 544.6, W, west)
     p.say_cast(551.6, 46530, 4.3); on = "H1"; p.icon(547.0, on, 666)

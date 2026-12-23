@@ -69,7 +69,7 @@ def ekpyrosis(p, cast, t, t2):
     p.cast(cast, 33566, 4.0); s = p.one([-1, 1]); p.aoe(t, 34435, circle(24), 18 * s, 0, s=7.0, name="Ekpyrosis", base=350); rows = p.mix([-12, 0, 12])[:2]; safe = next(z for z in (-12, 0, 12) if z not in rows)
     for z in rows:
         for n in range(4): p.aoe(cast + 7.2 + 2.1 * n, 33567 if n == 0 else 33568, circle(6), -s * (18 - 8 * n), z, s=6.0 if n == 0 else 0.0, name="Ekpyrosis", base=260)
-    p.camp(t - 0.1, [(ALL, (-15 * s, safe * 0.98))]); p.spread(t2, 33570, ALL, 6.0, name="Ekpyrosis"); p.go(t2, dict(zip(ALL, [(-s * x, z) for x, z in (((18.5, -7), (11.5, -7), (4.5, -7), (18.5, 0), (11.5, 0), (4.5, 7), (18.5, 7), (11.5, 7)) if safe == 0 else [(x, safe - (1 if safe > 0 else -1) * d) for x, d in ((18.5, 0), (11.5, 0), (4.5, 0), (18.5, 7), (11.5, 7), (4.5, 7), (18.5, 14), (11.5, 14))])])))
+    p.camp(t - 0.1, [(ALL, (-15 * s, safe * 0.98))]); p.spread(t2, 33570, ALL, 6.0, name="Ekpyrosis"); p.go(t2, dict(zip(ALL, [(-s * x, z) for x, z in (((18.5, -7), (11.5, -7), (4.5, -7), (18.5, 0), (11.5, 0), (4.5, 7), (18.5, 7), (11.5, 7)) if safe == 0 else [(x, safe - (1 if safe > 0 else -1) * d) for x, d in ((18.5, 0), (11.5, 0), (4.5, 0), (18.5, 7), (11.5, 7), (4.5, 7), (18.5, 14), (11.5, 14))])])), exact=True)
 
 
 def pull(p):

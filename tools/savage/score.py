@@ -69,10 +69,8 @@ if "--github" in sys.argv: print("::notice title=" + book["Key"] + "::" + text.r
 else: print(text)
 for seg in trace["Segments"]:
     for v in seg["Variants"]:
-        if any(e["k"] == "death" for e in v["Events"]):
+        bad = any(e["k"] == "death" for e in v["Events"]) or v["Actors"].get("_rolled", {}).get("Name", "").split("/")[-1] in ("8", "15")
+        if bad:
             print("PULL", v["Source"], v["Actors"].get("_rolled", {}).get("Name"))
             for e in v["Events"]:
-                if e.get("ps") and 39 < e["t"] < 57.4: print("TR", round(e["t"], 2), e["k"], e.get("id"), " ".join(f"{k}:{p[0]-cx:.0f},{p[1]-cz:.0f}" for k, p in e["ps"].items()))
-        kinds = defaultdict(int)
-        for e in v["Events"]: kinds[e["k"]] += 1
-        print("END", max(e["t"] for e in v["Events"]), dict(kinds)) if v is seg["Variants"][0] else None
+                if 52 < e["t"] < 58.6 and e["k"] in ("pos", "act", "death", "status", "press", "ctl", "cast"): print("TR", json.dumps({k: ({a: [round(c, 1) for c in b] for a, b in x.items()} if k == "ps" else x) for k, x in e.items() if k not in ("x", "z", "cx", "cz")}))

@@ -126,7 +126,7 @@ Pandora with Sinbound Thunder III (5y) on everyone at each of the eight pulses b
 ## The Last Waltz (`waltz`): an original fight
 
 Not one of the game's: the Oracle of Darkness in FRU's arena, 187 s to the enrage, everything read off debuffs and timers.
-- Waltz / Encore: Fires and Waters by timer, turning a quarter a beat the way the arrows say; the hourglass is north for the first beat. In the Encore new arrows come half way and may turn it about.
+- Waltz / Encore: Fires and Waters by timer, the hourglass at the edge is north and slides a quarter round after each beat, its arrows (status 2970, as FRU's) saying which way; in the Encore it may turn about. The arrows were on the boss at first (lockon 156/157): nobody saw them there.
 - Rondo: Light / Dark Resistance Down running out means take a tower of the other colour (`bane` kills on its own); it leaves its own for the round after next. The others bait the hourglasses.
 - Pass the Powder: `BUGS`: Powder Mark (2451) passes to whoever its blast hits and takes Wyrmfang (3264, KO as it runs out) off them.
 - `waltz_wrong.py` is the same with a mistake a pull; put it on line 1 of `check.txt` after touching the fight: every kind of mistake should cost a death. Never commit what it builds.

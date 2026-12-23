@@ -16,11 +16,11 @@ def pulsar(p, t, base=330): p.raid(t, 40282, 5.0, base, "Shockwave Pulsar")
 
 
 def waltz(p, t, beats, name):
-    """Each beat one support and one damage dealer burn (Fire) and one of each has to be stood with (Water). The hourglass
-    is north for the first beat; the arrows on her say which way everything goes round, a quarter turn a beat.
+    """Each beat one support and one damage dealer burn (Fire) and one of each has to be stood with (Water). The hourglass at
+    the edge is north: after each beat it slides a quarter round, and everyone's places with it; its arrows say which way.
     Fire: the support's at north, the other's across. Water: the supports on the left of north, the damage dealers right."""
     p.mark(t - 4, name); p.say_cast(t, 40269, 4.0); north = 45 * p.r.randrange(8); n = len(beats)
-    p.enemy(t, f"NG{int(t)}", 17837, GLASS, *at(north, 18.5), north + 180, until=beats[-1] + 1.0, radius=1.0)
+    glass = p.enemy(t, f"NG{int(t)}", 17837, GLASS, *at(north, 18.5), north + 180, until=beats[-1] + 1.0, radius=1.0)
     plan = {}
     for k, group in (("S", SUP), ("D", DPS)):
         while True:
@@ -28,10 +28,15 @@ def waltz(p, t, beats, name):
             if all(a != b for a, b in zip(burn, wet)): break
         plan[k] = (burn, wet)
         for i, b in enumerate(beats): p.status(t + 0.4, burn[i], FIRE, b - t - 0.4); p.status(t + 0.4, wet[i], WATER, b - t - 0.4)
-    # In the longer one she may turn the whole thing about half way: a new pair of arrows.
+    # In the longer one it may turn about after the third beat.
     turns = [p.one([1, -1])] * (n - 1)
-    p.icon(t + 1.0, BOSS, 156 if turns[0] > 0 else 157)
-    if n == 4: turns[2] = p.one([1, -1]); p.icon(beats[1] + 0.6, BOSS, 156 if turns[2] > 0 else 157)
+    if n == 4: turns[2] = p.one([1, -1])
+    # The arrows of the duty's own hourglasses, for as long as it stands there; then it goes, round the edge.
+    for i, w in enumerate(turns):
+        since = beats[i - 1] + 2.0 if i else t + 0.6
+        p.status(since, glass, 2970, beats[i] - since, par=0x15C if w > 0 else 0x10D)
+        here = north + 90 * sum(turns[:i])
+        for k in range(1, 7): q = here + 15 * w * k; p.move(beats[i] + 0.2 + 0.25 * k, glass, *at(q, 18.5), f=(q + 180) % 360, speed=20.0)
     way = north
     for i, b in enumerate(beats):
         if i: way += 90 * turns[i - 1]

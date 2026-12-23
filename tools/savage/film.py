@@ -89,7 +89,8 @@ if roll:
     for e in roll["Events"]:
         if e["k"] == "status" and e["id"] == 2970:
             x, z = where[e["who"]]; a = next((n for n, v in frames[len(frames) // 2]["e"].items() if math.hypot(v[0] - x, v[1] - z) < .6), None)
-            if a: TURNS.append(dict(t=e["t"], who=a, par=e["par"]))
+            if key.startswith("waltz"): f = next((f for f in frames if f["t"] >= e["t"]), frames[-1]); a = next((n for n in f["e"] if base(n) == 17837), None)
+            if a: TURNS.append(dict(t=e["t"], who=a, par=e["par"], d=e["d"] if key.startswith("waltz") else 14))
 VANISH = {}
 for e in by["act"]:
     if "/hide/" in DRAWN.get(e["id"], [0] * 5 + [""])[5] and not hidden(e["a"]): VANISH.setdefault(e["a"], []).append((e["t"], min((x["t"] for k in ("act", "cast") for x in by[k] if x["a"] == e["a"] and x["t"] > e["t"] + .5), default=1e9)))
@@ -315,7 +316,7 @@ def frame(p, t):
         tied = next((e for e in by["tether"] if e["a"] == a and e.get("id") in CLONES and e["t"] <= t < e["t"] + e.get("d", 5)), None)
         if tied: p.text(CLONES[tied["id"]][1], ex, ey, 13, CLONES[tied["id"]][0], 1, True, True)
         for e in TURNS:
-            if e["who"] == a and 0 <= t - e["t"] < 14: arrow_ring(p, px, py, r + 9, e["par"] == 0x15C, ORANGE, min(1, 14 - (t - e["t"])), t, 2)
+            if e["who"] == a and 0 <= t - e["t"] < e["d"]: arrow_ring(p, px, py, r + 9, e["par"] == 0x15C, ORANGE, min(1, 14 - (t - e["t"])), t, 2)
         for e in by["icon"]:
             if e["who"] == a and 0 <= t - e["t"] < 8 and e["id"] in (156, 157): arrow_ring(p, px, py, r * 1.9, e["id"] == 156, ORANGE, min(1, 8 - (t - e["t"])), t)
     # ---- the party

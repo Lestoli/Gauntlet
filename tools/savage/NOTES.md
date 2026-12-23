@@ -122,3 +122,12 @@ Pandora with Sinbound Thunder III (5y) on everyone at each of the eight pulses b
 - Heavensfall is dealt again until everyone has a way round the twisters and puddles.
 - Tenstrike and Grand Octet still play one recording back. Grand Octet wipes the bots every time: it needs writing, from the static's strat.
 
+
+## The Last Waltz (`waltz`): an original fight
+
+Not one of the game's: the Oracle of Darkness in FRU's arena, 187 s to the enrage, everything read off debuffs and timers.
+- Waltz / Encore: Fires and Waters by timer, turning a quarter a beat the way the arrows say; the hourglass is north for the first beat. In the Encore new arrows come half way and may turn it about.
+- Rondo: Light / Dark Resistance Down running out means take a tower of the other colour (`bane` kills on its own); it leaves its own for the round after next. The others bait the hourglasses.
+- Pass the Powder: `BUGS`: Powder Mark (2451) passes to whoever its blast hits and takes Wyrmfang (3264, KO as it runs out) off them.
+- `waltz_wrong.py` is the same with a mistake a pull; put it on line 1 of `check.txt` after touching the fight: every kind of mistake should cost a death. Never commit what it builds.
+

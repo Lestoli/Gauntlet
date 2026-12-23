@@ -48,6 +48,8 @@ HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 16
         2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 3263: ("CLAW", (1, .35, .3)), 3264: ("FANG", (.4, .65, 1)), 2463: ("AERO", GREEN), 4174: ("QUIETUS", VIOLET), 4208: ("RETURN", GOLD), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
 RADIUS = {2461: 6, 2460: 6, 2463: 15, 1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
 HELD.update({3323: ("DARK DOWN", VIOLET), 3364: ("DOOM", (1, .25, .6)), 4164: ("LIGHT DOWN", GOLD), 4766: ("FAR", GREEN), 4767: ("NEAR", VIOLET), 4768: ("DON'T MOVE", (1, .4, .25))})
+HELD.update({2451: ("POWDER", (1, .45, .2))}); RADIUS[2451] = 6
+if key.startswith("waltz"): NAMES.update({33258: "Light tower", 36134: "Dark tower", 40274: "Powder Blast"}); HELD.pop(1668)
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 frames = [e for e in EV if e["k"] == "film"]
 TIMES = [f["t"] for f in frames]
@@ -67,7 +69,7 @@ GROUND = {2001151: ("neurolink", (.45, .8, 1), 2.0), 2001150: ("fire", (1, .35, 
 name = lambda i: NAMES.get(i) or book["Actions"].get(str(i), {}).get("Name") or f"#{i}"
 def tint(i):
     d = DRAWN.get(i, [0] * 5 + [""])
-    return GOLD if d[3] in (482, 483) else VIOLET if d[3] in (484, 486, 501) else None
+    return GOLD if d[3] in (482, 483) else VIOLET if d[3] in (484, 485, 486, 501) else None
 
 # Each moment's hits together, for the list at the side.
 FEED = []

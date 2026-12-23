@@ -5,7 +5,7 @@ Only the game's own actions, marks and debuffs are used, none of them the way a 
 from lib import *
 
 FIRE, WATER, POWDER, FANG, WARD, LIGHT_DOWN, DARK_DOWN = 2455, 2461, 2451, 3264, 1668, 4164, 3323
-BUGS = [dict(Status=POWDER, Action=40274, Seconds=6.5, Radius=6.0, Passes=True, Ward=WARD, WardSeconds=30.0, Cures=[FANG]),
+BUGS = [dict(Status=POWDER, Action=40274, Seconds=6.5, Radius=6.0, Passes=True, Ward=WARD, WardSeconds=21.0, Cures=[FANG]),
         dict(Status=FANG, Dies="holder", Why="Wyrmfang ran out: no powder blast took it off")]
 FIGHT = Fight("waltz", "The Last Waltz (Ultimate, original)", 1238, 17831, "Oracle of Darkness", 188.0, auto=40264, auto_base=140, hp=52.0, start=(0, 0),
               floors={40: 1, 41: 1}, wears=(0x100041F53, [0x0, 0x10001]), bugs=BUGS)
@@ -45,7 +45,7 @@ def waltz(p, t, beats, name):
 
 def dance(p, t):
     """On whoever is farthest from her, then on whoever is nearest: a tank each time, the other tank out of it."""
-    p.say_cast(t, 40283, 5.0)
+    p.mark(t - 5, "Somber Dance"); p.say_cast(t, 40283, 5.0)
     p.baited(t + 0.6, 40284, circle(8, Centre="target"), ["far"], base=620, name="Somber Dance", stands=["T1"])
     p.baited(t + 3.6, 40285, circle(8, Centre="target"), ["near"], base=620, name="Somber Dance", stands=["T2"])
     p.go(t + 0.4, {"T1": at(0, 18.0)}, t + 3.9); p.go(t + 0.2, {"T2": at(0, 3.0)}, t + 3.9, exact=True)

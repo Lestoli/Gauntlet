@@ -347,6 +347,11 @@ public sealed class Plugin : IAsyncDalamudPlugin
             case "sim":
                 MainWindow.Toggle();
                 break;
+            // "weather 78": tries a sky in the running fight, to find the one a fight really has.
+            case var look when look.StartsWith("weather ") && byte.TryParse(look[8..], out var sky):
+                Game.World.Map.SetWeather(sky, 0.5f);
+                ChatGui.Print($"Weather {sky}");
+                break;
             default:
                 Gauntlet.GauntletCore.Window.Toggle();
                 break;

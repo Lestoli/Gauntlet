@@ -9,7 +9,7 @@ Where the party stands is the static's strat, as Anthony described it (see each 
 
 usage: ucob_script.py <ucob.json.gz>   (replaces the written phases' pulls in place)
 """
-import gzip, json, math, random, sys
+import gzip, json, math, os, random, sys
 
 SUP = ["T1", "T2", "H1", "H2"]
 DPS = ["D1", "D2", "D3", "D4"]
@@ -149,7 +149,8 @@ class Twintania(Pull):
     def fireball(self, ti, ta, pool=NONTANK, tank=True):
         target = self.r.choice(pool)
         self.E(ti, "icon", who=target, id=117)
-        self.E(ta, "act", a=TW, id=9900, x=0.0, z=0.0, f=0.0, on=target, hits=[target])
+        together = [s for s in NONTANK if s == target or s not in self.busy(ta)] + (["T2" if self.holder_at(ta) == "T1" else "T1"] if tank else [])
+        self.E(ta, "act", a=TW, id=9900, x=0.0, z=0.0, f=0.0, on=target, hits=together)
         # Everyone but the tanks stacks behind the boss.
         boss, face = self.boss_at(ta)
         stack = at(boss, (face + 180.0) % 360.0, 2.0)
@@ -1340,6 +1341,21 @@ def main():
     a["9928"]["Spares"] = True
     # Deathstorm does a sliver of damage (so it shows who it caught).
     a["9929"]["Percent"] = max(a["9929"].get("Percent", 0.0), 1.0)
+    a["9897"]["SwapAfter"] = True
+    # What each does in points, before armour and mitigation (the recordings' shares of health, on the scale the savage
+    # fights use); those left out kill whoever is in them. Then weakened where they come too close together to be healed.
+    for i, k in {9895: 110, 9896: 300, 9900: 650, 9897: 640, 9901: 25, 9903: 45, 9912: 220, 9920: 170, 9921: 600, 9909: 110, 9908: 110, 9927: 40, 9926: 40, 9925: 80,
+                 9917: 190, 9918: 80, 9910: 640, 9919: 25, 9937: 220, 9938: 60, 9939: 220, 9936: 110, 9940: 300, 9941: 640, 9948: 180, 9950: 190, 9946: 180, 9943: 400,
+                 9951: 60, 9942: 230, 9905: 110}.items(): a[str(i)]["Base"] = float(k * 1000)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "savage"))
+    from build import bearable
+    for i, left in bearable([v for s in d["Segments"] for v in s["Variants"]], a).items():
+        if left < 0.995: a[i]["Base"] = float(round(a[i]["Base"] * left)); print(f"  weakened to be healable: {a[i]['Name'] or 'its swings'} {left:.0%}")
+    # One of these is for one person: a second in the same moment is ten times worse.
+    for s in d["Segments"]:
+        for v in s["Variants"]:
+            for e in v["Events"]:
+                if e["k"] == "act" and e["id"] in (9920, 9948, 9946) and v["Source"].startswith("written/"): e["one"] = True; e["vuln"] = 1.5
     # Heavensfall throws everyone out from the middle.
     d["Knockbacks"]["9912"] = {"Distance": 11.0, "From": "caster", "Delay": 0.3}
     # Meteor Stream's helper lands where it hits.

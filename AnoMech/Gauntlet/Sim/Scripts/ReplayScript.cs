@@ -78,6 +78,8 @@ public sealed class ReplayScript : IFightScript
         // Cast at the main tank with another hit to follow on whoever is second in aggro: the other tank
         // provokes during it, so the same tank takes both.
         public bool Voke;
+        // Leaves its tank unable to take the next one (Death Sentence): the other tank provokes as soon as it has landed.
+        public bool SwapAfter;
         // Weaker the further from its middle: Percent on the spot, down to FarPercent from Falloff yalms out.
         public float Falloff, FarPercent;
         // Drops everyone it hits to a single point of health (Earthquake).
@@ -2648,6 +2650,14 @@ public sealed class ReplayScript : IFightScript
             ctx.Provoke?.Invoke(swinger.Slot);
         var main = info.Auto ? ownTank ? Seat(e.on) is { Alive: true } own ? own : Seat(e.on == "T1" ? "T2" : "T1") : Seat("MT") : RangedTarget(e, caster) ?? Aimed(e);
         if (file.Holders.ContainsKey(e.id.ToString())) main = HolderFor(e) ?? main;
+        if (info.SwapAfter && main is { Slot: "T1" or "T2" })
+        {
+            var (had, takes) = (main.Slot, main.Slot == "T1" ? "T2" : "T1");
+            After(0.5f, () =>
+            {
+                if ((ctx.Aggro() ?? "T1") == had && H.Party().FirstOrDefault(p => p.Slot == takes) is { Alive: true, IsLocal: false, Handle: SimPartyNpc }) ctx.Provoke?.Invoke(takes);
+            });
+        }
         if (e.a != null && held.TryGetValue(e.a, out var grabbed) && H.Party().FirstOrDefault(p => p.Slot == grabbed.Slot) is { } taker) main = taker;
         // Aimed at someone and nobody is left alive to take it: the game would not fire it.
         if (!info.Auto && main == null && retargeted.TryGetValue(e, out var none) && none == null) return;

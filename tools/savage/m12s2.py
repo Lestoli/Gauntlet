@@ -42,7 +42,7 @@ def sobat(p, t):
     p.camp(t, [([s for s in ALL if s != "T1"], (0, 6))], t + 0.3)
     f = [0, 90, 180, 270][k]; p.aoe(t + 4.6, 46373, HALF, 0, 0, f, s=4.6, name="Double Sobat", base=330)
     p.camp(t + 4.5, [(ALL, at(f + 180, 5.0))])
-    p.spread(t + 7.0, 46374, TANKS, 10.0, name="Esoteric Finisher", base=900); p.go(t + 7.0, {"T1": (-15, -10), "T2": (15, -10)}); p.camp(t + 7.0, [(HEALS + DPS, (0, 11))])
+    p.spread(t + 7.0, 46374, TANKS, 10.0, name="Esoteric Finisher", base=760); p.go(t + 7.0, {"T1": (-15, -10), "T2": (15, -10)}); p.camp(t + 7.0, [(HEALS + DPS, (0, 11))])
 
 
 def bursts(p, t, seats, aid=46311, r_=15.0, spots=None):

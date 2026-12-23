@@ -22,7 +22,7 @@ def deluge(p, t, until):
     """The room floods; one of the four stands goes under with it."""
     p.raid(t, 26640, 5.0, 350, "Sewage Deluge"); gone = p.r.randrange(1, 5)
     p.map(t + 1.0, gone, 0x00200010); p.map(t + 5.5, 0, 0x00020001); p.map(t + 5.5, gone, 0x00020001)
-    p.zone(t + 5.5, f"flood{int(t)}", "flood", 0, 0, 0.0, d=until - t - 5.5, kills=False, hurts=45, why="stood in the sewage", count=gone); p.map(until, 0, 0x00080004); p.map(until, gone, 0x00080004)
+    p.zone(t + 5.5, f"flood{int(t)}", "flood", 0, 0, 0.0, d=until - t - 5.5, kills=False, hurts=28, why="stood in the sewage", count=gone); p.map(until, 0, 0x00080004); p.map(until, gone, 0x00080004)
     return gone
 
 

@@ -109,7 +109,7 @@ def pull(p):
     last = [hand[7]] + [s for s in ALL if s != hand[7]]; p.go(390.2, dict(zip(last, [(19.2, 2.6)] + [(-4, -12), (4, -12), (-12, -4), (12, -4), (-19, 8), (-6, 10), (6, 10)]))); ekpyrosis(p, 392.6, 400.4, 403.5); ultima(p, 411.7)
 
     p.mark(420, "Gaiaochos 2"); small(p, 425.9, 495.0); p.say_cast(437.0, 33583, 3.0); p.say_cast(443.1, 33575, 3.0); prs = [(ALL[i], ALL[i + 1]) for i in range(0, 8, 2)]; [p.tether(448.1, a, b, 9, 5.9) for a, b in prs]
-    q8 = geo(p, 453.2); p.go(453.6, dict(zip(ALL, q8)), 454.0, exact=True); two = adds(p, 456.6, False); p.camp(456.5, [(G1, two[0]), (G2, two[1])], 456.75); p.spread(457.7, 33582, ALL, 1.0, name="Divine Excoriation", base=170); p.go(457.55, {s: (two[k][0] + 1.1 * (1 if i % 2 else -1), two[k][1] + 1.1 * (1 if i > 1 else -1)) for k, g in enumerate((G1, G2)) for i, s in enumerate(g)}, 458.0, exact=True)
+    q8 = geo(p, 453.2); p.go(453.6, dict(zip(ALL, q8)), 454.0, exact=True); two = adds(p, 456.6, False); p.camp(456.5, [(G1, two[0]), (G2, two[1])], 456.75); p.spread(457.7, 33582, ALL, 1.0, name="Divine Excoriation", base=170); p.go(457.55, {s: tuple(C0[j] + ((two[k][j] - C0[j]) * (5.9 if i > 1 else 3.7) + (two[k][1 - j] - C0[1 - j]) * (1 if j else -1) * (1.4 if i % 2 else -1.4)) / 6.4 for j in (0, 1)) for k, g in enumerate((G1, G2)) for i, s in enumerate(g)}, 458.0, exact=True)
     p.show(454.0, 34182); p.say_cast(465.2, 33583, 3.0)
     for t in (476.2, 490.1):
         # Each through a pair, and only the front one feels it.

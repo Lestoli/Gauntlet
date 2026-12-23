@@ -25,7 +25,7 @@ def ids(folder, name):
 TAKEN = 0.7
 # What a party can live through: the most any one of them may be meant to take within so many seconds, as a share of their
 # health with nothing up. (A healer's or caster's; a tank's.) Attacks that go over it together are weakened together.
-SOFT, HARD = ((3.2, 0.78), (6.5, 1.05), (12.5, 1.55)), ((3.6, 0.92), (6.5, 1.15), (12.5, 1.65))
+SOFT, HARD = ((3.2, 0.72), (6.5, 0.96), (12.5, 1.42)), ((3.6, 0.92), (6.5, 1.15), (12.5, 1.65))
 
 
 def bearable(variants, actions):

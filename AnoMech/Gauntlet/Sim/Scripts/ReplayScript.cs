@@ -396,6 +396,8 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private readonly Dictionary<string, float> trusted = new();
     private readonly HashSet<string> wary = [];
+    // Where each bot has set off for: once on the way to its place it keeps going, however early it gets there.
+    private readonly Dictionary<string, Vector3> setOff = [];
     // Tethers a seat is to take (or give up), how far in front of their source it steps into them, and where it goes then.
     private readonly Dictionary<string, (bool Take, string[] From, float Reach, Vector3 To, float Until)> holds = new();
     // When a held spot must be reached by: the bot stays where it is until it has just time to get there.
@@ -1213,6 +1215,7 @@ public sealed class ReplayScript : IFightScript
         holds.Clear();
         trusted.Clear();
         wary.Clear();
+        setOff.Clear();
         spotBy.Clear();
         sharedAt.Clear();
         given.Clear();
@@ -2982,12 +2985,16 @@ public sealed class ReplayScript : IFightScript
             // or after its part is what its spot is for).
             var before = 99f;
             if (file.Strat?.Loose == true && assigned && spotBy.TryGetValue(bot.Slot, out var goBy)
+                && !(setOff.TryGetValue(bot.Slot, out var bound) && Vector3.Distance(bound, dropAt) < 0.05f)
                 && Now < goBy - Vector2.Distance(Flat(bot.Position), Flat(dropAt)) / BotRun - 1.0f)
             {
                 assigned = false;
                 home = bot.Position;
                 before = goBy - Now - 0.8f;
             }
+            // On its way there now: it does not think again on the last step because it is early.
+            else if (assigned) setOff[bot.Slot] = dropAt;
+            else setOff.Remove(bot.Slot);
             if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && NotDeadly(dropAt) && !(wary.Contains(bot.Slot) && threats.Any(t => t.Main == null && t.Due < 2.5f && !t.Wanted.Contains(bot.Slot) && spots.TryGetValue(bot.Slot, out var stay) && t.Due <= stay.Until - Now && Inside(t.Area, dropAt))) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
             {
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.

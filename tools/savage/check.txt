@@ -1,4 +1,4 @@
-ucob hello2
+ucob
 8
 ucob
 --kill 8159:60-150

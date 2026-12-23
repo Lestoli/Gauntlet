@@ -1183,9 +1183,13 @@ class Heavensfall(Pull):
             l = d2(a, b) or 1.0; u = max(0.0, min(1.0, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l ** 2))
             return d2(p, (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u))
         start = {s: at((0.0, 0.0), *dodge[s]) for s in ALL}; out = {s: at((0.0, 0.0), mine[s], 16.0) for s in ALL}
-        for _ in range(400):
-            twisted = r.sample(ALL, 4)
-            if all(off(start[w], start[s], out[s]) > 2.4 and off(start[w], out[s], at((0.0, 0.0), mine[s], 10.5)) > 2.0 for w in twisted for s in ALL if s != w): break
+        away = {s: at((0.0, 0.0), dodge[s][0], 15.0) for s in ALL}      # straight out first, clear of the ones beside them
+        fewest = 99
+        for _ in range(300):
+            some = r.sample(ALL, 4)
+            close = sum(off(start[w], away[s], out[s]) < 2.6 for w in some for s in ALL)
+            if close < fewest: fewest, twisted = close, some
+            if not close: break
         twisters = [at((0.0, 0.0), *dodge[s]) for s in twisted]
         for i, seat in enumerate(twisted):
             key = f"0.0:HW{i}"
@@ -1196,11 +1200,13 @@ class Heavensfall(Pull):
         # Straight out the way of their towers (off the twisters, well apart for the Megaflares); Heavensfall's
         # knockback then throws them to it.
         for seat in ALL:
-            self.spot(13.6, seat, at((0.0, 0.0), mine[seat], 16.0), 20.0, hold=True)
+            self.spot(13.6, seat, away[seat], 14.45, hold=True)
+            self.spot(14.45, seat, out[seat], 20.0, hold=True)
         # Megaflare's puddles under four wherever they have got to; everyone waits off all of them, near their way out.
         puddled = r.sample(ALL, 4)
         def reached(seat, secs):
-            a, b = start[seat], out[seat]; u = min(1.0, secs * 6.2 / max(0.1, d2(a, b)))
+            if secs <= 0.85: return away[seat]
+            secs -= 0.85; a, b = away[seat], out[seat]; u = min(1.0, secs * 6.2 / max(0.1, d2(a, b)))
             return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
         pools = [reached(s, 1.45) for s in puddled]
         for i, seat in enumerate(puddled):
@@ -1211,7 +1217,7 @@ class Heavensfall(Pull):
             tries = [at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 9, -9, 18, -18, 27, -27) for dr in (13.0, 14.5, 11.5, 16.0, 17.5, 10.0)]
             here = reached(seat, 1.9)
             way = lambda a, b, by=2.3: all(off(w, a, b) > by for w in twisters)
-            last = [at((0.0, 0.0), mine[seat] + db, dr) for dr, db in ((10.0, 0.0), (10.0, 6.0), (10.0, -6.0), (9.3, 0.0), (9.5, 10.0), (9.5, -10.0), (8.5, 0.0))]
+            last = [at((0.0, 0.0), mine[seat] + db, dr) for db in (0, 6, -6, 12, -12, 18, -18) for dr in (10.0, 9.3, 8.6)]
             clear = [p for p in tries if all(d2(p, q) > 4.6 for q in pools) and way(here, p)]
             both = [(p, q) for p in clear for q in last if way(p, q)]
             wait, final = both[0] if both else ((clear or tries)[0], next((p for p in last if way(p, p)), last[0]))

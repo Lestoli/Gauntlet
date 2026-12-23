@@ -165,7 +165,7 @@ def pull(p):
         p.icon(t - 5, two, 234)
         for i, s in enumerate(two):
             a = side + 45 + 180 * i + (n - 1.5) * 24
-            p.spread(t + 1.6, 37267, [s], 6.0, name="Poison Sting", s=6.0, base=180)
+            p.spread(t + 1.6, 37267, [s], 6.0, name="Poison Sting", s=6.0, base=150)
             free = lambda q: not any(-0.4 < w - t - 1.6 < 1.4 and inside(rect(45, 10), x, z, f, *q, 0.8) for w, x, z, f in lanes) and all(math.dist(q, l) > 11.5 for l in laid)
             q = next((at(a + d, r) for d in (0, 10, -10, 20, -20, 30, -30, 40, -40, 55, -55, 70, -70) for r in (18.5, 14.5) if free(at(a + d, r))), at(a, 18.5)); laid.append(q); p.go(t + 1.6, {s: q})
             p.drop(t + 1.6, f"PS{n}{i}", s)

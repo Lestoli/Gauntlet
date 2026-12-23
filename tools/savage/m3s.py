@@ -12,7 +12,7 @@ def impact(p, t, n):
 
 def sandwich(p, t, n):
     p.tanks_shared(t, 37923, 5.0, 620, "Knuckle Sandwich", icon=467, spot=(0, -7))
-    for i in range(1, n): p.tanks_shared(t + 1.05 * i, 37924, 0, 480, "Knuckle Sandwich", icon=None, spot=None)
+    for i in range(1, n): p.tanks_shared(t + 1.05 * i, 37924, 0, 400, "Knuckle Sandwich", icon=None, spot=None)
     p.camp(t + 1.05 * n, [(TANKS, (0, -7))]); p.camp(t + 1.05 * n, [(HEALS + DPS, (0, 7))])
 
 

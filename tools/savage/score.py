@@ -68,10 +68,10 @@ for (rank, what), hits in sorted(found.items(), key=lambda kv: (kv[0][0], -len(k
     seats = defaultdict(int)
     for h in hits:
         for s in h[3]: seats[s] += 1
-    t, _, src, who, ps, e = hits[0]
+    t, run, src, who, ps, e = hits[0]
     c = f" from ({e['cx'] - cx:.0f},{e['cz'] - cz:.0f}) f{e.get('f', 0)}" if "cx" in e else ""
     out.append(f"{len(hits)}x {what} [{ts[0]:.0f}{'-%.0f' % ts[-1] if ts[-1] - ts[0] > 1 else ''}s] " + " ".join(f"{s}:{n}" for s, n in sorted(seats.items()))
-               + f" | {src.split('/')[-1]}{c} " + (" ".join(f"{s}{'*' if s in who else ''}{p[0]:.0f},{p[1]:.0f}" for s, p in ps.items()) if len(out) < 20 else ""))
+               + f" | {run.split('/')[-1]}:{src.split('/')[-1]}{c} " + (" ".join(f"{s}{'*' if s in who else ''}{p[0]:.0f},{p[1]:.0f}" for s, p in ps.items()) if len(out) < 20 else ""))
 text = "\n".join(out)
 if "--github" in sys.argv: print("::notice title=" + book["Key"] + "::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 else: print(text)

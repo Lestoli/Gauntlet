@@ -245,6 +245,16 @@ def solve(p, t0, t1, only=None, rounds=10):
         here = np.array([ways[s].at(e["t"]) for s in ALL if s in ways], np.float32); who = [s for s in ALL if s in ways]
         got = [s for s, o in zip(who, covered(i, *c, here, 0.1)) if o and s not in hits]
         if got: p.warn.append(f"caught {i['Name']} ({e['id']}) at {e['t']:.0f}s from ({c[0]:.0f},{c[1]:.0f}) f{c[2]:.0f}"); p.caught = getattr(p, "caught", []) + [(e["id"], e["t"], got, [tuple(round(float(q)) for q in ways[s].at(e["t"])) for s in got])]
+    # Where the floor is deadly in between, they stay put until they have to go: nobody wanders back to the boss over a hole.
+    deadly = [(e["t"], u) for e, u in floors if e.get("v") and e["n"] != "outrect"]
+    if deadly:
+        for s in order:
+            legs = ways[s].legs; after = min((q for q in fixed[s] if q[0] > t1), key=lambda q: q[0], default=None)
+            for n, l in enumerate(legs):
+                nxt = legs[n + 1] if n + 1 < len(legs) else ([after[0], after[1], after[3], after[4]] if after else None)
+                end = nxt[0] - math.hypot(nxt[2] - l[2], nxt[3] - l[3]) / RUN - 0.75 if nxt else 1e9
+                end = min(end, max((u for a, u in deadly if a < min(end, l[1] + 60) and u > l[1]), default=l[1]), l[1] + 60)
+                if end > l[1]: l[1] = end
     for s in order:
         for a, b, x, z in ways[s].legs:
             if b < t0 or a > t1 or any(abs(q[3] - x) < 0.01 and abs(q[4] - z) < 0.01 and q[0] <= a + 0.01 and q[1] >= b - 0.01 for q in fixed[s]): continue

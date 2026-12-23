@@ -62,9 +62,11 @@ def pull(p):
     base = r.randrange(0, 360, 45)
     for i in range(6): c = clone(p, 108.6, f"RC{i}", *at(60 * i, 7.0), 60 * i, 139.0); p.tether(113.8, c, order[1 + i], 368 if i < 3 else 369 if i < 5 else 367, 14.0)
     p.tether(113.8, BOSS, one, 374, 14.0)
-    p.cast(127.3, 46307, 5.7); p.spread(127.8, 46308, [one], 5.0, name="Firefall Splash", base=170); p.move(127.7, BOSS, *at(base, 16.0), base + 180)
-    waves = [s for s in ALL if s != one][:4]; x, z = at(base, 16.0)
-    p.go(127.7, {one: at(base, 19.2)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
+    p.cast(127.3, 46307, 5.7); p.spread(127.8, 46308, [one], 5.0, name="Firefall Splash", base=170); p.move(127.7, BOSS, at(base, 16.0)[0], at(base, 16.0)[1] * 0.7, base + 180)
+    # The room is not as deep as it is wide.
+    deep = lambda d, r: (at(d, r)[0], at(d, r)[1] * 0.7)
+    waves = [s for s in ALL if s != one][:4]; x, z = deep(base, 16.0)
+    p.go(127.7, {one: deep(base, 19.2)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
     p.go(127.7, {s: tuple(u + v for u, v in zip((x, z), at(base + 180 + (-45 + 15 * i), 9.0))) for i, s in enumerate([s for s in ALL if s != one])}, 128.7, exact=True)
     p.show(131.0, 46310); bursts(p, 131.5, three, r_=14.0, spots=[at(base + d, 18.0) for d in (60, 180, 300)]); p.camp(131.4, [([s for s in ALL if s not in three], (0, 0))])
     groups = [[slam[0], one, three[0], proj[0]], [slam[1], three[1], three[2], proj[1]]]

@@ -40,7 +40,9 @@ jobs:
           done
       - name: Roll the fights
         shell: bash
-        run: python tools/savage/build.py $(sed -n 1p tools/savage/check.txt) --data data
+        run: |
+          python -m pip install -q numpy
+          sed -n 1p tools/savage/check.txt | tr -d '\r' | tr ' ' '\n' | grep . | xargs -P 4 -I{} python tools/savage/build.py {} --data data
       - name: Build
         shell: bash
         run: |

@@ -43,7 +43,7 @@ for seg in trace["Segments"]:
                 note((f"{seg['Name']}: " if many else "") + f"DEATH {e.get('cause', '')[:60]}" + (f" (already down to {round(e['hp'] / 20) * 20:.0f}%)" if e.get("hp", 100) < 85 else ""), [e["who"]], 0)
             if e["k"] != "act" or str(e["id"]) not in acts: continue
             info = acts[str(e["id"])]
-            if info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue
+            if info.get("Auto") or not (info.get("Base") or info.get("Percent")) or info.get("Base", 0) > 9e6: continue
             near = [w for w in written[e["id"]] if abs(w["t"] - e["t"]) < 0.4 and not w.get("seen")]
             if not near: continue
             seat = e.get("on")

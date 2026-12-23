@@ -449,7 +449,7 @@ public sealed class ReplayScript : IFightScript
     private int pushed;
     private float pushedBy, pushFrom;
     // For the check: a phase change moved everything from "from" on by so much; these mechanics never came, these ran on.
-    public static Action<float, float, string[], string[]>? Moved;
+    public static Action<float, float, string[], string[]>? PhaseChanged;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
     private readonly List<(float At, Action Run)> later = [];
@@ -934,7 +934,7 @@ public sealed class ReplayScript : IFightScript
         endsAt = now.End;
         pushedBy += by;
         replan = true;
-        Moved?.Invoke(at, by, [.. never], [.. begun]);
+        PhaseChanged?.Invoke(at, by, [.. never], [.. begun]);
         Log($"phase change {pushed} at {t:0.0}s ({(byHealth ? $"{push.Hp:P0} health" : "the clock")}): goes on at {over:0.0}s, moved {by:+0.0;-0.0}s; plays out {string.Join(", ", begun.Where(g => now.Ends.GetValueOrDefault(g) > t))}; skips {string.Join(", ", never)}");
     }
 

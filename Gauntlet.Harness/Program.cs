@@ -382,7 +382,7 @@ public static class Program
         N("MapEffects", new FakeMapEffects());
         N("Waymarks", new FakeWaymarks());
         Gauntlet.Sim.Scripts.ReplayScript.Said = id => Trace.Say(id);
-        Gauntlet.Sim.Scripts.ReplayScript.Moved = (from, by, never, begun) => Trace.Note("push", new() { ["from"] = MathF.Round(from, 2), ["by"] = MathF.Round(by, 2), ["never"] = never, ["begun"] = begun });
+        Gauntlet.Sim.Scripts.ReplayScript.PhaseChanged = (from, by, never, begun) => Trace.Note("push", new() { ["from"] = MathF.Round(from, 2), ["by"] = MathF.Round(by, 2), ["never"] = never, ["begun"] = begun });
         N("Director", NullService.Create<IInstanceContentDirector>(new()
         {
             ["BattleTalk"] = a => { Trace.Say((uint)a![1]!); return true; },

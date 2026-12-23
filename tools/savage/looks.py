@@ -96,7 +96,7 @@ def look(path, n=0):
             if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF not in (4, rests.get(str(e["i"]), 4)): found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
         for e in ev:
             info = acts.get(str(e["id"])) if e["k"] == "act" else None
-            if not info or info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue
+            if not info or info.get("Auto") or not (info.get("Base") or info.get("Percent")) or info.get("Base", 0) > 9e6: continue
             wrong = ground(info, DRAWN.get(e["id"], NONE))
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
             if not e.get("hits") and not e.get("on") and not any(e["t"] - 14 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))

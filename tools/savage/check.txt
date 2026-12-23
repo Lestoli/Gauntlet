@@ -1,2 +1,2 @@
-m10s m7s2 m9s p11s p12s2 p4s2 p8s2 m2s m12s1
-6
+m7s2 p11s verdict
+8

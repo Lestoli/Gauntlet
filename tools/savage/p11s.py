@@ -133,7 +133,7 @@ def ties(p, t, until):
 
 def pull(p):
     eunomia(p, 16.0); dike(p, 26.1); p.mark(33, "Jury Overruling"); jury(p, 42.3, 48.3); p.mark(52, "Upheld Overruling"); upheld(p, 61.9, 67.3); p.move(70.3, BOSS, 0, 0); p.mark(72, "Divisive Overruling"); divisive(p, 79.9, 85.3); styx(p, 93.7, 5)
-    p.mark(103, "Arcane Revelation"); p.move(105.2, BOSS, 0, 0); p.say_cast(113.3, p.one([33293, 33294]), 5.0); dismissal(p, 120.9, 126.7, 123.4); p.mark(143, "Shadowed Messengers"); p.move(145.5, BOSS, 0, 0); p.say_cast(152.6, 33305, 4.0); messengers(p, 165.9, 170.2, 176.0); ruling(p, 180.3)
+    p.mark(103, "Arcane Revelation"); p.move(105.2, BOSS, 0, 0); p.say_cast(113.3, p.one([33293, 33294]), 5.0); dismissal(p, 120.9, 126.7, 123.4); p.mark(143, "Shadowed Messengers"); p.move(145.5, BOSS, 0, 0); p.say_cast(152.6, 33305, 4.0); messengers(p, 165.9, 170.2, 176.6); ruling(p, 180.6)
     p.mark(185, "Jury Overruling 2"); jury(p, 191.0, 197.0); styx(p, 203.3, 6); p.mark(216, "Lightstream"); p.move(217.0, BOSS, 0, 0); stream(p, 220.9, 233.2); divisive(p, 241.6, 247.0); eunomia(p, 256.8); upheld(p, 271.4, 276.8); p.move(286.6, BOSS, 0, 0)
     p.mark(288, "Dark and Light"); ties(p, 293.9, 352.0); p.say_cast(307.0, p.one([33295, 33296]), 5.0); s = [at(a, 14.0) for a in p.mix(INTER)[:2]]
     for i, q in enumerate(s): e = p.enemy(308.5, f"US{i}", 0x3EF7, "", *q, until=317.5); p.aoe(316.7, 33301, circle(15), *q, s=5.5, name="Unlucky Lot", base=320, by=e)

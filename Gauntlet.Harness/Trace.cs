@@ -133,6 +133,15 @@ public static class Trace
         Add("use", new() { ["who"] = seat, ["id"] = e.ActionId, ["dmg"] = dealt });
     }
 
+    // Each seat's share of health, in hundredths.
+    public static Dictionary<string, int> Health()
+    {
+        var now = new Dictionary<string, int>();
+        foreach (var c in ((FakeBattleCharas)AnoMech.Core.Native.Interfaces.Natives.BattleCharas).All)
+            if (c.IsParty && c.Exists && c.MaxHealth > 0 && SeatOf(c.EntityId) is { } seat) now[seat] = (int)MathF.Round(100f * c.Health / c.MaxHealth);
+        return now;
+    }
+
     public static void StatusOff(FakeChara c, uint id) { if (c.IsParty && SeatOf(c.EntityId) is { } seat) Add("lost", new() { ["who"] = seat, ["id"] = id }); }
 
     public static void Status(FakeChara c, StatusSlot s)

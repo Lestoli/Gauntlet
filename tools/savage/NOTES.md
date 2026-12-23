@@ -57,3 +57,7 @@ Short fights of one mechanic each, written here from the duties' own timings (ca
 - `hello2`: the debuffs are rules (`BUGS`, `ReplayScript.Bug`), not a list of who gets hit: they go off at whoever holds them, pass to whoever they hit or touch, and leave a ward. The bots hold each spot until they must leave: drifting back to the boss in between passes Underflow around.
 - `relativity`: `save`/`rewind` put everyone back; the later beams are `like` the first with a `spin`. It plays in the FRU arena (`OwnMarks` puts the standard waymarks and the edge there, `FloorStates` its third phase's floor).
 - `build.py` fails if an attack is `like` one nothing keeps. It had no shape then and could never hit: ten clean pulls said nothing, and only the film showed it.
+
+## What the test pulls take and heal
+
+As in the game: full damage, only what the bots themselves heal and mitigate, and the dead stay down until raised. `--easy` is the old way (healers who never miss, 30% off every hit, nobody dying), for the mechanics alone. The score lists the lowest health of any seat over all pulls.

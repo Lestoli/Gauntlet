@@ -13,7 +13,7 @@ trace, book = json.load(open(args[0])), json.load(gzip.open(args[1]))
 rolls = {v["Source"]: v for v in book["Segments"][0]["Variants"]}
 acts, soaks, ranged = book["Actions"], book["Soaks"], book["Ranged"]
 cx, cz = book["Center"]
-found, pulls, died = defaultdict(list), 0, 0
+found, pulls, died, health = defaultdict(list), 0, 0, defaultdict(list)      # health: time -> (lowest share, whose)
 for seg in trace["Segments"]:
     for v in seg["Variants"]:
         roll = rolls.get(v["Actors"].get("_rolled", {}).get("Name"))
@@ -26,10 +26,12 @@ for seg in trace["Segments"]:
             def note(what, seats, rank):
                 ps = {k: (round(p[0] - cx, 1), round(p[1] - cz, 1)) for k, p in (e.get("ps") or {}).items()}
                 found[(rank, what)].append((e["t"], v["Source"], roll["Source"], sorted(seats), ps, e))
+            if e["k"] == "pos" and e.get("hp") and e["t"] > 0:
+                w = min(e["hp"], key=e["hp"].get); health[round(e["t"] / 2) * 2].append((e["hp"][w], w))
             if e["k"] == "death" and acts and "nrage" in e.get("cause", ""): continue
             if e["k"] == "death":
                 died += 1
-                note(f"DEATH {e.get('cause', '')[:60]}", [e["who"]], 0)
+                note(f"DEATH {e.get('cause', '')[:60]}" + (f" (already down to {round(e['hp'] / 20) * 20:.0f}%)" if e.get("hp", 100) < 85 else ""), [e["who"]], 0)
             if e["k"] != "act" or str(e["id"]) not in acts: continue
             info = acts[str(e["id"])]
             if info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue
@@ -55,6 +57,8 @@ for seg in trace["Segments"]:
                 gone = want - got
                 if gone: note(f"{name}: missed those meant to take it", gone, 2)
 out = [f"{book['Key']}: {pulls} pulls, {died} deaths, {sum(len(x) for k, x in found.items() if k[0] == 1)} wrong hits, {sum(len(x) for k, x in found.items() if k[0] == 2)} misses"]
+low = sorted((min(v)[0], t, min(v)[1]) for t, v in health.items())
+if low: out.append("lowest health: " + ", ".join(f"{h}% at {t}s ({w})" for h, t, w in sorted(low[:8], key=lambda x: x[1])))
 for (rank, what), hits in sorted(found.items(), key=lambda kv: (kv[0][0], -len(kv[1])))[:int(next((a[6:] for a in sys.argv if a.startswith("--top=")), 45))]:
     ts = sorted(h[0] for h in hits)
     seats = defaultdict(int)

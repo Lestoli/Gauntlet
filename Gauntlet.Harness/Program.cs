@@ -42,8 +42,11 @@ public static class Program
         foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
         HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
-        HealAfter = float.Parse(Arg("--heal-after", "2"), System.Globalization.CultureInfo.InvariantCulture);
-        HealRate = float.Parse(Arg("--heal-rate", "0.2"), System.Globalization.CultureInfo.InvariantCulture);
+        // As in the game unless asked: full damage, the bots' own heals and mitigation, and the dead stay down.
+        // --easy: healers who never miss and nobody dying, to test the mechanics alone.
+        easy = args.Contains("--easy");
+        HealAfter = float.Parse(Arg("--heal-after", easy ? "2" : "0"), System.Globalization.CultureInfo.InvariantCulture);
+        HealRate = float.Parse(Arg("--heal-rate", easy ? "0.2" : "0"), System.Globalization.CultureInfo.InvariantCulture);
         ConfigDir.Create();
 
         InstallServices();
@@ -93,14 +96,12 @@ public static class Program
         var presets = Gauntlet.Sim.CustomZone.Presets;
         for (var i = 0; i < presets.Count; i++)
             if (presets[i].TerritoryId == fight.TerritoryId && fight.TerritoryId != 0) settings.Arena = i;
-        // The recorded hits were seen through a party's usual mitigation (rec2fight.py's ASSUMED_MIT);
-        // the harness's bots cast none, so the same share comes off every hit instead.
-        store.DamageTakenPercent = float.Parse(Arg("--taken", "70"), System.Globalization.CultureInfo.InvariantCulture);
+        store.DamageTakenPercent = float.Parse(Arg("--taken", easy ? "70" : "100"), System.Globalization.CultureInfo.InvariantCulture);
         // Start part way in (a later phase), as the window's start slider does.
         store.ReplayStartAt = float.Parse(Arg("--start", "0"), System.Globalization.CultureInfo.InvariantCulture);
         Say($"fight: {fight.Name} ({fight.Script})");
         DebugBotControl.Enabled = true;
-        Plugin.Game.GodMode = true;
+        Plugin.Game.GodMode = easy;
 
         var scenario0 = Plugin.Game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First();
         var key0 = fight.Script.StartsWith("replay:") ? fight.Script["replay:".Length..] : fight.Name;
@@ -157,9 +158,10 @@ public static class Program
     // Healers who never miss: anyone whose health hasn't dropped for HealAfter seconds is back to full.
     // A death is then a mechanic's doing (a hit worth a whole health bar, a second hit through a
     // vulnerability, an unsoaked tower), not the harness's bots not healing.
-    public static float HealAfter = 2f;
+    private static bool easy;
+    public static float HealAfter;
     // Share of maximum health healed per second while hurt.
-    public static float HealRate = 0.2f;
+    public static float HealRate;
     private const float Step_dt = 1f / 30f;
     private static readonly Dictionary<uint, (uint Hp, float Since)> lastHp = new();
 
@@ -171,7 +173,7 @@ public static class Program
             var (was, since) = lastHp.GetValueOrDefault(c.EntityId, (hp, clock));
             if (hp < was) since = clock;
             // A fatal hit (godmode kept them standing): back to full at once, so the next hit counts on its own.
-            if (hp == 0 || (hp < c.MaxHealth && clock - since >= HealAfter)) { hp = c.Health = c.MaxHealth; since = clock; }
+            if (HealAfter > 0f && (hp == 0 || (hp < c.MaxHealth && clock - since >= HealAfter))) { hp = c.Health = c.MaxHealth; since = clock; }
             // And healing all along, as a party's healers keep a tank up through a string of busters.
             else if (hp < c.MaxHealth && HealRate > 0f) hp = c.Health = (uint)Math.Min(c.MaxHealth, hp + c.MaxHealth * HealRate * Step_dt);
             lastHp[c.EntityId] = (hp, since);
@@ -181,9 +183,9 @@ public static class Program
     private static void Step(float dt)
     {
         clock += dt;
-        if (HealAfter > 0f) TopUp();
+        TopUp();
         // Everyone's position twice a second, for reading a run afterwards (never compared).
-        if ((int)(clock * 2f) != (int)((clock - dt) * 2f)) Trace.Note("pos", new() { ["ps"] = Trace.Positions() });
+        if ((int)(clock * 2f) != (int)((clock - dt) * 2f)) Trace.Note("pos", new() { ["ps"] = Trace.Positions(), ["hp"] = Trace.Health() });
         if (filming && (int)(clock * 15f) != (int)((clock - dt) * 15f)) Trace.Film(((FakeBattleCharas)Natives.BattleCharas).All);
         foreach (var c in ((FakeBattleCharas)Natives.BattleCharas).All) c.Tick(dt);
         ((FakeInput)Natives.PlayerInput).Tick(dt);

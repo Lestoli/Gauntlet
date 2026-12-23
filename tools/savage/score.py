@@ -13,6 +13,7 @@ trace, book = json.load(open(args[0])), json.load(gzip.open(args[1]))
 rolls = {v["Source"]: v for v in book["Segments"][0]["Variants"]}
 acts, soaks, ranged = book["Actions"], book["Soaks"], book["Ranged"]
 cx, cz = book["Center"]
+fell = {}      # pull -> the first to die in it
 found, pulls, died, health = defaultdict(list), 0, 0, defaultdict(list)      # health: time -> (lowest share, whose)
 for seg in trace["Segments"]:
     for v in seg["Variants"]:
@@ -32,6 +33,7 @@ for seg in trace["Segments"]:
             if e["k"] == "death" and not e.get("cause"): continue
             if e["k"] == "death":
                 died += 1
+                if v["Source"] not in fell or e["t"] <= fell[v["Source"]][0][0] + 0.3: fell.setdefault(v["Source"], []).append((e["t"], e.get("cause", "").split(" (")[0], e["who"], e.get("hp", 100)))
                 note(f"DEATH {e.get('cause', '')[:60]}" + (f" (already down to {round(e['hp'] / 20) * 20:.0f}%)" if e.get("hp", 100) < 85 else ""), [e["who"]], 0)
             if e["k"] != "act" or str(e["id"]) not in acts: continue
             info = acts[str(e["id"])]
@@ -58,6 +60,7 @@ for seg in trace["Segments"]:
                 gone = want - got
                 if gone: note(f"{name}: missed those meant to take it", gone, 2)
 out = [f"{book['Key']}: {pulls} pulls, {died} deaths, {sum(len(x) for k, x in found.items() if k[0] == 1)} wrong hits, {sum(len(x) for k, x in found.items() if k[0] == 2)} misses"]
+if fell: out.append("first to fall: " + "; ".join(f"{x[0][0]:.0f}s {x[0][1]} " + ",".join(f"{w}@{h:.0f}%" for _, _, w, h in x) for x in sorted(fell.values())))
 low = sorted((min(v)[0], t, min(v)[1]) for t, v in health.items())
 if low: out.append("lowest health: " + ", ".join(f"{h}% at {t}s ({w})" for h, t, w in sorted(low[:8], key=lambda x: x[1])))
 for (rank, what), hits in sorted(found.items(), key=lambda kv: (kv[0][0], -len(kv[1])))[:int(next((a[6:] for a in sys.argv if a.startswith("--top=")), 45))]:

@@ -23,6 +23,39 @@ def ids(folder, name):
 
 
 TAKEN = 0.7
+# What a party can live through: the most any one of them may be meant to take within so many seconds, as a share of their
+# health with nothing up. (A healer's or caster's; a tank's.) Attacks that go over it together are weakened together.
+SOFT, HARD = ((3.2, 0.80), (6.5, 1.12), (12.5, 1.70)), ((3.6, 1.02), (6.5, 1.35), (12.5, 2.00))
+
+
+def bearable(variants, actions):
+    """Weakens what lands too close together for anyone to be healed through it. Gives {action: how much is left}."""
+    cut = {}
+    hits = []
+    for v in variants:
+        mine = {s: [] for s in lib.ALL}
+        for e in v["Events"]:
+            a = actions.get(str(e.get("id"))) if e["k"] == "act" else None
+            if not a or not e.get("hits") or not 0 < a.get("Base", 0) < 9e6: continue
+            who = [{"MT": "T1", "OT": "T2"}.get(s, s) for s in e["hits"]]
+            for s in set(who): mine[s].append((e["t"], str(e["id"]), a["Base"] / (len(who) if a.get("Split") else 1)))
+        hits += [(s in lib.TANKS, sorted(m)) for s, m in mine.items()]
+    for span, most in zip((0, 1, 2), (0, 1, 2)):
+        for _ in range(12):
+            worst = {}
+            for tank, m in hits:
+                (long, top), whole = (HARD if tank else SOFT)[span], 325_000 / 0.48 if tank else 205_000 / 0.72
+                first, total = 0, 0.0
+                now = [(t, i, b * cut.get(i, 1.0)) for t, i, b in m]
+                for k, (t, i, b) in enumerate(now):
+                    total += b
+                    while t - now[first][0] > long: total -= now[first][2]; first += 1
+                    over = total / whole / top
+                    if over > 1.005:
+                        for _, j, _ in now[first:k + 1]: worst[j] = max(worst.get(j, 0), over)
+            if not worst: break
+            for j, over in worst.items(): cut[j] = cut.get(j, 1.0) / min(over, 1.25)
+    return cut
 
 
 def build(key, rolls, sheets):
@@ -42,6 +75,9 @@ def build(key, rolls, sheets):
     # taken is written that much weaker; what can be avoided stays as strong as it says.
     meant = {str(e["id"]) for v in variants for e in v["Events"] if e["k"] == "act" and e.get("hits")}
     actions = {i: dict(a, Base=round(a["Base"] * TAKEN)) if i in meant and a.get("Base") and a["Base"] < 9e6 else a for i, a in F.actions.items()}
+    cut = bearable(variants, actions)
+    for i, left in cut.items(): actions[i] = dict(actions[i], Base=round(actions[i]["Base"] * left))
+    if cut: print(f"   weakened to be healable: " + ", ".join(f"{actions[i]['Name'] or i} {left:.0%}" for i, left in sorted(cut.items(), key=lambda kv: kv[1])))
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,
                Segments=[dict(Name=F.name, Start=0.0, Variants=variants)], Actions=actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
                Grab=F.grab, Bugs=F.bugs, Heads=F.heads, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))

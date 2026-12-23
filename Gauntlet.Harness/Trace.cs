@@ -212,6 +212,24 @@ public static class Trace
 
     public static void Note(string k, Dictionary<string, object?> f) => Add(k, f);
 
+    // Everyone in sight, often enough to play back (tools/savage/film.py).
+    public static void Film(IEnumerable<FakeChara> all)
+    {
+        if (Current(out _, out _) == null) return;
+        var party = new Dictionary<string, float[]>();
+        var others = new Dictionary<string, float[]>();
+        foreach (var c in all)
+        {
+            if (!c.Exists || c.Helper) continue;
+            var at = new[] { MathF.Round(c.Position.X, 2), MathF.Round(c.Position.Z, 2), MathF.Round(c.Rotation, 2), c.Unseen ? 1f : 0f };
+            if (!c.IsParty) others[Name(c)] = at;
+            else if (SeatOf(c.EntityId) is { } seat) party[seat] = [at[0], at[1], at[2], c.MaxHealth == 0 ? 1f : MathF.Round((float)c.Health / c.MaxHealth, 2)];
+        }
+        Add("film", new() { ["p"] = party, ["e"] = others });
+    }
+
+    public static List<float[]> Waymarks = [];
+
     public static Dictionary<string, int> Jobs = new();
     // What the plugin makes of each logged button for the jobs that played: its potency for a bot,
     // whether the bot leaves it out, and whether its tooltip names a potency at all.
@@ -240,5 +258,5 @@ public static class Trace
         return kit;
     }
 
-    public static string Json(string key) => JsonConvert.SerializeObject(new { Key = key, Jobs, Kit = Kit(), Segments }, Formatting.None);
+    public static string Json(string key) => JsonConvert.SerializeObject(new { Key = key, Waymarks, Jobs, Kit = Kit(), Segments }, Formatting.None);
 }

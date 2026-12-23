@@ -32,7 +32,12 @@ public sealed class CustomZone : IZone
     public Vector3 Origin => Preset?.Origin ?? Center;
 
     public IReadOnlyList<WaymarkLayout> WaymarkPresets
-        => Preset?.WaymarkPresets ?? [new WaymarkLayout("None", []), new WaymarkLayout("Ring", AnoMech.Core.Game.WaymarkPresets.Ring(Settings.ArenaRadius * 0.5f))];
+        => Preset?.WaymarkPresets ?? [
+            // Letters on the cardinals, numbers on the intercardinals, 1 north-east: put down unless another is picked.
+            new WaymarkLayout("Standard (letters cardinal, numbers intercardinal)", AnoMech.Core.Game.WaymarkPresets.Ring(Settings.ArenaRadius * 0.6f)),
+            new WaymarkLayout("Standard, closer in", AnoMech.Core.Game.WaymarkPresets.Ring(Settings.ArenaRadius * 0.4f)),
+            new WaymarkLayout("None", []),
+        ];
 
     // A territory nobody captured a replay for: no entrance barrier to open, no map effects, and
     // the generic invisible helper the duties themselves use for their casts.

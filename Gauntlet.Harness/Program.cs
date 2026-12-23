@@ -20,7 +20,7 @@ namespace Gauntlet.Harness;
 public static class Program
 {
     public static DirectoryInfo ConfigDir = new(Path.Combine(Path.GetTempPath(), "gauntlet-harness"));
-    private static bool verbose;
+    private static bool verbose, filming;
     private static readonly List<(float At, Delegate Run)> scheduled = [];
     private static float clock;
 
@@ -38,6 +38,7 @@ public static class Program
         var data = Arg("--data", Environment.GetEnvironmentVariable("GAUNTLET_DATAMINE") ?? "datamine");
         var outPath = Arg("--out", "trace.json");
         verbose = args.Contains("--log");
+        filming = args.Contains("--film");
         foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
         HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
@@ -181,6 +182,7 @@ public static class Program
         if (HealAfter > 0f) TopUp();
         // Everyone's position twice a second, for reading a run afterwards (never compared).
         if ((int)(clock * 2f) != (int)((clock - dt) * 2f)) Trace.Note("pos", new() { ["ps"] = Trace.Positions() });
+        if (filming && (int)(clock * 15f) != (int)((clock - dt) * 15f)) Trace.Film(((FakeBattleCharas)Natives.BattleCharas).All);
         foreach (var c in ((FakeBattleCharas)Natives.BattleCharas).All) c.Tick(dt);
         ((FakeInput)Natives.PlayerInput).Tick(dt);
         var due = scheduled.Where(s => s.At <= clock).ToList();
@@ -360,13 +362,14 @@ public static class Program
         N("PlayerInput", new FakeInput());
         N("Zone", new FakeZone());
         N("MapEffects", new FakeMapEffects());
+        N("Waymarks", new FakeWaymarks());
         Gauntlet.Sim.Scripts.ReplayScript.Said = id => Trace.Say(id);
         N("Director", NullService.Create<IInstanceContentDirector>(new()
         {
             ["BattleTalk"] = a => { Trace.Say((uint)a![1]!); return true; },
             ["ProcessDirectorUpdate"] = _ => true,
         }));
-        foreach (var name in new[] { "UserActions", "Layout", "Rsv", "Rsf", "PartyHud", "HaterList", "PlayerConditions", "LimitBreak", "Waymarks", "Bgm" })
+        foreach (var name in new[] { "UserActions", "Layout", "Rsv", "Rsf", "PartyHud", "HaterList", "PlayerConditions", "LimitBreak", "Bgm" })
         {
             var prop = typeof(Natives).GetProperty(name)!;
             N(name, NullService.Create(prop.PropertyType));

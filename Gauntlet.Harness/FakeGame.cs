@@ -219,6 +219,16 @@ public sealed class FakeEventObjects : IEventObjects
     }
 }
 
+public sealed class FakeWaymarks : IWaymarks
+{
+    public bool Place(IReadOnlyList<(AnoMech.Core.Game.WaymarkSlot Slot, Vector3 Position)> markers)
+    {
+        Trace.Waymarks = markers.Select(m => new[] { (float)(int)m.Slot, m.Position.X, m.Position.Z }).ToList();
+        return true;
+    }
+    public void ClearAll() { }
+}
+
 public sealed class FakeMapEffects : IMapEffects
 {
     public bool Loaded { get; set; } = true;

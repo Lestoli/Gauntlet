@@ -30,3 +30,12 @@ Not one of the game's. Themis in P11S's room with only her own actions, orbs and
 One rule: light is out and by fours, dark is in and by twos. The clone in Cross-Examination has its own colour, which says only where its second half goes; the stacks go by hers.
 Order of the Court: the orbs go off in the order they appeared, each on its own side; the pair with that number stands about 50 (light) or 72 (dark) degrees either side of the six. Those spots are held exactly: left free, the bots nudged 2-3y off the first dark one when a tank was in its pair.
 Checked headless: 32 pulls, no deaths, no wrong hits. HP is 52M, near the usual rate for its length; the DPS check has not been tried by people.
+
+## Can it be seen, and can it be read
+
+The harness draws nothing, so bots standing right says nothing about what a player sees. Two checks go by the game's sheets instead (`drawn.json`, rewritten by `drawn.py <sheets>` when a script names new actions):
+
+- `looks.py`: a caster that vanishes and does not come back, a cast bar that ends in nothing, a marker drawn on other ground than what is hit, a hit with nothing shown before it.
+- `reads.py`: rolls the fight 90 times; wherever an attack differs between pulls, something on the screen at least 1.2 s before has to tell which one it is.
+
+Run both on every fight as it is written (`check.yml` does too); a new one is not finished until both are clean. They cannot tell whether a model or an effect really shows in the game, only that it is asked for. An animation under `/hide/` takes its caster off the screen: it belongs to a copy (`aimed(copies=...)`), or `lib.py` brings them back.

@@ -49,12 +49,12 @@ def pull(p):
     for i in (40241, 40242, 40244): F.info(i, {40241: "Longing of the Lost", 40242: "Joyless Dragonsong"}.get(i, ""), 0, circle({40241: 12, 40242: 40}[i], Centre="caster") if i != 40244 else dict(Kind="none"))
     # ---- south, clear of the north and south glasses; the eruption alone by the slow northern one
     dest, far = SOUTH(s, 140, 19), -s
-    base = SOUTH(far, 47, 18); south = {air[far]: SOUTH(far, 42, 19), air[s]: SOUTH(s, 42, 19), ice[1]: (13.0, 2.3), ice[-1]: (-13.0, 2.3), erupt: dest}; south.update(near([wet, dark, cold], *base))
+    base = SOUTH(far, 47, 18); south = {air[far]: SOUTH(far, 42, 19), air[s]: SOUTH(s, 42, 19), ice[1]: (13.3, 1.9), ice[-1]: (-13.3, 1.9), erupt: dest}; south.update(near([wet, dark, cold], *base))
     go(22.6, south, 23.1); p.stack(T(23.9), 40271, wet, [wet, dark, cold, air[far]], 6.0, name="Dark Water III")
     # Behind the one with Aero, on the line to the stack: thrown right across.
-    push = SOUTH(far, 26, 19); dx, dz = dest[0] - push[0], dest[1] - push[1]; n = math.hypot(dx, dz); u = (dx / n, dz / n)
-    throw = {q: (push[0] + u[0] * 2.0 + a * -u[1], push[1] + u[1] * 2.0 + a * u[0]) for q, a in ((wet, 0.0), (dark, 0.35), (cold, -0.35))}
-    go(25.5, {air[far]: push, air[s]: SOUTH(s, 26, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.0, 2.3), ice[-1]: (-13.0, 2.3), erupt: dest}, 26.45)
+    push = SOUTH(far, 28, 19); dx, dz = dest[0] - push[0], dest[1] - push[1]; n = math.hypot(dx, dz); u = (dx / n, dz / n)
+    throw = {q: (push[0] + u[0] * a, push[1] + u[1] * a) for q, a in ((wet, 1.3), (dark, 2.0), (cold, 2.7))}
+    go(25.5, {air[far]: push, air[s]: SOUTH(s, 28, 19), **throw}, 26.1); go(25.5, {ice[1]: (13.3, 1.9), ice[-1]: (-13.3, 1.9), erupt: dest}, 26.45)
     F.info(40280, "Dark Aero III", 60, circle(15, Centre="target")); F.knocks["40280"] = dict(Distance=30.0, From="main", Delay=0.8, All=False)
     for q in airs: p.E(T(25.9), "act", a=p.helper(T(25.6), T(26.0), 0, 0, on=q), id=40280, x=0, z=0, f=0.0, on=q, hits=[q] + ([wet, dark, cold] if q == air[far] else []))
     p.spread(T(25.9), 40274, [erupt], 6.0, base=190, name="Dark Eruption"); F.info(40279, "Dark Blizzard III", 230, donut(3, 12, Centre="target"))

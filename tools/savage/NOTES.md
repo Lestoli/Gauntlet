@@ -109,3 +109,7 @@ layouts and which half is light); every strip hit is an `aoe`, and `p.solve` fin
 - `pick="west"/"east"`: the nearest on that side takes the line; `front` leaves its debuff on them alone, `bane` kills a second of a kind.
 - Pandora's Box has no `hits`, so nothing softens it: only the tank limit break (`lb`) does. The party list counts it as a wrong hit.
 - Her health is what the bots can just about do. The limit break fills at 258s, as Ryne's does.
+
+## Pandora with spreads (`pandora_spread.py`)
+
+Pandora with Sinbound Thunder III (5y) on everyone at each of the eight pulses before Akh Morn. The spots are planned ahead over all eight pulses (a small beam search): near home, runs under about 9y, the last one within 7.6y of the stack. About 12% a hit. The vulnerability ends before the next pulse, so only two at once kill.

@@ -32,7 +32,7 @@
    "TankSeat": "T1",
    "BossX": 0,
    "BossZ": 0,
-   "BossFacing": 180.0,
+   "BossFacing": 0.0,
    "BossKeepsFacing": false,
    "BossFollowsTank": false,
    "AutoAttackId": 0

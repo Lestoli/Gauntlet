@@ -5,7 +5,7 @@
 film.json comes from the harness (--film). It is a diagram, not the game's picture. A hit that nothing on the screen
 explains is drawn as a dashed white outline, so it stands out.
 """
-import cairocffi as cairo, csv, gzip, json, math, os, subprocess, sys
+import bisect, cairocffi as cairo, csv, gzip, json, math, os, subprocess, sys
 from collections import defaultdict
 from multiprocessing import Process
 here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, "..", "..", "AnoMech", "Gauntlet")
@@ -18,11 +18,20 @@ sheets, stills = opt("--data"), opt("--stills")
 key, src, dst = args[:3]
 DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json"))).items()}
 book = json.load(gzip.open(os.path.join(root, "Replays", key + ".json.gz"))); fight = json.load(open(os.path.join(root, "Fights", key + ".json")))
-film = json.load(open(src)); V = film["Segments"][0]["Variants"][0]; EV = V["Events"]; WHO = V["Actors"]; END = V["Length"]
-CX, CZ = book["Center"]; R = fight["ArenaRadius"]; SQ = fight["SquareArena"]; K = (A / 2 - 26) / (R + 3.0)
+film = json.load(open(src)); EV, WHO, PARTS, END = [], {}, [], 0.0
+for s_, seg in enumerate(film["Segments"]):      # its stretches end to end
+    if not seg["Variants"]: continue
+    V = seg["Variants"][0]; PARTS.append((END, seg["Name"])); WHO.update(V["Actors"])
+    for e in V["Events"]:
+        if e["t"] < 0 and s_: continue
+        e["t"] += END; EV.append(e)
+    END += V["Length"]
+EV.sort(key=lambda e: e["t"])
+CX, CZ = book["Center"]; R = fight["ArenaRadius"]; SQ = fight.get("SquareArena"); K = (A / 2 - 26) / (R + 3.0)
 NAMES = {int(r[0]): r[1] for r in csv.reader(open(os.path.join(sheets, "Action.csv"), encoding="utf-8-sig")) if r[0].isdigit()}
 NAMES.update({46297: "(clones move)", 46365: "(into the tear)", 46366: "(out of the tear)", 40244: "(head leaves)", 40177: "Hallowed Wings", 40178: "Hallowed Wings"})
-JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight["Jumps"]]
+JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight.get("Jumps") or []]
+if len(PARTS) > 1: JUMPS = PARTS
 RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (.66, .42, 1), (1, 1, 1)
 ROLE = {"T": (.35, .58, 1), "H": (.35, .85, .5), "D": (1, .42, .42)}
 MARKS = [("A", (.95, .3, .3)), ("B", (.95, .8, .25)), ("C", (.3, .65, 1)), ("D", (.75, .45, 1)), ("1", (.95, .3, .3)), ("2", (.95, .8, .25)), ("3", (.3, .65, 1)), ("4", (.75, .45, 1))]
@@ -32,7 +41,7 @@ NUMBER = {336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1
 LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0), 17832: ("Hourglass", (.8, .75, .55), 1.3), 17837: ("Hourglass", (.8, .75, .55), 1.3), 17836: ("Dragon head", (.55, .85, .8), 1.5)}
 # Debuffs worth a badge over whoever holds them: (short name, colour).
 BLUE, GREEN = (.35, .7, 1), (.45, .9, .55)
-LOOKS.update({19210: ("", (.45, .85, .8), 1.15), 19211: ("Tear", VIOLET, 1.2)})
+LOOKS.update({8160: ("orb", (1, .75, .3), 1.0), 19210: ("", (.45, .85, .8), 1.15), 19211: ("Tear", VIOLET, 1.2)})
 CLONES = {368: (RED, "DEFAM"), 369: (BLUE, "STACK")}      # what a clone's tether will do
 METEORS = {0x1EBF25: ("WIND", (.6, .95, .75)), 0x1EBF26: ("DARK", VIOLET), 0x1EBF27: ("EARTH", (.85, .7, .4)), 0x1EBF28: ("FIRE", (1, .4, .25))}
 HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
@@ -41,11 +50,20 @@ RADIUS = {2461: 6, 2460: 6, 2463: 15, 1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454:
 HELD.update({3323: ("DARK DOWN", VIOLET), 3364: ("DOOM", (1, .25, .6)), 4164: ("LIGHT DOWN", GOLD), 4766: ("FAR", GREEN), 4767: ("NEAR", VIOLET), 4768: ("DON'T MOVE", (1, .4, .25))})
 SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
 frames = [e for e in EV if e["k"] == "film"]
+TIMES = [f["t"] for f in frames]
+END_OF = {}      # when each object on the floor goes: as it is told to, or as the next stretch clears it
+for e in EV:
+    if e["k"] == "obj":
+        END_OF[id(e)] = min([x["t"] for x in EV if x["k"] == "unobj" and x["id"] == e["id"] and x["a"] == e["a"] and x["t"] >= e["t"]] + [a for a, _ in PARTS if a > e["t"] + .01] + [1e9])
 by = defaultdict(list)
 for e in EV: by[e["k"]].append(e)
 hidden = lambda a: WHO.get(a, {}).get("Hidden", True)
 base = lambda a: WHO.get(a, {}).get("Base", 0)
 BOSS = next(a for a in WHO if base(a) == fight["Phases"][0]["BossBaseId"])
+MAIN = {a for a in WHO if a == BOSS or len(PARTS) > 1 and not hidden(a) and base(a) in (8159, 8161, 8168)}
+UCOB = fight["TerritoryId"] == 733
+if UCOB and not film["Waymarks"]: film["Waymarks"] = [[4, 0, -8], [5, -6.93, 4], [6, 6.93, 4], [7, 0, 9]]
+GROUND = {2001151: ("neurolink", (.45, .8, 1), 2.0), 2001150: ("fire", (1, .35, .15), 4.0), 2001168: ("twister", (.75, .95, .85), 1.4), 2003393: ("hypernova", (.5, .3, .8), 5.0)} if UCOB else {}
 name = lambda i: NAMES.get(i) or book["Actions"].get(str(i), {}).get("Name") or f"#{i}"
 def tint(i):
     d = DRAWN.get(i, [0] * 5 + [""])
@@ -95,7 +113,7 @@ def held(s, t): return sorted({i: (u, i, d) for f, u, i, d in HOLDS[s] if f <= t
 def pos(x, z): return A / 2 + (x - CX) * K, A / 2 + (z - CZ) * K
 def lerp(a, b, k): return a + (b - a) * k
 def state(t):
-    i = min(max(0, int((t - frames[0]["t"]) * 15)), len(frames) - 1)
+    i = max(0, bisect.bisect_right(TIMES, t) - 1)
     while i + 1 < len(frames) and frames[i + 1]["t"] <= t: i += 1
     while i > 0 and frames[i]["t"] > t: i -= 1
     a, b = frames[i], frames[min(i + 1, len(frames) - 1)]
@@ -262,25 +280,29 @@ def frame(p, t):
         if e["id"] != 0x1EBD41: continue
         off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9)
         if e["t"] <= t < off: x, y = pos(e["x"], e["z"]); p.disc(x, y, 1.6 * K, (.35, .75, 1), .45); p.disc(x, y, 1.6 * K, (.7, .9, 1), .95, 2); p.text("pool", x, y + 4, 10, WHITE, .9, True, True)
+    for e in by["obj"]:
+        if e["id"] not in GROUND: continue
+        off = END_OF.get(id(e), 1e9)
+        if e["t"] <= t < off: nm, col, r = GROUND[e["id"]]; x, y = pos(e["x"], e["z"]); p.disc(x, y, r * K, col, .25); p.disc(x, y, r * K, col, .9, 2); p.text(nm, x, y + r * K + 11, 10, col, .8, False, True)
     # ---- tethers
     def spot(n): v = party.get(n) or foes.get(n); return pos(v[0], v[1]) if v else None
     for e in by["tether"]:
         if e["t"] <= t < e["t"] + e.get("d", 5) and spot(e["a"]) and spot(e["b"]):
             c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else (VIOLET if e["id"] == 1 else GOLD) if key.startswith("pandora") else CLONES[e["id"]][0] if e.get("id") in CLONES else (.8, .82, .9) if e.get("id") == 373 else (.95, .75, .3)), .8); c.stroke()
     # ---- enemies
-    for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] == BOSS):
+    for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] in MAIN):
         fade = 1
         for off, back in VANISH.get(a, []):
-            if off <= t < back and a != BOSS: fade = max(0, 1 - (t - off) / .9)
+            if off <= t < back and a not in MAIN: fade = max(0, 1 - (t - off) / .9)
         born = next((e["t"] for e in by["spawn"] if e["a"] == a), 0); fade *= min(1, max(.15, (t - born) / .4))
         if unseen or fade <= 0: continue
-        px, py = pos(x, z); nm, col, size = LOOKS.get(base(a), ("", (.93, .9, .82) if a == BOSS else (.72, .74, .85), 2.6 if a == BOSS else 2.1)); r = size * K
+        px, py = pos(x, z); nm, col, size = LOOKS.get(base(a), ("", (.93, .9, .82) if a in MAIN else (.72, .74, .85), 2.6 if a in MAIN else 2.1)); r = size * K
         act = next(((u, n) for u, n in reversed(POSED[a]) if u <= t < u + .9), None)
         if act: q = (t - act[0]) / .9; p.disc(px, py, r * (1 + 1.1 * q), GOLD, (1 - q) * fade, 4)
         if size < 2: p.disc(px, py, r * 1.7, col, .25 * fade); p.disc(px, py, r, col, fade)
         else:
             c.save(); c.translate(px, py); c.rotate(-f); c.new_path(); c.move_to(0, r * 1.35); c.line_to(r * .85, -r * .75); c.line_to(0, -r * .35); c.line_to(-r * .85, -r * .75); c.close_path(); c.restore()
-            c.set_source_rgba(*col, (.95 if a == BOSS else .7) * fade); c.fill_preserve(); c.set_source_rgba(.05, .05, .08, fade); c.set_line_width(2); c.stroke()
+            c.set_source_rgba(*col, (.95 if a in MAIN else .7) * fade); c.fill_preserve(); c.set_source_rgba(.05, .05, .08, fade); c.set_line_width(2); c.stroke()
         cast = next((e for e in by["cast"] if e["a"] == a and e["t"] <= t < e["t"] + e["s"] and not hidden(a)), None)
         label = act[1] if act else name(cast["id"]) if cast and size > 2 else ""
         ex, ey = min(max(px, 70), A - 70), min(max(py - r * 1.5 - 6, 24), A - 20)
@@ -321,7 +343,7 @@ def frame(p, t):
     casts = [e for e in by["cast"] if not hidden(e["a"]) and e["t"] <= t < e["t"] + e["s"] and e["s"] > 1.1 and LOOKS.get(base(e["a"]), ("",))[0] == ""]
     p.text("CASTING", x0, y, 11, WHITE, .5, True); y += 8
     rows = {}
-    for e in casts: rows.setdefault((e["a"] == BOSS, name(e["id"]), round(e["t"], 1), DRAWN.get(e["id"], [0] * 5)[4]), e)
+    for e in casts: rows.setdefault((e["a"] in MAIN, name(e["id"]), round(e["t"], 1), DRAWN.get(e["id"], [0] * 5)[4]), e)
     for (boss, nm, *_), e in sorted(rows.items(), key=lambda kv: not kv[0][0])[:3]:
         k = (t - e["t"]) / e["s"]; c.set_source_rgba(1, 1, 1, .1); c.rectangle(x0, y, w, 24); c.fill(); c.set_source_rgba(*(ORANGE if boss else (.45, .5, .7)), .8); c.rectangle(x0, y, w * k, 24); c.fill()
         tone = {393: "  (light)", 394: "  (dark)"}.get(DRAWN.get(e["id"], [0] * 5)[4], ""); p.text(nm + tone, x0 + 9, y + 17, 14, WHITE, 1, True); p.text("Boss" if boss else "Clone / add", x0 + w - 8, y + 17, 12, WHITE, .75, right=True); y += 29

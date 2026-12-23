@@ -170,6 +170,8 @@ public sealed class ReplayScript : IFightScript
         // Left on the one it is aimed at alone, not on those who share it.
         public uint front;
         public float frontFor;
+        // The mechanic this belongs to (Variant.Ends): one that has started is played to its end before a phase change.
+        public string? g;
     }
 
     // Moving with this on burns, once a second.
@@ -178,8 +180,15 @@ public sealed class ReplayScript : IFightScript
     // One stretch of one recorded pull. A fight is cut where everything on the field is replaced at
     // once (a phase change), and each stretch has as many versions as there are pulls that got
     // through it cleanly: every run draws one per stretch.
+    // Where the boss's health moves a stretch on: at this share of it the fight goes to At, once every mechanic
+    // that has started is over; those not started by then never come. The clock getting to At does the same.
+    public sealed class PushInfo { public float Hp, At; }
+
     public sealed class Variant
     {
+        public List<PushInfo> Pushes = [];
+        // When each mechanic (Event.g) is over.
+        public Dictionary<string, float> Ends = new();
         public Variant Copy() => (Variant)MemberwiseClone();
         public string Source = "";
         public string? Boss;
@@ -436,6 +445,11 @@ public sealed class ReplayScript : IFightScript
     // A cone or line keeps the way it was cast: the caster turns at the start of the cast and fires that way.
     private readonly Dictionary<string, (float Until, float Rotation)> castAim = new();
     private bool pushOnKill;
+    // How many of the stretch's phase changes have been, how far they have moved what follows, and when the next may come.
+    private int pushed;
+    private float pushedBy, pushFrom;
+    // For the check: a phase change moved everything from "from" on by so much; these mechanics never came, these ran on.
+    public static Action<float, float, string[], string[]>? Moved;
     private float sincePlan;
     private readonly Dictionary<string, Vector3> planned = new();
     private readonly List<(float At, Action Run)> later = [];
@@ -623,6 +637,7 @@ public sealed class ReplayScript : IFightScript
         FlushSpawns(SpawnsPerTick);
         Retry(delta);
         Push();
+        MoveOn();
         Track();
         Plan(delta);
         Auras(delta);
@@ -794,6 +809,8 @@ public sealed class ReplayScript : IFightScript
         // Most pulls that got through this stretch killed its boss in it: killing it moves the fight on.
         pushOnKill = versions.Count > 0 && versions.Count(v => v.Killed) * 2 >= versions.Count;
         next = 0;
+        pushed = 0;
+        pushedBy = pushFrom = 0f;
         planState = -1;
         endsAt = now?.End ?? 0f;
 
@@ -856,6 +873,69 @@ public sealed class ReplayScript : IFightScript
         if (!training.Armed || training.HpOf(stretchBoss.BNpcBaseId) > 0) return;
         Log($"stretch {segment} ({file.Segments[segment].Name}): its boss is down at {Now - baseAt:0.0}s; moving on");
         Begin(segment + 1, Now);
+    }
+
+    // The boss pushed to its next phase within a stretch (Twintania's neurolinks), by its health or by the clock.
+    private void MoveOn()
+    {
+        if (now == null || file == null || pushed >= now.Pushes.Count || Now < startedAt) return;
+        var t = Now - baseAt;
+        var push = now.Pushes[pushed];
+        var at = push.At + pushedBy;
+        if (startedAt - baseAt > at) { pushed++; return; }      // the run starts after it
+        if (t < pushFrom) return;
+        var training = GauntletCore.Training;
+        var byHealth = training.Armed && stretchBoss != null && training.BossBaseId == stretchBoss.BNpcBaseId && training.MaxHp > 0 && training.Hp <= training.MaxHp * (double)push.Hp;
+        if (!byHealth && t < at - 0.3f) return;
+
+        var events = now.Events;
+        var starts = new Dictionary<string, float>();
+        foreach (var e in events)
+            if (e.g != null && e.k != "spot" && (!starts.TryGetValue(e.g, out var first) || e.t < first)) starts[e.g] = e.t;
+        var begun = events.Take(next).Where(e => e.g != null && e.k != "spot").Select(e => e.g!).ToHashSet();
+        var never = starts.Where(s => s.Value < at && !begun.Contains(s.Key)).Select(s => s.Key).ToHashSet();
+        var over = byHealth ? t + 0.3f : at;
+        foreach (var g in begun) over = MathF.Max(over, now.Ends.GetValueOrDefault(g));
+        // The boss is where the next phase wants it first.
+        if (stretchBoss is { IsActive: true })
+            foreach (var e in events.Skip(next).Where(e => e.g == null && e.k == "walk" && e.t < at))
+                over = MathF.Max(over, t + Vector3.Distance(stretchBoss.Position, Local(e.x, e.z)) / MathF.Max(1f, e.s) + 0.5f);
+        var by = over - at;
+        pushed++;
+        pushFrom = over + 3f;
+        if (!byHealth && by < 0.05f) return;
+
+        var ahead = new List<Event>();
+        for (var i = next; i < events.Count; i++)
+        {
+            var e = events[i];
+            if (e.g != null && never.Contains(e.g)) continue;
+            if (e.g != null && begun.Contains(e.g)) { ahead.Add(e); continue; }
+            if (e.g == null && e.t < at)
+            {
+                // Its own attacks go on until then; whatever else was to happen first (where it is held) happens now.
+                if (e.k == "act") { if (e.t < over - 0.5f) ahead.Add(e); continue; }
+                var soon = e.Copy(); soon.t = t; ahead.Add(soon);
+                continue;
+            }
+            var moved = e.Copy(); moved.t = e.t + by; ahead.Add(moved);
+        }
+        // Whoever was on their way to something that will not come now is free again.
+        foreach (var e in events.Take(next).Where(e => e.k == "spot" && e.who != null && e.g != null && never.Contains(e.g) && e.t + e.d > t))
+        {
+            var seat = Part(e.who!);
+            spots.Remove(seat); spotBy.Remove(seat); trusted.Remove(seat); wary.Remove(seat);
+        }
+        now = now.Copy();
+        now.Events = [.. events.Take(next), .. ahead.OrderBy(e => e.t)];
+        now.Ends = now.Ends.ToDictionary(x => x.Key, x => begun.Contains(x.Key) ? x.Value : x.Value + by);
+        now.Length += by;
+        now.End += by;
+        endsAt = now.End;
+        pushedBy += by;
+        replan = true;
+        Moved?.Invoke(at, by, [.. never], [.. begun]);
+        Log($"phase change {pushed} at {t:0.0}s ({(byHealth ? $"{push.Hp:P0} health" : "the clock")}): goes on at {over:0.0}s, moved {by:+0.0;-0.0}s; plays out {string.Join(", ", begun.Where(g => now.Ends.GetValueOrDefault(g) > t))}; skips {string.Join(", ", never)}");
     }
 
     private void ClearObjects()

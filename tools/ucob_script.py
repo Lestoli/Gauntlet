@@ -7,9 +7,9 @@ randomness is rolled here, many times over, and each run of the simulator plays 
 
 Where the party stands is the static's strat, as Anthony described it (see each phase).
 
-usage: ucob_script.py <ucob.json>   (replaces the written phases' pulls in place)
+usage: ucob_script.py <ucob.json.gz>   (replaces the written phases' pulls in place)
 """
-import json, math, random, sys
+import gzip, json, math, random, sys
 
 SUP = ["T1", "T2", "H1", "H2"]
 DPS = ["D1", "D2", "D3", "D4"]
@@ -44,10 +44,20 @@ class Pull:
         self.r = rng
         self.ev = []
         self.casts = []
+        self.g = None           # the mechanic being written, and when each is over (a phase change waits for it)
+        self.ends = {}
+        self.pushes = []
+
+    def one(self, name, over, write, *args, **kw):
+        """A mechanic: once it has started it is played to its end, even if the boss is pushed meanwhile."""
+        self.g = name; self.ends[name] = round(over, 2)
+        try: return write(*args, **kw)
+        finally: self.g = None
 
     def E(self, t, k, **f):
         e = {"t": round(t, 2), "k": k}
         e.update({a: b for a, b in f.items() if b is not None})
+        if self.g: e["g"] = self.g
         self.ev.append(e)
 
     def spot(self, t, seat, p, until, by=None, hold=False):
@@ -96,7 +106,7 @@ class Twintania(Pull):
         while t < end:
             if not any(a - 0.4 <= t <= b for a, b in self.casts):
                 b, fc = self.boss_at(t)
-                self.E(t, "act", a=TW, id=9895, x=b[0], z=b[1], f=fc, on="MT", hits=[holder_at(t)])
+                self.E(t, "act", a=TW, id=9895, x=b[0], z=b[1], f=fc, on="MT", hits=["MT"])
             t += 3.05
 
     def boss_at(self, t):
@@ -256,30 +266,32 @@ class Twintania(Pull):
         self.E(self.move3, "walk", a=TW, x=WM[3][0], z=WM[3][1], f=120.0, s=4.0)
         self.E(self.move3, "hold", f=120.0, v=True)
 
-        self.plummet(7.07)
-        self.twister(11.21 + g0)
-        self.fireball(11.11 + g0, 16.38 + g0)
-        self.death_sentence(20.49 + g0)
-        self.plummet(27.73 + g1)
+        self.one("plummet 7", 7.07 + 0.8, self.plummet, 7.07)
+        self.one("twister 11", 11.21 + g0 + 8.7, self.twister, 11.21 + g0)
+        self.one("fireball 11", 16.38 + g0 + 0.8, self.fireball, 11.11 + g0, 16.38 + g0)
+        self.one("death sentence 20", 20.49 + g0 + 4.8, self.death_sentence, 20.49 + g0)
+        self.one("plummet 27", 27.73 + g1 + 0.8, self.plummet, 27.73 + g1)
         self.neurolink(30.09 + g1, 1)
-        self.liquid_hell(38.38 + g1, 90.0)
-        self.generate(44.14 + g1, 1, [51.67 + g1], first=True)
-        self.liquid_hell(50.59 + g1, 100.0)
-        self.death_sentence(58.42 + g2)
-        self.generate(66.49 + g2, 1, [74.06 + g2])
-        self.twister(70.75 + g2)
+        self.one("liquid hell 38", 38.38 + g1 + 6.2, self.liquid_hell, 38.38 + g1, 90.0)
+        self.one("generate 44", 51.67 + g1 + 0.9, self.generate, 44.14 + g1, 1, [51.67 + g1], first=True)
+        self.one("liquid hell 50", 50.59 + g1 + 6.2, self.liquid_hell, 50.59 + g1, 100.0)
+        self.one("death sentence 58", 58.42 + g2 + 4.8, self.death_sentence, 58.42 + g2)
+        self.one("generate 66", 74.06 + g2 + 0.9, self.generate, 66.49 + g2, 1, [74.06 + g2])
+        self.one("twister 70", 70.75 + g2 + 8.7, self.twister, 70.75 + g2)
         self.neurolink(75.11 + g3, 2)
-        self.liquid_hell(83.36 + g3, 285.0)
-        self.generate(89.17 + g3, 2, [96.79 + g3, 96.99 + g3])
-        self.liquid_hell(95.61 + g3, 40.0)
-        self.fireball(95.32 + g3, 102.59 + g3, DPS, tank=False)
-        self.death_sentence(107.75 + g4)
-        self.plummet(117.82 + g4)
-        self.generate(118.94 + g5, 2, [124.90 + g5, 125.10 + g5])
-        self.twister(123.12 + g5)
-        if r.random() < 0.6: self.plummet(131.51 + g5)
-        self.liquid_hell(132.63 + g5, 285.0)
-        self.generate(138.44 + g5, 2, None)
+        self.one("liquid hell 83", 83.36 + g3 + 6.2, self.liquid_hell, 83.36 + g3, 285.0)
+        self.one("generate 89", 96.99 + g3 + 0.9, self.generate, 89.17 + g3, 2, [96.79 + g3, 96.99 + g3])
+        self.one("liquid hell 95", 95.61 + g3 + 6.2, self.liquid_hell, 95.61 + g3, 40.0)
+        self.one("fireball 95", 102.59 + g3 + 0.8, self.fireball, 95.32 + g3, 102.59 + g3, DPS, tank=False)
+        self.one("death sentence 107", 107.75 + g4 + 4.8, self.death_sentence, 107.75 + g4)
+        self.one("plummet 117", 117.82 + g4 + 0.8, self.plummet, 117.82 + g4)
+        self.one("generate 118", 125.10 + g5 + 0.9, self.generate, 118.94 + g5, 2, [124.90 + g5, 125.10 + g5])
+        self.one("twister 123", 123.12 + g5 + 8.7, self.twister, 123.12 + g5)
+        if r.random() < 0.6: self.one("plummet 131", 131.51 + g5 + 0.8, self.plummet, 131.51 + g5)
+        self.one("liquid hell 132", 132.63 + g5 + 6.2, self.liquid_hell, 132.63 + g5, 285.0)
+        self.one("generate 138", 146.2 + g5 + 0.9, self.generate, 138.44 + g5, 2, [146.0 + g5, 146.2 + g5])
+        # Her health moves her on: each neurolink at 74% and 44%, and she leaves when it is gone.
+        self.pushes = [dict(Hp=0.74, At=round(30.09 + g1 - 1.2, 2)), dict(Hp=0.44, At=round(75.11 + g3 - 1.2, 2)), dict(Hp=0.0, At=round(143.12 + g5, 2))]
         # Twintania leaves: the last neurolink drops, and Nael comes in with the Heavensfall.
         self.E(143.12 + g5, "tg", a=TW, v=False)
         self.neurolink(144.36 + g6, 3)
@@ -1303,7 +1315,7 @@ def pop_ins(variant):
 def main():
     path = sys.argv[1]
     only = sys.argv[2:] or list(PHASES)
-    d = json.load(open(path))
+    d = json.load(gzip.open(path))
     for n_seg, seg in enumerate(d["Segments"]):
         if seg["Name"] not in PHASES or seg["Name"] not in only: continue
         cls, actors, boss = PHASES[seg["Name"]]
@@ -1312,11 +1324,10 @@ def main():
             p = cls(random.Random(7000 + 100 * n_seg + n))
             p.play()
             variants.append({"Source": f"written/{seg['Name'].lower().replace(' ', '-')}/{n}", "Boss": boss, "End": p.length, "Length": p.length,
-                             "BossLost": 0.0, "Killed": False, "Whole": True, "Actors": actors(), "Events": p.ev})
+                             "BossLost": 0.0, "Killed": False, "Whole": True, "Actors": actors(), "Events": p.ev, "Pushes": p.pushes, "Ends": p.ends})
+        for v in variants: pop_ins(v)
         seg["Variants"] = variants
         print(f"{seg['Name']}: {len(variants)} written pulls")
-    for seg in d["Segments"]:
-        for v in seg["Variants"]: pop_ins(v)
     a = d["Actions"]
     # Plummet goes the way its tank holds the boss: aimed at them.
     a["9896"]["AimFirst"] = True
@@ -1334,7 +1345,7 @@ def main():
     # Meteor Stream's helper lands where it hits.
     if d.get("Strat") is None:
         d["Strat"] = {"TankFacing": 0.0}
-    json.dump(d, open(path, "w"), separators=(",", ":"))
+    with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as z: z.write(json.dumps(d, separators=(",", ":")).encode())
 
 
 if __name__ == "__main__":

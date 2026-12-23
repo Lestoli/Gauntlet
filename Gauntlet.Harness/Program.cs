@@ -39,6 +39,15 @@ public static class Program
         var outPath = Arg("--out", "trace.json");
         verbose = args.Contains("--log");
         filming = args.Contains("--film");
+        // --kill 8159:70-150: that boss loses its health over this many seconds, from the one to the other over the pulls.
+        if (Arg("--kill", "") is { Length: > 0 } kill)
+        {
+            var parts = kill.Split(':', '-');
+            killBase = uint.Parse(parts[0]);
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            var (quick, slow) = (float.Parse(parts[1], c), float.Parse(parts[^1], c));
+            for (var i = 0; i < pulls; i++) killIn.Add(quick + (slow - quick) * i / Math.Max(1, pulls - 1));
+        }
         foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
         HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
@@ -180,8 +189,13 @@ public static class Program
         }
     }
 
+    private static uint killBase;
+    private static readonly List<float> killIn = [];
+
     private static void Step(float dt)
     {
+        if (killIn.Count > Trace.Pull && GauntletCore.Training is { Armed: true } boss && boss.BossBaseId == killBase && Trace.Clock().At > 0f)
+            boss.BotDamage(boss.MaxHp / (double)killIn[Trace.Pull] * dt);
         clock += dt;
         TopUp();
         // Everyone's position twice a second, for reading a run afterwards (never compared).
@@ -368,6 +382,7 @@ public static class Program
         N("MapEffects", new FakeMapEffects());
         N("Waymarks", new FakeWaymarks());
         Gauntlet.Sim.Scripts.ReplayScript.Said = id => Trace.Say(id);
+        Gauntlet.Sim.Scripts.ReplayScript.Moved = (from, by, never, begun) => Trace.Note("push", new() { ["from"] = MathF.Round(from, 2), ["by"] = MathF.Round(by, 2), ["never"] = never, ["begun"] = begun });
         N("Director", NullService.Create<IInstanceContentDirector>(new()
         {
             ["BattleTalk"] = a => { Trace.Say((uint)a![1]!); return true; },

@@ -1,3 +1,5 @@
-pandora_spread
-16
-pandora_spread
+ucob
+8
+ucob
+--kill 8159:60-150
+--kill 8159:95

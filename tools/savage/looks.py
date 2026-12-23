@@ -35,9 +35,9 @@ def ground(info, d):
     return None
 
 
-def look(path):
+def look(path, n=0):
     book = json.load(gzip.open(path)); acts = book["Actions"]; found = defaultdict(set)
-    rolls = book["Segments"][0]["Variants"]
+    rolls = book["Segments"][n]["Variants"]
     about = path.replace("Replays", "Fights").replace(".json.gz", ".json"); rests = json.load(open(about)).get("FloorStates", {}) if os.path.exists(about) else {}
     for v in rolls:
         ev, who = v["Events"], v["Actors"]
@@ -106,7 +106,7 @@ def look(path):
         for t, what in found[kind]: group[what].append(t)
         if kind != "unannounced": bad += len(group)
         out += [f"  {kind}: {what} [{min(ts):.0f}s{'' if len(ts) == 1 else f', {len(ts)} times'}]" for what, ts in sorted(group.items(), key=lambda kv: min(kv[1]))]
-    return book["Key"], out, bad
+    return book["Key"] + (" " + book["Segments"][n]["Name"] if len(book["Segments"]) > 1 else ""), out, bad
 
 
 if __name__ == "__main__":
@@ -116,7 +116,8 @@ if __name__ == "__main__":
         print("" if on is None else round(on + 1.0, 1)); sys.exit(0)
     total = 0
     for path in [a for a in sys.argv[1:] if not a.startswith("--")]:
-        key, out, bad = look(path); total += bad
+      for n in range(len(json.load(gzip.open(path))["Segments"])):
+        key, out, bad = look(path, n); total += bad
         text = f"{key} looks: " + ("nothing wrong" if not out else f"{bad} to fix, {len(out) - bad} to look at\n" + "\n".join(out))
         print("::notice title=" + key + " looks::" + text.replace("%", "%25").replace("\n", "%0A") if "--github" in sys.argv else text)
     sys.exit(1 if total else 0)

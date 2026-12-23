@@ -231,7 +231,7 @@ public static class Trace
         var others = new Dictionary<string, float[]>();
         foreach (var c in all)
         {
-            if (!c.Exists || c.Helper) continue;
+            if (!c.Exists || c.Helper && c.BaseId != 8160) continue;      // Twintania's orbs are helpers with an effect on
             var at = new[] { MathF.Round(c.Position.X, 2), MathF.Round(c.Position.Z, 2), MathF.Round(c.Rotation, 2), c.Unseen ? 1f : 0f };
             if (!c.IsParty) others[Name(c)] = at;
             else if (SeatOf(c.EntityId) is { } seat) party[seat] = [at[0], at[1], at[2], c.MaxHealth == 0 ? 1f : MathF.Round((float)c.Health / c.MaxHealth, 2)];

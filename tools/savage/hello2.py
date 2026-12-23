@@ -3,6 +3,7 @@
 The bugs are the plugin's own rules here (BUGS), not a script of who gets hit: whoever an Overflow catches has it next,
 whoever touches Underflow has it too. The times are the duty's: everything follows from who starts with what and for
 how long. Only the spots the bots use are written."""
+import math
 from lib import *
 
 SYNC, OVER, UNDER, SYNC_WARD, OVER_WARD, UNDER_WARD, LATENT, CASCADE = 1664, 1665, 1666, 1667, 1668, 1669, 1670, 1671
@@ -26,24 +27,33 @@ def pull(p):
     (o, l1), (l2, u), (s1, s2, l3, n) = p.mix(TANKS), p.mix(HEALS), p.mix(DPS); L = [l1, l2, l3]
     p.clock(T, 10.0, until=T + 1.0); p.raid(T, 13166, 6.0, 330, "Hello, World"); p.mark(T - 8, "Hello, World 2")
     for who, bug, d in [(o, OVER, 8.0), (s1, SYNC, 8.0), (s2, SYNC, 13.0), (u, UNDER, 15.1)] + [(s, LATENT, 10.0) for s in L]: p.status(T + 0.1, who, bug, d)
-    def at_(t, where, until=None): p.go(T + t, where, T + (until or t + 0.3), exact=True)
+    # Where each has to be, and by when; they hold it, and leave for the next at the last moment (drifting back to the
+    # boss in between would pass Underflow around).
+    S = {s: [] for s in ALL}
+    def at_(t, where, until=None):
+        for s, xz in where.items(): S[s].append((T + t, T + (until or t + 0.3), xz))
     # First Overflow south, on the three with a Latent Defect; the short stack north, with whoever has nothing.
     at_(7.6, {o: (0, 15), l1: (-2, 16.5), l2: (2, 16.5), l3: (0, 18), s1: (-5, -16.5), n: (-4, -17.5), s2: (9, -14), u: (0, -8)}, 8.3)
     # Underflow goes to whoever had Overflow. The long stack: shared with the one the short one came from.
     at_(10.6, {u: (0.4, 3), o: (-0.4, 3)}, 10.9)
-    at_(12.6, {s1: (9.6, -14.6), s2: (9, -14)}, 13.3)
+    at_(12.6, {s1: (9.6, -14.6)}, 13.3); at_(12.6, {s2: (9, -14)}, 13.3)
     # Three Overflows, to the edges; the last stack north; Underflow runs out alone, then its holder takes the east one.
     at_(14.6, {u: (10, -4)}, 16.6)
-    at_(15.8, {l1: (18, 0), l2: (-18, 0), l3: (0, 18), n: (-5, -16.5), s2: (-4, -17.3), s1: (1.5, -17), o: (6.5, -17.3)}, 16.4)
+    at_(15.6, {l1: (18, 0), l2: (-18, 0), l3: (0, 18), n: (5.5, -17.2), s2: (6.3, -16.8), s1: (0, -17.7), o: (-5.6, -17)}, 16.5)
     # The three without a ward against Overflow all take Underflow now, so that it runs out after the towers.
-    at_(18.6, {o: (0, -14), s1: (0.7, -14), s2: (-0.7, -14), n: (0, -13.3)}, 19.0)
-    at_(23.6, {u: (19, 0), s1: (-3, -11), n: (-4, -2), s2: (-15, -3), o: (-9.5, -16), l1: (-8, 14), l2: (-10.5, 13), l3: (-9.5, 15.5)}, 24.4)
+    at_(18.6, {o: (0, -14), s1: (0, -14.8), s2: (0.8, -14), n: (0.2, -13.2)}, 19.0)
+    at_(23.6, {u: (19, 0), s1: (-3, -9), n: (-4, -2), s2: (-15, -3), o: (-7, -17), l1: (0, 16), l2: (-3, 16.5), l3: (3, 16.5)}, 24.4)
+    at_(25.3, {o: (-7, -17)}, 25.8)
     p.raid(T + 27.3, 13182, 5.0, 250, "Critical Error")
-    at_(27.0, {l1: (-7, -2.5), l2: (-7.3, -0.5), l3: (-7, 1.5)}, 27.3)
     # Towers: whoever has Underflow, and only them; it takes the Cascading Latent Defect with it.
     for s, x in ((s1, 14), (n, 0), (s2, -14)): p.tower(T + 30.3, 13171, x, 0, 6.0, [s], s=7.0, name="Cascading Latent Defect", base=60, fail=2000)
-    at_(29.8, {s1: (15, 0), n: (0, 1.5), s2: (-15, 0), o: (0, -17), u: (3, -17.5)}, 30.5)
-    at_(31.2, {l1: (-2, -18), l2: (-4, -17), l3: (1.5, -18.5)}, 32.0)
-    # And the last three Overflows, to the edges again.
-    at_(33.0, {s1: (18.8, 0), s2: (-18.8, 0), n: (0, 18.8)}, 35.8); at_(34.8, {s: at(a, 17.8) for s, a in zip([o, u] + L, (0, 7, -7, -14, 14))}, 35.8)
+    at_(29.8, {s1: (15, 0), n: (0, 0), s2: (-15, 0), o: (-7, 9), u: (8, 12)}, 30.6)
+    # And the last three Overflows, to the edges again, the others away from them in the south.
+    at_(33.9, {s1: (18.8, 0), s2: (-18.8, 0), n: (0, -18.8)}, 35.8); at_(34.8, {s: at(a, 17.8) for s, a in zip([o, u] + L, (190, 170, 180, 185, 175))}, 35.8)
+    for s, legs in S.items():
+        for i, (by, until, xz) in enumerate(legs):
+            if i + 1 < len(legs):
+                nby, _, nxz = legs[i + 1]; until = max(until, nby - math.dist(xz, nxz) / 6.0 - 0.3)
+            p.go(by, {s: xz}, until, exact=True)
+    p.paths = S; p.roles = dict(O=o, U=u, S1=s1, S2=s2, N=n, L1=l1, L2=l2, L3=l3)
     p.raid(T + 43.5, 13141, 0, 380, "Ion Efflux"); p.mark(T + 23, "Towers")

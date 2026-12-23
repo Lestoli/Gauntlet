@@ -240,7 +240,7 @@ public sealed class FakeMapEffects : IMapEffects
         if ((packetFlags & 0xFFFF) == 4) Showing.Remove(index); else Showing[index] = packetFlags;
         return true;
     }
-    public bool ApplySnapshot(ReadOnlySpan<ushort> states, bool zoneIn) => true;
+    public bool ApplySnapshot(ReadOnlySpan<ushort> states, bool zoneIn) { Showing.Clear(); return true; }  // every slot, put to rest
     public void LogAllSlots(string label) { }
     public void Dispose() { }
 }

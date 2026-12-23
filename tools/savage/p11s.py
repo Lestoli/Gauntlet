@@ -40,7 +40,7 @@ def upheld(p, t, law_t):
     if light:
         p.tether(t - 7.0, BOSS, "H1", 249, 7.0); p.stack(t, 33266, "H1", ALL, 6.0, by=BOSS, lands=True, name="Upheld Overruling", base=1100); p.camp(t, [(ALL, (0, 0))]); p.aoe(t + 4.0, 33270, circle(13), 0, 0, s=3.5, name="Lightburst", base=330); p.camp(t + 3.9, [(G1, (-16, 0)), (G2, (16, 0))]); law(p, law_t, True, ((-16, 0), (16, 0)))
     else:
-        d = p.one(CARD); q = at(d, 13.0); p.tether(t - 7.0, BOSS, "T1", 249, 7.0); p.spread(t, 33267, ["T1"], 13.0, by=BOSS, lands=True, name="Upheld Overruling", base=950); p.go(t, {"T1": q}, t + 0.3); p.camp(t, [([s for s in ALL if s != "T1"], at(d + 180, 6.0))])
+        d = 0; q = at(d, 13.0); p.tether(t - 7.0, BOSS, "T1", 249, 7.0); p.spread(t, 33267, ["T1"], 13.0, by=BOSS, lands=True, name="Upheld Overruling", base=950); p.go(t, {"T1": q}, t + 0.3); p.camp(t, [([s for s in ALL if s != "T1"], at(d + 180, 6.0))])
         p.aoe(t + 4.0, 33271, donut(8, 50), *q, s=3.5, name="Dark Perimeter", base=330); p.camp(t + 3.9, [(ALL, (q[0] * 0.75, q[1] * 0.75))]); law(p, law_t, False, [tuple(a + b for a, b in zip(q, turn(w, d))) for w in ((-5, 1), (5, 1), (-2.6, 6.2), (2.6, 6.2))])
 
 
@@ -94,10 +94,11 @@ def messengers(p, t1, t2, law_t):
 
 def ruling(p, t):
     """One of her for the party, one for a tank; then out from the one and in close to the other."""
-    d = p.one(CARD); a, b = at(d, 13.5), at(d + 180, 13.5)
-    for i, (q, aid, tie) in enumerate(((a, 34769, "T1"), (b, 34768, "H1"))): e = p.enemy(t - 11.0, f"UR{int(t)}{i}", 0x3EF3, "Illusory Themis", *at(d + 90 + 180 * i, 15.0), d, until=t + 4.6); p.cast(t - 0.3, aid, 10.8, by=e); p.tether(t - 9.0, e, tie, 249, 9.0)
+    # Hers go to whoever they are tied to: the tank takes theirs north, the party south.
+    d, a, b = p.one(CARD), at(0, 13.5), at(180, 13.5)
+    for i, (q, aid, tie) in enumerate(((a, 34769, "T1"), (b, 34768, "H1"))): e = p.enemy(t - 12.5, f"UR{int(t)}{i}", 0x3EF3, "Illusory Themis", *at(d + 90 + 180 * i, 15.0), d, until=t + 4.6); p.cast(t - 0.3, aid, 10.8, by=e); p.tether(t - 9.0, e, tie, 249, 9.0)
     p.spread(t, 33313, ["T1"], 13.0, by=f"0.0:UR{int(t)}0", lands=True, name="Upheld Ruling", base=950); rest = [s for s in ALL if s != "T1"]; p.stack(t, 33312, "H1", rest, 6.0, by=f"0.0:UR{int(t)}1", lands=True, name="Upheld Ruling", base=1050); p.go(t, {"T1": a}, t + 0.3); p.camp(t, [(rest, b)], t + 0.3)
-    p.aoe(t + 4.0, 33316, circle(13), *b, s=3.5, name="Lightburst", base=330); p.aoe(t + 4.0, 33317, donut(8, 50), *a, s=3.5, name="Dark Perimeter", base=330); p.camp(t + 3.9, [(ALL, at(d, 9.0))])
+    p.aoe(t + 4.0, 33316, circle(13), *b, s=3.5, name="Lightburst", base=330); p.aoe(t + 4.0, 33317, donut(8, 50), *a, s=3.5, name="Dark Perimeter", base=330); p.camp(t + 3.9, [(ALL, at(0, 9.0))])
 
 
 def stream(p, cast, t):

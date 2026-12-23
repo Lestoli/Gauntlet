@@ -34,6 +34,8 @@ public sealed class ScriptContext
 
 public interface IFightScript
 {
+    // Which way the boss stands when nothing else turns it (radians); null: to whoever tanks it.
+    float? RestFacing => null;
     void Tick(float delta);
 }
 

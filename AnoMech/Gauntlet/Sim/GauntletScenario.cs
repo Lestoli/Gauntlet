@@ -406,13 +406,13 @@ public sealed class GauntletScenario : IScenario
         if (GauntletCore.Store.BossFollowsTank && !def.BossKeepsFacing && tank != null && !boss.IsCasting && simHost != null && runSeconds - simHost.TurnedAwayAt > 1.1f
             && Vector3.DistanceSquared(boss.Position, tank.Position) > 1f)
         {
-            var want = MathF.Atan2(tank.Position.X - boss.Position.X, tank.Position.Z - boss.Position.Z);
+            var want = script?.RestFacing ?? MathF.Atan2(tank.Position.X - boss.Position.X, tank.Position.Z - boss.Position.Z);
             var off = MathF.Abs(MathF.IEEERemainder(want - boss.Rotation, 2 * MathF.PI));
             if (off <= 50f * MathF.PI / 180f) facedAt = runSeconds;
             else if (runSeconds - facedAt > 2.5f)
             {
                 facedAt = runSeconds;
-                boss.Face(tank.Position);
+                boss.Face(boss.Position + new Vector3(MathF.Sin(want), 0f, MathF.Cos(want)) * 5f);
             }
         }
         sinceAuto += delta;

@@ -344,6 +344,16 @@ class Pull:
 
     def visuals(self):
         """Every cast bar ends in its move, and whoever a move makes vanish comes back before they next do anything."""
+        # Nobody can do anything before they are there: whoever starts casting as they arrive arrives a little sooner.
+        came = {}
+        for e in self.ev:
+            if e["k"] == "spawn": came.setdefault(e["a"], []).append(e)
+        for e in self.ev:
+            if e["k"] not in ("cast", "act", "play") or e.get("a") not in came: continue
+            spawns = came[e["a"]]
+            if any(s["t"] <= max(0.0, e["t"] - 0.35) for s in spawns): continue
+            first = min(spawns, key=lambda s: s["t"]); first["t"] = round(max(0.05, e["t"] - 0.8), 2)
+            self.actors[e["a"]]["First"] = first["t"]
         gone = {}
         for e in self.ev:
             if e["k"] == "gone": gone.setdefault(e["a"], []).append(e["t"])

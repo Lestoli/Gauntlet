@@ -1,0 +1,272 @@
+"""Draws a bot pull from above, as a video: what the game is told to show, where everyone is, what hits whom.
+
+    film.py <key> <film.json> <out.mp4> --data <sheets> [--stills t,t,...]
+
+film.json comes from the harness (--film). It is a diagram, not the game's picture. A hit that nothing on the screen
+explains is drawn as a dashed white outline, so it stands out.
+"""
+import cairocffi as cairo, csv, gzip, json, math, os, subprocess, sys
+from collections import defaultdict
+from multiprocessing import Process
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.join(here, "..", "..", "AnoMech", "Gauntlet")
+W, H, FPS, A = 1280, 720, 30, 720
+args = sys.argv[1:]
+def opt(n, d=None):
+    if n in args: i = args.index(n); v = args[i + 1]; del args[i:i + 2]; return v
+    return d
+sheets, stills = opt("--data"), opt("--stills")
+key, src, dst = args[:3]
+DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json"))).items()}
+book = json.load(gzip.open(os.path.join(root, "Replays", key + ".json.gz"))); fight = json.load(open(os.path.join(root, "Fights", key + ".json")))
+film = json.load(open(src)); V = film["Segments"][0]["Variants"][0]; EV = V["Events"]; WHO = V["Actors"]; END = V["Length"]
+CX, CZ = book["Center"]; R = fight["ArenaRadius"]; SQ = fight["SquareArena"]; K = (A / 2 - 26) / (R + 3.0)
+NAMES = {int(r[0]): r[1] for r in csv.reader(open(os.path.join(sheets, "Action.csv"), encoding="utf-8-sig")) if r[0].isdigit()}
+JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight["Jumps"]]
+RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (.66, .42, 1), (1, 1, 1)
+ROLE = {"T": (.35, .58, 1), "H": (.35, .85, .5), "D": (1, .42, .42)}
+MARKS = [("A", (.95, .3, .3)), ("B", (.95, .8, .25)), ("C", (.3, .65, 1)), ("D", (.75, .45, 1)), ("1", (.95, .3, .3)), ("2", (.95, .8, .25)), ("3", (.3, .65, 1)), ("4", (.75, .45, 1))]
+TOWER = {120: 1, 335: 2, 336: 3, 337: 4, 487: 1}
+NUMBER = {336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1, 335: 2}
+# What the clones, orbs and mirrors are, where the sheets give them no name of their own.
+LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0)}
+SEATS = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]
+frames = [e for e in EV if e["k"] == "film"]
+by = defaultdict(list)
+for e in EV: by[e["k"]].append(e)
+hidden = lambda a: WHO.get(a, {}).get("Hidden", True)
+base = lambda a: WHO.get(a, {}).get("Base", 0)
+BOSS = next(a for a in WHO if base(a) == fight["Phases"][0]["BossBaseId"])
+name = lambda i: NAMES.get(i) or book["Actions"].get(str(i), {}).get("Name") or f"#{i}"
+def tint(i):
+    d = DRAWN.get(i, [0] * 5 + [""])
+    return GOLD if d[3] in (482, 483) else VIOLET if d[3] in (484, 486, 501) else None
+
+# Each moment's hits together, for the list at the side.
+FEED = []
+for e in by["act"]:
+    info = book["Actions"].get(str(e["id"]), {})
+    if info.get("Auto"): continue
+    seen = not hidden(e["a"]); hits = e["hits"]
+    if not (hits or seen or info.get("Base")): continue
+    line = next((f for f in FEED if abs(f[0] - e["t"]) < 1.3 and f[1] == name(e["id"])), None)
+    if line: line[2] |= set(hits); line[3] |= seen
+    else: FEED.append([e["t"], name(e["id"]), set(hits), seen, info.get("Base", 0) > 0])
+VANISH = {}
+for e in by["act"]:
+    if "/hide/" in DRAWN.get(e["id"], [0] * 5 + [""])[5] and not hidden(e["a"]): VANISH.setdefault(e["a"], e["t"])
+POSED = defaultdict(list)
+for e in by["act"]:
+    if not hidden(e["a"]) and not book["Actions"].get(str(e["id"]), {}).get("Auto"): POSED[e["a"]].append((e["t"], name(e["id"])))
+# A hit is explained by a marker shown over it, or by an effect of its own, or by somebody seen doing something then.
+def explained(e):
+    d = DRAWN.get(e["id"], [0] * 5 + [""])
+    if d[3] and any(c["a"] == e["a"] and c["id"] == e["id"] and 0 < e["t"] - c["t"] < 20 for c in by["cast"]): return True
+    if d[4] or (d[5] and "hitclip" not in d[5] and "[SKL_ID]" not in d[5]): return True
+    return any(abs(t - e["t"]) < 1.6 for a in POSED for t, _ in POSED[a])
+
+
+def pos(x, z): return A / 2 + (x - CX) * K, A / 2 + (z - CZ) * K
+def lerp(a, b, k): return a + (b - a) * k
+def state(t):
+    i = min(max(0, int((t - frames[0]["t"]) * 15)), len(frames) - 1)
+    while i + 1 < len(frames) and frames[i + 1]["t"] <= t: i += 1
+    while i > 0 and frames[i]["t"] > t: i -= 1
+    a, b = frames[i], frames[min(i + 1, len(frames) - 1)]
+    k = 0 if a is b else min(1, max(0, (t - a["t"]) / max(.001, b["t"] - a["t"])))
+    def mix(p, q):
+        out = {}
+        for n, v in p.items():
+            w = q.get(n, v); turn = math.remainder(w[2] - v[2], 2 * math.pi)
+            out[n] = (lerp(v[0], w[0], k), lerp(v[1], w[1], k), v[2] + turn * k, v[3])
+        return out
+    return mix(a["p"], b["p"]), mix(a["e"], b["e"])
+
+
+class Pen:
+    def __init__(self): self.s = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H); self.c = cairo.Context(self.s)
+    def text(self, s, x, y, size=15, col=WHITE, a=1.0, bold=False, mid=False, right=False):
+        c = self.c; c.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL); c.set_font_size(size)
+        w = c.text_extents(s)[4]; c.move_to(x - (w / 2 if mid else w if right else 0), y); c.set_source_rgba(*col, a); c.show_text(s); return w
+    def disc(self, x, y, r, col, a=1.0, line=0):
+        self.c.new_path(); self.c.arc(x, y, r, 0, 7); self.c.set_source_rgba(*col, a)
+        if line: self.c.set_line_width(line); self.c.stroke()
+        else: self.c.fill()
+    def shape(self, kind, x, z, f, info, col, fill, edge, dash=False):
+        """On the floor, from world coordinates; f as the game has it."""
+        c = self.c; px, py = pos(x, z); c.save(); c.new_path(); c.translate(px, py)
+        if kind == "circle": c.arc(0, 0, info["Radius"] * K, 0, 7)
+        elif kind == "donut": c.arc(0, 0, info["Radius"] * K, 0, 2 * math.pi); c.close_path(); c.new_sub_path(); c.arc_negative(0, 0, info["Inner"] * K, 2 * math.pi, 0); c.close_path()
+        else:
+            c.rotate(-f)      # its own +z is ahead
+            if kind == "cone": a = info["HalfAngle"] * math.pi / 180; c.move_to(0, 0); c.arc(0, 0, info["Length"] * K, math.pi / 2 - a, math.pi / 2 + a); c.close_path()
+            else:
+                w, l = info["HalfWidth"] * K, info["Length"] * K; c.rectangle(-w, -l if kind in ("rect2", "cross") else 0, 2 * w, 2 * l if kind in ("rect2", "cross") else l)
+                if kind == "cross": c.rectangle(-l, -w, 2 * l, 2 * w)
+        c.restore()
+        if kind == "donut": c.set_fill_rule(cairo.FILL_RULE_EVEN_ODD)
+        c.set_source_rgba(*col, fill); c.fill_preserve(); c.set_fill_rule(cairo.FILL_RULE_WINDING)
+        c.set_source_rgba(*col, edge); c.set_line_width(2); c.set_dash([7, 6] if dash else []); c.stroke(); c.set_dash([])
+
+
+def omen_shape(i):
+    ct, far, wide = DRAWN[i][:3]
+    if ct in (2, 5): return "circle", dict(Radius=far)
+    if ct == 10: b = book["Actions"].get(str(i), {}); return "donut", dict(Radius=far, Inner=b.get("Inner") or far * .4)
+    if ct in (3, 13): b = book["Actions"].get(str(i), {}); return "cone", dict(Length=far, HalfAngle=b.get("HalfAngle") or 45)
+    if ct in (4, 12, 8): return "rect", dict(Length=far, HalfWidth=wide / 2)
+    if ct == 11: return "cross", dict(Length=far, HalfWidth=wide / 2)
+    return None, None
+
+
+def arrow_ring(p, x, y, r, cw, col, a, t, n=3):
+    c = p.c; spin = t * 1.6 * (1 if cw else -1)
+    for i in range(n):
+        s = spin + i * 2 * math.pi / n; e = s + (1.5 if cw else -1.5); c.new_path(); (c.arc if cw else c.arc_negative)(x, y, r, s, e); c.set_line_width(5); c.set_source_rgba(*col, a); c.stroke()
+        hx, hy = x + r * math.cos(e), y + r * math.sin(e); d = e + (math.pi / 2 if cw else -math.pi / 2)
+        c.move_to(hx + 13 * math.cos(d), hy + 13 * math.sin(d)); [c.line_to(hx + 10 * math.cos(d + q), hy + 10 * math.sin(d + q)) for q in (2.1, -2.1)]; c.close_path(); c.fill()
+
+
+def floor_effect(p, i, val, since, t):
+    """The room's own effects this knows how to draw; the rest are only named at the side."""
+    if fight["TerritoryId"] == 1152 and i in (1, 2):
+        cw = val == 0x00020001; x, y = A / 2, A / 2; a = min(1, since / .5); p.disc(x, y, 13 * K, VIOLET, .8 * a, 3)
+        for k in (0, 1): d = (0 if i == 1 else math.pi / 2) + k * math.pi; p.disc(x + 13 * K * math.sin(d), y - 13 * K * math.cos(d), 9, VIOLET, a)
+        p.disc(x, y, 9, VIOLET, a); arrow_ring(p, x, y, 13 * K + 11, cw, VIOLET, a, t, 2)
+        return "Dark Current ring, turning " + ("clockwise" if cw else "counter-clockwise")
+    return f"Effect {i} ({val:08X})"
+
+
+def frame(p, t):
+    c = p.c; party, foes = state(t); c.set_source_rgb(.055, .06, .085); c.paint()
+    # ---- the arena
+    c.save(); c.new_path()
+    if SQ: c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K)
+    else: c.arc(A / 2, A / 2, R * K, 0, 7)
+    c.set_source_rgb(.115, .125, .17); c.fill_preserve(); c.clip()
+    c.set_source_rgba(1, 1, 1, .045); c.set_line_width(1)
+    for k in range(-30, 31, 5): c.move_to(*pos(CX + k, CZ - 40)); c.line_to(*pos(CX + k, CZ + 40)); c.move_to(*pos(CX - 40, CZ + k)); c.line_to(*pos(CX + 40, CZ + k))
+    c.stroke()
+    for slot, x, z in film["Waymarks"]:
+        n, col = MARKS[int(slot)]; x, y = pos(x, z); r = 17
+        c.new_path(); c.arc(x, y, r, 0, 7) if int(slot) < 4 else c.rectangle(x - r, y - r, 2 * r, 2 * r); c.set_source_rgba(*col, .16); c.fill_preserve(); c.set_source_rgba(*col, .6); c.set_line_width(1.5); c.stroke()
+        p.text(n, x, y + 7, 19, col, .75, True, True)
+    # floor effects
+    lit = {}
+    for e in by["map"]:
+        if e["t"] <= t: lit[e["i"]] = e
+    on_floor = [floor_effect(p, i, e["val"], t - e["t"], t) for i, e in lit.items() if e["val"] & 0xFFFF != 4]
+    # telegraphs
+    tele = {}
+    for e in by["cast"]:
+        left = e["t"] + e["s"] - t
+        if not (e["t"] <= t and left > -.12) or e["id"] not in DRAWN or not DRAWN[e["id"]][3]: continue
+        kind, info = omen_shape(e["id"]); om = DRAWN[e["id"]][3]; n = TOWER.get(om)
+        if not kind: continue
+        a = min(1, (t - e["t"]) / .25) * min(1, max(0, (left + .12) / .12)); col = tint(e["id"]) or ORANGE; k = 1 - max(0, left) / max(.1, e["s"])
+        if n:
+            x, y = pos(e["cx"], e["cz"]); p.disc(x, y, info["Radius"] * K, (.35, .8, 1), .14 * a); p.disc(x, y, info["Radius"] * K, (.35, .8, 1), .95 * a, 3); p.disc(x, y, info["Radius"] * K * (1 - k), (.35, .8, 1), .5 * a, 2)
+            for j in range(n): p.disc(x + (j - (n - 1) / 2) * 15, y, 5, (.6, .9, 1), a)
+        else: p.shape(kind, e["cx"], e["cz"], e["f"], info, col, (.13 + .16 * k) * a, .85 * a)
+        label = (f"{n}-player tower" if n else name(e["id"])); tele[label] = max(tele.get(label, 0), left)
+    # hits
+    for e in by["act"]:
+        dt = t - e["t"]
+        if not 0 <= dt < .5: continue
+        info = book["Actions"].get(str(e["id"]), {}); kind = info.get("Kind")
+        if info.get("Auto") or not info.get("Base") or kind in (None, "none", "single", "listed", "") or kind == "circle" and info["Radius"] > 40: continue
+        fade = 1 - dt / .5; at_ = info.get("Centre") == "target"; ok = explained(e); x, z = (e["x"], e["z"]) if at_ or kind in ("circle", "donut") else (e["cx"], e["cz"]) if e["x"] == 0 else (e["x"], e["z"])
+        if kind in ("circle", "donut", "cone", "rect", "rect2", "cross"): p.shape(kind, x, z, e["f"], info, (tint(e["id"]) or (RED if ok else WHITE)), .5 * fade if ok else .05, fade, not ok)
+    c.restore()
+    c.new_path(); c.set_source_rgba(1, .5, .12, .9); c.set_line_width(3)
+    if SQ: c.rectangle(A / 2 - R * K, A / 2 - R * K, 2 * R * K, 2 * R * K)
+    else: c.arc(A / 2, A / 2, R * K, 0, 7)
+    c.stroke()
+    # ---- tethers
+    def spot(n): v = party.get(n) or foes.get(n); return pos(v[0], v[1]) if v else None
+    for e in by["tether"]:
+        if e["t"] <= t < e["t"] + e.get("d", 5) and spot(e["a"]) and spot(e["b"]):
+            c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(.95, .75, .3, .75); c.stroke()
+    # ---- enemies
+    for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] == BOSS):
+        gone = VANISH.get(a); fade = 1 if gone is None or t < gone or a == BOSS else max(0, 1 - (t - gone) / .9)
+        born = next((e["t"] for e in by["spawn"] if e["a"] == a), 0); fade *= min(1, max(.15, (t - born) / .4))
+        if unseen or fade <= 0: continue
+        px, py = pos(x, z); nm, col, size = LOOKS.get(base(a), ("", (.93, .9, .82) if a == BOSS else (.72, .74, .85), 2.6 if a == BOSS else 2.1)); r = size * K
+        act = next(((u, n) for u, n in reversed(POSED[a]) if u <= t < u + .9), None)
+        if act: q = (t - act[0]) / .9; p.disc(px, py, r * (1 + 1.1 * q), GOLD, (1 - q) * fade, 4)
+        if size < 2: p.disc(px, py, r * 1.7, col, .25 * fade); p.disc(px, py, r, col, fade)
+        else:
+            c.save(); c.translate(px, py); c.rotate(-f); c.new_path(); c.move_to(0, r * 1.35); c.line_to(r * .85, -r * .75); c.line_to(0, -r * .35); c.line_to(-r * .85, -r * .75); c.close_path(); c.restore()
+            c.set_source_rgba(*col, (.95 if a == BOSS else .7) * fade); c.fill_preserve(); c.set_source_rgba(.05, .05, .08, fade); c.set_line_width(2); c.stroke()
+        cast = next((e for e in by["cast"] if e["a"] == a and e["t"] <= t < e["t"] + e["s"] and not hidden(a)), None)
+        label = act[1] if act else name(cast["id"]) if cast and size > 2 else ""
+        ex, ey = min(max(px, 70), A - 70), min(max(py - r * 1.5 - 6, 24), A - 20)
+        if label: p.text(label, ex, ey, 14, GOLD if act else WHITE, fade, True, True)
+        for e in by["icon"]:
+            if e["who"] == a and 0 <= t - e["t"] < 8 and e["id"] in (156, 157): arrow_ring(p, px, py, r * 1.9, e["id"] == 156, ORANGE, min(1, 8 - (t - e["t"])), t)
+    # ---- the party
+    for s in SEATS:
+        if s not in party: continue
+        x, z, f, hp = party[s]; px, py = pos(x, z); col = ROLE[s[0]]
+        for back in (.15, .3, .45, .6):
+            q = state(max(frames[0]["t"], t - back))[0].get(s)
+            if q and math.hypot(q[0] - x, q[1] - z) > .3: p.disc(*pos(q[0], q[1]), 7, col, .3 - back * .4)
+        struck = next((e for e in by["act"] if 0 <= t - e["t"] < .45 and s in e["hits"] and not book["Actions"].get(str(e["id"]), {}).get("Auto")), None)
+        if struck: p.disc(px, py, 14 + 26 * (t - struck["t"]), WHITE, 1 - (t - struck["t"]) / .45, 3)
+        p.disc(px, py, 12, (.04, .04, .06)); p.disc(px, py, 11, col); p.text(s, px, py + 4.5, 12, (.03, .03, .05), 1, True, True)
+        if any(e["who"] == s and e["id"] == 3414 and e["t"] <= t < e["t"] + e["d"] for e in by["status"]): p.text("x10", px + 17, py + 14, 11, (.9, .55, 1), 1, True, True)
+        for e in by["icon"]:
+            if e["who"] != s or not 0 <= t - e["t"] < 8: continue
+            if e["id"] in NUMBER: p.disc(px, py - 25, 11, (.1, .3, .75)); p.text(str(NUMBER[e["id"]]), px, py - 20, 15, WHITE, 1, True, True)
+            elif t - e["t"] < 5.5: c.new_path(); c.move_to(px, py - 17); c.line_to(px - 8, py - 31); c.line_to(px + 8, py - 31); c.close_path(); c.set_source_rgba(*RED, 1); c.fill()
+    for s in SEATS:
+        if any(e["who"] == s and 0 <= t - e["t"] < 3 for e in by["death"]) and s in party: p.text("DEAD", *pos(*party[s][:2]), 15, RED, 1, True, True)
+    # ---- the side
+    x0 = A + 24; w = W - x0 - 28; c.set_source_rgb(.085, .092, .125); c.rectangle(A + 4, 0, W - A - 4, H); c.fill()
+    p.text(fight["Name"], x0, 36, 19, WHITE, 1, True); sec = [j for j in JUMPS if j[0] <= t][-1]; p.text(sec[1], x0, 64, 17, GOLD, 1, True); p.text(f"{int(t) // 60}:{t % 60:04.1f}", W - 28, 64, 17, WHITE, .9, True, right=True)
+    y = 92
+    casts = [e for e in by["cast"] if not hidden(e["a"]) and e["t"] <= t < e["t"] + e["s"] and e["s"] > 1.1 and LOOKS.get(base(e["a"]), ("",))[0] == ""]
+    p.text("CASTING", x0, y, 11, WHITE, .5, True); y += 8
+    rows = {}
+    for e in casts: rows.setdefault((e["a"] == BOSS, name(e["id"]), round(e["t"], 1), DRAWN.get(e["id"], [0] * 5)[4]), e)
+    for (boss, nm, *_), e in sorted(rows.items(), key=lambda kv: not kv[0][0])[:3]:
+        k = (t - e["t"]) / e["s"]; c.set_source_rgba(1, 1, 1, .1); c.rectangle(x0, y, w, 24); c.fill(); c.set_source_rgba(*(ORANGE if boss else (.45, .5, .7)), .8); c.rectangle(x0, y, w * k, 24); c.fill()
+        tone = {393: "  (light)", 394: "  (dark)"}.get(DRAWN.get(e["id"], [0] * 5)[4], ""); p.text(nm + tone, x0 + 9, y + 17, 14, WHITE, 1, True); p.text("Themis" if boss and "Themis" in fight["Name"] else "Boss" if boss else "Clone / add", x0 + w - 8, y + 17, 12, WHITE, .75, right=True); y += 29
+    y = 205; p.text("SHOWN ON THE FLOOR", x0, y, 11, WHITE, .5, True); y += 20
+    for s in on_floor[:2]: p.text(s, x0, y, 14, (.8, .65, 1)); y += 20
+    for s, left in sorted(tele.items(), key=lambda kv: kv[1])[:5 - min(2, len(on_floor))]: p.text(s, x0, y, 14, WHITE, .95); p.text(f"{max(0, left):.1f}s", W - 28, y, 14, WHITE, .7, right=True); y += 20
+    y = 338; p.text("JUST HAPPENED", x0, y, 11, WHITE, .5, True); y += 21
+    for u, nm, hits, seen, hurts in [f for f in FEED if f[0] <= t < f[0] + 7][-7:][::-1]:
+        a = max(.3, 1 - (t - u) / 9); p.text(f"{int(u) // 60}:{int(u) % 60:02d}", x0, y, 13, WHITE, .55 * a); p.text(nm, x0 + 42, y, 14, WHITE, a, True)
+        who = "everyone" if len(hits) == 8 else " ".join(s for s in SEATS if s in hits) if hits else "nobody hit" if hurts else "animation"; p.text(who, W - 28, y, 13, RED if hits else WHITE, a if hits else .5 * a, right=True); y += 22
+    y = 520; p.text("PARTY", x0, y, 11, WHITE, .5, True)
+    for i, s in enumerate(SEATS):
+        x, yy = x0 + (i % 2) * (w / 2 + 5), y + 12 + i // 2 * 27; hp = party.get(s, (0, 0, 0, 0))[3]; col = ROLE[s[0]]; bw = w / 2 - 5
+        c.set_source_rgba(1, 1, 1, .09); c.rectangle(x, yy, bw, 21); c.fill(); c.set_source_rgba(*col, .6); c.rectangle(x, yy, bw * hp, 21); c.fill(); p.text(s, x + 7, yy + 15, 13, WHITE, 1, True); p.text(f"{hp * 100:.0f}%", x + bw - 7, yy + 15, 12, WHITE, .85, right=True)
+        v = next((e for e in by["status"] if e["who"] == s and e["id"] == 3414 and e["t"] <= t < e["t"] + e["d"]), None)
+        if v: p.text(f"x10  {v['t'] + v['d'] - t:.0f}s", x + 40, yy + 15, 12, (.95, .75, 1), 1, True)
+    p.text("Drawn from what the game is told to show. Dashed white: a hit with nothing on screen.", x0, 652, 11.5, WHITE, .5)
+    # chapters
+    y = 676; c.set_source_rgba(1, 1, 1, .1); c.rectangle(x0, y, w, 8); c.fill(); c.set_source_rgba(*GOLD, .9); c.rectangle(x0, y, w * t / END, 8); c.fill()
+    for u, _ in JUMPS[1:]: c.set_source_rgba(1, 1, 1, .7); c.rectangle(x0 + w * u / END, y - 3, 1.5, 14); c.fill()
+
+
+def film_part(out, a, b):
+    p = Pen(); tmp = out[:-4] + ".part.mp4"
+    ff = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr0", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE)
+    for n in range(a, b): frame(p, n / FPS); p.s.flush(); ff.stdin.write(bytes(p.s.get_data()))
+    ff.stdin.close()
+    if ff.wait() == 0: os.replace(tmp, out)
+
+
+if __name__ == "__main__":
+    if stills:
+        p = Pen()
+        for t in stills.split(","): frame(p, float(t)); p.s.write_to_png(f"{dst[:-4]}-{t}.png")
+        sys.exit()
+    total = int(END * FPS); parts = [f"{dst[:-4]}.{i}.mp4" for i in (0, 1)]; cut = total // 2
+    jobs = [Process(target=film_part, args=(parts[0], 0, cut)), Process(target=film_part, args=(parts[1], cut, total))]
+    [j.start() for j in jobs]; [j.join() for j in jobs]
+    with open(dst + ".txt", "w") as f: f.writelines(f"file '{os.path.abspath(q)}'\n" for q in parts)
+    subprocess.check_call(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", dst + ".txt", "-c", "copy", "-movflags", "+faststart", dst])
+    [os.remove(q) for q in parts + [dst + ".txt"]]

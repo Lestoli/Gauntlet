@@ -389,6 +389,7 @@ public sealed class ReplayScript : IFightScript
     // The way the tank holds the boss facing from now on (compass degrees), set by a "hold" event: a fight
     // whose boss is dragged between spots (Twintania to each neurolink) faces it a new way at each.
     private float? holdFacing, front;
+    public float? RestFacing => file is { Written: true } && (holdFacing ?? front ?? file.Strat?.Front) is { } way ? Rot(way) : null;
     // Who took something meant for one, and until when another is ten times worse (Event.one).
     private readonly Dictionary<string, float> hitAlone = new();
     private const ushort HitAloneStatus = 3414;     // Magic Vulnerability Up

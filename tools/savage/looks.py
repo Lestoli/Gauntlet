@@ -2,6 +2,7 @@
 
     looks.py <Replays/key.json.gz ...> [--github]
 
+early       a cast or a move from somebody who is not there yet, or no longer: it never happens
 vanished    a move takes its caster off the screen and nothing brings them back before they act again
 unfinished  a cast bar that ends in nothing
 turned      a caster on a line it makes, but not standing along it
@@ -44,6 +45,13 @@ def look(path):
         for e in ev:
             if e.get("a") in seen and e["k"] in ("cast", "act", "play", "line"): by[e["a"]].append(e)
             if e["k"] == "gone": gone[e["a"]].append(e["t"])
+        came = defaultdict(list)
+        for e in ev:
+            if e["k"] == "spawn": came[e["a"]].append(e["t"])
+        for a, list_ in by.items():
+            for e in list_:
+                last = max((t for t in came[a] if t <= e["t"]), default=None)
+                if e["k"] != "line" and (last is None or last > 1 and e["t"] < last + 0.3 or any(last < g < e["t"] for g in gone[a])): found["early"].add((e["t"], f"{e['k']} {e['id']} by {a}"))
         for a, list_ in by.items():
             for i, e in enumerate(list_):
                 d = DRAWN.get(e["id"], NONE)
@@ -90,7 +98,7 @@ def look(path):
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
             if not e.get("hits") and not e.get("on") and not any(e["t"] - 10 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
     out, bad = [], 0
-    for kind in ("vanished", "unfinished", "turned", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
+    for kind in ("early", "vanished", "unfinished", "turned", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)
         for t, what in found[kind]: group[what].append(t)
         if kind != "unannounced": bad += len(group)

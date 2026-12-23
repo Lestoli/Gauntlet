@@ -26,7 +26,7 @@ def rolls(r):
     return out
 
 
-def blade(p, c, tag):
+def blade(p, c, tag, extra=None):
     """c: when she starts casting. The raid is c + 6, the first strips c + 17.1, the stacks c + 32.95."""
     F = p.F; p.mark(c, "Fulgent Blade" + tag[1]); p.raid(c + 6.0, 40306, 6.0, 340, "Fulgent Blade")
     for _ in range(200):
@@ -58,7 +58,8 @@ def blade(p, c, tag):
     p.cast(c + 32.85, 40310, 8.0)
     for g, q, aid in ((G1, west, 40311), (G2, east, 40312)):
         p.stack(c + 32.95, aid, p.one(g), g, 4.0, base=720, name="Akh Morn"); p.camp(c + 32.6, [(g, q)], c + 33.1, exact=True)
-    p.solve(c + 16.5, c + 34.5)
+    if extra: extra(p, c, strips, west, east)
+    else: p.solve(c + 16.5, c + 34.5)
 
 
 def swing(p, t):
@@ -126,16 +127,16 @@ def strikes(p, c):
         for s in lead: side[s] *= -1
 
 
-def pull(p):
+def pull(p, extra=None):
     F = p.F; p.E(0.02, "weather", id=108, d=0.0)
     swing(p, 3.2)
-    blade(p, 5.3, "A ")
+    blade(p, 5.3, "A ", extra)
     tank = paradise(p, 42.4, "T1", "A "); strikes(p, 78.0)
     # ---- the box: only a tank's limit break keeps anyone alive
     p.mark(98, "Pandora's Box"); p.E(100.2, "lbfull"); p.cast(112.2, 40326, 12.0); p.E(109.6, "lb"); F.info(40326, "Pandora's Box", 1000, circle(100, Centre="caster")); p.E(112.2, "act", a=BOSS, id=40326, x=0, z=0, f=0.0)
     p.camp(110.0, [(ALL, (0, 4))], 112.5)
-    blade(p, 118.4, "B 2"); paradise(p, 159.7, tank, "B 2"); strikes(p, 190.0)
-    blade(p, 209.0, "C 3")
+    blade(p, 118.4, "B 2", extra); paradise(p, 159.7, tank, "B 2"); strikes(p, 190.0)
+    blade(p, 209.0, "C 3", extra)
     p.mark(250.3, "Paradise Lost (enrage)"); p.E(258.0, "lbfull"); p.cast(262.3, 40327, 12.0)
     F.info(40328, "Paradise Lost (enrage)", 9999, circle(100, Centre="caster"), Percent=9999.0, TankPercent=9999.0); p.show(262.3, 40327)
     h = p.helper(250.4, 271.8, 0, 0); p.E(250.4, "cast", a=h, id=40328, s=21.4, f=0.0); p.E(271.8, "act", a=h, id=40328, x=0, z=0, f=0.0)

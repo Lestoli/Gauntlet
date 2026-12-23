@@ -1,0 +1,81 @@
+{
+ "Name": "The Final Verdict (Ultimate, original)",
+ "TerritoryId": 1152,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Cross-Examination",
+   "At": 13
+  },
+  {
+   "Name": "Contempt",
+   "At": 29
+  },
+  {
+   "Name": "Order of the Court",
+   "At": 43
+  },
+  {
+   "Name": "Split Decision",
+   "At": 80
+  },
+  {
+   "Name": "Dark Current",
+   "At": 108
+  },
+  {
+   "Name": "Last Witnesses",
+   "At": 136
+  },
+  {
+   "Name": "Closing Statement",
+   "At": 164
+  },
+  {
+   "Name": "Ultimate Verdict (enrage)",
+   "At": 175
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Themis",
+   "BossBaseId": 16114,
+   "BossName": "Themis",
+   "HpMillions": 52.0,
+   "TankSeat": "T1",
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 180.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:verdict",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 218.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

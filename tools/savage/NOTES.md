@@ -23,3 +23,10 @@ seen in the game yet. What is known to be simpler than, or a guess at, the real 
 - P10S: no thrown tank towers, web bridges only for Touchdown. P11S: mirror and clone layouts rolled. P12S: chains start
   from rolled spots; Pangenesis and Caloric handed out by seat, heat from moving not counted.
 - M11S: Triple Tyrannhilation cannot be hidden from. M12S: part 2 clones do not carry over who was tied to what.
+
+## The Final Verdict (`verdict`): an original fight
+
+Not one of the game's. Themis in P11S's room with only her own actions, orbs and clones, 186 s to the enrage. Build it by name (`build.py verdict`).
+One rule: light is out and by fours, dark is in and by twos. The clone in Cross-Examination has its own colour, which says only where its second half goes; the stacks go by hers.
+Order of the Court: the orbs go off in the order they appeared, each on its own side; the pair with that number stands about 50 (light) or 72 (dark) degrees either side of the six. Those spots are held exactly: left free, the bots nudged 2-3y off the first dark one when a tank was in its pair.
+Checked headless: 32 pulls, no deaths, no wrong hits. HP is 52M, near the usual rate for its length; the DPS check has not been tried by people.

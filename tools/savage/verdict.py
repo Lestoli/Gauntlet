@@ -5,7 +5,7 @@ then four times from memory, then while being thrown about. Only her own actions
 from lib import *
 from p11s import current, dismissal, messengers, ruling, styx, WIDE, NARROW
 
-FIGHT = Fight("verdict", "The Final Verdict (Ultimate, original)", 1152, 0x3EF2, "Themis", 184.0, hp=52.0, auto=33332, auto_base=170, start=(0, 0))
+FIGHT = Fight("verdict", "The Final Verdict (Ultimate, original)", 1152, 0x3EF2, "Themis", 188.0, hp=52.0, auto=33332, auto_base=170, start=(0, 0))
 
 
 def eunomia(p, t): p.raid(t, 33323, 5.0, 400, "Eunomia")
@@ -67,16 +67,17 @@ def order_of_the_court(p, t):
         rest = [s for s in ALL if s not in pr]; on = p.one([s for s in rest if s in HEALS]); back = d + 180; r, wide = (15.6, 50) if light else (6.4, 72)
         p.aimed(w + 0.1, 33256 if light else 33257, rect(50, 8), pr, 0, 0, name="Jury Overruling", base=170, by=BOSS, gives=[(VULN, 3.0)])
         p.stack(w + 0.1, 33312, on, rest, 6.0, name="Upheld Ruling", base=1050)
+        if not n: p.camp(w - 1.6, [(rest, at(back, 7.0)), (pr[:1], at(back + wide, 7.0)), (pr[1:], at(back - wide, 7.0))])
         p.camp(w - 0.1, [(rest, at(back, r))], w + 0.25); p.go(w - 0.1, {pr[0]: at(back + wide, r), pr[1]: at(back - wide, r)}, w + 0.25)
 
 
 def pull(p):
     eunomia(p, 12.0); p.mark(13, "Cross-Examination"); cross_examination(p, 20.0)
     p.mark(29, "Contempt"); contempt(p, 37.0)
-    p.mark(43, "Order of the Court"); p.move(44.0, BOSS, 0, 0); order_of_the_court(p, 56.5); eunomia(p, 78.0)
+    p.mark(43, "Order of the Court"); p.move(44.0, BOSS, 0, 0); order_of_the_court(p, 57.0); eunomia(p, 78.0)
     p.mark(80, "Split Decision"); ruling(p, 92.0); dismissal(p, 100.5, 106.3, 103.0)
-    p.mark(108, "Dark Current"); p.move(108.5, BOSS, 0, 0); current(p, 113.0, 121.0, 123.2); p.say_cast(127.0, 33318, 3.0)
-    for i, pr in enumerate((("T1", "D4"), ("H2", "D3"), ("T2", "D2"), ("H1", "D1"))): q = at(337.5 + 90 * i, 11.5); p.tower(132.0, 33319, *q, 4.0, pr, s=6.0, name="Explosion", base=160); p.camp(131.9, [(pr, q)])
-    p.mark(133, "Last Witnesses"); dike(p, 140.0); messengers(p, 148.5, 152.8, 157.2)
-    p.mark(159, "Closing Statement"); styx(p, 165.5, 6)
-    p.mark(171, "Ultimate Verdict (enrage)"); p.enrage(182.0, 33324, 10.0)
+    p.mark(108, "Dark Current"); p.move(108.5, BOSS, 0, 0); current(p, 113.0, 121.0, 123.2); p.say_cast(130.5, 33318, 3.0)
+    for i, pr in enumerate((("T1", "D4"), ("H2", "D3"), ("T2", "D2"), ("H1", "D1"))): q = at(337.5 + 90 * i, 11.5); p.tower(135.0, 33319, *q, 4.0, pr, s=6.0, name="Explosion", base=160); p.camp(134.9, [(pr, q)])
+    p.mark(136, "Last Witnesses"); dike(p, 143.5); messengers(p, 152.0, 156.3, 162.2)
+    p.mark(164, "Closing Statement"); styx(p, 169.5, 6)
+    p.mark(175, "Ultimate Verdict (enrage)"); p.enrage(186.0, 33324, 10.0)

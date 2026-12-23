@@ -113,3 +113,12 @@ layouts and which half is light); every strip hit is an `aoe`, and `p.solve` fin
 ## Pandora with spreads (`pandora_spread.py`)
 
 Pandora with Sinbound Thunder III (5y) on everyone at each of the eight pulses before Akh Morn. The spots are planned ahead over all eight pulses (a small beam search): near home, runs under about 9y, the last one within 7.6y of the stack. About 12% a hit. The vulnerability ends before the next pulse, so only two at once kill.
+
+## UCOB (`tools/ucob_script.py`, `Replays/ucob.json.gz`)
+
+- Not a savage script: run `python3 tools/ucob_script.py AnoMech/Gauntlet/Replays/ucob.json.gz` and commit the result. `ucob` works in `check.txt`, `film.py`, `score.py` and `looks.py` (they take fights of many stretches).
+- Twintania's phases follow her health (`Pushes`: 74%, 44%, 0%) or the clock, whichever comes first. A mechanic that has started (`Event.g`, over at `Ends`) is played out first; one that has not is skipped (`ReplayScript.MoveOn`).
+- The harness only hurts a boss when told to: line 4 of `check.txt` (`--kill 8159:60-150`: her health gone in 60 to 150 seconds, spread over the pulls), line 5 the same for the film.
+- Heavensfall is dealt again until everyone has a way round the twisters and puddles.
+- Tenstrike and Grand Octet still play one recording back. Grand Octet wipes the bots every time: it needs writing, from the static's strat.
+

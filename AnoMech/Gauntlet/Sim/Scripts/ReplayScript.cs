@@ -860,6 +860,12 @@ public sealed class ReplayScript : IFightScript
         }
         Paths();
         if (now == null) return;
+        // The last boss's tank debuff (Death Sentence) does not follow them to the next: pushed early, it would still be on
+        // whoever has to open on her.
+        if (index > 0 && file.Written && start >= startedAt)
+            foreach (var member in H.Party())
+                foreach (var id in ctx.Fight.DamageTakenByStatus.Keys.Where(k => k <= ushort.MaxValue))
+                    if (member.Handle is SimCharacter c && c.HasStatus((ushort)id)) H.RemoveStatus(member, (ushort)id);
         // A stretch whose markers go off together (Forsaken's shapes): their effect helpers are made
         // now, so the first ones are in place when they fire. Only here: the arena has few spare actors.
         if (file.Markers is { } shapes && now.Events.Any(x => x.k == "status" && shapes.Statuses.ContainsKey(x.id.ToString())))

@@ -7,9 +7,12 @@ unfinished  a cast bar that ends in nothing
 turned      a caster on a line it makes, but not standing along it
 unseen      a move of somebody's body done by a helper nobody can see, and by nobody else
 bare        a tower with nothing on the floor to show where it is
+lasting     a floor effect switched on and never off
 elsewhere   the marker or effect is drawn on other ground than what gets hit
 unannounced something to keep out of with nothing shown beforehand: no marker, no cast bar, nobody there, no floor
-Exits 1 if there is anything of the first three.
+Exits 1 if there is anything but the last.
+
+    looks.py --cut <key.json.gz>      prints a moment with a floor effect on, for the restart test
 """
 import gzip, json, math, os, sys
 from collections import defaultdict
@@ -90,12 +93,16 @@ def look(path):
     for kind in ("vanished", "unfinished", "turned", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)
         for t, what in found[kind]: group[what].append(t)
-        if kind not in ("unannounced", "lasting"): bad += len(group)
+        if kind != "unannounced": bad += len(group)
         out += [f"  {kind}: {what} [{min(ts):.0f}s{'' if len(ts) == 1 else f', {len(ts)} times'}]" for what, ts in sorted(group.items(), key=lambda kv: min(kv[1]))]
     return book["Key"], out, bad
 
 
 if __name__ == "__main__":
+    if "--cut" in sys.argv:
+        ev = json.load(gzip.open(sys.argv[-1]))["Segments"][0]["Variants"][0]["Events"]
+        on = next((e["t"] for e in ev if e["k"] == "map" and e["val"] & 0xFFFF != 4), None)
+        print("" if on is None else round(on + 1.0, 1)); sys.exit(0)
     total = 0
     for path in [a for a in sys.argv[1:] if not a.startswith("--")]:
         key, out, bad = look(path); total += bad

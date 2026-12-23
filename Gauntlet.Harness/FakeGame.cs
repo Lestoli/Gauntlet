@@ -222,7 +222,14 @@ public sealed class FakeEventObjects : IEventObjects
 public sealed class FakeMapEffects : IMapEffects
 {
     public bool Loaded { get; set; } = true;
-    public bool Apply(uint packetFlags, byte index) { Trace.Map(index, packetFlags); return true; }
+    // What shows now: a slot whose last state is not 4 (nothing).
+    public static readonly System.Collections.Generic.Dictionary<byte, uint> Showing = new();
+    public bool Apply(uint packetFlags, byte index)
+    {
+        Trace.Map(index, packetFlags);
+        if ((packetFlags & 0xFFFF) == 4) Showing.Remove(index); else Showing[index] = packetFlags;
+        return true;
+    }
     public bool ApplySnapshot(ReadOnlySpan<ushort> states, bool zoneIn) => true;
     public void LogAllSlots(string label) { }
     public void Dispose() { }

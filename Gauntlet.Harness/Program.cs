@@ -101,8 +101,13 @@ public static class Program
 
         var scenario0 = Plugin.Game.Catalog.Scenarios.OfType<Gauntlet.Sim.GauntletScenario>().First();
         var key0 = fight.Script.StartsWith("replay:") ? fight.Script["replay:".Length..] : fight.Name;
+        cutAt = float.Parse(Arg("--cut", "0"), System.Globalization.CultureInfo.InvariantCulture);
         return RunPulls(scenario0, key0, pulls, seed, maxSeconds, outPath);
     }
+
+    // Stop the first pull this far in and start again without leaving, as someone does after a wipe: what it had
+    // switched on in the arena must be off again.
+    private static float cutAt;
 
     private static int RunPulls(Gauntlet.Sim.GauntletScenario scenario, string key, int pulls, int seed, float maxSeconds, string outPath)
     {
@@ -123,11 +128,18 @@ public static class Program
             while (clock < maxSeconds && !ended)
             {
                 Step(dt);
+                if (cutAt > 0f && pull == 0 && clock >= cutAt) break;
+                if (cutAt > 0f && pull == 1 && clock >= 3f)
+                {
+                    Console.WriteLine("RESTART " + (FakeMapEffects.Showing.Count == 0 ? "clean" : "left on: " + string.Join(", ", FakeMapEffects.Showing.Select(x => $"{x.Key}={x.Value:X8}"))));
+                    return 0;
+                }
                 ended = game.LastRun is { Ended: true } || ReplayOver(scenario);
             }
             var deaths = Trace.Deaths.Count;
             Say($"pull {pull}: {clock:0.0}s simulated, {deaths} deaths so far, ended={ended}");
             if (Gauntlet.Sim.JobTest.Active) Console.WriteLine(Gauntlet.Sim.JobTest.Report(true));
+            if (cutAt > 0f && pull == 0) { Console.WriteLine($"CUT at {clock:0.0}s with {FakeMapEffects.Showing.Count} floor effects on"); continue; }
             game.LeaveNow();
             for (var i = 0; i < 30; i++) Step(dt);
         }

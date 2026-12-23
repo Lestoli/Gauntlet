@@ -55,5 +55,9 @@ jobs:
             if [ -f $k.trace.json ]; then python tools/savage/score.py $k.trace.json AnoMech/Gauntlet/Replays/$k.json.gz --github || status=1
             else echo "::notice title=$k::no trace%0A$(tail -c 3000 $k.log | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')"; fi
           done
+          for k in $(sed -n 1p tools/savage/check.txt); do
+            cut=$(python tools/savage/looks.py --cut AnoMech/Gauntlet/Replays/$k.json.gz | tr -d '\r')
+            [ -z "$cut" ] || echo "::notice title=$k restart::$k $(timeout 300 dotnet Gauntlet.Harness/bin/Release/net10.0-windows/Gauntlet.Harness.dll --fight $k --pulls 2 --cut $cut --data data --out cut.json 2>&1 | grep -E '^(CUT|RESTART)' | tr -d '\r' | tr '\n' ' ')"
+          done
           for k in $(sed -n 1p tools/savage/check.txt); do python tools/savage/looks.py AnoMech/Gauntlet/Replays/$k.json.gz --github || echo "$k draws something other than what it does"; timeout 300 python tools/savage/reads.py $k --github || true; done
           exit $status

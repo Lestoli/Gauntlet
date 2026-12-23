@@ -25,6 +25,8 @@ public sealed class MapController
     // Cleared by Unload() and Reset().
     public bool IsInInstance { get; private set; }
     public uint TerritoryId { get; private set; }
+    // Which load of a zone this is: what was switched in an earlier one is gone with it.
+    public int Stay { get; private set; }
 
     // Apply weather after a zone load (1-second delayed to let the engine settle).
     public void ApplyWeather(byte weatherId) => Natives.Zone.ApplyWeather(weatherId);
@@ -63,6 +65,7 @@ public sealed class MapController
     {
         IsInInstance = true;
         TerritoryId = territoryId;
+        Stay++;
         layerDumpFrame = 0;
         Natives.MapEffects.Loaded = true;
         DiagnosticLog.Info($"[MapController] Enter: territoryId={territoryId}.");

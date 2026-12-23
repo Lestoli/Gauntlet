@@ -484,6 +484,12 @@ public sealed class ReplayScript : IFightScript
                     if (Seat(e.on) is { Alive: true, Handle: SimCharacter struck } soaker) Beam(soaker, struck, taken, 0f);
                     continue;
                 }
+                // The floor as it is by the start: only the last of each, not all of them at once.
+                if (e.k == "map" && file.Written)
+                {
+                    if (now.Events.Skip(next).TakeWhile(x => baseAt + x.t < startedAt).Any(x => x.k == "map" && x.i == e.i)) continue;
+                    if ((e.val & 0xFFFF) == FloorOff) continue;
+                }
                 // Scenery's animation states (the statues showing), once the object is there to take them.
                 if (e.k == "octl")
                 {
@@ -582,8 +588,44 @@ public sealed class ReplayScript : IFightScript
         After(CountdownSeconds, () => World.Announce("Engage!"));
     }
 
+    // The floor effects a written fight has switched on, and what switches each off. An arena loaded by id has no
+    // resting state to be put back to, so one a run ended in the middle of stayed on through every run after.
+    private static readonly Dictionary<byte, uint> floorOn = new();
+    private static int floorStay = -1;
+    private const uint FloorOff = 4;     // the state a slot rests in with nothing showing
+
+    private void Floor(byte slot, uint value)
+    {
+        World.Map.AddEffect(value, slot);
+        if (file is not { Written: true }) return;
+        if ((value & 0xFFFF) == FloorOff) { floorOn.Remove(slot); return; }
+        floorStay = World.Map.Stay;
+        // How the fight itself takes this one away; failing that, the way most go (the next of its timelines but one).
+        uint? off = null;
+        foreach (var version in file.Segments.SelectMany(s => s.Variants))
+        {
+            var on = false;
+            foreach (var x in version.Events)
+            {
+                if (x.k != "map" || x.i != slot) continue;
+                if (on && (x.val & 0xFFFF) == FloorOff) { off = x.val; break; }
+                on = x.val == value;
+            }
+            if (off != null) break;
+        }
+        floorOn[slot] = off ?? (value >> 16 << 2 << 16 | FloorOff);
+    }
+
+    private void FloorsOff()
+    {
+        if (floorStay == World.Map.Stay)
+            foreach (var (slot, off) in floorOn) { World.Map.AddEffect(off, slot); Log($"floor effect {slot} was left on by the last run; off ({off:X8})"); }
+        floorOn.Clear();
+    }
+
     private void Reset()
     {
+        FloorsOff();
         foreach (var enemy in live.Values)
             if (enemy.IsActive && enemy != ctx.Boss()) try { enemy.Despawn(); } catch (Exception) { }
         live.Clear();
@@ -1698,7 +1740,7 @@ public sealed class ReplayScript : IFightScript
                 else if (Seat(e.who) is { } freed) H.RemoveStatus(freed, e.id);
                 break;
             case "map":
-                World.Map.AddEffect(e.val, (byte)e.i);
+                Floor((byte)e.i, e.val);
                 break;
             case "ctl":
                 if (Enemy(e.a) is { } told && e.p is { Length: >= 4 } p) told.ActorControl.Send((uint)e.c, (uint)p[0], (uint)p[1], (uint)p[2], (uint)p[3]);

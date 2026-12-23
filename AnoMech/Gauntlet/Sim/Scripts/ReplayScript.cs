@@ -1640,6 +1640,10 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "cast": Cast(e); break;
             case "act": Act(e); break;
+            // A cast's own finishing move, where something else does the damage: only the animation.
+            case "play": Play(e); break;
+            // An animation that is no action's (coming back after a vanish).
+            case "line": Enemy(e.a)?.PlayActionTimeline((ushort)e.id); break;
             case "icon":
                 if (file!.Markers is { } mk && mk.Icons.ContainsValue(e.id) && Seat(e.who) != null) break;
                 if (Anyone(e.who) is { } marked) marked.AttachLockonVfx(e.id);
@@ -2071,6 +2075,15 @@ public sealed class ReplayScript : IFightScript
         var (px, pz) = (point.X - area.At.X, point.Z - area.At.Z);
         var by = area.Radius;
         return Hot(px, pz) || by > 0f && (Hot(px + by, pz) || Hot(px - by, pz) || Hot(px, pz + by) || Hot(px, pz - by));
+    }
+
+    private void Play(Event e)
+    {
+        if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) == null) return;
+        var on = (Anyone(e.on) ?? caster).GameObjectId;
+        caster.Casting.NativeActionEffect(e.id, 0.3f, (ushort)e.id, 0, FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 0,
+            rotation: caster.Rotation, position: caster.Position, animationTargetId: SimHost.DrawnOn(e.id, caster, caster.Position, on),
+            targets: [new ActionEffectTarget(on)]);
     }
 
     private void Act(Event e)

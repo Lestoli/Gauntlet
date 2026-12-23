@@ -25,7 +25,7 @@ def law(p, t, light, spots, until=None):
 
 def jury(p, t, law_t):
     """A line at each; then where they stood, circles to be out of or rings to be out of; then together."""
-    light = p.coin(); p.move(t - 7.0, BOSS, 0, 0); p.cast(t, 33254 if light else 33255, 6.0); p.aimed(t + 0.2, 33256 if light else 33257, rect(50, 8), ALL, 0, 0, name="Jury Overruling", base=160, by=BOSS)
+    light = p.coin(); p.move(t - 7.0, BOSS, 0, 0); p.cast(t, 33254 if light else 33255, 6.0); p.aimed(t + 0.2, 33256 if light else 33257, rect(50, 8), ALL, 0, 0, name="Jury Overruling", base=160, copies=(0x3EF4, "Themis"))
     r = 8.0 if light else 6.8; p.clock(t + 0.1, r, until=t + 0.35)
     for s in ALL: k = f"JR{int(t)}{s}"; p.drop(t + 0.3, k, s); p.aoe(t + 3.4, 33258 if light else 33259, circle(5) if light else donut(2, 9), s=3.1, name="Illusory Glare" if light else "Illusory Gloom", mark=k, base=200)
     p.clock(t + 3.3, 15.5 if light else 16.6)

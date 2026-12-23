@@ -15,7 +15,7 @@ def cross_examination(p, t):
     """A line at each. Then where they stood goes off, and a clone cleaves the room with its own colour's second half;
     and the stacks after are by hers, not the clone's. The clone's line splits the clock in two halves of four."""
     hers, clones = p.coin(), p.coin(); f = p.one([0, 45, 90, 135]); r = 8.0 if hers else 6.8
-    p.cast(t, 33254 if hers else 33255, 6.0); p.aimed(t + 0.2, 33256 if hers else 33257, rect(50, 8), ALL, 0, 0, name="Jury Overruling", base=170, by=BOSS); p.clock(t + 0.1, r, until=t + 0.35)
+    p.cast(t, 33254 if hers else 33255, 6.0); p.aimed(t + 0.2, 33256 if hers else 33257, rect(50, 8), ALL, 0, 0, name="Jury Overruling", base=170, copies=(0x3EF4, "Themis")); p.clock(t + 0.1, r, until=t + 0.35)
     e = p.enemy(t - 6.5, "CX", 0x3EF3, "Illusory Themis", *at(f, 21.0), f + 180, until=t + 7.4); p.cast(t + 3.1, 33306 if clones else 33307, 8.7, by=e, f=f + 180)
     echo, cut, half = circle(5) if hers else donut(2, 9), t + 3.6, t + 6.4
     for s in ALL: k = f"CX{s}"; p.drop(t + 0.3, k, s); p.aoe(cut, 33258 if hers else 33259, echo, s=3.1, name="Illusory Glare" if hers else "Illusory Gloom", mark=k, base=230)
@@ -60,12 +60,15 @@ def order_of_the_court(p, t):
     p.say_cast(t - 9.5, 34770, 4.0); start, way = p.one(CARD), p.one([1, -1]); hues = p.mix(p.one([[1, 0, 1, 0], [1, 1, 0, 0], [1, 0, 0, 1], [1, 1, 1, 0], [1, 0, 0, 0]]))
     prs = list(zip(p.mix(SUP), p.mix(DPS)))
     for n, (light, pr) in enumerate(zip(hues, prs)):
-        w = t + BEAT * n; d = start + 90 * way * n; q = at(d, 18.0); o = p.enemy(t - 9.0 + 0.9 * n, f"OC{n}", 0x3EF7 if light else 0x3EF8, "", *q, d + 180, until=w + 0.3)
+        w = t + BEAT * n; d = start + 90 * way * n; q = at(d, 18.0); o = p.enemy(t - 9.0 + 1.25 * n, f"OC{n}", 0x3EF7 if light else 0x3EF8, "", *q, d + 180, until=w + 1.0)
+        # As it comes up it shows once what it will do: its own blast, and in or out.
+        up = t - 9.0 + 1.25 * n; core = p.helper(up + 0.3, up + 1.3, 0, 0)
+        for who, tell in ((o, 33301 if light else 33302), (core, 33270 if light else 33271)): p.E(up + 0.3, "cast", a=who, id=tell, s=0.9, f=0.0, tell=1)
         p.icon(t - 8.8, pr, 336 + n); p.status(t - 8.5, pr, (3004, 3005, 3006, 3451)[n], w - t + 8.5)
-        p.aoe(w, 33301 if light else 33302, circle(15), *q, name="Unlucky Lot", base=330, by=o)
-        p.aoe(w, 33270 if light else 33271, circle(13) if light else donut(8, 50), 0, 0, name="Lightburst" if light else "Dark Perimeter", base=330)
+        p.aoe(w, 33301 if light else 33302, circle(15), *q, s=2.6, name="Unlucky Lot", base=330, by=o)
+        p.aoe(w, 33270 if light else 33271, circle(13) if light else donut(8, 50), 0, 0, s=2.6, name="Lightburst" if light else "Dark Perimeter", base=330)
         rest = [s for s in ALL if s not in pr]; on = p.one([s for s in rest if s in HEALS]); back = d + 180; r, wide = (15.6, 50) if light else (6.4, 72)
-        p.aimed(w + 0.1, 33256 if light else 33257, rect(50, 8), pr, 0, 0, name="Jury Overruling", base=170, by=BOSS, gives=[(VULN, 3.0)])
+        p.aimed(w + 0.1, 33256 if light else 33257, rect(50, 8), pr, 0, 0, name="Jury Overruling", base=170, copies=(0x3EF4, "Themis"), gives=[(VULN, 3.0)])
         p.stack(w + 0.1, 33312, on, rest, 6.0, name="Upheld Ruling", base=1050)
         if not n: p.camp(w - 1.6, [(rest, at(back, 7.0)), (pr[:1], at(back + wide, 7.0)), (pr[1:], at(back - wide, 7.0))])
         p.camp(w - 0.1, [(rest, at(back, r))], w + 0.25, exact=True); p.go(w - 0.1, {pr[0]: at(back + wide, r), pr[1]: at(back - wide, r)}, w + 0.25, exact=True)

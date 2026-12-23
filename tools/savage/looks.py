@@ -1,0 +1,73 @@
+"""Whether what a fight does can be seen. Nothing here is drawn: it goes by what each move is set to show in the sheets.
+
+    looks.py <Replays/key.json.gz ...> [--github]
+
+vanished    a move takes its caster off the screen and nothing brings them back before they act again
+unfinished  a cast bar that ends in nothing
+elsewhere   the marker or effect is drawn on other ground than what gets hit
+unannounced something to keep out of with nothing shown beforehand: no marker, no cast bar, nobody there, no floor
+Exits 1 if there is anything of the first three.
+"""
+import gzip, json, os, sys
+from collections import defaultdict
+here = os.path.dirname(os.path.abspath(__file__))
+DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json"))).items()}
+NONE = [0, 0, 0, 0, 0, ""]
+
+
+def ground(info, d):
+    """How what is drawn differs from what is hit, or None. d: cast type, range, width."""
+    kind, (ct, far, wide) = info.get("Kind"), d[:3]
+    if not far: return None
+    if kind == "circle" and ct in (2, 5) and info["Radius"] < 40 and abs(info["Radius"] - far) > 1: return f"a circle of {far} drawn, {info['Radius']:g} hit"
+    if kind == "donut" and ct == 10 and info["Radius"] < 30 and abs(info["Radius"] - far) > 1: return f"a ring out to {far} drawn, {info['Radius']:g} hit"
+    if kind == "circle" and ct in (4, 12): return "a line drawn, a circle hit"
+    if kind == "rect2" and ct == 12: return f"a line of {far} drawn ahead of its caster only, {info['Length']:g} both ways hit"
+    if kind in ("rect", "rect2") and ct in (4, 12) and wide and abs(info["HalfWidth"] * 2 - wide) > 1: return f"a line {wide} wide drawn, {info['HalfWidth'] * 2:g} hit"
+    if kind == "rect" and ct == 12 and info["Length"] < 30 and abs(info["Length"] - far) > 2: return f"a line {far} long drawn, {info['Length']:g} hit"
+    return None
+
+
+def look(path):
+    book = json.load(gzip.open(path)); acts = book["Actions"]; found = defaultdict(set)
+    rolls = book["Segments"][0]["Variants"]
+    for v in rolls:
+        ev, who = v["Events"], v["Actors"]
+        seen = {a for a, i in who.items() if not i.get("Hidden")}
+        by, gone = defaultdict(list), defaultdict(list)
+        for e in ev:
+            if e.get("a") in seen and e["k"] in ("cast", "act", "play", "line"): by[e["a"]].append(e)
+            if e["k"] == "gone": gone[e["a"]].append(e["t"])
+        for a, list_ in by.items():
+            for i, e in enumerate(list_):
+                d = DRAWN.get(e["id"], NONE)
+                if e["k"] == "cast" and not e.get("tell"):
+                    end = e["t"] + e["s"]
+                    if not any(x["k"] in ("act", "play") and x["id"] == e["id"] and -1.2 < x["t"] - end < 3 for x in list_): found["unfinished"].add((e["t"], f"{e['id']} by {a}"))
+                if e["k"] in ("act", "play") and "/hide/" in d[5]:
+                    # Its own hits at the same moment are one move.
+                    nxt = next((x for x in list_[i + 1:] if x["t"] > e["t"] + 0.05), None)
+                    if nxt and nxt["k"] != "line" and "/show/" not in DRAWN.get(nxt["id"], NONE)[5] and not any(e["t"] < g <= nxt["t"] for g in gone[a]): found["vanished"].add((e["t"], f"{a} by {e['id']}, next does {nxt['id']} at {nxt['t']:.0f}s"))
+        shown = sorted(e["t"] for e in ev if e["k"] in ("spawn", "icon", "tether", "map", "zone", "obj", "status") and (e["k"] != "spawn" or not e.get("hid")) or e["k"] == "cast" and (e["a"] in seen or DRAWN.get(e["id"], NONE)[3]))
+        for e in ev:
+            info = acts.get(str(e["id"])) if e["k"] == "act" else None
+            if not info or info.get("Auto") or not info["Base"] or info["Base"] > 9e6: continue
+            wrong = ground(info, DRAWN.get(e["id"], NONE))
+            if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
+            if not e.get("hits") and not e.get("on") and not any(e["t"] - 10 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
+    out, bad = [], 0
+    for kind in ("vanished", "unfinished", "elsewhere", "unannounced"):
+        group = defaultdict(list)
+        for t, what in found[kind]: group[what].append(t)
+        if kind != "unannounced": bad += len(group)
+        out += [f"  {kind}: {what} [{min(ts):.0f}s{'' if len(ts) == 1 else f', {len(ts)} times'}]" for what, ts in sorted(group.items(), key=lambda kv: min(kv[1]))]
+    return book["Key"], out, bad
+
+
+if __name__ == "__main__":
+    total = 0
+    for path in [a for a in sys.argv[1:] if not a.startswith("--")]:
+        key, out, bad = look(path); total += bad
+        text = f"{key} looks: " + ("nothing wrong" if not out else f"{bad} to fix, {len(out) - bad} to look at\n" + "\n".join(out))
+        print("::notice title=" + key + " looks::" + text.replace("%", "%25").replace("\n", "%0A") if "--github" in sys.argv else text)
+    sys.exit(1 if total else 0)

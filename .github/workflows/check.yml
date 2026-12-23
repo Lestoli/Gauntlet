@@ -55,4 +55,5 @@ jobs:
             if [ -f $k.trace.json ]; then python tools/savage/score.py $k.trace.json AnoMech/Gauntlet/Replays/$k.json.gz --github || status=1
             else echo "::notice title=$k::no trace%0A$(tail -c 3000 $k.log | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')"; fi
           done
+          for k in $(sed -n 1p tools/savage/check.txt); do python tools/savage/looks.py AnoMech/Gauntlet/Replays/$k.json.gz --github || echo "$k draws something other than what it does"; done
           exit $status

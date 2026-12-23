@@ -11,7 +11,7 @@ before defence, on the scale the recorded level 100 fight gave: a raidwide 330-4
 Facts (action, status and marker ids, shapes, timings) come from the public cactbot timelines and the BossMod
 modules. No recorded positions are used: spots are worked out here.
 """
-import math, random
+import json, math, os, random
 
 SUP, DPS = ["T1", "T2", "H1", "H2"], ["D1", "D2", "D3", "D4"]
 ALL = SUP + DPS
@@ -47,6 +47,12 @@ def cone(length, whole, **k): return dict(Kind="cone", Length=length, HalfAngle=
 def rect(length, width, **k): return dict(Kind="rect", Length=length, HalfWidth=width / 2.0, **k)      # out ahead of the caster
 def line(length, width, **k): return dict(Kind="rect2", Length=length, HalfWidth=width / 2.0, **k)     # both ways
 def cross(length, width, **k): return dict(Kind="cross", Length=length, HalfWidth=width / 2.0, **k)
+# What the sheets say an action draws: {id: [cast type, range, width, omen, vfx, animation]}. Written by drawn.py.
+_d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawn.json")
+DRAWN = {int(k): v for k, v in json.load(open(_d)).items()} if os.path.exists(_d) else {}
+def vanishes(aid): return "/hide/" in DRAWN.get(aid, [0] * 5 + [""])[5]
+def appears(aid): return "/show/" in DRAWN.get(aid, [0] * 5 + [""])[5]
+COMES_BACK = 7747      # warp/warp_end
 TILES = dict(Kind="checker", HalfWidth=2.5)      # f 0: the tiles that start at the middle and south-east; 90: the others
 CELLS = dict(Kind="cells", Inner=12.0)      # eighths of a ring, and those between them past it; f where the first inner one starts
 SINGLE = dict(Kind="single")
@@ -81,6 +87,7 @@ class Pull:
         self.F, self.r = fight, random.Random(seed)
         self.ev, self.spots, self.helpers, self.busy, self.actors, self.marks = [], [], [], [], {}, []
         self.warn = []
+        self.finishes = []      # (when, action, who, on whom): the move each cast bar ends in
         self.boss = BOSS
         self.actors[BOSS] = dict(Base=fight.boss, Name=fight.boss_name, Hidden=False, First=0.0, HpMillions=fight.hp)
         self.E(0.0, "spawn", a=BOSS, x=self.X(fight.start[0]), z=self.Z(fight.start[1]), f=180.0, tg=True, hid=False, boss=True)
@@ -138,6 +145,7 @@ class Pull:
         """A cast bar that ends at `hit`. No damage of its own."""
         by = by or self.boss
         self.E(hit - s, "cast", a=by, id=aid, s=max(0.2, s - 0.3), f=0.0 if f is None else f, on=on)
+        self.finishes.append((hit, aid, by, on))
         if by == self.boss: self.busy.append((hit - s, hit + 0.6))
 
     def show(self, t, aid, by=None, f=None):
@@ -172,6 +180,12 @@ class Pull:
 
     def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None, hits=None):
         """Something on the floor to keep out of. by: who casts it (an unseen helper otherwise)."""
+        d = DRAWN.get(aid)
+        if shape["Kind"] == "rect2" and d and d[0] == 12 and d[1] >= shape["Length"] and not (by or mark or like):
+            # The game draws it ahead of its caster only: cast from the far end, not from the middle.
+            a = math.radians(f); ax, az = math.sin(a), -math.cos(a)
+            back = shape["Length"] if abs(d[1] - 2 * shape["Length"]) < 1 else x * ax + z * az + d[1] / 2
+            x, z, shape = x - ax * back, z - az * back, dict(Kind="rect", Length=float(d[1]), HalfWidth=shape["HalfWidth"])
         self.F.info(aid, name or "avoidable", base, shape)
         who = by or self.helper(hit - max(s, 0.3), hit, x, z, f, mark=mark)
         if s: self.E(hit - s, "cast", a=who, id=cast_id or aid, s=max(0.2, s - 0.3), f=f, like=like)
@@ -201,11 +215,13 @@ class Pull:
         if icon: self.E(icon_at if icon_at is not None else hit - max(s, 5.0), "icon", who=on, id=icon)
         self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, on=on, hits=list(members), gives=self.g(on, gives))
 
-    def aimed(self, hit, aid, shape, seats, x=0.0, z=0.0, base=190, name="", s=0.0, by=None, gives=None, keep=None, icon=None, tank=False):
-        """A cone or a line from a spot (or from `by`) at each of these seats."""
+    def aimed(self, hit, aid, shape, seats, x=0.0, z=0.0, base=190, name="", s=0.0, by=None, gives=None, keep=None, icon=None, tank=False, copies=None):
+        """A cone or a line from a spot (or from `by`) at each of these seats. copies: (enemy, name), a copy of the
+        caster for each, there only to do it (a move that vanishes would take the boss with it)."""
         self.F.info(aid, name or "aimed", base, shape, AimFirst=True)
         for i, seat in enumerate(seats):
-            who = by or self.helper(hit - max(s, 0.3), hit, x, z)
+            if copies: who = self.enemy(hit - 0.7, f"CP{int(hit * 10)}{seat}", copies[0], copies[1], x, z, CLOCK[seat], until=hit + 3.0)
+            else: who = by or self.helper(hit - max(s, 0.3), hit, x, z)
             if s: self.E(hit - s, "cast", a=who, id=aid, s=max(0.2, s - 0.3), f=0.0, on=seat)
             if icon: self.E(hit - max(s, 5.0), "icon", who=seat, id=icon)
             self.E(hit, "act", a=who, id=aid, x=0, z=0, f=0.0, on=seat, hits=[seat], gives=self.g(seat, gives), keep=f"{keep}{i}" if keep else None)
@@ -296,6 +312,28 @@ class Pull:
                 w[s] = (x + a[0], z + a[1])
         self.go(by, w, until, exact)
 
+    def visuals(self):
+        """Every cast bar ends in its move, and whoever a move makes vanish comes back before they next do anything."""
+        gone = {}
+        for e in self.ev:
+            if e["k"] == "gone": gone.setdefault(e["a"], []).append(e["t"])
+        for hit, aid, by, on in self.finishes:
+            if self.actors.get(by, {}).get("Hidden"): continue
+            if any(e["k"] == "act" and e.get("a") == by and e["id"] == aid and -1.0 < e["t"] - hit < 2.5 for e in self.ev): continue
+            self.E(hit, "play", a=by, id=aid, on=on)
+            for e in self.ev:      # not taken off the field in the middle of it
+                if e["k"] == "gone" and e["a"] == by and hit - 0.5 <= e["t"] < hit + 1.5: e["t"] = round(hit + 1.5, 2)
+        for a, info in self.actors.items():
+            if info.get("Hidden"): continue
+            does = sorted((e["t"], e["id"]) for e in self.ev if e.get("a") == a and e["k"] in ("act", "cast", "play"))
+            for i, (t, aid) in enumerate(does):
+                if not vanishes(aid) or not any(e["k"] in ("act", "play") and e.get("a") == a and e["id"] == aid and e["t"] == t for e in self.ev): continue
+                after = next(((u, b) for u, b in does[i + 1:] if u > t + 0.05), None)
+                if after is None and a != BOSS or after and appears(after[1]): continue
+                if any(t < g <= (after[0] if after else 1e9) for g in gone.get(a, [])): continue
+                back = min(t + 4.0, after[0] - 0.8) if after else t + 4.0
+                if t + 0.4 < back < self.F.length - 2: self.E(back, "line", a=a, id=COMES_BACK)
+
     def finish(self):
         F = self.F
         for seat in ALL:
@@ -310,6 +348,7 @@ class Pull:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
                 self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=1 if exact else None)
                 free, pos = until + 0.01, (x, z)
+        self.visuals()
         if F.auto:
             F.info(F.auto, "", F.auto_base, SINGLE, Auto=True)
             t = 1.5

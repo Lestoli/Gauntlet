@@ -143,7 +143,8 @@ def dream(p, O):
         # Off centre: the wind throws them away from its middle, over to the other platform; the line goes off the edge.
         now[s] = (x - 1.5 * sx, z) if what == "wind" else ((x, z + 1.5 * oz) if ox == -sx else (x + 1.5 * sx, z)) if what == "dark" else (x, z)
         if what == "wind": side[s] = -sx
-    go(134.2, now, 138.2); go(138.25, {s: now[s] for s in ALL if job[s][0] == "fire"}, 143.8)
+    edge = {s: (max(-18.9, min(18.9, x)), z) for s, (x, z) in now.items()}      # inside the wall until the room is gone
+    go(134.2, edge, 136.0); go(137.4, now, 138.2); go(138.25, {s: now[s] for s in ALL if job[s][0] == "fire"}, 143.8)
     # Near and far: the dark ones by the boss with a melee right beside them, the wind ones north, the ranged south.
     final = {s: (lambda q: (q[0] * side[s], q[1]))({"dark": (8.56, -2.65), "wind": (8.67, -7.6)}.get(job[s][0]) or ((10.5, -2.6) if s in inner else (8.6, 7.4))) for s in ALL}
     go(140.4, {s: (14.0 * side[s], 0.0) for s in ALL if job[s][0] == "earth"}, 143.9); go(148.0, final, 148.9)

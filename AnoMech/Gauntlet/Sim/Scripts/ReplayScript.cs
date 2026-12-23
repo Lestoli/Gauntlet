@@ -499,6 +499,7 @@ public sealed class ReplayScript : IFightScript
         Spread();
         Burning();
         Cleansing();
+        Widen(zones.Values.Any(z => z.E.n == "islands" && z.E.v && Now >= z.From && Now < z.Until));
         Fly();
         while (next < now.Events.Count && now.Events[next].t <= Now - baseAt)
         {
@@ -700,6 +701,7 @@ public sealed class ReplayScript : IFightScript
     private void Reset()
     {
         FloorsOff();
+        Widen(false);
         foreach (var enemy in live.Values)
             if (enemy.IsActive && enemy != ctx.Boss()) try { enemy.Despawn(); } catch (Exception) { }
         live.Clear();
@@ -1330,7 +1332,7 @@ public sealed class ReplayScript : IFightScript
         }
 
         // A bot thrown past the edge falls: it dies and drops out of sight instead of standing on air.
-        var edge = (ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) + 1f;
+        var edge = (ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f) + (wide ? 6f : 1f);
         foreach (var p in party)
         {
             if (p.IsLocal || p.Handle is not SimPartyNpc fallen || InRoom(p.Position, edge)) continue;
@@ -2391,6 +2393,17 @@ public sealed class ReplayScript : IFightScript
             if (!owners.TryGetValue(e.when[..cut], out var slot)) continue;
             e.k = carried.TryGetValue(slot, out var does) && does.Contains(e.when[(cut + 1)..]) ? "act" : "off";
         }
+    }
+
+    // With the room gone from under them it is the platforms that count, and they reach further out than its wall did.
+    private bool wide;
+    private void Widen(bool on)
+    {
+        if (on) ArenaEdge.Off = true;      // said every frame: a run that ends here leaves nothing switched off
+        if (on == wide) return;
+        wide = on;
+        var radius = ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f;
+        World.EnforceArenaBoundary(on ? new AnoMech.Core.Map.CircleArena(radius + 6f) : ctx.Fight.SquareArena ? new AnoMech.Core.Map.SquareArena(radius) : new AnoMech.Core.Map.CircleArena(radius));
     }
 
     private void Burning()

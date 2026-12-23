@@ -14,11 +14,14 @@ public static class ArenaEdge
     private const float HalfWidth = 0.2f, Lasts = 20f, Overlap = 1f;
     private static (Vector3 Center, float Radius, bool Square) drawn;
     private static float again;
+    // The room is something else for now (two platforms, drawn by the game): no edge to show.
+    public static bool Off;
 
     public static void Tick(float deltaSeconds)
     {
         var settings = GauntletCore.Store.Settings;
         if (settings.Arena >= 0 && !settings.OwnMarks || GauntletCore.Vfx is not { Available: true } vfx) return;
+        if (Off) { Off = false; if (drawn != default) vfx.ClearTagged(Tag); drawn = default; return; }
         var now = (new Vector3(settings.CenterX, settings.CenterY, settings.CenterZ), settings.ArenaRadius, settings.SquareArena);
         // Another fight picked: its edge is elsewhere. Otherwise put up afresh before the last one runs out,
         // or if the game threw them away.

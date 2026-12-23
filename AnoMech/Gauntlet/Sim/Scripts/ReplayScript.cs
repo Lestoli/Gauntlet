@@ -1651,7 +1651,7 @@ public sealed class ReplayScript : IFightScript
                 break;
             // Which way it stands for a cast that has no direction of its own in the sheets, though what comes of it does.
             case "turn":
-                if (Enemy(e.a) is { } facer) facer.SetRotation(Rot(e.f));
+                Enemy(e.a)?.SetRotation(Rot(e.f));
                 break;
             case "cast": Cast(e); break;
             case "act": Act(e); break;

@@ -16,32 +16,24 @@
  "BotsDodge": false,
  "Jumps": [
   {
-   "Name": "First Waltz",
-   "At": 13.5
+   "Name": "Danse Macabre",
+   "At": 12.5
+  },
+  {
+   "Name": "Retrograde",
+   "At": 65.5
   },
   {
    "Name": "Somber Dance",
-   "At": 43.0
+   "At": 114.0
   },
   {
-   "Name": "Rondo",
-   "At": 61.0
+   "Name": "Finale",
+   "At": 124.0
   },
   {
-   "Name": "Pass the Powder",
-   "At": 104.5
-  },
-  {
-   "Name": "Somber Dance",
-   "At": 139.0
-  },
-  {
-   "Name": "Encore",
-   "At": 148.5
-  },
-  {
-   "Name": "Curtain (enrage)",
-   "At": 178.5
+   "Name": "Memory's End (enrage)",
+   "At": 177.0
   }
  ],
  "Phases": [
@@ -75,7 +67,7 @@
    "MechanicType": 3,
    "Shape": 0,
    "Phase": 0,
-   "MechanicDelay": 218.0,
+   "MechanicDelay": 217.0,
    "Attack": 0,
    "Consequences": [],
    "PlayerNames": [],

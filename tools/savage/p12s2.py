@@ -1,6 +1,6 @@
 """Anabaseios: The Twelfth Circle (Savage), second half. Pallas Athena. Forty by thirty, with her at the north of it."""
-from lib import itertools
-import *
+import itertools
+from lib import *
 
 HOME = {"T1": (-3, -9), "T2": (3, -9), "D1": (-5, -7), "D2": (5, -7), "H1": (-5, 5), "H2": (5, 5), "D3": (-9, 3), "D4": (9, 3)}
 FIGHT = Fight("p12s2", "P12S Part 2 - Pallas Athena", 1154, 0x3F35, "Pallas Athena", 528.0, center=(100.0, 95.0), square=True, auto=34424, start=(0, -22), homes=HOME)

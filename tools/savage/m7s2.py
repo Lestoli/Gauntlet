@@ -61,7 +61,8 @@ def pull(p):
     order = list(zip(p.mix(SUP), p.mix(DPS)))
     for n, t in enumerate((294.2, 299.2, 304.2, 309.2)):
         two = order[n]; turned = p.coin()
-        z = p.one([-20, 20]); spots = [(-10.5, z), (10.5, z)]
+        # Never where the last pair's thorns are about to come up, nor in line with them.
+        z = p.one([-20, 20]) if n == 0 else -z; u = (10.5, 3.6)[n % 2]; spots = [(-u, z), (u, z)]
         p.icon(t - 5 - T, two, 466); p.spread(t - T, 42392, two, 6.0, name="Strange Seeds", s=5.0)
         p.go(t - T, dict(zip(two, spots))); p.camp(t - T, [([s for s in ALL if s not in two], (0, -4 if z > 0 else 4))])
         plants(p, t + 4.7 - T, spots, turned, (42393, 42394))

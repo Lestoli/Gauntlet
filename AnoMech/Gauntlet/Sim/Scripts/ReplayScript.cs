@@ -395,6 +395,7 @@ public sealed class ReplayScript : IFightScript
     // A written fight's place for a seat until a time (an arrow box corner, a pair's spot by an arrow).
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private readonly Dictionary<string, float> trusted = new();
+    private readonly HashSet<string> wary = [];
     // Tethers a seat is to take (or give up), how far in front of their source it steps into them, and where it goes then.
     private readonly Dictionary<string, (bool Take, string[] From, float Reach, Vector3 To, float Until)> holds = new();
     // When a held spot must be reached by: the bot stays where it is until it has just time to get there.
@@ -1211,6 +1212,7 @@ public sealed class ReplayScript : IFightScript
         spots.Clear();
         holds.Clear();
         trusted.Clear();
+        wary.Clear();
         spotBy.Clear();
         sharedAt.Clear();
         given.Clear();
@@ -1916,8 +1918,10 @@ public sealed class ReplayScript : IFightScript
                     }
                     spots[Part(e.who)] = (spotAt, Now + MathF.Max(0.1f, e.d));
                     // Worked out ahead to be safe from what comes (the tower sets): held exactly, not nudged.
-                    if (e.rel == 1) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
+                    if (e.rel is 1 or 2) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
                     else trusted.Remove(Part(e.who));
+                    // ...unless something really is about to land there (left by a player who went another way).
+                    if (e.rel == 2) wary.Add(Part(e.who)); else wary.Remove(Part(e.who));
                     if (e.s > 0f) spotBy[Part(e.who)] = Now + e.s;
                     else spotBy.Remove(Part(e.who));
                 }
@@ -2970,7 +2974,7 @@ public sealed class ReplayScript : IFightScript
                 var leaves = spots.TryGetValue(bot.Slot, out var standing) ? standing.Until - Now + 0.2f : 99f;
                 firstThreats = firstThreats.Where(t => t.Main == null && t.Due <= leaves).ToList();
             }
-            if (trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
+            if (!wary.Contains(bot.Slot) && trusted.TryGetValue(bot.Slot, out var trustedTill) && Now < trustedTill) firstThreats = [];
             // Not time to go yet: it keeps where it is, and out of the way of whatever comes before (what comes with
             // or after its part is what its spot is for).
             var before = 99f;
@@ -2981,7 +2985,7 @@ public sealed class ReplayScript : IFightScript
                 home = bot.Position;
                 before = goBy - Now - 0.8f;
             }
-            if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && ClearOfZones(dropAt) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
+            if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && ClearOfZones(dropAt) && !(wary.Contains(bot.Slot) && threats.Any(t => t.Main == null && t.Due < 2.5f && !t.Wanted.Contains(bot.Slot) && spots.TryGetValue(bot.Slot, out var stay) && t.Due <= stay.Until - Now && Inside(t.Area, dropAt))) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
             {
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
                 if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by

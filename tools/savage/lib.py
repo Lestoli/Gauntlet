@@ -102,6 +102,7 @@ class Pull:
         self.F, self.r = fight, random.Random(seed)
         self.ev, self.spots, self.helpers, self.busy, self.actors, self.marks = [], [], [], [], {}, []
         self.warn = []
+        self.stretches = []     # where everyone's way is worked out (solve.py)
         self.finishes = []      # (when, action, who, on whom): the move each cast bar ends in
         self.boss = BOSS
         if fight.bugs:
@@ -125,6 +126,9 @@ class Pull:
         self.ev.append(e)
         return e
 
+    def solve(self, t0, t1, only=None):
+        """Work out everyone's way through this stretch, by way of the spots given (solve.py)."""
+        self.stretches.append((t0, t1, only))
     def mark(self, t, name): self.marks.append((t, name))
     def coin(self, p=0.5): return self.r.random() < p
     def one(self, seq): return self.r.choice(list(seq))
@@ -406,6 +410,9 @@ class Pull:
 
     def finish(self):
         F = self.F
+        if self.stretches:
+            import solve
+            for t0, t1, only in sorted(self.stretches, key=lambda x: x[0]): solve.solve(self, t0, t1, only)
         for seat in ALL:
             mine = sorted((s for s in self.spots if s[2] == seat), key=lambda s: s[0])
             free, pos = 0.0, None
@@ -416,7 +423,7 @@ class Pull:
                 start = max(free, by - 7.0)
                 if pos is not None and math.hypot(x - pos[0], z - pos[1]) / 6.3 > by - free + 0.4:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
-                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=1 if exact else None, at=exact if isinstance(exact, str) else None)
+                self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=2 if exact == "soft" else 1 if exact else None, at=exact if isinstance(exact, str) and exact != "soft" else None)
                 free, pos = until + 0.01, (x, z)
         self.alone(); self.visuals()
         if F.auto:

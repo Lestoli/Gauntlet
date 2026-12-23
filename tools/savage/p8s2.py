@@ -71,7 +71,7 @@ def concept(p, t0, second):
         left = ashing(p, t3, camp=False); p.camp(t3, [(others, (7 * left, 0))]); [p.go(t3 - 0.05, {s: (1.7 * left, z)}) for s, (_, z) in zip(four, spots)]
     else:
         # Tied to those who are not needed: led off so that each line crosses nothing.
-        for i, s in enumerate(others): x = (-15, -15, 15, 15)[i]; q = (x, -18 if i % 2 else 18); e = p.enemy(t3 - 11.0, f"EM{i}", 0x3AE6, "Illusory Hephaistos", *q, 0 if i % 2 == 0 else 180, until=t3 + 0.8); p.tether(t3 - 9.0, e, s, 84, 9.0); p.F.info(31161, "End of Days", 180, rect(60, 8), AimFirst=True); p.E(t3, "act", a=e, id=31161, x=0, z=0, f=0.0, on=s, hits=[s]); p.go(t3, {s: (x, 8 if i % 2 else -8)})
+        for i, s in enumerate(others): x = (-15, -15, 15, 15)[i]; q = (x, -18 if i % 2 else 18); e = p.enemy(t3 - 11.0, f"EM{i}", 0x3AE6, "Illusory Hephaistos", *q, 0 if i % 2 == 0 else 180, until=t3 + 0.8); p.tether(t3 - 9.0, e, s, 84, 9.0); p.F.info(31161, "End of Days", 180, rect(60, 8), AimFirst=True); p.E(t3, "act", a=e, id=31161, x=0, z=0, f=0.0, on=s, hits=[s]); p.go(t3, {s: (math.copysign(18.6, x), -14.5 if i % 2 else 14.5)})
     p.target(t3 + 3.3, True); return t3
 
 

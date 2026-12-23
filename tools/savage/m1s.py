@@ -86,7 +86,7 @@ def elevate(p, t, on, thrown, extra=None):
     p.go(t - 1.0, {on: (x, z)}, t + 0.3, exact=True)
     p.F.info(37959, "Elevate and Eviscerate", 100, SINGLE); p.F.info(37961, "Elevate and Eviscerate", 100, SINGLE)
     p.E(t - 0.9, "act", a=cat, id=37959 if thrown else 37961, x=0, z=0, f=0.0, on=on, hits=[on])
-    p.aoe(t, 37962, cross(60, 10), x, z, 0.0, name="Shockwave", base=250, hits=[on], dd=False)
+    p.aoe(t, 37962, cross(60, 10), x, z, 0.0, name="Shockwave", base=190, hits=[on], dd=False)
     away = 1 if z < 0 else -1
     lx, lz = (x, z + 10 * away) if thrown else (x, z)
     p.aoe(t + (2.9 if thrown else 0.6), 39251 if thrown else 39252, rect(10, 10, Centre="caster"), lx, lz + 5, 0.0, name="Impact", base=0, dd=False)

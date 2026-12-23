@@ -69,7 +69,7 @@ def ekpyrosis(p, cast, t, t2):
     p.cast(cast, 33566, 4.0); s = p.one([-1, 1]); p.aoe(t, 34435, circle(24), 18 * s, 0, s=7.0, name="Ekpyrosis", base=350); rows = p.mix([-12, 0, 12])[:2]; safe = next(z for z in (-12, 0, 12) if z not in rows)
     for z in rows:
         for n in range(4): p.aoe(cast + 7.2 + 2.1 * n, 33567 if n == 0 else 33568, circle(6), -s * (18 - 8 * n), z, s=6.0 if n == 0 else 0.0, name="Ekpyrosis", base=260)
-    p.camp(t - 0.1, [(ALL, (-15 * s, safe * 0.98))]); p.spread(t2, 33570, ALL, 6.0, name="Ekpyrosis"); p.go(t2, dict(zip(ALL, [(-s * x, z) for x, z in (((18.5, -7), (11.5, -7), (4.5, -7), (18.5, 0), (11.5, 0), (4.5, 7), (18.5, 7), (11.5, 7)) if safe == 0 else [(x, safe - (1 if safe > 0 else -1) * d) for x, d in ((18.5, 0), (11.5, 0), (4.5, 0), (18.5, 7), (11.5, 7), (4.5, 7), (18.5, 14), (11.5, 14))])])), exact=True)
+    p.camp(t - 0.1, [(ALL, (-15 * s, safe * 0.98))]); p.spread(t2, 33570, ALL, 6.0, name="Ekpyrosis"); p.go(t2, dict(zip(ALL, [(-s * x, z) for x, z in (((19, -6.4), (12.4, -6.4), (5.8, -6.4), (19, 0), (12.4, 0), (5.8, 6.4), (19, 6.4), (12.4, 6.4)) if safe == 0 else [(x, safe - (1 if safe > 0 else -1) * d) for x, d in ((19, 0), (12.4, 0), (5.8, 0), (19, 6.4), (12.4, 6.4), (5.8, 6.4), (19, 12.8), (12.4, 12.8))])])), exact=True)
 
 
 def pull(p):
@@ -105,7 +105,7 @@ def pull(p):
     hand = [b] + [s for s in p.mix(ALL) if s != b]; trail = [(-13 + 26 * k / 7, 7 if k % 2 else -4) for k in range(8)]
     for n, s in enumerate(hand):
         t = 369.3 + 3.0 * n; k = f"EE{n}"; p.drop(t - 3.05, k, s); p.aoe(t, 33596, circle(7), s=3.0, name="Entropic Excess", mark=k, base=250); p.go(t - 3.1, {s: trail[n]}); p.status(t - 3.0, s, 3592, 3.0, par=8 - n)
-    p.spread(390.3, 33595, ALL, 7.0, name="Dynamic Atmosphere", base=160); p.go(390.2, dict(zip(ALL, [(-4, -12), (4, -12), (-12, -4), (12, -4), (-19, 8), (19, 8), (-6, 10), (6, 10)]))); ekpyrosis(p, 392.6, 400.4, 403.5); ultima(p, 411.7)
+    p.spread(390.3, 33595, ALL, 7.0, name="Dynamic Atmosphere", base=160); p.go(390.2, dict(zip(ALL, [(-4, -12), (4, -12), (-12, -4), (12, -4), (-19, 8), (19.2, 2.6), (-6, 10), (6, 10)]))); ekpyrosis(p, 392.6, 400.4, 403.5); ultima(p, 411.7)
 
     p.mark(420, "Gaiaochos 2"); small(p, 425.9, 495.0); p.say_cast(437.0, 33583, 3.0); p.say_cast(443.1, 33575, 3.0); prs = [(ALL[i], ALL[i + 1]) for i in range(0, 8, 2)]; [p.tether(448.1, a, b, 9, 5.9) for a, b in prs]
     q8 = geo(p, 453.2); p.go(453.6, dict(zip(ALL, q8)), 454.0, exact=True); two = adds(p, 456.6, False); p.camp(456.5, [(G1, two[0]), (G2, two[1])], 456.75); p.spread(457.7, 33582, ALL, 1.0, name="Divine Excoriation", base=170); p.go(457.6, {s: (C0[0] + at(CLOCK[s], 5.0)[0], C0[1] + at(CLOCK[s], 5.0)[1]) for s in ALL})

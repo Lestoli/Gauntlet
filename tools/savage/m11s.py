@@ -105,7 +105,7 @@ def pull(p):
     for i, pr in enumerate((("T1", "D1"), ("T2", "D2"), ("H1", "D3"), ("H2", "D4"))):
         x, z = at(CARD[i], 13.0); m = p.enemy(214.0, f"MA{i}", 0x4AEF, "Maelstrom", x, z, CARD[i], until=227.5)
         p.F.info(46119, "Powerful Gust", 170, cone(60, 90), AimFirst=True); p.F.ranged["46119"] = dict(From="caster", Order=["near"], With=[], Shuffle=False)
-        p.go(226.2, {pr[0]: at(CARD[i] - 3, 18.0), pr[1]: at(CARD[i] + 3, 18.6)}); p.E(226.3, "act", a=m, id=46119, x=0, z=0, f=0.0, on=pr[0], hits=[pr[0]])
+        p.go(226.2, {pr[0]: at(CARD[i] - 3, 18.0), pr[1]: at(CARD[i], 4.5)}); p.E(226.3, "act", a=m, id=46119, x=0, z=0, f=0.0, on=pr[0], hits=[pr[0]])
     p.say_cast(227.3, 46120, 3.0); p.cast(238.4, 46121, 6.0); p.raid(240.4, 46122, 9.0, 400, "One and Only", by=p.helper(231.0, 240.6, 0, 0))
     p.mark(246, "Great Wall of Fire"); wall(p, 252.8)
     p.mark(262, "Orbital Omen"); omen(p, 275.2); p.move(285.0, BOSS, 0, 0)

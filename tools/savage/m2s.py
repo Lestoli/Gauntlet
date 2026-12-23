@@ -1,4 +1,5 @@
 """AAC Light-heavyweight M2 (Savage): Honey B. Lovely."""
+import math
 from lib import *
 
 FIGHT = Fight("m2s", "M2S - Honey B. Lovely", 1228, 0x422D, "Honey B. Lovely", 610.0, auto=37320, start=(0, 0))
@@ -153,6 +154,10 @@ def pull(p):
     p.cast(340.1, 37268, 4.7)
     stung = p.mix(ALL)
     side = p.one([0, 90])
+    # The lanes first: the stings are taken where none of them comes just then, away from the poison already down.
+    bees, lanes, laid = [], [], []
+    for n in range(6):
+        t = 344.0 + 4.0 * n; off = p.one([(-15, 5), (-5, 15), (-15, 15), (-5, 5)]); f = side + p.one([0, 180]); bees.append((t, off, f)); lanes += [(t, *turn((o, 22), f), f) for o in off]
     for n in range(4):
         t = 341.5 + 5.0 * n
         two = stung[2 * n:2 * n + 2]
@@ -161,15 +166,14 @@ def pull(p):
         for i, s in enumerate(two):
             a = side + 45 + 180 * i + (n - 1.5) * 24
             p.spread(t + 1.6, 37267, [s], 6.0, name="Poison Sting", s=6.0, base=180)
-            p.go(t + 1.6, {s: at(a, 18.5)})
+            free = lambda q: not any(-0.4 < w - t - 1.6 < 1.4 and inside(rect(45, 10), x, z, f, *q, 0.8) for w, x, z, f in lanes) and all(math.dist(q, l) > 11.5 for l in laid)
+            q = next((at(a + d, r) for d in (0, 10, -10, 20, -20, 30, -30, 40, -40, 55, -55, 70, -70) for r in (18.5, 14.5) if free(at(a + d, r))), at(a, 18.5)); laid.append(q); p.go(t + 1.6, {s: q})
             p.drop(t + 1.6, f"PS{n}{i}", s)
             p.zone(t + 2.6, f"ps{n}{i}", "circle", 0, 0, 5.5, d=24, kills=False, hurts=40, why="stood in the poison", mark=f"PS{n}{i}")
             p.E(t + 2.4, "obj", a=f"0.0:PS{n}{i}", id=0x1EBAA1, x=p.X(0), z=p.Z(0), at=f"mark:PS{n}{i}")
             p.E(t + 26.6, "unobj", a=f"0.0:PS{n}{i}")
     for n in range(6):
-        t = 344.0 + 4.0 * n
-        off = p.one([(-15, 5), (-5, 15), (-15, 15), (-5, 5)])
-        f = side + p.one([0, 180])
+        t, off, f = bees[n]
         for i, o in enumerate(off):
             x, z = turn((o, 22), f)
             b = p.enemy(t - 6.5, f"CB{n}{i}", 0x422E, "Groupbee", x, z, f, until=t + 1.0)

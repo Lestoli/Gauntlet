@@ -19,7 +19,7 @@ LEAD, LOOK = 1.2, 30.0
 def rolls(key, n):
     m = importlib.import_module(key)
     for i in range(n):
-        p = lib.Pull(m.FIGHT, f"read/{key}/{i}"); m.pull(p); p.finish(); yield m.FIGHT, p
+        p = lib.Pull(m.FIGHT, f"read/{key}/{i}"); m.pull(p); p.stretches = []; p.finish(); yield m.FIGHT, p
 
 
 def watch(F, p):

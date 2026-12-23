@@ -8,7 +8,7 @@ status and enemy id is looked up in the game's sheets, and what isn't there is l
 import csv, gzip, importlib, io, json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, here)
-import lib
+import lib, solve
 root = os.path.join(here, "..", "..", "AnoMech", "Gauntlet")
 
 
@@ -25,7 +25,7 @@ def ids(folder, name):
 TAKEN = 0.7
 # What a party can live through: the most any one of them may be meant to take within so many seconds, as a share of their
 # health with nothing up. (A healer's or caster's; a tank's.) Attacks that go over it together are weakened together.
-SOFT, HARD = ((3.2, 0.80), (6.5, 1.12), (12.5, 1.70)), ((3.6, 1.02), (6.5, 1.35), (12.5, 2.00))
+SOFT, HARD = ((3.2, 0.78), (6.5, 1.05), (12.5, 1.55)), ((3.6, 0.92), (6.5, 1.15), (12.5, 1.65))
 
 
 def bearable(variants, actions):
@@ -65,6 +65,7 @@ def build(key, rolls, sheets):
     for n in range(rolls):
         p = lib.Pull(F, f"{key}/{n}")
         m.pull(p)
+        for a, b in solve.STRETCHES.get(key, []): p.solve(a, b)
         p.finish()
         lost = {e["like"] for e in p.ev if e.get("like")} - {e["keep"] for e in p.ev if e.get("keep")}
         assert not lost, f"{key}: aimed like {lost}, which nothing keeps: these would never hit anyone"
@@ -95,7 +96,7 @@ def build(key, rolls, sheets):
     json.dump(fight, open(os.path.join(root, "Fights", key + ".json"), "w"), indent=1)
     v = variants[0]
     print(f"{key}: {F.length:.0f}s, {len(v['Events'])} events, {len(F.actions)} actions, {max(len(x['Actors']) for x in variants)} actors, {len(buf.getvalue()) // 1024} KB")
-    for w, n in sorted(warned.items(), key=lambda kv: -kv[1])[:12]: print(f"   far to go ({n}/{rolls}): {w}")
+    for w, n in sorted(warned.items(), key=lambda kv: (not kv[0].startswith("caught"), -kv[1]))[:14]: print(f"   far to go ({n}/{rolls}): {w}")
     for i, b in sorted(F.uneven.items()): print(f"   {i} {F.actions[str(i)]['Name']}: given {len(b)} strengths ({', '.join(str(int(x / 1000)) for x in sorted(b))}), the last counts")
     if sheets:
         acts, stats, bases = sheets

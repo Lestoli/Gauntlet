@@ -60,7 +60,7 @@ def pull(p):
     p.spread(88.0, 46250, burst, 6.0, name="Dramatic Lysis", base=160); p.stack(88.0, 46254, shared[2], shared, 6.0, name="Fourth-wall Fusion", base=640)
     p.go(87.9, dict(zip(burst, [(18 * s, -12), (18.5 * s, 1), (18 * s, 13), (6 * s, 13)]))); p.go(87.9, {m: (7 * s + s * at(d, 0.9)[0], -2 + at(d, 0.9)[1]) for m, d in zip(shared, (0, 300, 260, 215))})
     # Everyone throws a cone off to one side as it ends; theirs go out over the edge, or across the empty half.
-    for m in ALL: h = p.helper(87.6, 88.05, 0, 0, on=m); p.F.info(46255, "Hemorrhagic Projection", 200, cone(60, 30)); p.E(88.05, "act", a=h, id=46255, x=0, z=0, f=float((s * ((90, 90, 90, 180)[burst.index(m)] if m in burst else (0, 300, 260, 215)[shared.index(m)])) % 360), gives=[["T1", VULN, 1.0, 0]])
+    for m in ALL: h = p.helper(87.6, 88.05, 0, 0, on=m); p.F.info(46255, "Hemorrhagic Projection", 200, cone(60, 30), Spares=True); p.E(88.05, "act", a=h, id=46255, on=m, x=0, z=0, f=float((s * ((90, 90, 90, 180)[burst.index(m)] if m in burst else (0, 300, 260, 215)[shared.index(m)])) % 360), gives=[["T1", VULN, 1.0, 0]])
     b = p.one([-1, 1]); p.aoe(96.7, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)
     p.icon(92.3, TANKS, 344); p.spread(97.3, 46294, TANKS, 6.0, name="Visceral Burst", base=850); p.go(96.6, {"T1": (-17 * b, -12), "T2": (-4 * b, -13.5)}, 97.6)
     p.stack(97.3, 47545, "H1", HEALS + DPS, 6.0, name="Fourth-wall Fusion", base=1000); p.camp(96.6, [(HEALS + DPS, (-10 * b, 7))], 97.6)

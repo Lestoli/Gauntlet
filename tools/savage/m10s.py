@@ -50,7 +50,7 @@ def cutback(p, t):
 def impact(p, t):
     """Blue goes for whoever is farthest away: a tank."""
     p.cast(t - 0.2, 46519, 4.9, by=BLUE)
-    p.F.info(44486, "Deep Impact", 950, circle(6, Centre="target"))
+    p.F.info(44486, "Deep Impact", 780, circle(6, Centre="target"))
     p.F.ranged["44486"] = dict(From="boss", Order=["far"], With=[], Shuffle=False)
     p.E(t, "act", a=BLUE, id=44486, x=0, z=0, f=0.0, on="T2", hits=["T2"])
 

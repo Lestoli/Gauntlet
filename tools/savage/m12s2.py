@@ -69,7 +69,7 @@ def pull(p):
     p.show(131.0, 46310); bursts(p, 131.5, three, r_=14.0, spots=[at(base + d, 18.0) for d in (60, 180, 300)]); p.camp(131.4, [([s for s in ALL if s not in three], (0, 0))])
     groups = [[slam[0], one, three[0], proj[0]], [slam[1], three[1], three[2], proj[1]]]
     for g, d in zip(groups, (90, 270)): p.stack(135.5, 46312, g[0], g, 5.0, name="Heavy Slam"); p.camp(135.5, [(g, at(base + d, 11.0))])
-    for m, d in zip(proj, (90, 270)): h = p.helper(136.9, 137.3, 0, 0, on=m); p.F.info(46315, "Hemorrhagic Projection", 220, cone(50, 50)); p.E(137.3, "act", a=h, id=46315, x=0, z=0, f=float((base + d) % 360)); p.go(137.2, {m: at(base + d, 15.5)}); p.show(136.7, 46313, by="0.0:RC5")
+    for m, d in zip(proj, (90, 270)): h = p.helper(136.9, 137.3, 0, 0, on=m); p.F.info(46315, "Hemorrhagic Projection", 220, cone(50, 50), Spares=True); p.E(137.3, "act", a=h, id=46315, on=m, x=0, z=0, f=float((base + d) % 360)); p.go(137.2, {m: at(base + d, 15.5)}); p.show(136.7, 46313, by="0.0:RC5")
     p.move(138.5, BOSS, 0, 0); kick(p, 141.1)
     p.mark(148, "Reenactment"); p.say_cast(151.3, 46316, 3.0)
     near = p.coin(); p.cast(159.4, 46382 if near else 46383, 5.0)

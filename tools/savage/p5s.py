@@ -111,7 +111,7 @@ def pull(p):
     for i in range(4):
         t = 176.7 + 2.6 * i; bad = [x for x in range(4) if x != now]; bad = bad if i > 1 else p.mix(bad)[:2]; quarters(p, t, bad)
         for b in bad: x, z = QUADS[b]; p.aoe(t - 2.6, 31231, circle(4), x + 2, z - 2, s=2.0 + 2 * i, name="Topaz Ray", base=230) if i else None
-        p.camp(t, [(ALL, QUADS[now] if i == 0 else (QUADS[now][0] * 0.55, QUADS[now][1] * 0.55))], exact=True); now = (now + p.one([1, 3])) % 4
+        p.camp(t, [(ALL, (QUADS[now][0] - 2.5, QUADS[now][1] + 2.5) if i == 0 else (QUADS[now][0] * 0.55, QUADS[now][1] * 0.55))], exact=True); now = (now + p.one([1, 3])) % 4
     mass(p, 193.1); p.move(207.0, BOSS, 0, 0); p.mark(207, "Venom Squall"); venom(p, 211.6, p.coin()); claw(p, 232.8)
     p.mark(241, "Starving Stampede")
     for i in range(4): p.enemy(243.0, f"LB{i}", 0x39ED, "Lively Bait", *at(45 + 90 * i, 9.0), until=271.8, hp=350000, tg=True, add=True)

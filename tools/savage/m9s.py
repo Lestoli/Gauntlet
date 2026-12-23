@@ -125,7 +125,7 @@ def pull(p):
     for n, (t, c0) in enumerate(zip((192.3, 194.3, 196.3, 198.3), (one, two, two, one))):
         p.icon(t - 5, prs[n], 652)
         for i, s in enumerate(prs[n]):
-            q = at(c0 + 180 * i + (4 if n > 1 else -4), 24.5)
+            q = at(c0 + 180 * i + (-9 * way if n % 2 else 4 * way), 24.5)
             p.spread(t, 45970, [s], 6.0, name="Aetherletting", s=5.0, base=170); p.go(t, {s: q}, exact=True)
             k = f"AE{n}{i}"; p.drop(t, k, s); p.aoe(t + 14.4, 45971, cross(40, 10), s=14.0, name="Aetherletting", mark=k, base=280)
     p.camp(206.4, [(ALL, (0, 0))], 213.0)

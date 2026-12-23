@@ -112,7 +112,7 @@ def pull(p):
     p.mark(331, "Shadow of Attis"); o = p.mix(PLAT); p.show(342.7, 30763)
     for i, (k, g) in enumerate(zip(o, trio)): p.tower(354.4, 30764, *pf(k, 5, 0), 5.0, g[1:2], s=10.0, name="Burst", base=160); p.enemy(339.0, f"SB{i}", 0x3A32, "Immature Stymphalide", *pf(k, 0, -8), k, until=355.5); p.tether(341.0, f"0.0:SB{i}", g[0], 17, 13.0)
     p.F.info(30742, "Bronze Bellows", 230, rect(60, 8), AimFirst=True)
-    for i, (k, g) in enumerate(zip(o, trio)): p.E(354.2, "act", a=f"0.0:SB{i}", id=30742, x=0, z=0, f=float(k), on=g[0], hits=[g[0]]); p.go(354.1, {g[0]: pf(k, -7, 4)}, 354.5); p.camp(354.1, [(g[1:2], pf(k, 6.0, 0)), (g[2:], pf(k, 0, -7.5))], 354.6)
+    for i, (k, g) in enumerate(zip(o, trio)): p.E(354.2, "act", a=f"0.0:SB{i}", id=30742, x=0, z=0, f=float(k), on=g[0], hits=[g[0]]); p.go(354.1, {g[0]: pf(k, -7, 4)}, 354.5); p.camp(354.1, [(g[1:2], pf(k, 6.0, 0)), (g[2:], pf(k, 4.5, -8.6))], 354.6)
     spark(p, 363.3); p.mark(370, "Immortal's Obol 2"); p.cast(376.1, 30732, 5.5); p.aoe(378.1, 30733, circle(15), 0, 0, s=7.5, name="Immortal's Obol", base=400); p.camp(378.0, [(ALL, pf(S, 0, 2))])
 
     p.mark(391, "Inviolate Purgation"); p.say_cast(396.4, 30750, 4.0); m = p.mix(DPS + [x for x in SUP if x in TANKS]); used = None; T = (407.5, 422.5, 437.5, 452.5)

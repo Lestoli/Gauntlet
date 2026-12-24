@@ -57,6 +57,7 @@ jobs:
           [ ! -f AnoMech/Gauntlet/Replays/dmu.json ] || gzip -kf AnoMech/Gauntlet/Replays/dmu.json      # the checks read them packed
           for k in $(sed -n 1p tools/savage/check.txt); do
             timeout 1500 dotnet Gauntlet.Harness/bin/Release/net10.0-windows/Gauntlet.Harness.dll --fight $k --pulls $(sed -n 2p tools/savage/check.txt) $(sed -n 4p tools/savage/check.txt) --data data --out $k.trace.json > $k.log 2>&1 || status=1
+            [ ! -f $k.log ] || grep -aE 'party plan|tank plan' $k.log | cut -c1-8000 || true
             if [ -f $k.trace.json ]; then python tools/savage/score.py $k.trace.json AnoMech/Gauntlet/Replays/$k.json.gz --github || status=1; python tools/savage/score.py $k.trace.json AnoMech/Gauntlet/Replays/$k.json.gz | tr -d '\r' | sed 's/^/SCORE /'
             else echo "::notice title=$k::no trace%0A$(tail -c 3000 $k.log | sed 's/%/%25/g' | tr -d '\r' | awk '{printf "%s%%0A", $0}')"; fi
           done

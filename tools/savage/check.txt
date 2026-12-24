@@ -1,6 +1,6 @@
-ucob dmu m2s m12s1 p3s
+dmu
 8
-dmu ucob
---kill 8159:60-150
+dmu
 
-run 1798134573
+
+run 1798134993

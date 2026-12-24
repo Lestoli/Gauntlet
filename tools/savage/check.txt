@@ -1,5 +1,5 @@
-ucob
+ucob dmu
 8
-ucob
+ucob dmu
 --kill 8159:60-150
 

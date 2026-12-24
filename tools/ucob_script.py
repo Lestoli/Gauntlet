@@ -60,9 +60,9 @@ class Pull:
         if self.g: e["g"] = self.g
         self.ev.append(e)
 
-    def spot(self, t, seat, p, until, by=None, hold=False):
+    def spot(self, t, seat, p, until, by=None, hold=False, pin=False):
         self.E(t, "spot", who=seat, x=round(p[0], 2), z=round(p[1], 2), d=round(until - t, 2),
-               s=round(by - t, 2) if by is not None else None, rel=1 if hold else None)
+               s=round(by - t, 2) if by is not None else None, rel=3 if pin else 1 if hold else None)      # pin: whatever burns there (a tower)
 
     def arena(self):
         for lay, y, tl in ARENA:
@@ -180,7 +180,7 @@ class Twintania(Pull):
         self.E(t, "obj", a=f"0.0:L{n}", id=2001151, x=x, z=z, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767)
         self.neuros.append(n)
 
-    def liquid_hell(self, t0, arc, baits, step=12.0, out=19.0):
+    def liquid_hell(self, t0, arc, baits, step=17.0, out=19.0):
         """Five drops 1.15s apart, each on whoever is furthest from Twintania as it goes off, leaving a burning puddle.
         One of the party baits them all (a healer the first two sets, a ranged damage dealer after): out by the edge
         beyond everyone else, running along it a step a drop."""
@@ -281,14 +281,14 @@ class Twintania(Pull):
         self.neurolink(30.09 + g1, 1)
         self.one("liquid hell 38", 38.38 + g1 + 6.2, self.liquid_hell, 38.38 + g1, 28.0, self.healers)
         self.one("generate 44", 51.67 + g1 + 0.9, self.generate, 44.14 + g1, 1, [51.67 + g1], first=True)
-        self.one("liquid hell 50", 50.59 + g1 + 6.2, self.liquid_hell, 50.59 + g1, 6.0, self.healers, -12.0)
+        self.one("liquid hell 50", 50.59 + g1 + 6.2, self.liquid_hell, 50.59 + g1, 6.0, self.healers, -17.0)
         self.one("death sentence 58", 58.42 + g2 + 4.8, self.death_sentence, 58.42 + g2)
         self.one("generate 66", 74.06 + g2 + 0.9, self.generate, 66.49 + g2, 1, [74.06 + g2])
         self.one("twister 70", 70.75 + g2 + 8.7, self.twister, 70.75 + g2)
         self.neurolink(75.11 + g3, 2)
-        self.one("liquid hell 83", 83.36 + g3 + 6.2, self.liquid_hell, 83.36 + g3, 333.0, self.ranged, -12.0)
+        self.one("liquid hell 83", 83.36 + g3 + 6.2, self.liquid_hell, 83.36 + g3, 333.0, self.ranged, -17.0)
         self.one("generate 89", 96.99 + g3 + 0.9, self.generate, 89.17 + g3, 2, [96.79 + g3, 96.99 + g3])
-        self.one("liquid hell 95", 95.61 + g3 + 6.2, self.liquid_hell, 95.61 + g3, 62.0, self.ranged, -12.0)
+        self.one("liquid hell 95", 95.61 + g3 + 6.2, self.liquid_hell, 95.61 + g3, 62.0, self.ranged, -17.0)
         self.one("fireball 95", 102.59 + g3 + 0.8, self.fireball, 95.32 + g3, 102.59 + g3, NONTANK, tank=False)
         self.one("death sentence 107", 107.75 + g4 + 4.8, self.death_sentence, 107.75 + g4)
         self.one("plummet 114", 114.9 + g4 + 0.8, self.plummet, 114.9 + g4)
@@ -908,8 +908,8 @@ def actors_qm():
 # ---------------------------------------------------------------- Blackfire Trio
 #
 # The static's strat (facing Nael at the wall):
-#   - Everyone starts in the middle on the side away from Nael and runs with Liquid Hell to her wall
-#     (taking Thermionic Beam together on the way).
+#   - Everyone stands dead in the middle for the first two Liquid Hells, then runs together to Nael's wall, there as the
+#     fifth lands (taking Thermionic Beam together on the way), and splits along the wall the moment it has.
 #   - At the wall the supports go left and the damage dealers right, each to the two towers on their
 #     side. The four marked for the Megaflare stack run back to where they started, near the middle; of
 #     the two left to soak a side's towers, the higher in the party list (D1-D4 on the right, T1 T2 H1 H2
@@ -923,8 +923,8 @@ class Blackfire(Pull):
         self.E(0.0, "weather", id=30, d=0.0)
         self.arena()
         a = 45.0 * r.randrange(8)             # where Nael comes in
-        start = at((0.0, 0.0), a + 180.0, 8.0)
-        wall = at((0.0, 0.0), a, 16.0)
+        start = at((0.0, 0.0), a + 180.0, 1.0)
+        wall = at((0.0, 0.0), a, 19.5)
         self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
         self.E(0.0, "cast", a=BP, id=9955, s=3.7, f=0.0)
         self.E(0.0, "spawn", a=BF_TWIN, x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
@@ -945,12 +945,12 @@ class Blackfire(Pull):
         for who, p in ((BP, 7747), (BF_NAEL, 7747), (BF_TWIN, 7748)):
             self.E(7.26, "ctl", a=who, c=407, p=[p, 0, 0, 0])
         for seat in ALL:
-            self.spot(0.0, seat, start, 8.4, hold=True)
+            self.spot(0.0, seat, start, 9.55, hold=True)
         # Liquid Hell on one: everyone runs with them to Nael's wall, the drops landing behind.
         target = r.choice(NONTANK)
         self.E(8.32, "icon", who=target, id=41)
         for seat in ALL:
-            self.spot(8.4, seat, wall, 14.0, hold=True)
+            self.spot(9.55, seat, wall, 13.08, hold=True)
         for k in range(5):
             t = 8.42 + 1.153 * k
             key = f"0.0:FL{k}"
@@ -976,10 +976,20 @@ class Blackfire(Pull):
             self.E(14.3, "put", a=BPH(1 + i), x=p[0], z=p[1], f=0.0)
             self.E(14.46, "cast", a=BPH(1 + i), id=9951, s=7.7, f=0.0)
             self.E(22.35, "act", a=BPH(1 + i), id=9951, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
-            self.spot(14.0, seat, p, 22.8, by=21.6, hold=True)
+            # Beside the tower, on the side away from the other one, until the second Hypernova has landed: one on them
+            # there leaves the tower clear.
+            tb = bearing_of(p); left = seat in SUP; near_front = abs((tb - a + 180.0) % 360.0 - 180.0) < 90.0
+            wait = at((0.0, 0.0), tb + (28.0 if near_front != left else -28.0), 17.5)
+            sg = -1.0 if left else 1.0
+            self.spot(13.08, seat, at((0.0, 0.0), a + sg * 26.0, 19.0), 14.3, hold=True)
+            self.spot(14.3, seat, wait, 20.7, by=17.5, hold=True)
+            self.spot(20.7, seat, p, 22.5, by=22.1, pin=True)
         for seat in stackers:
             self.E(15.28, "icon", who=seat, id=39)
-            self.spot(14.0, seat, at((0.0, 0.0), a + 180.0, 7.0), 22.8, hold=True)
+            sg = -1.0 if seat in SUP else 1.0
+            self.spot(13.08, seat, at((0.0, 0.0), a + sg * 26.0, 19.0), 14.3, hold=True)
+            self.spot(14.3, seat, at((0.0, 0.0), a + sg * 75.0, 11.0), 16.9, hold=True)
+            self.spot(16.9, seat, at((0.0, 0.0), a + 180.0, 8.5), 22.8, by=19.6, hold=True)
         self.E(20.3, "put", a=BPH(5), x=0.0, z=0.0, f=0.0, at=stackers[2])
         self.E(20.4, "act", a=BPH(5), id=9950, x=0.0, z=0.0, f=180.0, on=stackers[2], hits=list(stackers))
         # Hypernova on four, one after another.
@@ -1506,7 +1516,7 @@ class Octet(Pull):
                 b = max(start, 184.0 + 17.4 * (t + 0.7 - 17.5))
                 self.spot(t, seat, on(b, out[seat]), t + 0.7, hold=True)
                 t = round(t + 0.7, 2)
-            self.spot(t, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 2.0), 36.6, hold=True)
+            self.spot(t, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 2.0), 34.6 if seat == order[7] else 36.6, hold=True)
         # The stack on a tank, a healer and two damage dealers, four towers eleven yalms out for the others.
         stack = [r.choice(["T1", "T2"]), r.choice(["H1", "H2"])] + r.sample(DPS, 2)
         for seat in stack: self.E(36.28, "icon", who=seat, id=39)
@@ -1517,6 +1527,8 @@ class Octet(Pull):
             self.E(35.35, "cast", a=h, id=9951, s=7.7, f=0.0)
             self.E(43.3, "act", a=h, id=9951, x=0.0, z=0.0, f=0.0, on=None, hits=[])
         beside = at((0.0, 0.0), Tb + way * 16.0, 20.5)
+        # Whoever has had no mark knows they are hers, and is out there before she picks.
+        self.spot(34.6, order[7], beside, 41.5 if order[7] in stack else 38.7, by=38.0, hold=True)
         soakers = [s for s in ALL if s not in stack]
         # Whoever baits her takes the tower nearest where they bait her, the rest round from there in party order.
         soakers.sort(key=lambda s: (s != order[7], ALL.index(s)))
@@ -1525,11 +1537,10 @@ class Octet(Pull):
         left = sorted(near[1:], key=lambda b: ((b - near[0]) * way) % 360.0)
         for seat, b in zip(soakers, [near[0]] + left):
             p = at((0.0, 0.0), b, 11.0)
-            if seat == order[7]:
-                self.spot(36.6, seat, beside, 38.7, by=38.3, hold=True); self.spot(38.7, seat, p, 43.5, by=42.4, hold=True)
-            else: self.spot(36.6, seat, p, 43.5, by=42.0, hold=True)
+            if seat == order[7]: self.spot(38.7, seat, p, 43.5, by=42.4, pin=True)
+            else: self.spot(36.6, seat, p, 43.5, by=42.0, pin=True)
         for k, seat in enumerate(stack):
-            self.spot(36.6, seat, beside, 41.5, by=40.0, hold=True)
+            if seat != order[7]: self.spot(36.6, seat, beside, 41.5, by=40.6, hold=True)
             self.spot(41.5, seat, at((0.0, 0.0), (Tb + way * (16.0 + 12.0 * k)) % 360.0, 6.0), 43.9, by=42.3, hold=True)
         self.E(41.25, "put", a=BPH(1), x=0.0, z=0.0, f=0.0, at=stack[0])
         self.E(41.37, "act", a=BPH(1), id=9950, x=0.0, z=0.0, f=0.0, on=stack[0], hits=list(stack))
@@ -1652,7 +1663,7 @@ def main():
                 if e["k"] == "act" and e["id"] in (9920, 9948, 9946) and v["Source"].startswith("written/"): e["one"] = True; e["vuln"] = 1.5
     # What each puddle does to whoever is in it: the fire and the void burn on for fifteen seconds after, the Earth
     # Shaker's mud only while they are in it, and slows them. (How hard they burn isn't in the recordings: a guess.)
-    d["Auras"]["2001150"] = {"Status": 250, "Radius": 5.5, "Lasts": 15.0, "Tick": 12.0}
+    d["Auras"]["2001150"] = {"Status": 250, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
     d["Auras"]["2003393"] = {"Status": 642, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
     d["Auras"]["2004579"] = {"Status": 287, "Radius": 5.0, "Tick": 25.0, "Also": 67, "AlsoParam": 50}
     # A tower nobody stands in goes off on the whole room (Megaflare Strike).

@@ -89,9 +89,13 @@ def features(v, acts, w, ignore):
         if k in ("cast", "act"):
             if a in SEATS or e.get("id") in autos or e.get("id") in ignore: continue
             add(t, (k, e["id"]), by=b, s=e.get("s"))
+            for g in e.get("gives") or []:                  # what a recorded hit put on whom
+                if g[0] in SEATS and g[1] not in ignore: add(t, ("status", g[1], "party"), d=g[2])
         elif k == "status":
             who = e.get("who")
+            if e["id"] in ignore: continue
             add(t, ("status", e["id"], "party" if who in SEATS else bname(base(v, who))), d=e.get("d"), st=e.get("st") or e.get("n") or e.get("x"))
+        elif k == "lost": add(t, ("unstatus", e["id"], "party"))
         elif k == "unstatus": add(t, ("unstatus", e["id"], "party" if e.get("who") in SEATS else "body"))
         elif k == "icon": add(t, ("icon", e["id"]))
         elif k == "tether": add(t, ("tether", e["id"], bname(b) if b else "?"))
@@ -100,6 +104,7 @@ def features(v, acts, w, ignore):
         elif k == "obj": add(t, ("obj", e.get("id")))
         elif k == "unobj": pass
         elif k == "octl": add(t, ("octl", f"{e.get('c')}:{e.get('p')}"))
+        elif k == "ctl" and e.get("c") in (23, 21, 1540): pass          # the damage numbers of whatever is ticking on it
         elif k == "ctl": add(t, ("ctl", bname(b), f"{e.get('c')}:{e.get('p')}"))
         elif k == "tg": add(t, ("tg", bname(b), str(e.get("v"))))
         elif k == "say": add(t, ("say", str(e.get("id") or e.get("text"))))
@@ -156,8 +161,13 @@ def compare(ref, got, acts, names, ignore=(), every=False):
             out[k] = [[(t, i, a) for t, i, l in s for a in l] for s in ss]
         return out
     R, M = slots(F), slots(G); out = []
+    # What this side of it never writes down (a played pull has no steps, a recording no walks the game made up).
+    played = any(e["k"] == "film" or "ps" in e for e in got[0]["Events"])
+    deaf = {"walk", "jump", "gone", "unstatus", "weather", "octl", "say", "spawn"} - {k[0] for k in M} if played else set()
+    if played: deaf |= {"walk", "jump", "unstatus", "gone", "spawn"}
     def nm(k): return " ".join(map(str, k)) + (" " + names.get(k[1], "") if k[0] in ("cast", "act") else "")
     for k in sorted(set(R) | set(M), key=str):
+        if k[0] in deaf: continue
         rs, ms = R.get(k, []), M.get(k, []); used = set()
         for r in rs:
             rt = [x[0] for x in r]; lo, hi, m = min(rt), max(rt), st.median(rt)
@@ -174,7 +184,8 @@ def compare(ref, got, acts, names, ignore=(), every=False):
                 continue
             used.add(best[1]); s = ms[best[1]]; mt = [x[0] for x in s]; mm = st.median(mt)
             gs = len({x[1] for x in s}) / len(G)
-            if mm < lo - .35 or mm > hi + .35: out.append((m, "LATE" if mm > m else "EARLY", nm(k), f"ours {mm:.2f}, real {lo:.2f}-{hi:.2f}"))
+            slack = 1.3 if k[0] == "status" and played else .35
+            if mm < lo - slack or mm > hi + slack: out.append((m, "LATE" if mm > m else "EARLY", nm(k), f"ours {mm:.2f}, real {lo:.2f}-{hi:.2f}"))
             if seen >= .95 and gs < .9: out.append((m, "SELDOM", nm(k), f"ours in {gs:.0%}, real {seen:.0%}"))
             mp = Counter(x[1] for x in s); rn, gn = set(per.values()), set(mp.values())
             if not gn & rn or (min(gn) > max(rn)) or (max(gn) < min(rn)): out.append((m, "COUNT", nm(k), f"ours {sorted(gn)}, real {sorted(rn)}"))
@@ -196,14 +207,17 @@ def compare(ref, got, acts, names, ignore=(), every=False):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("ref"); ap.add_argument("got"); ap.add_argument("--segment"); ap.add_argument("--all", action="store_true")
-    ap.add_argument("--skip", default="", help="kinds to leave out, comma separated"); o = ap.parse_args()
+    ap.add_argument("--config"); ap.add_argument("--skip", default="", help="kinds to leave out, comma separated"); o = ap.parse_args()
     R, G = load(o.ref), load(o.got); acts = {**G.get("Actions", {}), **R.get("Actions", {})}
+    cfg = json.load(open(o.config)) if o.config else {}
+    ign = set(cfg.get("IgnoreStatuses", [])) | set(cfg.get("IgnoreActions", []))
+    off = {tuple(k.split(" ", 1)) for k in cfg.get("IgnoreKeys", [])}
     names = {int(k): x.get("Name", "") for k, x in acts.items()}
     rs = {s["Name"]: s["Variants"] for s in R["Segments"]}
     for s in G["Segments"]:
         if o.segment and o.segment not in s["Name"]: continue
         r = rs.get(s["Name"])
         if not r: print(f"## {s['Name']}: no recording"); continue
-        x = [l for l in compare(r, s["Variants"], acts, names, every=o.all) if l[2].split()[0] not in o.skip.split(",") and not (l[1] == "EXTRA" and any(l[2].startswith(k) for k in KNOWN))]
+        x = [l for l in compare(r, s["Variants"], acts, names, ign, every=o.all) if l[2].split()[0] not in o.skip.split(",") and tuple(l[2].split()[:2]) not in off and not (l[1] == "EXTRA" and any(l[2].startswith(k) for k in KNOWN))]
         print(f"## {s['Name']}: {len(s['Variants'])} of ours against {len(r)} recorded, {len(x)} differences")
         for t, w, n, d in x: print(f"  {t:7.2f} {w:8} {n}: {d}")

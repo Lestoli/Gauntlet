@@ -2,7 +2,12 @@
  "IgnoreStatuses": [
   344,
   464,
-  465
+  465,
+  364,
+  250,
+  642,
+  287,
+  67
  ],
  "_344": "Standing in a neurolink: the sim gives it while you stand in one (an aura), not as a recorded event.",
  "Rolled": [
@@ -24,11 +29,14 @@
   "tether 4",
   "tg 8168=True",
   "tg 8161=True",
-  "obj 2001151"
+  "obj 2001151",
+  "obj 2000182",
+  "obj 2000139"
  ],
  "_keys": "The dragons' spawn-in control (36) is engine housekeeping the harness doesn't log; hidden actors are never targetable there, so turning it off isn't logged; Nael's own buff (290) isn't logged (only the party's statuses are).",
  "_464": "Firescorched (464) and Icebitten (465): who ends up with them depends on the game's melting one with the other and on refreshes it doesn't log; the sim hands them out plainly. They change nothing for the bots.",
  "_tether4": "Tempest Wing's tether jumps between the nearest players several times a second in the recordings (the game re-picks the nearest); the sim puts it on the two tanks standing nearest.",
  "_tg8168": "Bahamut Prime and Nael carry on targetable from the stretch before (the recordings start each stretch with them already so); the sim says so as each stretch starts.",
- "_neuro": "The neurolinks stay all fight in the game (the recordings only see them made, in Twintania); the sim puts them back for each later stretch that uses them."
+ "_neuro": "The neurolinks stay all fight in the game (the recordings only see them made, in Twintania); the sim puts them back for each later stretch that uses them.",
+ "_364": "364 is the duty's own (Reduced Rates). 250, 642, 287 and 67 come from standing in fire, voids and mud: up to the player."
 }

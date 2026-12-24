@@ -435,6 +435,7 @@ public sealed class ReplayScript : IFightScript
     private readonly Dictionary<string, (Vector3 At, float Until)> spots = new();
     private readonly Dictionary<string, float> trusted = new();
     private readonly HashSet<string> wary = [];
+    private readonly HashSet<string> pinned = [];       // stood on whatever is burning there
     // Where each bot has set off for: once on the way to its place it keeps going, however early it gets there.
     private readonly Dictionary<string, Vector3> setOff = [];
     // Tethers a seat is to take (or give up), how far in front of their source it steps into them, and where it goes then.
@@ -936,7 +937,7 @@ public sealed class ReplayScript : IFightScript
         foreach (var e in events.Take(next).Where(e => e.k == "spot" && e.who != null && e.g != null && never.Contains(e.g) && e.t + e.d > t))
         {
             var seat = Part(e.who!);
-            spots.Remove(seat); spotBy.Remove(seat); trusted.Remove(seat); wary.Remove(seat);
+            spots.Remove(seat); spotBy.Remove(seat); trusted.Remove(seat); wary.Remove(seat); pinned.Remove(seat);
         }
         now = now.Copy();
         now.Events = [.. events.Take(next), .. ahead.OrderBy(e => e.t)];
@@ -1374,6 +1375,7 @@ public sealed class ReplayScript : IFightScript
         holds.Clear();
         trusted.Clear();
         wary.Clear();
+        pinned.Clear();
         setOff.Clear();
         spotBy.Clear();
         sharedAt.Clear();
@@ -2096,10 +2098,11 @@ public sealed class ReplayScript : IFightScript
                     }
                     spots[Part(e.who)] = (spotAt, Now + MathF.Max(0.1f, e.d));
                     // Worked out ahead to be safe from what comes (the tower sets): held exactly, not nudged.
-                    if (e.rel is 1 or 2) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
+                    if (e.rel is 1 or 2 or 3) trusted[Part(e.who)] = Now + MathF.Max(0.1f, e.d);
                     else trusted.Remove(Part(e.who));
                     // ...unless something really is about to land there (left by a player who went another way).
                     if (e.rel == 2) wary.Add(Part(e.who)); else wary.Remove(Part(e.who));
+                    if (e.rel == 3) pinned.Add(Part(e.who)); else pinned.Remove(Part(e.who));
                     if (e.s > 0f) spotBy[Part(e.who)] = Now + e.s;
                     else spotBy.Remove(Part(e.who));
                 }
@@ -3249,6 +3252,8 @@ public sealed class ReplayScript : IFightScript
         }
         foreach (var enemy in live.Values)
             if (enemy.IsActive && file.Deadly.TryGetValue($"{enemy.BNpcBaseId:X}", out var deadly)) floor.Add((enemy.Position + Middle, deadly + 1f, 0u));
+        var fires = Fires();
+        floor.AddRange(fires.Select(f => (f.At, f.Radius + 0.7f, f.Id)));
         // Everyone but the baiters keeps well away from what they are baiting.
         if (baitAt is { } baiting) floor.Add((baiting, 7f, 0u));
         planKnocks = knocks;
@@ -3347,9 +3352,17 @@ public sealed class ReplayScript : IFightScript
             else setOff.Remove(bot.Slot);
             if (hard.Contains(bot.Slot) && assigned && (trusted.ContainsKey(bot.Slot) && NotDeadly(dropAt) && !(wary.Contains(bot.Slot) && threats.Any(t => t.Main == null && t.Due < 2.5f && !t.Wanted.Contains(bot.Slot) && spots.TryGetValue(bot.Slot, out var stay) && t.Due <= stay.Until - Now && Inside(t.Area, dropAt))) ? dropAt : SafeNear(bot, party, firstThreats, dropAt, arena)) is { } safeSpot)
             {
+                // Off anything burning on the floor, unless the spot has to be stood on whatever is there (a tower).
+                if (fires.Count > 0 && !pinned.Contains(bot.Slot)) safeSpot = OffFire(bot, party, threats, fires, safeSpot, arena);
                 // Not before it has to: leaving at the last moment gives nothing away to anyone reading the bots.
                 if (spotBy.TryGetValue(bot.Slot, out var by) && Now < by
-                    && Now < by - Vector2.Distance(Flat(bot.Position), Flat(safeSpot)) / BotRun - 1.0f) continue;
+                    && Now < by - Vector2.Distance(Flat(bot.Position), Flat(safeSpot)) / BotRun - 1.0f)
+                {
+                    if (fires.Count == 0) continue;
+                    var clear = OffFire(bot, party, threats, fires, bot.Position, arena);
+                    if (Vector3.Distance(clear, bot.Position) < 0.3f) continue;
+                    safeSpot = clear;
+                }
                 dropAt = Around(bot.Position, Round(bot.Position, safeSpot), floor);
                 // A spot worked out to the inch is stood on to the inch: a yalm off in front of a knockback is three where it lands.
                 var near = trusted.ContainsKey(bot.Slot) ? 0.1f : holds.ContainsKey(bot.Slot) ? 0.25f : 0.6f;
@@ -3378,6 +3391,38 @@ public sealed class ReplayScript : IFightScript
             var soonest = mine.Where(t => !Fine(t, bot, party, spot)).Select(t => t.Due).DefaultIfEmpty(9f).Min();
             ctx.Bots.Order(bot.Slot, spot, soonest < 4f ? 7f : 6f);
         }
+    }
+
+    // What burns on the floor, or is about to: where Liquid Hell or a Hypernova has just landed, before its fire is there.
+    private List<(Vector3 At, float Radius, uint Id)> Fires()
+    {
+        var fires = new List<(Vector3, float, uint)>();
+        if (file == null || now == null || file.Auras.Values.All(a => a.Tick <= 0f)) return fires;
+        foreach (var o in objects.Values)
+            if (file.Auras.TryGetValue(o.Id.ToString(), out var lit) && lit.Tick > 0f) fires.Add((o.At, lit.Radius, o.Id));
+        foreach (var e in now.Events)
+        {
+            var due = baseAt + e.t - Now;
+            if (due > 2f) break;
+            if (due > 0f && e.k == "obj" && e.at != null && e.at.StartsWith("mark:") && marks.TryGetValue(e.at[5..], out var landed)
+                && file.Auras.TryGetValue(e.id.ToString(), out var soon) && soon.Tick > 0f) fires.Add((landed, soon.Radius, e.id));
+        }
+        return fires;
+    }
+
+    // The nearest place to a spot that is clear of the fires and of whatever is about to land.
+    private Vector3 OffFire(Actor bot, List<Actor> party, List<Threat> threats, List<(Vector3 At, float Radius, uint Id)> fires, Vector3 spot, float arena)
+    {
+        bool Clear(Vector3 p) => fires.All(f => Vector2.Distance(Flat(f.At), Flat(p)) > f.Radius + 0.7f);
+        if (Clear(spot)) return spot;
+        var danger = threats.Where(t => t.Main == null && t.Due < 3f && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && !t.Wanted.Contains(bot.Slot)).ToList();
+        for (var r = 1f; r <= 9f; r += 0.5f)
+            for (var a = 0; a < 360; a += 15)
+            {
+                var p = spot + Shapes.Direction(a * Shapes.Deg) * r;
+                if (InRoom(p, arena) && Clear(p) && ClearOfZones(p) && danger.All(t => Fine(t, bot, party, p))) return p;
+            }
+        return spot;
     }
 
     // The way to a spot that walks over no arrow (stepping on one sends you off): straight there when

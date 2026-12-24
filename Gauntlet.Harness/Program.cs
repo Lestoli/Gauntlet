@@ -353,7 +353,7 @@ public static class Program
         var before = 1f;
         if (Plugin.Game.World.Party.Get((int)r) is { } m && FakeChara.ByEntity.TryGetValue(m.EntityId, out var c) && lastHp.TryGetValue(c.EntityId, out var was) && c.MaxHealth > 0)
             before = was.Hp / (float)c.MaxHealth;
-        Trace.Note("death", new() { ["who"] = seat, ["cause"] = cause, ["hp"] = MathF.Round(before * 100f), ["ps"] = Trace.Positions() });
+        Trace.Note("death", new() { ["who"] = seat, ["cause"] = cause, ["hp"] = MathF.Round(before * 100f), ["took"] = Gauntlet.Sim.PartyHealth.LastHit.Amount, ["barrier"] = (int)Gauntlet.Sim.PartyHealth.LastHit.Barrier, ["left"] = Gauntlet.Sim.PartyHealth.LastHit.Health, ["ps"] = Trace.Positions() });
         var (at, _, name, _) = Trace.Clock();
         Trace.Deaths.Add($"{name} {at:0.0}s {seat}: {cause}");
     }

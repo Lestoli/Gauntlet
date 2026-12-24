@@ -259,11 +259,11 @@ public static class BotRotation
                 if (id == 0) continue;
                 var ready = seats[seat].Ready.TryGetValue(name, out var at) ? at - now : -1e6f;
                 if (Weakens.TryGetValue(name, out var cut)) input.Buttons.Add(new(seat, name, name, id, every, cut.Seconds, cut.Magic, cut.Physical, 0, ready));
-                else if (PlayerKit.Value(id, bot, least < double.MaxValue ? least : 0) is { } worth)
-                    input.Buttons.Add(new(seat, name, name is "Troubadour" or "Tactician" or "Shield Samba" ? "ranged" : name, id, every, worth.Seconds, worth.Magic, worth.Physical, worth.Shield * 0.8, ready));
+                else if (PlayerKit.Value(id, bot, least < double.MaxValue ? least : 0, 0) is { } worth)
+                    input.Buttons.Add(new(seat, name, name is "Troubadour" or "Tactician" or "Shield Samba" ? "ranged" : name, id, every, worth.Seconds, worth.Magic, worth.Physical, worth.Shield * 0.95, ready));
             }
             if (Shielding.TryGetValue(bot.ClassJob, out var spells) && spells.Select(n => Id(bot.ClassJob, n)).FirstOrDefault(x => x != 0) is var spell and not 0
-                && PlayerKit.Value(spell, bot, 0) is { } barrier) input.Barrier = Math.Max(input.Barrier, barrier.Shield * 0.6);
+                && PlayerKit.Value(spell, bot, 0, 0) is { } barrier) input.Barrier = Math.Max(input.Barrier, barrier.Shield * 0.9);
         }
         if (least < double.MaxValue) input.Health = least;
         // One meant for a buster goes a little sooner where it can cover a hit on the party just before as well.
@@ -323,7 +323,7 @@ public static class BotRotation
                 for (var i = 0; i < own.Length; i++)
                     if (Make(own[i].Name, i == 0 ? "Short" : own[i].Name, own[i].Every) is { } button) input.Own[seat].Add(button);
                 input.Gift[seat] = Make(Lent[job], "Short", own[0].Every);
-                input.Reprisal[seat] = Make("Reprisal", "Reprisal", 60, always: true, seconds: 15f) is { } weaken ? weaken with { Magic = 0.85f, Physical = 0.85f } : null;
+                input.Reprisal[seat] = Make("Reprisal", "Reprisal", 60, always: true, seconds: 15f) is { } weaken ? weaken with { Magic = 0.9f, Physical = 0.9f } : null;
                 var (never, every, lasts) = Invulnerable[job];
                 input.Invulnerable[seat] = Make(never, never, every, always: true, seconds: lasts);
             }

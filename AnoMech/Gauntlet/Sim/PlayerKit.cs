@@ -192,14 +192,14 @@ public static unsafe class PlayerKit
 
     // What an action is worth on a tank with this much health, for planning: what it leaves of a magic and of a
     // physical hit, the further cut of its first four seconds, how long it lasts, and what it takes or gives back.
-    public static (float Magic, float Physical, float Extra, float Seconds, double Shield, bool PerHit)? Value(uint actionId, SimCharacter user, double max)
+    public static (float Magic, float Physical, float Extra, float Seconds, double Shield, bool PerHit)? Value(uint actionId, SimCharacter user, double max, double cures = 0.35)
     {
         var name = Natives.Data.ActionName(actionId);
         var each = PerPotency(user);
         if (name.Equals("Excogitation", StringComparison.OrdinalIgnoreCase)) return (1f, 1f, 1f, 45f, 800 * each * 0.7, false);
         if (KitOf(actionId) is not { } kit) return null;
-        // A heal counts for a little less than a barrier: some of it lands on a tank that is full.
-        var shield = each * (kit.ShieldPotency + kit.Cure * kit.ShieldOfHeal + (kit.Cure < 5000 ? kit.Cure * 0.7 : 0)) + max * kit.ShieldOfMaxHp;
+        // A heal counts for a good deal less than a barrier: whoever it is for is mostly full before the hit (cures).
+        var shield = each * (kit.ShieldPotency + kit.Cure * kit.ShieldOfHeal + (kit.Cure < 5000 ? kit.Cure * cures : 0)) + max * kit.ShieldOfMaxHp;
         var opening = Opening.TryGetValue(kit.Name, out var more) ? 1f - more.All : 1f;
         if (kit.MitSeconds <= 0f && shield <= 0) return null;
         return (1f - Math.Clamp(kit.All + kit.Magic, 0f, 1f), 1f - Math.Clamp(kit.All + kit.Physical, 0f, 1f), opening,

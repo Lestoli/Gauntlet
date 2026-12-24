@@ -40,7 +40,7 @@ for seg in trace["Segments"]:
             if e["k"] == "death" and not e.get("cause"): continue
             if e["k"] == "death":
                 died += 1
-                every[v["Source"]].append(f"{e['t']:.0f} {e['who']} {e.get('cause', '').split(' (')[0][:26]} {e.get('hp', 100):.0f}%")
+                every[v["Source"]].append(f"{e['t']:.0f} {e['who']} {e.get('cause', '').split(' (')[0][:26]} {e.get('hp', 100):.0f}%" + (f" ({e['took'] // 1000}k into {e['barrier'] // 1000}k+{e['left'] // 1000}k)" if e.get("took") else ""))
                 if v["Source"] not in fell or e["t"] <= fell[v["Source"]][0][0] + 0.3: fell.setdefault(v["Source"], []).append((e["t"], e.get("cause", "").split(" (")[0], e["who"], e.get("hp", 100)))
                 note((f"{seg['Name']}: " if many else "") + f"DEATH {e.get('cause', '')[:60]}" + (f" (already down to {round(e['hp'] / 20) * 20:.0f}%)" if e.get("hp", 100) < 85 else ""), [e["who"]], 0)
             if e["k"] != "act" or str(e["id"]) not in acts: continue

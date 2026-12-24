@@ -33,11 +33,15 @@ public static unsafe class PartyHealth
         return (amount, Lose(member, amount));
     }
 
+    // The last hit taken, before barriers: for the headless harness to say what a death was made of.
+    public static (uint Amount, double Barrier, uint Health) LastHit;
+
     // Takes a worked-out amount off, when the hit is seen to land.
     public static uint Lose(SimCharacter member, uint amount, bool neverKills = false)
     {
         var chara = Of(member);
         if (chara == null) return 0;
+        LastHit = (amount, PlayerKit.BarrierOn(member), chara->Health);
         amount = PlayerKit.Absorb(member, amount);
         // A hit that only ever hurts (a gaze's damage, say) leaves at least one point.
         if (neverKills && chara->Health > 0 && amount >= chara->Health) amount = chara->Health - 1;

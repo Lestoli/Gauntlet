@@ -1,3 +1,3 @@
-idyllic m12s1 m12s2 m7s2 m7s3 m8s1 m8s2 m9s m10s m3s m4s2 m11s p3s
-6
+m12s1 m8s1 m4s2 m12s2
+10
 m12s2

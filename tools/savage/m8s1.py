@@ -152,14 +152,16 @@ def pull(p):
     p.cast(186.8, 41947, 5.0, by=wind); p.cast(186.8, 41948, 5.0, by=stone)
     p.status(188.0, G1, 4389, 60.0); p.status(188.0, G2, 4390, 60.0)
     pairs = list(zip(p.mix([s for s in G1 if s != "T1"]), p.mix([s for s in G2 if s != "T2"])))
+    # Round the hole: everyone keeps to their wolf's side of it, and stays there.
+    p.go(187.2, {"T1": (-8.5, -7.5), "T2": (8.5, -7.5)}, 191.9); p.camp(187.2, [(G1[1:], (-11, -0.4)), (G2[1:], (11, -0.4))], 191.9)
     for n, t in enumerate((196.9, 210.8, 224.8)):
-        l, m = pairs[n]
+        l, m = pairs[n]; stay = (205.8, 219.8, 236.8)[n]
         p.cast(t, 41932, 5.0, by=wind, f=90); p.cast(t, 41932, 5.0, by=stone, f=270)
         p.tether(t - 5, wind, m, 336, 5.2); p.tether(t - 5, stone, l, 335, 5.2)
         p.aimed(t + 0.1, 41933, cone(40, 60), ["T1"], by=wind, name="Alpha Wind", base=620); p.aimed(t + 0.1, 41954, cone(40, 60), ["T2"], by=stone, name="Alpha Stone", base=620)
         p.aimed(t + 0.2, 41935, rect(40, 6), [l], by=wind, name="Stalking Wind", base=180); p.aimed(t + 0.2, 41956, rect(40, 6), [m], by=stone, name="Stalking Stone", base=180)
-        p.go(t, {"T1": (-8.5, -7.5), "T2": (8.5, -7.5), l: (-1.5, 11), m: (4.5, 10.5)}, t + 0.4)
-        p.camp(t, [([s for s in G1 if s not in ("T1", l)], (-11, -0.4)), ([s for s in G2 if s not in ("T2", m)], (11, -0.4))], t + 0.4)
+        p.go(t, {"T1": (-8.5, -7.5), "T2": (8.5, -7.5), l: (-1.5, 11), m: (4.5, 10.5)}, stay)
+        p.camp(t, [([s for s in G1 if s not in ("T1", l)], (-11, -0.4)), ([s for s in G2 if s not in ("T2", m)], (11, -0.4))], stay)
         p.raid(t + 6.0, 41967 if n % 2 else 41968, 0, 220, "Surge", by=wind)
     for t, aid, b in ((356.8, 42825, 50), (356.9, 42826, 50), (357.2, 42827, 50), (359.2, 43518, 90), (360.4, 41931, 260)): p.raid(t - C, aid, 0, b, "Ravenous Saber")
     p.move(248.5, BOSS, 0, 0); p.target(256.5, True)

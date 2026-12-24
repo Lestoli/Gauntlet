@@ -109,6 +109,8 @@ def pull(p):
     for i, m in enumerate(seats): q = spots[mate[i]]; p.tower(220.6, 47395, *q, 3.0, [m], s=1.8, name="Metamitosis", base=140); p.go(220.5, {m: q}, 220.8)
     p.target(220.6, True); rest = HEALS + DPS; ways = [["H1", "D1", "D3"], ["H2", "D2", "D4"]]
     for i, x in enumerate((-10, 10)): h = p.enemy(221.0, f"SH{i}", 0x4AFC, "Lindwurm", x, -17, 180, until=231.5); p.cast(226.9, 46247, 3.0, by=h, f=180); p.aimed(228.0, 46251, rect(60, 10), [TANKS[i]], x, -15, name="Split Scourge", base=600); p.go(228.0, {TANKS[i]: (x * (0.95 if card else 1.25), -9)}, exact=True)
+    # Off the islands by way of what has come back, not over the gaps.
+    p.go(222.9, {"H1": (-7, 1), "D3": (-7, -1), "T2": (7, -2), "D2": (7, 1)} if card else {"T1": (-13, -8), "D1": (-7.5, -7.5), "T2": (13, -8), "D2": (7.5, -7.5), "H1": (-9, 8), "H2": (9, 8)}, 223.2, exact=True)
     if card: p.camp(227.9, [(rest, (0, 7))]); p.go(230.4, dict(zip(rest, [(-8, 12), (8, 12), (-11, 3), (11, 3), (0, 1), (0, 8)])), exact=True)
     else:
         p.camp(227.9, [(g, (x, 8)) for g, x in zip(ways, (-7.5, 7.5))])

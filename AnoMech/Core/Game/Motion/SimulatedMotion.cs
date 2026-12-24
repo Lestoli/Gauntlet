@@ -69,8 +69,12 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     private float modelDivergence;
     private float maxModelDivergence;
 
+    // Left of a leap: the model is on its own way until then.
+    private float leaping;
+
     public override void SetPosition(Vector3 newPosition)
     {
+        leaping = 0f;
         placed = true;
         position = newPosition;
         model.SetPos(newPosition);
@@ -78,6 +82,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void SetPlacement(Placement placement)
     {
+        leaping = 0f;
         placed = true;
         position = placement.Position;
         rotation = placement.Rotation;
@@ -160,6 +165,14 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
             case ForcedMove.Teleport teleport:
                 SetPlacement(teleport.To);
                 break;
+            case ForcedMove.Leap leap:
+                navigator.Clear();
+                forcedMove = null;
+                placed = true;
+                position = leap.To.Position;
+                rotation = leap.To.Rotation;
+                leaping = MathF.Max(0.05f, leap.SettleSeconds);
+                break;
             case ForcedMove.Follow follow:
                 navigator.Follow(follow.Target, follow.Speed, forced: true);
                 break;
@@ -201,6 +214,14 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
             }
             modelDivergence = Vector2.Distance(new Vector2(position.X, position.Z), new Vector2(modelPosition.X, modelPosition.Z));
             maxModelDivergence = MathF.Max(maxModelDivergence, modelDivergence);
+        }
+
+        if (leaping > 0f)
+        {
+            leaping -= deltaSeconds;
+            if (leaping > 0f) return;
+            leaping = 0f;
+            model.SetPos(position, rotation);
         }
 
         if (forcedMove is { } trajectory)

@@ -169,7 +169,9 @@ def pull(p):
     def charges(t, f, n=2):
         out = []
         for i in range(n): out.append((rect(30, 6), *at(f + 90 * i, 15.0), f + 90 * i + 180))
-        for i, (s, x, z, g) in enumerate(out): p.aoe(t, 41942, s, x, z, g, s=4.0, name="Fanged Charge", base=230)
+        for i, (s, x, z, g) in enumerate(out):
+            fang = p.enemy(t - 5.0, f"GF{int(t * 10)}{i}", 0x472C, "Gleaming Fang", x, z, g, until=t + 1.6); p.move(t, fang, -x, -z, g)      # there, and across
+            p.aoe(t, 41942, s, x, z, g, s=4.0, name="Fanged Charge", base=230)
         return out
     p.mark(369 - C, "Terrestrial Rage")
     p.show(372.9 - C, 42187); p.say_cast(377.9 - C, 41918, 3.0)

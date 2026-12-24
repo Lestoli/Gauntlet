@@ -31,6 +31,7 @@ def beam(p, t, line_first, beat=False, clouds=True):
     if clouds:
         for i in range(3 if line_first else 1):
             x, z = turn((0, -14 + 14 * i), f) if line_first else (0, 0)
+            p.enemy(t - 0.1, f"PC{int(t)}{i}", 0x422F if beat else 0x4231, "Sweetheart" if beat else "Poison Cloud", x, z, until=t + 5.6)
             p.aoe(t + 4.3, 39691 if beat else 37256, circle(8), x, z, s=3.3, name="Splinter", base=240)
     return f if line_first else None
 

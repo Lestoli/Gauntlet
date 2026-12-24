@@ -28,6 +28,11 @@ internal abstract record ForcedMove
 
     public sealed record Teleport(Placement To) : ForcedMove;
 
+    // A jump or a dash of an enemy's own. The action goes out aimed at the landing, the client plays the leap, and the
+    // server's ActorMove that settles it comes a moment later (0.9s for a boss's reposition, 0.45s for a slam that carries
+    // it: read out of a duty recording). The sim has it at the landing at once; only the model is left to get there.
+    public sealed record Leap(Placement To, float SettleSeconds) : ForcedMove;
+
     // Confusion's chase; a null target hands control back. Re-issued as the target changes, so a
     // motion keeps it as a standing order rather than a one-shot move.
     public sealed record Follow(SimCharacter? Target, float Speed) : ForcedMove;

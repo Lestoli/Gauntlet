@@ -166,6 +166,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     // A mechanic's snap, which a remote player's own client has to make; SetPosition is the
     // engine-side one. Replay and sim: ActorSetPos.
+    public void LeapTo(Placement placement, float settleSeconds) => Motion.Force(new ForcedMove.Leap(placement, settleSeconds));
     public void TeleportTo(Placement placement) => Motion.Force(new ForcedMove.Teleport(placement));
 
     // Replay (UMAD P1 Confusion): the confused player's own movement, nothing that names the

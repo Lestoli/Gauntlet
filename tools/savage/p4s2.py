@@ -21,6 +21,7 @@ def sight(p, t):
 
 
 def thorn(p, t0, t, key, d, r, tower):
+    key = "TH" + key      # (a bare H1 is one of the unseen casters, K the boss)
     p.enemy(t0, key, 0x3601, "Akantha", *at(d, r), d + 180, until=t + 0.5); p.show(t - 0.1, 27153 if tower else 27154, by="0.0:" + key)
 
 

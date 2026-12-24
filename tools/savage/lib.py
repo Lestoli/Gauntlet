@@ -11,7 +11,7 @@ before defence, on the scale the recorded level 100 fight gave: a raidwide 330-4
 Facts (action, status and marker ids, shapes, timings) come from the public cactbot timelines and the BossMod
 modules. No recorded positions are used: spots are worked out here.
 """
-import json, math, os, random
+import json, math, os, random, re
 
 SUP, DPS = ["T1", "T2", "H1", "H2"], ["D1", "D2", "D3", "D4"]
 ALL = SUP + DPS
@@ -161,6 +161,8 @@ class Pull:
 
     def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False, wears=None, parts=None, scale=0, model=0, copies=None):
         """Someone else on the field: a clone, an add, a sword."""
+        # H1, H2… are the unseen casters and K is the boss: an add of that name would take one's place.
+        if re.fullmatch(r"H\d+|K|HEAD[EW]|BUG\w\d", key): raise ValueError(f"{self.F.key}: an add cannot be called {key}")
         a = f"0.0:{key}"
         self.actors[a] = dict(Base=base, Name=name, Hidden=False, First=round(t, 2), HpMillions=hp)
         if add or pair: self.actors[a]["Add"] = tg = True
@@ -415,7 +417,9 @@ class Pull:
                 seen = [x["t"] for x in self.ev if x["k"] in ("act", "play") and x.get("a") == doer and abs(x["t"] - e["t"]) < 0.4]
                 if seen: continue
                 on = e.get("on") if e.get("on") not in ("MT", "OT") else None
-                if not on and doer != BOSS and not e.get("like"): self.E(e["t"] - 0.05, "turn", a=doer, f=float(e.get("f") or 0.0))
+                near = [x for x in self.ev if x.get("a") == doer and x["k"] in ("spawn", "put", "walk") and x["t"] <= e["t"]]
+                near = max(near, key=lambda x: x["t"])
+                if not on and doer != BOSS and not e.get("like") and e.get("x") and math.dist((near["x"], near["z"]), (e["x"], e["z"])) < 2.0: self.E(e["t"] - 0.05, "turn", a=doer, f=float(e.get("f") or 0.0))
                 self.E(e["t"], "play", a=doer, id=e["id"], on=on)
                 if doer == BOSS: up.append(e["t"])
                 continue
@@ -436,8 +440,10 @@ class Pull:
     def doer(self, e):
         """Whose body makes this move in the real thing, if they are on the field: the nearest of them to where it comes from."""
         real = REAL.get(e["id"])
-        if not real or 0x233C in real[2] or "[SKL_ID]" not in DRAWN.get(e["id"], [0] * 5 + [""])[5] or vanishes(e["id"]) or appears(e["id"]): return None
-        here = {}
+        if not real or 0x233C in real[2] or "[SKL_ID]" not in DRAWN.get(e["id"], [0] * 5 + [""])[5]: return None
+        here, leaves = {}, {}
+        for x in self.ev:
+            if x["k"] == "gone" and x["t"] >= e["t"] - 0.01: leaves[x["a"]] = min(x["t"], leaves.get(x["a"], 1e9))
         for x in sorted(self.ev, key=lambda x: x["t"]):
             if x["t"] > e["t"] + 0.01: break
             a = x.get("a")
@@ -447,6 +453,17 @@ class Pull:
         at_ = (e["x"], e["z"]) if e.get("x") else here.get(e.get("a"))
         them = [a for a, i in self.actors.items() if a in here and not i.get("Hidden") and (i.get("Base") in real[2] or a == BOSS and self.F.boss in real[2])]
         if not them: return None
+        # Something sent at someone (an orb): the one that is gone with it. Otherwise the nearest to where it comes from.
+        if e.get("on") and len(them) > 1:
+            first = min(them, key=lambda a: leaves.get(a, 1e9))
+            return first if leaves.get(first, 1e9) - e["t"] < 3.0 else None
+        info = self.F.actions.get(str(e["id"]), {})
+        if at_ and info.get("Kind") in ("rect", "rect2"):
+            # Anyone standing along its line will do: long ones are cast from their far end.
+            f = math.radians(e.get("f") or 0.0); ax, az = math.sin(f), -math.cos(f)
+            def off(a): dx, dz = here[a][0] - at_[0], here[a][1] - at_[1]; return abs(dx * az - dz * ax) if -2 < dx * ax + dz * az < info["Length"] + 2 else 99.0
+            along = [a for a in them if off(a) < 1.5]
+            if along: return min(along, key=lambda a: math.dist(here[a], at_))
         best = min(them, key=lambda a: math.dist(here[a], at_) if at_ else 0)
         # Another of them a way off is not the one that did it (a wave that has left its caster behind).
         return best if best == BOSS or not at_ or math.dist(here[best], at_) < 6.0 or len(them) == 1 else None

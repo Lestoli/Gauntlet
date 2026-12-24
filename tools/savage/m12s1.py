@@ -15,6 +15,7 @@ def slayer(p, t):
     for n in range(4):
         w = t + 3.0 * n
         for s, x in ((left[n], -13), (right[n], 13)):
+            red = s in TANKS; p.enemy(w - 11.0 - 0.4 * n, f"OR{int(t)}{n}{'E' if x > 0 else 'W'}", 0x4B00 if red else 0x4B01, "Lindwurm", x * (1.25 - 0.17 * n), -14.0, 180, until=w + 1.3)
             p.spread(w, 46232 if s in TANKS else 46230, [s], 6.0, name="Mortal Slayer", base=850 if s in TANKS else 170); p.go(w, {s: (x, -9)}, w + 0.2)
         for q, x in ((left, -1), (right, 1)): p.go(w, {s: (x * (5.5 + 4 * (i % 3)), 5 + 5 * (i % 2)) for i, s in enumerate(q) if i != n})
 

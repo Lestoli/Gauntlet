@@ -297,7 +297,7 @@ public static class Program
                         {
                             var text = Format(a);
                             if (KillLine.Match(text) is { Success: true } k) { Death(k.Groups[1].Value, k.Groups[2].Value); return null; }
-                            if (plansShown < 4 && Regex.IsMatch(text, "(party|tank) plan") && ++plansShown > 0) Console.WriteLine(text);
+                            if (plansShown < 4 && (text.Contains("party plan") || text.Contains("tank plan")) && ++plansShown > 0) Console.WriteLine(text);
                             if (verbose || level is "Warning" or "Error" or "Fatal") Say($"[{level}] {text}");
                             return null;
                         };

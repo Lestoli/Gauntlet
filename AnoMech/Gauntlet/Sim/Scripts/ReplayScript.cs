@@ -1380,7 +1380,7 @@ public sealed class ReplayScript : IFightScript
             spent.Add(key);
             var hit = party.Where(p => Vector2.Distance(Flat(p.Position), Flat(o.At)) < radius).ToList();
             // Every puddle goes off (its own animation), whether or not anyone stands in it.
-            H.Strike((int)puddle.Action, o.At, 0f, false, hit.Select(p => (p, info.Percent > 0f ? info.Percent : 30f)).ToList(), Name(puddle.Action));
+            H.Strike((int)puddle.Action, o.At, 0f, false, hit.Select(p => (p, info.Percent > 0f ? info.Percent : 30f)).ToList(), Name(puddle.Action), info.Base);
             if (o.Handle == 0) continue;
             Burst(o.Handle);
         }
@@ -1699,7 +1699,7 @@ public sealed class ReplayScript : IFightScript
         var each = kind == "stack" ? hit.Count == 3 ? percent : 400f : percent;
         if (kind == "stack" && hit.Count != 3) World.Announce($"{Name(action)} on {slot} took {hit.Count}, not 3.");
         Log($"marker {kind} on {slot} hits [{string.Join(",", hit.Select(h => h.Slot))}]");
-        H.Strike((int)action, from, outward, false, hit.Select(p => (p, each)).ToList(), Name(action));
+        H.Strike((int)action, from, outward, false, hit.Select(p => (p, each)).ToList(), Name(action), kind == "stack" && hit.Count != 3 ? 0 : info.Base);
         if (mk.LeavesStatus != 0 && hit.Count > 0)
         {
             var leaves = hit.Select(h => h.Slot).ToList();

@@ -703,6 +703,10 @@ public static unsafe class PlayerKit
         return scale;
     }
 
+    // What a member is under, for the headless harness to say what a death was made of.
+    public static string Explain(SimCharacter member)
+        => string.Join(" ", (effects.TryGetValue((ulong)member.GameObjectId, out var list) ? list : []).Select(e => $"{e.Name}:{e.All + e.Magic:0.##}").Concat(onBoss.Select(e => $"boss {e.Name}:{e.Magic:0.##}")));
+
     // Whether Gauntlet is already counting this status by its own reading of the action that gave it.
     public static bool Counts(SimCharacter member, string statusName)
         => effects.TryGetValue((ulong)member.GameObjectId, out var list) && list.Any(e => e.Name.Equals(statusName, StringComparison.OrdinalIgnoreCase));

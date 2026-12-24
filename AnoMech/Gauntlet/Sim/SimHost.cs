@@ -163,7 +163,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         return outOfCaster || Vector3.DistanceSquared(caster.Position, centre) < 2.25f ? caster.GameObjectId : struck;
     }
 
-    public void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause)
+    public void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause, double points = 0)
     {
         var known = actionId > 0 && Natives.Data.Action((uint)actionId) is not null;
         var b = boss();
@@ -218,7 +218,7 @@ public sealed class SimHost(SimWorld world, Vector3 fightCenter, Func<SimEnemy?>
         foreach (var (actor, percent) in hurt.Take(8))
         {
             var member = (SimCharacter)actor.Handle!;
-            var amount = PartyHealth.Amount(member, JobStats.Base(percent, actor.Slot is "T1" or "T2"), row == null || row.AttackType <= 0 ? null : row.AttackType == 5);
+            var amount = PartyHealth.Amount(member, points > 0 ? points : JobStats.Base(percent, actor.Slot is "T1" or "T2"), row == null || row.AttackType <= 0 ? null : row.AttackType == 5);
             targets.Add(new ActionEffectTarget(member.GameObjectId,
                 [ActionEffectEntry.Damage(amount, (byte)Math.Max((sbyte)0, row?.AttackType ?? 0), row?.Aspect ?? 0)]));
             results.Add((member, amount));

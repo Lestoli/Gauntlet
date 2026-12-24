@@ -41,14 +41,16 @@ public static class Program
         verbose = args.Contains("--log");
         Gauntlet.Sim.BotRotation.PlanAtOnce = true;
         filming = args.Contains("--film");
-        // --kill 8159:70-150: that boss loses its health over this many seconds, from the one to the other over the pulls.
+        // --kill 8159:70-150: that boss loses its health over this many seconds, from the one to the other over the pulls (several with commas between).
         if (Arg("--kill", "") is { Length: > 0 } kill)
         {
-            var parts = kill.Split(':', '-');
-            killBase = uint.Parse(parts[0]);
             var c = System.Globalization.CultureInfo.InvariantCulture;
-            var (quick, slow) = (float.Parse(parts[1], c), float.Parse(parts[^1], c));
-            for (var i = 0; i < pulls; i++) killIn.Add(quick + (slow - quick) * i / Math.Max(1, pulls - 1));
+            foreach (var one in kill.Split(','))
+            {
+                var parts = one.Split(':', '-');
+                var (quick, slow) = (float.Parse(parts[1], c), float.Parse(parts[^1], c));
+                killIn[uint.Parse(parts[0])] = [.. Enumerable.Range(0, pulls).Select(i => quick + (slow - quick) * i / Math.Max(1, pulls - 1))];
+            }
         }
         foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
         HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
@@ -191,13 +193,12 @@ public static class Program
         }
     }
 
-    private static uint killBase;
-    private static readonly List<float> killIn = [];
+    private static readonly Dictionary<uint, List<float>> killIn = new();
 
     private static void Step(float dt)
     {
-        if (killIn.Count > Trace.Pull && GauntletCore.Training is { Armed: true } boss && boss.BossBaseId == killBase && Trace.Clock().At > 0f)
-            boss.BotDamage(boss.MaxHp / (double)killIn[Trace.Pull] * dt);
+        if (GauntletCore.Training is { Armed: true } boss && killIn.TryGetValue(boss.BossBaseId, out var fall) && Trace.Clock().At > 0f)
+            boss.BotDamage(boss.MaxHp / (double)fall[Math.Min(Trace.Pull, fall.Count - 1)] * dt);
         clock += dt;
         TopUp();
         // Everyone's position twice a second, for reading a run afterwards (never compared).

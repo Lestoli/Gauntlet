@@ -79,6 +79,7 @@ ROOMS = {
 }
 # What is known to be off and cannot be put right from what there is to go on.
 KNOWN = {
+    ("uwu", "unlit"): "the ring shows four seconds before the ground past it kills, as it was recorded",
     ("p1s", "unlit"): "the cells' ring comes with the cast; what it sends the floor has not been seen",
     ("p12s2", "unlit"): "how the small room comes has not been seen, only how it goes",
     ("p7s", "stuck"): "the fight ends out on the platforms, and they stay",

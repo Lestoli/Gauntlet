@@ -362,8 +362,8 @@ def ultima(p):
     p.tether(117.7, G, low, 4, 4.9); p.spread(122.8, 11081, [low], 3.0, name="Mesohigh", base=420, by=G); p.go(122.4, {low: (0, 8.5)}, 123.0, exact=True); cyclone(p, 123.2, low, 1)
     # the orbs: whoever is due walks into each as it comes
     F.info(11137, "Aetheroplasm", 420, circle(6, Centre="caster"), Split=False); ox, oz = 2.0, -4.0
-    for i, (t, who) in enumerate(((121.1, TANKS), (127.1, TANKS), (133.1, ["T1"]), (139.1, ["T1"]))):
-        o = p.enemy(t, f"ORB{i}", ORB, "Aetheroplasm", ox, oz, 0, until=t + 2.6); p.E(t + 2.0, "act", one=True, a=o, id=11137, x=0, z=0, f=0.0, hits=list(who)); p.go(t + 1.7, {s: (ox + 1.2 * (j * 2 - 1) if len(who) > 1 else ox, oz) for j, s in enumerate(who)}, t + 2.1, exact=True); p.show(t - 0.4, 11136)
+    for i, (t, who, h) in enumerate(((121.1, TANKS, 123.0), (127.1, TANKS, 128.9), (133.1, ["T1"], 136.4), (139.1, ["T1"], 141.0))):
+        o = p.enemy(t, f"ORB{i}", ORB, "Aetheroplasm", ox, oz, 0, until=h + 0.6); p.E(h, "act", one=True, a=o, id=11137, x=0, z=0, f=0.0, hits=list(who)); p.go(h - 0.3, {s: (ox + 1.2 * (j * 2 - 1) if len(who) > 1 else ox, oz) for j, s in enumerate(who)}, h + 0.1, exact=True); p.show(t - 0.4, 11136)
     searing(p, 123.7, wind, 5, by=I); feathers(p, 127.4, p.mix(rest)[:5]); party = [s for s in rest if s != wind]
     p.leave(118.5, T); T2 = come(127.4, "T", *at(od, 19.4), od + 180, 139.0)
     p.aoe(131.9, 11103, rect(49, 18), s=3.0, by=I, f=(cd + 180) % 360, name="Crimson Cyclone", base=900)
@@ -438,7 +438,7 @@ def suppress(p, F, come):
     # the light: six pillars after one player, a second apart
     p.show(215.8, 11138)
     for i in range(6): t = 219.0 + 1.0 * i; p.drop(t - 1.0, f"LP{i}", lit); p.aoe(t, 11139, circle(3), s=1.0, mark=f"LP{i}", name="Light Pillar", base=700)
-    p.go(217.2, {lit: (-12.0, -2.0)}, 217.9)
+    p.go(219.2, {lit: (-12.0, -2.0)}, 219.4)
     way = p.mix([(11140, 0), (11141, -45), (11142, 45)])
     for t, (aid, o) in zip((221.0, 225.2, 229.3), way): p.busy.append((t - 3.1, t + 0.5)); p.aoe(t, aid, rect(46, 8), s=3.0, by=BOSS, f=(225.0 + o) % 360, name="Aetherochemical Laser", base=900)
     T = come(224.1, "T", -13.7, 13.7, 45, 235.0); landslides(p, 228.5, T, -13.7, 13.7, 45 + p.one([-20, 0, 20]))

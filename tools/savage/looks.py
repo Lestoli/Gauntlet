@@ -75,7 +75,7 @@ def look(path, n=0):
                 d = DRAWN.get(e["id"], NONE)
                 if e["k"] == "cast" and not e.get("tell"):
                     end = e["t"] + e["s"]
-                    if not any(x["k"] in ("act", "play") and x["id"] == e["id"] and -1.2 < x["t"] - end < 3 for x in list_): found["unfinished"].add((e["t"], f"{e['id']} by {a}"))
+                    if not any(x["k"] in ("act", "play") and x["id"] == e["id"] and -1.2 < x["t"] - end < 3 for x in list_): found["unfinished"].add((e["t"], f"{e['id']} by {a}")) if not v["Actors"][a].get("Add") and not any(e["t"] < g <= end + 0.1 for g in gone[a]) else None
                 if e["k"] in ("act", "play") and "/hide/" in d[5]:
                     # Its own hits at the same moment are one move.
                     nxt = next((x for x in list_[i + 1:] if x["t"] > e["t"] + 0.05), None)
@@ -95,7 +95,7 @@ def look(path, n=0):
             for t, who_, aid, f, x, z in does:
                 dx, dz = x - e["x"], z - e["z"]
                 if 0 <= e["t"] - t < 2.4 and abs(dx * math.cos(a) + dz * math.sin(a)) < 1.0: near.append((min(abs(f - e["f"]) % 180, 180 - abs(f - e["f"]) % 180), who_, aid))
-            if near and min(near)[0] > 10 and not unseen_really(e["id"]): found["turned"].add((e["t"], f"{min(near)[1]} doing {min(near)[2]} for {info['Name']} ({e['id']})"))
+            if near and min(near)[0] > 10 and not any(abs(x[0] - e["t"]) < 2.4 and x[1] == min(near)[1] and acts.get(str(x[2]), {}).get("Kind") == "rect" for x in does) and not unseen_really(e["id"]): found["turned"].add((e["t"], f"{min(near)[1]} doing {min(near)[2]} for {info['Name']} ({e['id']})"))
         spot, marks = {}, []
         for e in ev:
             if e["k"] in ("spawn", "put", "move") and "x" in e and not e.get("at"): spot[e["a"]] = (e["x"], e["z"])
@@ -115,6 +115,8 @@ def look(path, n=0):
             info = acts.get(str(e["id"])) if e["k"] == "act" else None
             if not info or info.get("Auto") or not (info.get("Base") or info.get("Percent")) or info.get("Base", 0) > 9e6: continue
             wrong = ground(info, DRAWN.get(e["id"], NONE))
+            # (cast type 5 reaches past its caster's own size, and is drawn so)
+            if wrong and DRAWN.get(e["id"], NONE)[0] == 5 and e["a"] in seen and 0 < info["Radius"] - DRAWN[e["id"]][1] < 7: continue
             if wrong: found["elsewhere"].add((e["t"], f"{info['Name']} ({e['id']}): {wrong}"))
             if not e.get("hits") and not e.get("on") and not any(e["t"] - 14 <= t <= e["t"] - 0.8 for t in shown): found["unannounced"].add((e["t"], f"{info['Name']} ({e['id']})"))
     out, bad = [], 0

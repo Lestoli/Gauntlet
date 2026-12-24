@@ -135,6 +135,8 @@ public sealed class ReplayScript : IFightScript
         public float? ax, az, y;
         public float od;
         public uint lay, ev;
+        // The piece of the arena an object stands for (its shared group), where the duty names it by that.
+        public uint gim;
         public int tl, tgt, rot;
         public bool tg, hid, boss, v, list;
         public uint id, val, par, df;
@@ -1368,6 +1370,23 @@ public sealed class ReplayScript : IFightScript
         });
     }
 
+    // A healer's limit break: everyone up and whole again, and rid of Doom.
+    private void HealerLimitBreak()
+    {
+        if (Seat("H1") is { Alive: true, IsLocal: false, Handle: SimPartyNpc })
+            try { World.Party.UseLimitBreak(AnoMech.Core.Game.Party.PartyRole.RegenHealer); }
+            catch (Exception x) { Log($"healer limit break: {x.Message}"); }
+        After(1.1f, () =>
+        {
+            foreach (var p in H.Party())
+            {
+                if (!p.Alive) continue;
+                if (p.Handle is SimCharacter whole) PartyHealth.Fill(whole);
+                H.RemoveStatus(p, 210);
+            }
+        });
+    }
+
     private void PopAll(uint objectId)
     {
         if (file == null || !file.Puddles.TryGetValue(objectId.ToString(), out var puddle)) return;
@@ -2011,6 +2030,10 @@ public sealed class ReplayScript : IFightScript
             case "director":
                 World.Map.DirectorUpdate(e.id, e.val);
                 break;
+            // The duty's own state, which some arenas are dressed by (the Weapon's Refrain).
+            case "duty":
+                Natives.Director.SetDirectorData(1, 0, [(byte)e.val]);
+                break;
             case "ctl":
                 if (Enemy(e.a) is { } told && e.p is { Length: >= 4 } p) told.ActorControl.Send((uint)e.c, (uint)p[0], (uint)p[1], (uint)p[2], (uint)p[3]);
                 break;
@@ -2061,7 +2084,7 @@ public sealed class ReplayScript : IFightScript
                         if (e.rot == 0) e.rot = 65535;
                     }
                     MakeRoom();
-                    var handle = H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt, e.val);
+                    var handle = H.SpawnObject(e.id, at, e.rot == 0 ? 0f : e.rot / 65535f * 2f * MathF.PI - MathF.PI, e.lay, e.ev, (ushort)e.tl, (byte)e.tgt, e.val, e.gim);
                     objects[e.a] = (handle, e.id, at);
                     objectSpawned[e.a] = Now;
                     objectRotation[e.a] = e.rot / 65535f * 2f * MathF.PI - MathF.PI;
@@ -2160,7 +2183,7 @@ public sealed class ReplayScript : IFightScript
                 World.Party.LimitBreak.Set(3f);
                 break;
             case "lb":
-                TankLimitBreak();
+                if (e.n == "heal") HealerLimitBreak(); else TankLimitBreak();
                 break;
             // Where each stands now, to be put back there later ("rewind").
             case "save":
@@ -2773,7 +2796,7 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
         if (info.Spares && main != null) caught.RemoveAll(p => p.Slot == main.Slot);
-        if (e.pick is not (null or "farthest")) caught.RemoveAll(p => p.Slot == e.who);      // it goes out from them
+        if (e.pick is not (null or "farthest" or "path")) caught.RemoveAll(p => p.Slot == e.who);      // it goes out from them
 
         if (area.Kind is not "none")
         {
@@ -3984,6 +4007,14 @@ public sealed class ReplayScript : IFightScript
         // Picked as it goes off: whoever is furthest from the one doing it (Liquid Hell, Nael's Hypernova).
         if (e.pick == "farthest")
             return H.Party().Where(p => p.Alive).OrderByDescending(p => Vector2.Distance(Flat(p.Position), Flat(caster.Position + Middle))).FirstOrDefault();
+        // Goes for one it marked and stops at the first in the way: whoever is nearest on the path there.
+        if (e.pick == "path" && Seat(e.who) is { } marked)
+        {
+            var root = Flat(caster.Position + Middle); var gap = Flat(marked.Position) - root;
+            var way = gap.Length() < 0.1f ? Vector2.UnitY : Vector2.Normalize(gap);
+            return H.Party().Where(p => p.Alive && Flat(p.Position) - root is var off && Vector2.Dot(off, way) is var along && along > 0f && along < gap.Length() + 0.1f && MathF.Abs(off.X * way.Y - off.Y * way.X) < 2.5f)
+                .OrderBy(p => Vector2.Dot(Flat(p.Position) - root, way)).FirstOrDefault() ?? marked;
+        }
         if (file == null || now == null || !file.Ranged.TryGetValue(e.id.ToString(), out var rule) || rule.Order.Length == 0) return null;
         if (!rangedOf.ContainsKey(e))
         {

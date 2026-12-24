@@ -1,0 +1,181 @@
+{
+ "Name": "The Weapon's Refrain (Ultimate)",
+ "TerritoryId": 777,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 19.4,
+ "OwnMarks": true,
+ "FloorStates": {},
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Garuda",
+   "At": 0.0
+  },
+  {
+   "Name": "Mistral Song",
+   "At": 0.6
+  },
+  {
+   "Name": "Plumes",
+   "At": 19.0
+  },
+  {
+   "Name": "Friction",
+   "At": 48.5
+  },
+  {
+   "Name": "Chirada and Suparna",
+   "At": 86.0
+  },
+  {
+   "Name": "Plumes and Mesohigh",
+   "At": 109.0
+  },
+  {
+   "Name": "Woken: out, then in",
+   "At": 139.0
+  },
+  {
+   "Name": "Ifrit",
+   "At": 183.0
+  },
+  {
+   "Name": "Crimson Cyclone",
+   "At": 183.6
+  },
+  {
+   "Name": "Infernal Nails",
+   "At": 219.0
+  },
+  {
+   "Name": "Inferno Howl twice",
+   "At": 267.0
+  },
+  {
+   "Name": "Four charges",
+   "At": 300.5
+  },
+  {
+   "Name": "Eruptions and Flaming Crush",
+   "At": 330.5
+  },
+  {
+   "Name": "Titan",
+   "At": 353.0
+  },
+  {
+   "Name": "Geocrush",
+   "At": 353.6
+  },
+  {
+   "Name": "Upheaval and gaols",
+   "At": 382.0
+  },
+  {
+   "Name": "Woken: landslides twice",
+   "At": 420.0
+  },
+  {
+   "Name": "One gaol",
+   "At": 443.0
+  },
+  {
+   "Name": "Bombs, puddles and landslides",
+   "At": 476.5
+  },
+  {
+   "Name": "Lahabrea",
+   "At": 537.5
+  },
+  {
+   "Name": "Freefire",
+   "At": 538.1
+  },
+  {
+   "Name": "Blight and Dark IV",
+   "At": 557.5
+  },
+  {
+   "Name": "Ultima",
+   "At": 588.0
+  },
+  {
+   "Name": "The Ultima Weapon",
+   "At": 599.0
+  },
+  {
+   "Name": "Ultimate Predation",
+   "At": 622.5
+  },
+  {
+   "Name": "Ifrit, then Titan",
+   "At": 651.0
+  },
+  {
+   "Name": "Ultimate Annihilation",
+   "At": 700.5
+  },
+  {
+   "Name": "Lasers and Vulcan Burst",
+   "At": 754.5
+  },
+  {
+   "Name": "Ultimate Suppression",
+   "At": 793.0
+  },
+  {
+   "Name": "Ultima",
+   "At": 842.0
+  },
+  {
+   "Name": "Aetheric Boom",
+   "At": 851.0
+  },
+  {
+   "Name": "Primal roulette",
+   "At": 873.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Garuda",
+   "BossBaseId": 8722,
+   "BossName": "Garuda",
+   "HpMillions": 41.0,
+   "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:uwu",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 986.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

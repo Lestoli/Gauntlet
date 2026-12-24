@@ -52,6 +52,13 @@ public static unsafe class PartyHealth
         return left;
     }
 
+    // Whole again (a healer's limit break).
+    public static void Fill(SimCharacter member)
+    {
+        var chara = Of(member);
+        if (chara != null && chara->Health > 0) chara->Health = chara->MaxHealth;
+    }
+
     private static readonly Random rolls = new();
 
     // What an attack has just left on somebody: it doesn't make that same attack hurt more, whose damage only

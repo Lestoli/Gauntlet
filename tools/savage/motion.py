@@ -44,7 +44,7 @@ def look(key):
                         to = (e["x"], e["z"]); far = math.dist(at, to) if at else 0
                         if e["k"] == "put":
                             near = [x for x in acts if -2.0 <= x["t"] - t <= 1.7 and line(x["id"]) not in FLICK]
-                            if far > 1.5 and t > 0.3 and t > came + 0.05 and not near and not e.get("s") and "/hide" not in line(next((x["id"] for x in reversed(acts) if x["t"] <= t), 0)): found["pop"][nm].append((t, round(far)))
+                            if far > 1.5 and t > 0.3 and t > came + 0.05 and not any(x["k"] == "line" and x["id"] in (7737, 7738) and 0 < t - x["t"] < 60 for x in L) and not near and not e.get("s") and "/hide" not in line(next((x["id"] for x in reversed(acts) if x["t"] <= t), 0)): found["pop"][nm].append((t, round(far)))
                             walk = None
                         else:
                             pace = e.get("s") or 6.0; walk = (t, t + far / pace)

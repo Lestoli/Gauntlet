@@ -16,10 +16,14 @@ import lib
 LEAD, LOOK = 1.2, 30.0
 
 
-def rolls(key, n):
-    m = importlib.import_module(key)
+def phases(key):
+    m = importlib.import_module(key); return getattr(m, "PARTS", None) or [(m.FIGHT, m.pull)]
+
+
+def rolls(key, n, part=0):
+    F, pull = phases(key)[part]
     for i in range(n):
-        p = lib.Pull(m.FIGHT, f"read/{key}/{i}"); m.pull(p); p.stretches = []; p.finish(); yield m.FIGHT, p
+        p = lib.Pull(F, f"read/{key}/{i}"); pull(p); p.stretches = []; p.finish(); yield F, p
 
 
 def watch(F, p):
@@ -79,8 +83,8 @@ def near(hit, seen):
     return False
 
 
-def read(key, n):
-    pulls = [watch(F, p) for F, p in rolls(key, n)]; found = {}
+def read(key, n, part=0):
+    pulls = [watch(F, p) for F, p in rolls(key, n, part)]; found = {}
     when = sorted({round(h[0], 1) for _, hs in pulls for h in hs})
     for t in when:
         here_ = [[h for h in hs if abs(h[0] - t) < 0.06 and not h[7]] for _, hs in pulls]
@@ -107,6 +111,7 @@ if __name__ == "__main__":
     if "--rolls" in args: i = args.index("--rolls"); n = int(args[i + 1]); del args[i:i + 2]
     keys = [a for a in args if not a.startswith("--")] or sorted(f[:-3] for f in os.listdir(here) if f[:1] in "pm" and f[1:2].isdigit() and "_" not in f and f.endswith(".py"))
     for key in keys:
-        found = read(key, n)
+        many = phases(key); found = {}
+        for i, (F, _) in enumerate(many): found.update({(t, kind, (F.part_name + ": " if len(many) > 1 else "") + name): why for (t, kind, name), why in read(key, n if len(many) == 1 else min(n, 45), i).items()})
         text = f"{key} reads: " + ("everything is shown in time" if not found else f"{len(found)} to look at\n" + "\n".join(f"  {kind}: {name} at {t:.0f}s, {why}" for (t, kind, name), why in sorted(found.items())))
         print("::notice title=" + key + " reads::" + text.replace("%", "%25").replace("\n", "%0A") if "--github" in args else text, flush=True)

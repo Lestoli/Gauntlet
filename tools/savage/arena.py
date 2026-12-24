@@ -53,6 +53,7 @@ ROOMS = {
     # The ultimates: the skies are each stretch's own.
     "ucob": (733, (0, 0, 0), {"Twintania": [2, 21], "Nael deus Darnus": [21, 30], "Grand Octet": [30, 31], "": [30]}, {}, "rec"),
     "dmu": (1363, (100, 100, 0), {"Kefka": [77, 78], "Kefka, second form": [78, 79, 89, 79], "Chaos and Exdeath": [79, 174]}, {0: P(0x00080004, 0x00200010, 0x00800040, 0x01000040, 0x04000200), 1: P(0x00020001, 0x00080004), 2: P(0x00020001, 0x00080004), 3: P(0x00020001, 0x00080004), 4: P(0x00020001, 0x00080004), 5: P(0x00020001, 0x00080004), 6: P(0x00020001, 0x00080004), 7: P(0x00020001, 0x00080004), 8: P(0x00020001, 0x00080004), 17: P(0x00020001, 0x00080004), 18: P(0x00040001), 19: P(0x00080004), 34: P(0x00020001, 0x00080004)}, "rec"),
+    "uwu": (777, (100, 100, 0), {"Garuda": [28], "Ifrit": [26], "Titan": [29], "Lahabrea": [95], "The Ultima Weapon": [95]}, {}, "the zone's own default is Garuda's (28), sim: Titan's and Ultima's; Ifrit's is his own trial's, a guess"),
     "p1s": (1003, (100, 100, 0), None, {i: None for i in range(24)}, "bossmod"),
     "p2s": (1005, (100, 100, 0), None, span(0, 4, BLUE, ON, OFF), "bossmod"),
     "p3s": (1007, (100, 100, 0), None, {0: P(ON, OFF)}, "bossmod (only the going off is seen there)"),
@@ -114,6 +115,7 @@ def look(key):
             elif floor[slot] and (val & 0xFFFFFFFF) not in floor[slot]: bad[f"strange: floor effect {slot} is never sent {val:08X}"] += 1
         for slot, (val, t) in now.items():
             if slot != DUTY and val & 0xFFFF != 4 and (slot not in rests or val & 0xFFFF != rests[slot] and source != "sim" and terr != 1327) and not isinstance(skies, dict): bad[f"stuck: floor effect {slot} is turned on and never off"] += 1
+        shifts += [e["t"] for e in ev if e["k"] in ("obj", "unobj", "state") and terr == 777]      # (its floors are objects)
         lit = lambda t: any(abs(t - x) <= 2.6 for x in shifts)
         for e in ev:
             if e["k"] != "zone" or not e.get("v") or e.get("at") or e["t"] < 0.1: continue

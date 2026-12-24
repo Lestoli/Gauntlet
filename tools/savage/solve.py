@@ -266,7 +266,7 @@ def solve(p, t0, t1, only=None, rounds=10):
         got = [s for s, o in zip(who, covered(i, *c, here, 0.1)) if o and s not in hits]
         if got: p.warn.append(f"caught {i['Name']} ({e['id']}) at {e['t']:.0f}s from ({c[0]:.0f},{c[1]:.0f}) f{c[2]:.0f}"); p.caught = getattr(p, "caught", []) + [(e["id"], e["t"], got, [tuple(round(float(q)) for q in ways[s].at(e["t"])) for s in got])]
     # Where the floor is deadly in between, they stay put until they have to go: nobody wanders back to the boss over a hole.
-    deadly = [(e["t"], u) for e, u in floors if e.get("v") and e["n"] != "outrect"]
+    deadly = [(e["t"], u) for e, u in floors if e.get("v") and e["n"] != "outrect" and not (e["n"] == "donut" and e["s"] >= F.radius)]
     if deadly:
         for s in order:
             legs = ways[s].legs; after = min((q for q in fixed[s] if q[0] > t1), key=lambda q: q[0], default=None)

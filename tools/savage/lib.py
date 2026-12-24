@@ -11,7 +11,7 @@ before defence, on the scale the recorded level 100 fight gave: a raidwide 330-4
 Facts (action, status and marker ids, shapes, timings) come from the public cactbot timelines and the BossMod
 modules. No recorded positions are used: spots are worked out here.
 """
-import json, math, os, random, re
+import copy, json, math, os, random, re
 
 SUP, DPS = ["T1", "T2", "H1", "H2"], ["D1", "D2", "D3", "D4"]
 ALL = SUP + DPS
@@ -93,6 +93,14 @@ class Fight:
         self.actions, self.soaks, self.knocks, self.ranged, self.grab = {}, {}, {}, {}, []
         self.uneven = {}       # an action has one strength: those given several
         self.status_damage = {str(VULN): 6.0}
+
+    def part(self, name, boss, boss_name, length, start=(0, 0), auto=None, hp=None, killed=True, **more):
+        """Another phase of this fight, with a boss of its own: everything else is shared."""
+        F = copy.copy(self); F.part_name, F.boss, F.boss_name, F.length, F.start, F.killed = name, boss, boss_name, length, start, killed
+        if auto is not None: F.auto = auto
+        F.hp = hp or round(length * 0.283, 1)
+        for k, v in more.items(): setattr(F, k, v)
+        return F
 
     def faces(self, x, z):
         """A boss holds north with its tanks there; one against a wall faces the room."""
@@ -184,6 +192,25 @@ class Pull:
         if who == BOSS: self.E(t, "front", f=float(f))
         if speed: self.E(t, "walk", a=who, x=self.X(x), z=self.Z(z), f=f, s=speed)
         else: self.E(t, "put", a=who, x=self.X(x), z=self.Z(z), f=f, v=True)
+
+    def begin(self, x, z, f=None, up=True):
+        """Where the boss is as the phase starts, and whether it can be hit yet."""
+        e = next(e for e in self.ev if e["k"] == "spawn" and e["a"] == BOSS); e.update(x=self.X(x), z=self.Z(z), f=self.F.faces(x, z) if f is None else float(f))
+        if not up: self.E(0.01, "tg", a=BOSS, v=False)
+    def leave(self, t, who=BOSS, fast=False, tg=True):
+        """Off the field in a flash (warp start), as the primals and Ultima do."""
+        self.E(t, "line", a=who, id=7738 if fast else 7737, off=True)
+        if who == BOSS:
+            if tg: self.target(t - 0.1, False)
+            self.busy.append((t - 0.5, t + 60.0)); self._left = len(self.busy) - 1
+    def arrive(self, t, x, z, f=None, who=BOSS, tg=True, lead=0.25):
+        """...and back on it somewhere else (warp end)."""
+        if f is None: f = self.F.faces(x, z) if who == BOSS else (deg(x, z) + 180) % 360
+        self.E(t - lead, "put", a=who, x=self.X(x), z=self.Z(z), f=float(f), v=True, warp=True); self.E(t, "line", a=who, id=7747)
+        if who == BOSS:
+            self.E(t - lead, "front", f=float(f)); a, b = self.busy[self._left] if getattr(self, "_left", None) is not None else (t, t); 
+            if getattr(self, "_left", None) is not None: self.busy[self._left] = (a, t + 1.5); self._left = None
+            if tg: self.target(t + 1.5, True)
 
     def target(self, t, on, who=None): self.E(t, "tg", a=who or self.boss, v=on)
 
@@ -511,6 +538,7 @@ class Pull:
             for n, e in enumerate(L):
                 if e["k"] == "spawn": at_, came = (e["x"], e["z"]), e["t"]; continue
                 if e["k"] not in ("put", "walk"): continue
+                if e.pop("warp", None): at_ = (e["x"], e["z"]); continue
                 far = math.dist(at_, (e["x"], e["z"])) if at_ else 0.0; at_ = (e["x"], e["z"]); t = was = e["t"]
                 if far <= 1.5 or t <= max(0.3, came + 0.05) or e["k"] == "walk" and (e.get("s") or 6) < 40: continue
                 own = [x for x in L if x["k"] in ("act", "play") and x["id"] != auto and "[SKL_ID]" in DRAWN.get(x["id"], [0] * 5 + [""])[5]]

@@ -1219,7 +1219,10 @@ public sealed class ReplayScript : IFightScript
         var aimedAt = now == null ? [] : now.Events.Where(x => x != e && x.id == e.id && MathF.Abs(x.t - e.t) < 0.3f)
             .Select(x => retargeted.TryGetValue(x, out var r) ? r : x.on is { } o ? Seat(o)?.Slot : null).Where(x => x != null).ToHashSet();
         var alive = H.Party().Where(p => p.Alive && !aimedAt.Contains(p.Slot)).ToList();
-        var pick = alive.Where(p => (p.Slot is "T1" or "T2" or "H1" or "H2") == supports).OrderBy(_ => H.Random(1000)).FirstOrDefault()
+        // A puddle meant for the dead goes on their partner, who is standing for it alone, not on half of another pair.
+        var pick = (file?.Strat is { } plan && (e.id == plan.Puddle || e.id == plan.Rock) && plan.Colors.TryGetValue(dead.Slot, out var colour)
+                       ? alive.FirstOrDefault(p => plan.Colors.GetValueOrDefault(p.Slot, -1) == colour) : null)
+                   ?? alive.Where(p => (p.Slot is "T1" or "T2" or "H1" or "H2") == supports).OrderBy(_ => H.Random(1000)).FirstOrDefault()
                    ?? alive.OrderBy(_ => H.Random(1000)).FirstOrDefault();
         retargeted[e] = pick?.Slot;
         return pick?.Slot;
@@ -3233,6 +3236,9 @@ public sealed class ReplayScript : IFightScript
             Area area;
             try { area = AreaOf(e, info, caster, main); }
             catch (Exception) { continue; }
+            // A cleave the bots' tank is about to take where the fight wants it held: it comes that way, wherever they are walking from.
+            if (info.AimFirst && area.Kind == "cone" && (holdFacing ?? file.Strat?.TankFacing) is { } heldTo && main is { IsLocal: false, Slot: "T1" or "T2" } && caster == ctx.Boss()
+                && !(e.a != null && castAim.TryGetValue(e.a, out var fixedAim) && Now <= fixedAim.Until)) area = area with { Rotation = Rot(heldTo) };
             if (file.Knockbacks.TryGetValue(e.id.ToString(), out var kb))
             {
                 var fromMain = kb.From == "main" && main != null;

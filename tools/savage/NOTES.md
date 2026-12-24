@@ -151,3 +151,17 @@ on whatever is on line 1 of check.txt. Run it after touching any `p.map`, `p.sky
 - The plugin copies each duty's level file to `gauntlet-logs/levels` in its config folder once. The skies a duty has are listed in it.
 Not known: how P12S part 2's small room arrives, P1S's ring round the cells, the cracks under M12S part 1's other layout, and the
 sky of every savage fight but M12S part 2.
+
+## Who does what, and how they move (`motion.py`, `real.json`)
+
+Four checks, all on every key in check.txt: `score.py` (played), `looks.py` (seen), `arena.py` (the room), `motion.py` (how they get about).
+`lib.py` settles three things for every fight as it is rolled, from `real.json` ({action: [cast bar, bar and the wait after, base ids of who does it]}, out of BossMod's notes):
+- `bars`: a bar is as long as it really is where its caster has the time; an action with none gets none. Our own fights (`OURS`) are left alone.
+- `doer`: a move of somebody's body cast by a helper is also played by whoever really makes it, if they are on the field: a bar just ended in it,
+  else whoever is gone with it, else the nearest. Put the add on the field and it finds it.
+- `gait`: nobody pops. `HOPS` has each boss's own reposition; a `put` with `s` is a leap (model settles s seconds later), with `id` the move that carries it.
+  Read out of the March recording: the effect goes out aimed at the landing, ActorMove settles it 0.9s later for a reposition, 0.4-0.5s for a slam.
+  Without a known move they run. Adds taken off the field fade (`FadeOut`), 1.2s after their last move at the soonest.
+An add must not be called H1, H2… or K: those are the unseen casters and the boss (P4S part 2 had eleven that were).
+Ravenous Reach (M12S) is from ten yalms behind the middle, sideways (46234/46953 east, 46235/46954 west), by the recording.
+

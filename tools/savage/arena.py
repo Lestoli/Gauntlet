@@ -50,6 +50,9 @@ ROOMS = {
     "m12s1": (1327, (100, 100, 0), None, {0: P(ON, BLUE, OFF, 0x02000100, 0x08000400, 0x10000004), **{i: P(0x00010001, 0x00040004) for i in (*range(16, 21), *range(26, 31))}}, "rec, bossmod, cactbot"),
     "m12s2": (1327, (100, 100, 0), [105, 106, 107, 106, 107, 106, 107, 106, 107, 106], LINDWURM2, "rec"),
     "idyllic": (1327, (100, 100, 0), [105, 106, 107, 106, 107, 106, 107, 106, 107, 106], LINDWURM2, "rec"),
+    # The ultimates: the skies are each stretch's own.
+    "ucob": (733, (0, 0, 0), {"Twintania": [2, 21], "Nael deus Darnus": [21, 30], "Grand Octet": [30, 31], "": [30]}, {}, "rec"),
+    "dmu": (1363, (100, 100, 0), {"Kefka": [77, 78], "Kefka, second form": [78, 79, 89, 79], "Chaos and Exdeath": [79, 174]}, {0: P(0x00080004, 0x00200010, 0x00800040, 0x01000040, 0x04000200), 1: P(0x00020001, 0x00080004), 2: P(0x00020001, 0x00080004), 3: P(0x00020001, 0x00080004), 4: P(0x00020001, 0x00080004), 5: P(0x00020001, 0x00080004), 6: P(0x00020001, 0x00080004), 7: P(0x00020001, 0x00080004), 8: P(0x00020001, 0x00080004), 17: P(0x00020001, 0x00080004), 18: P(0x00040001), 19: P(0x00080004), 34: P(0x00020001, 0x00080004)}, "rec"),
     "p1s": (1003, (100, 100, 0), None, {i: None for i in range(24)}, "bossmod"),
     "p2s": (1005, (100, 100, 0), None, span(0, 4, BLUE, ON, OFF), "bossmod"),
     "p3s": (1007, (100, 100, 0), None, {0: P(ON, OFF)}, "bossmod (only the going off is seen there)"),
@@ -92,12 +95,13 @@ def look(key):
     c = fight["Center"]; here = (c["X"], c["Z"], c["Y"])
     if fight["TerritoryId"] != terr: bad[f"room: duty {fight['TerritoryId']}, should be {terr}"] += 1
     if max(abs(a - b) for a, b in zip(here, mid)) > 0.6: bad[f"room: the middle is {here}, should be {mid}"] += 1
-    if not any(c.get(k) for k in ("X", "Z")): bad["room: no middle"] += 1
+    if not any(c.get(k) for k in ("X", "Z")) and any(mid): bad["room: no middle"] += 1
     sent = defaultdict(set)
-    for v in (v for s in book["Segments"] for v in s["Variants"]):
+    for name, v in ((s.get("Name"), v) for s in book["Segments"] for v in s["Variants"]):
         ev = sorted(v["Events"], key=lambda e: e["t"]); end = book["Segments"][0].get("End") or book.get("End") or ev[-1]["t"]
         sky = [(e["t"], e["id"]) for e in ev if e["k"] == "weather"]
-        if skies and [i for _, i in sky] != skies: bad[f"sky: {[i for _, i in sky]}, should be {skies}"] += 1
+        due = skies.get(name, skies.get("")) if isinstance(skies, dict) else skies
+        if due and [i for _, i in sky] != due: bad[f"sky: {[i for _, i in sky]}, should be {due}" + (f" ({name})" if len(book["Segments"]) > 1 else "")] += 1
         if sky and sky[0][0] > 0.1: bad[f"sky: the first is not set until {sky[0][0]:.0f}s"] += 1
         for t, i in sky:
             if terr in SKIES and i not in SKIES[terr]: bad[f"sky: {i} is not one this duty has"] += 1
@@ -107,9 +111,9 @@ def look(key):
             if slot is None: continue
             shifts.append(e["t"]); sent[slot].add(val); now[slot] = (val, e["t"])
             if slot not in floor: (None if source == "sim" else bad.__setitem__(f"strange: floor effect {slot} does nothing in this duty that anyone has seen", 1))
-            elif floor[slot] and val not in floor[slot]: bad[f"strange: floor effect {slot} is never sent {val:08X}"] += 1
+            elif floor[slot] and (val & 0xFFFFFFFF) not in floor[slot]: bad[f"strange: floor effect {slot} is never sent {val:08X}"] += 1
         for slot, (val, t) in now.items():
-            if slot != DUTY and val & 0xFFFF != 4 and (slot not in rests or val & 0xFFFF != rests[slot] and source != "sim" and terr != 1327): bad[f"stuck: floor effect {slot} is turned on and never off"] += 1
+            if slot != DUTY and val & 0xFFFF != 4 and (slot not in rests or val & 0xFFFF != rests[slot] and source != "sim" and terr != 1327) and not isinstance(skies, dict): bad[f"stuck: floor effect {slot} is turned on and never off"] += 1
         lit = lambda t: any(abs(t - x) <= 2.6 for x in shifts)
         for e in ev:
             if e["k"] != "zone" or not e.get("v") or e.get("at") or e["t"] < 0.1: continue

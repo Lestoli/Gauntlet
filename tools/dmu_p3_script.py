@@ -310,7 +310,7 @@ class Pull3:
             self.act(at, CL(n), 47844, b + 180.0, on=s, hits=[s], gives=[[s, 2941, 2.95, 0]])
             self.E(152.3, "gone", a=CL(n))
         self.walk(134.6, CHA, (-4.0, 0.0), 6.0, 270.0)
-        self.walk(137.0, EXD, (4.0, 0.0), 6.0, 90.0)
+        self.walk(137.0, EXD, (4.0, 0.0), 9.0, 90.0)
         # Straight after: the next pair of busters, and the bosses are split between the halves again.
         rest = {"H1": (4.0, 10.0), "H2": (-6.0, 6.0), "D1": (-5.0, 4.5), "D2": (-5.0, -4.5), "D3": (3.0, 10.0), "D4": (3.0, -10.0)}
         self.go(150.9, rest, 160.0)

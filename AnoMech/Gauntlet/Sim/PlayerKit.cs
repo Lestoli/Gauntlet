@@ -308,7 +308,8 @@ public static unsafe class PlayerKit
             // With each spell its sage lands (see Eudaimonia).
             "Philosophia" => kit with { Cure = 0 },
             "Seraphism" => kit with { Cure = 0, HotCure = 100, HotSeconds = 20f },
-            "Sacred Soil" => kit with { All = 0.1f, MitSeconds = 15f, MitScope = Scope.Party, HotCure = 100, HotSeconds = 15f, HealScope = Scope.Party, StatusId = 0 },
+            "Sacred Soil" => kit with { All = 0.1f, MitSeconds = 15f, MitScope = Scope.Party, HotCure = 100, HotSeconds = 15f, HealScope = Scope.Party, StatusId = 0,
+                Reach = 30f },                                                             // put down in the middle of the party, not where its caster stands
             // These heal when something happens, not when pressed (see TriggerKits).
             "Excogitation" or "Heart of Corundum" or "Shadowed Vigil" or "Exaltation" or "Horoscope" or "Macrocosmos" or "Liturgy of the Bell"
                 or "Tengentsu" or "Bloodwhetting" or "Raw Intuition" or "Nascent Flash" => kit with { Cure = 0 },

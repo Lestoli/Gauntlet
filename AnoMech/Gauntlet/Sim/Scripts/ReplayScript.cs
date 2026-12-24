@@ -1316,7 +1316,7 @@ public sealed class ReplayScript : IFightScript
             offset += version.Length;
         }
         var party = struckBy.Values.Select(x => new PartyPlan.Hit(x.In, x.On.Where(o => o.Key is not ("T1" or "T2" or "MT" or "OT")).Select(o => o.Value).DefaultIfEmpty(0).Max(), x.Magic, x.On.Count >= 6))
-            .Where(h => h.Points >= 120_000).ToList();
+            .Where(h => h.Points >= 90_000).ToList();
         BotRotation.PlanTanks(ctx.World, hits, raids, party);
     }
 

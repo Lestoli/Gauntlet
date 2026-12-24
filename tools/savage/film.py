@@ -68,7 +68,11 @@ MAIN = {a for a in WHO if a == BOSS or len(PARTS) > 1 and not hidden(a) and base
 UCOB = fight["TerritoryId"] == 733
 if UCOB and not film["Waymarks"]: film["Waymarks"] = [[4, 0, -8], [5, -6.93, 4], [6, 6.93, 4], [7, 0, 9]]
 GROUND = {2001151: ("neurolink", (.45, .8, 1), 2.0), 2001150: ("fire", (1, .35, .15), 4.0), 2001168: ("twister", (.75, .95, .85), 1.4), 2003393: ("hypernova", (.5, .3, .8), 5.0)} if UCOB else {}
-name = lambda i: NAMES.get(i) or book["Actions"].get(str(i), {}).get("Name") or f"#{i}"
+def name(i):
+    # (the newest fights' names are placeholders in the sheets: the fight's own file has them)
+    said = [x for x in (NAMES.get(i), book["Actions"].get(str(i), {}).get("Name")) if x and not x.startswith("_rsv_")]
+    return said[0] if said else f"#{i}"
+
 def tint(i):
     d = DRAWN.get(i, [0] * 5 + [""])
     return GOLD if d[3] in (482, 483) else VIOLET if d[3] in (484, 485, 486, 501) else None

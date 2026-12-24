@@ -35,7 +35,7 @@ def bname(b):
 
 
 # One of a set, in an order the fight rolls: the five dragons' dives.
-ROLLED = {9932: 9931, 9933: 9931, 9934: 9931, 9935: 9931, 47869: 47870, 47847: 47846}
+ROLLED = {47827: 47826, 47831: 47830, 47833: 47832, 47851: 47850, 9932: 9931, 9933: 9931, 9934: 9931, 9935: 9931, 47869: 47870, 47847: 47846}
 
 
 def anchors(v):
@@ -195,7 +195,7 @@ def compare(ref, got, acts, names, ignore=(), every=False):
             gs = len({x[1] for x in s}) / len(G)
             slack = 1.3 if k[0] == "status" and played else .35
             if mm < lo - slack or mm > hi + slack: out.append((m, "LATE" if mm > m else "EARLY", nm(k), f"ours {mm:.2f}, real {lo:.2f}-{hi:.2f}"))
-            if seen >= .95 and gs < .9: out.append((m, "SELDOM", nm(k), f"ours in {gs:.0%}, real {seen:.0%}" + ("; the others at " + ", ".join(f"{min(near, key=lambda t: abs(t - m)):.1f}" if near else "never" for q in sorted(set(range(len(G))) - {x[1] for x in s}) for near in [[x[0] for c in ms for x in c if x[1] == q]]) if played else "")))
+            if seen >= .95 and gs < .9: out.append((m, "SELDOM", nm(k), f"ours in {gs:.0%}, real {seen:.0%}" + ("; the others at " + ", ".join(f"{min(near, key=lambda t: abs(t - m)):.1f} (pull {q})" if near else "never" for q in sorted(set(range(len(G))) - {x[1] for x in s}) for near in [[x[0] for c in ms for x in c if x[1] == q]]) if played else "")))
             mp = Counter(x[1] for x in s); rn, gn = set(per.values()), set(mp.values())
             if not gn & rn or (min(gn) > max(rn)) or (max(gn) < min(rn)): out.append((m, "COUNT", nm(k), f"ours {sorted(gn)}, real {sorted(rn)}"))
             for f, tol, word in (("s", .12, "bar"), ("d", .6, "lasts")):

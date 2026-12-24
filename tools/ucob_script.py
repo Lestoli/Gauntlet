@@ -1544,10 +1544,16 @@ class Octet(Pull):
             p = at((0.0, 0.0), b, 11.0)
             if seat == order[7]: self.spot(38.7, seat, p, 43.5, by=42.4, pin=True)
             else: self.spot(36.6, seat, p, 43.5, by=42.0, pin=True)
+        her = at((0.0, 0.0), Tb, 24.0)
+        run = math.hypot(beside[0] - her[0], beside[1] - her[1])
+        across = ((beside[1] - her[1]) / run, -(beside[0] - her[0]) / run)
+        if across[0] * beside[0] + across[1] * beside[1] > 0: across = (-across[0], -across[1])
+        clear = (beside[0] + across[0] * 8.0, beside[1] + across[1] * 8.0)
         for k, seat in enumerate(stack):
             if seat != order[7]: self.spot(36.6, seat, beside, 41.4, by=40.6, hold=True)
-            # Straight off her line once it has hit: she goes through a second later.
-            self.spot(41.4, seat, at((0.0, 0.0), Tb + way * (35.0 * k - 36.0), 9.0), 43.52, by=41.5, hold=True)
+            # Straight off her line once it has hit: she goes through a second later. Then apart, for the twisters.
+            self.spot(41.4, seat, clear, 42.6, by=41.5, hold=True)
+            self.spot(42.6, seat, at((0.0, 0.0), Tb + way * (35.0 * k - 36.0), 9.0), 43.52, by=42.7, hold=True)
         self.E(41.25, "put", a=BPH(1), x=0.0, z=0.0, f=0.0, at=stack[0])
         self.E(41.37, "act", a=BPH(1), id=9950, x=0.0, z=0.0, f=0.0, on=stack[0], hits=list(stack))
         # Twisting Dive's twisters, under four of them as the towers go off; everyone steps off.

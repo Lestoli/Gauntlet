@@ -190,6 +190,9 @@ public static class BotRotation
     private static int tankHitSeat = -1;
     // The same for each tank's own hit: a shared buster, or one on each, has both of them brace.
     private static readonly float[] tankIn = [float.MaxValue, float.MaxValue];
+    // One coming for somebody who is no tank (a black hole's line), by seat.
+    private static readonly float[] soloIn = Enumerable.Repeat(float.MaxValue, 8).ToArray();
+    private static readonly double[] soloHit = new double[8];
 
     // What is about to land, from the fight's own timeline: a hit on the whole party, or on a tank.
     private static void LookAhead(float delta)
@@ -200,6 +203,7 @@ public static class BotRotation
         partyHit = 0;
         tankHitSeat = -1;
         Array.Fill(tankIn, float.MaxValue);
+        Array.Fill(soloIn, float.MaxValue);
         if (Runner is not { } runner) return;
         foreach (var (lands, m) in runner.Upcoming(6f).Concat(ExtraUpcoming?.Invoke(6f) ?? []))
         {
@@ -217,6 +221,10 @@ public static class BotRotation
                     if (lands < tankIn[seat]) (tankIn[seat], tankHit[seat], tankHitMagic[seat]) = (lands, points, m.Magic);
                     if (lands < tankHitIn) (tankHitIn, tankHitSeat) = (lands, seat);
                 }
+            }
+            else if (names.Count == 1 && m.BaseDamage > 0 && Array.IndexOf(SoloSeats, names[0]) is >= 2 and var solo)
+            {
+                if (lands < soloIn[solo]) (soloIn[solo], soloHit[solo]) = (lands, m.BaseDamage);
             }
             else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 60_000) && lands < partyHitIn)
             {
@@ -903,6 +911,17 @@ public static class BotRotation
         return null;
     }
 
+    // Somebody a hit of their own is coming for, with one on everybody right behind it, that the two together kill.
+    private static SimCharacter? Aimed(SimWorld world, float from, float to)
+    {
+        for (var seat = 2; seat < 8; seat++)
+            if (soloIn[seat] > from && soloIn[seat] < to && world.Party.Get(seat) is { } member && PartyHealth.Read(member) is var (health, max) && health < max * 0.97
+                && PartyHealth.Lethal(world, seat, soloHit[seat] + (partyHitIn < soloIn[seat] + 2.5f ? partyHit : 0), true)) return member;
+        return null;
+    }
+
+    private static readonly string[] SoloSeats = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"];
+
     // Somebody the next hit on the party kills, who would live through it with more health.
     private static bool Short(SimWorld world, float from, float to)
     {
@@ -917,7 +936,7 @@ public static class BotRotation
         var hurt = Hurt(world);
         if (hurt.Count == 0) return false;
         // Whoever is about to die comes first, then a party that is not full for what is about to land.
-        if (Doomed(world, 0.6f, 4f) is { } first && (Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) ?? Ready(bot.ClassJob, heals.SingleAbility, s, now)) is { } save) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
+        if ((Doomed(world, 0.6f, 4f) ?? Aimed(world, 0.6f, 4f)) is { } first && (Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) ?? Ready(bot.ClassJob, heals.SingleAbility, s, now)) is { } save) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
         if (Short(world, 0.6f, 4f) && Ready(bot.ClassJob, heals.PartyAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } top) { Use(world, boss, bot, -1, s, top, bot.GameObjectId, now); return true; }
         var many = hurt.Count(m => m.Share < 0.8) >= 3;
         if (many && Ready(bot.ClassJob, heals.PartyAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } wide) { Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now); return true; }
@@ -930,7 +949,7 @@ public static class BotRotation
         var hurt = Hurt(world);
         if (hurt.Count == 0) return false;
         var job = bot.ClassJob;
-        if (Doomed(world, 1.8f, 5f) is { } first && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var save and not 0) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
+        if ((Doomed(world, 1.8f, 5f) ?? Aimed(world, 1.8f, 5f)) is { } first && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var save and not 0) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
         if (Short(world, 1.8f, 5f) && heals.Party.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var top and not 0) { Use(world, boss, bot, -1, s, top, bot.GameObjectId, now); return true; }
         if (hurt.Count(m => m.Share < 0.7) >= 3 && heals.Party.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var wide and not 0)
         {

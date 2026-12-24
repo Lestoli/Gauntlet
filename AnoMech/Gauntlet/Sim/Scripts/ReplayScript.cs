@@ -4160,6 +4160,12 @@ public sealed class ReplayScript : IFightScript
                 continue;
             }
             if (e.hits == null) continue;
+            // One on a single person who is no tank.
+            if (e.hits.Length == 1 && !info.Split && e.hits[0] is not ("MT" or "OT" or "T1" or "T2") && (info.Base > 0f ? info.Base : info.Percent is >= 30f and < 200f ? JobStats.Base(info.Percent, false) : 0) is >= 90_000 and var alone)
+            {
+                yield return (lands, new MechanicDef { Name = info.Name, PlayerNames = [Part(e.hits[0])], AoeSize = 1f, BaseDamage = (float)alone, Magic = magic });
+                continue;
+            }
             if (e.hits.Length >= 6 && info.Percent >= 20f)
                 yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f), BaseDamage = info.Base / (info.Split ? Math.Max(1, e.hits.Length) : 1), Magic = magic });
             // A written fight names its tanks by who the boss is on (MT, OT), a recorded one by seat. A

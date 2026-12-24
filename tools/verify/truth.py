@@ -35,7 +35,7 @@ def bname(b):
 
 
 # One of a set, in an order the fight rolls: the five dragons' dives.
-ROLLED = {47827: 47826, 47831: 47830, 47833: 47832, 47851: 47850, 9932: 9931, 9933: 9931, 9934: 9931, 9935: 9931, 47869: 47870, 47847: 47846}
+ROLLED = {47837: 47836, 47822: 47821, 47827: 47826, 47831: 47830, 47833: 47832, 47851: 47850, 9932: 9931, 9933: 9931, 9934: 9931, 9935: 9931, 47869: 47870, 47847: 47846}
 
 
 def anchors(v):
@@ -46,13 +46,15 @@ def anchors(v):
 
 def match(lead, got):
     """Which cast of one pull is which of the other's: the longest run of casts in the same order."""
-    n, m = len(lead), len(got); L = [[0] * (m + 1) for _ in range(n + 1)]
+    # Of two as long, the one whose times agree better: a cycle that repeats could be matched to the one after.
+    n, m = len(lead), len(got); L = [[0.0] * (m + 1) for _ in range(n + 1)]
+    gain = lambda i, j: 1 - .01 * min(abs(lead[i][1] - got[j][1]), 40)
     for i in range(n - 1, -1, -1):
         for j in range(m - 1, -1, -1):
-            L[i][j] = L[i + 1][j + 1] + 1 if lead[i][0] == got[j][0] else max(L[i + 1][j], L[i][j + 1])
+            L[i][j] = max(L[i + 1][j], L[i][j + 1], L[i + 1][j + 1] + gain(i, j) if lead[i][0] == got[j][0] else 0)
     i = j = 0; out = []
     while i < n and j < m:
-        if lead[i][0] == got[j][0] and L[i][j] == L[i + 1][j + 1] + 1: out.append((i, j)); i += 1; j += 1
+        if lead[i][0] == got[j][0] and L[i][j] == L[i + 1][j + 1] + gain(i, j): out.append((i, j)); i += 1; j += 1
         elif L[i + 1][j] >= L[i][j + 1]: i += 1
         else: j += 1
     return out

@@ -1,6 +1,6 @@
-dmu
-4
-dmu:3
-
-
-run 1798138366
+ucob dmu relativity crystallize pandora pandora_spread idyllic hello2
+8
+ucob:3 dmu
+--kill 8159:60-150
+--kill 8159:150-150
+run 1798138570

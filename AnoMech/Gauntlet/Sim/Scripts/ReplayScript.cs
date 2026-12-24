@@ -747,6 +747,7 @@ public sealed class ReplayScript : IFightScript
         braced.Clear();
         tracking.Clear();
         castTarget.Clear();
+        PartyHealth.JustLeft.Clear();
         pullSeed = Random.Shared.Next();
         marks.Clear();
         stretchBoss = null;
@@ -1281,6 +1282,17 @@ public sealed class ReplayScript : IFightScript
                 }
                 var struck = e.hits ?? [];
                 if (struck.Length >= 6 && info.Base >= 200_000f && !info.Split) raids.Add(offset + e.t);
+                // The shapes the towers set off: one on everybody.
+                if (file.Markers is { Tower: not 0 } shapes && e.id == shapes.Tower && ShapeBase(shapes) is > 0f and var shape)
+                {
+                    var set = (int)MathF.Round((offset + e.t + 0.65f) * 10f);
+                    if (!struckBy.Keys.Any(k => k > set - 8 && struckBy[k].On.Count == 8))
+                    {
+                        while (struckBy.ContainsKey(set)) set++;
+                        struckBy[set] = (offset + e.t + 0.65f, Seats.ToDictionary(x => x, _ => (double)shape), true);
+                    }
+                    continue;
+                }
                 if (info.Base > 0f && struck.Length > 0 && !info.Auto && !info.NeverKills && !info.ToOne && !struck.All(h => h is "MT" or "OT" or "T1" or "T2"))
                 {
                     var moment = struckBy.Count > 0 && offset + e.t - struckBy.Values.Last().In is >= 0f and < 0.4f ? struckBy.Keys.Last() : (int)MathF.Round((offset + e.t) * 10f);
@@ -1691,7 +1703,16 @@ public sealed class ReplayScript : IFightScript
             After(0.25f, () =>
             {
                 foreach (var seat in leaves)
-                    if (H.Party().FirstOrDefault(p => p.Slot == seat) is { Alive: true } still) H.ApplyStatus(still, mk.LeavesStatus, 0, mk.LeavesSeconds, Name(action));
+                    if (H.Party().FirstOrDefault(p => p.Slot == seat) is { Alive: true } still)
+                    {
+                        if (still.Handle is SimCharacter struck)
+                        {
+                            var left = ((ulong)struck.GameObjectId, mk.LeavesStatus);
+                            PartyHealth.JustLeft.Add(left);
+                            After(HitLands - 0.2f, () => PartyHealth.JustLeft.Remove(left));
+                        }
+                        H.ApplyStatus(still, mk.LeavesStatus, 0, mk.LeavesSeconds, Name(action));
+                    }
             });
         }
     }
@@ -3866,6 +3887,9 @@ public sealed class ReplayScript : IFightScript
     // Tank-baited busters (nearest and farthest, see ActionInfo.TankBait) about to land: the main tank inside
     // the boss's hitbox in front (nearest whatever else the floor leaves safe), the other far out the same way, everyone else behind the boss. After every other part, so nothing
     // coming later pulls anyone in nearer than the near tank.
+    private Event? baitFor;
+    private readonly Dictionary<string, Vector3> baitSpot = new();
+
     private void TankBaits(StratInfo plan, List<Actor> party, Dictionary<string, Vector3> drops)
     {
         if (now == null || file == null) return;
@@ -3896,9 +3920,37 @@ public sealed class ReplayScript : IFightScript
                 var far = MathF.Max(18.5f, behind + 6f);
                 if (party.FirstOrDefault(p => p.Slot is "T1" or "T2" && p.Slot != mainTank && p.Alive && p.IsLocal) is { } farPlayer)
                     behind = MathF.Max(reach + 1f, MathF.Min(behind, Vector2.Distance(Flat(farPlayer.Position), Flat(bossAt)) - 4f));
+                // What still falls on the floor before it (Trine's triangles): each stands clear of those, as near the
+                // spot they would have had as they can, and stays where that put them.
+                var falls = new List<(Vector2 At, float Radius)>();
+                for (var j = next; j < now.Events.Count; j++)
+                {
+                    var x = now.Events[j];
+                    var xDue = baseAt + x.t - Now;
+                    if (xDue > due + 0.2f || xDue > 4f) break;
+                    if (x.k == "act" && xDue > -0.1f && x.on == null && x.id != e.id && file.Actions.TryGetValue(x.id.ToString(), out var fall) && fall.Kind == "circle" && !fall.TankBait
+                        && fall.Percent > 0f && fall.Radius is > 0f and < 30f) falls.Add((new Vector2(x.x, x.z), fall.Radius + 0.8f));
+                }
+                if (baitFor != e) { baitFor = e; baitSpot.Clear(); }
+                Vector3 OffFalls(string slot, Vector3 want, float least, float most)
+                {
+                    if (baitSpot.TryGetValue(slot, out var kept)) want = kept;
+                    bool Free(Vector3 p) => falls.All(f => Vector2.Distance(f.At, Flat(p)) > f.Radius);
+                    if (Free(want)) return want;
+                    var best = want;
+                    var nearest = float.MaxValue;
+                    for (var r = least; r <= most + 0.01f; r += 0.5f)
+                        for (var a = 0; a < 360; a += 8)
+                        {
+                            var p = bossAt + Shapes.Direction(a * Shapes.Deg) * r;
+                            if (Vector2.Distance(Flat(p), Flat(want)) is var way && way < nearest && Free(p) && Vector2.Distance(Flat(p), Flat(Middle)) < 19f) (best, nearest) = (p, way);
+                        }
+                    return baitSpot[slot] = best;
+                }
                 foreach (var t in tanks)
                 {
-                    drops[t.Slot] = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : far);
+                    var own = bossAt + Shapes.Direction(front) * (t.Slot == mainTank ? 1.5f : far);
+                    drops[t.Slot] = t.Slot == mainTank ? OffFalls(t.Slot, own, 0.5f, 4f) : OffFalls(t.Slot, own, far, far);
                     hard.Add(t.Slot);
                 }
                 // The rest behind the boss, spread across, nearer than the far tank and farther than the near one.
@@ -3906,7 +3958,11 @@ public sealed class ReplayScript : IFightScript
                 for (var k = 0; k < rest.Count; k++)
                 {
                     var across = (k - (rest.Count - 1) / 2f) * 14f * Shapes.Deg;
-                    drops[rest[k].Slot] = bossAt + Shapes.Direction(front + MathF.PI + across) * behind;
+                    // (nearer than the far tank, farther than the near one and out of both their circles)
+                    var farAt = Flat(drops.TryGetValue(tanks.FirstOrDefault(t => t.Slot != mainTank)?.Slot ?? "", out var farSpot) ? farSpot : bossAt + Shapes.Direction(front) * far);
+                    if (falls.Count > 0) falls.Add((farAt, info.Radius + 1.5f));
+                    drops[rest[k].Slot] = OffFalls(rest[k].Slot, bossAt + Shapes.Direction(front + MathF.PI + across) * behind, behind, far - 3f);
+                    if (falls.Count > 0) falls.RemoveAt(falls.Count - 1);
                     hard.Add(rest[k].Slot);
                 }
                 return;
@@ -4068,6 +4124,8 @@ public sealed class ReplayScript : IFightScript
     }
 
     // ---- what is about to land, for the bots' mitigation (BotRotation.LookAhead)
+    private float ShapeBase(MarkerInfo shapes) => shapes.Fire.Values.Select(id => file!.Actions.TryGetValue(id.ToString(), out var a) ? a.Base : 0f).DefaultIfEmpty(0f).Max();
+
     private IEnumerable<(float Lands, MechanicDef Hit)> Upcoming(float within)
     {
         if (file == null || now == null) yield break;
@@ -4077,6 +4135,17 @@ public sealed class ReplayScript : IFightScript
             if (e.k != "act" || !file.Actions.TryGetValue(e.id.ToString(), out var info) || info.Auto) continue;
             var lands = baseAt + e.t - Now;
             bool? magic = Natives.Data.Action(e.id) is { AttackType: > 0 } sheet ? sheet.AttackType == 5 : null;
+            // The shapes go off as their towers are soaked, on everyone; a pair shares a puddle dropped on one of them.
+            if (file.Markers is { Tower: not 0 } shapes && e.id == shapes.Tower && ShapeBase(shapes) is > 0f and var shape)
+            {
+                yield return (lands + 0.65f, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = shape, Magic = true });
+                continue;
+            }
+            if (file.Strat is { } pairs && e.id == pairs.Puddle && pairs.Colors.Count > 0)
+            {
+                yield return (lands, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = info.Base / 2f, Magic = magic, OnSome = true });
+                continue;
+            }
             // One that finds its targets when it goes off, or takes a few of the party, hard enough to need help.
             if (e.hits is null or { Length: 0 } ? info.Base is >= 250_000f and < 900_000f && !info.Split
                 : info.Base is >= 230_000f and < 900_000f && !info.Split && e.hits.Length < 6 && !e.hits.All(h => h is "MT" or "OT"))

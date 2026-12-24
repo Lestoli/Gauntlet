@@ -50,6 +50,10 @@ public static unsafe class PartyHealth
 
     private static readonly Random rolls = new();
 
+    // What an attack has just left on somebody: it doesn't make that same attack hurt more, whose damage only
+    // shows a moment after the status does.
+    public static readonly HashSet<(ulong Member, uint Status)> JustLeft = [];
+
     // What a hit of this many points comes to on this member right now, as the game works it out: less what
     // their armour takes off a hit of its kind, less everything they and the boss are under, give or take 5%.
     // magic: true or false for a hit of that kind, null for one of neither. roll: false for what to expect.
@@ -59,7 +63,7 @@ public static unsafe class PartyHealth
         if (chara == null || chara->MaxHealth == 0 || member.HasStatus(Transcendent)) return 0;
         var scale = Math.Clamp(GauntletCore.Store.DamageTakenPercent, 0f, 1000f) / 100f;
         foreach (var (statusId, times) in DamageByStatus)
-            if (statusId <= ushort.MaxValue && member.HasStatus((ushort)statusId) && Applies((ushort)statusId, magic)) scale *= MathF.Max(0f, times);
+            if (statusId <= ushort.MaxValue && member.HasStatus((ushort)statusId) && !JustLeft.Contains(((ulong)member.GameObjectId, statusId)) && Applies((ushort)statusId, magic)) scale *= MathF.Max(0f, times);
         // The simulator's own table of tank mitigation, for whatever Gauntlet isn't already
         // counting from the action that gave it (so nothing counts twice).
         foreach (var status in member.ActiveStatuses)

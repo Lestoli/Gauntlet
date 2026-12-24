@@ -14,6 +14,7 @@ rolls = {v["Source"]: v for s in book["Segments"] for v in s["Variants"]}; many 
 acts, soaks, ranged = book["Actions"], book["Soaks"], book["Ranged"]
 cx, cz = book["Center"]
 fell = {}      # pull -> the first to die in it
+every = __import__('collections').defaultdict(list)
 found, pulls, died, health = defaultdict(list), 0, 0, defaultdict(list)      # health: time -> (lowest share, whose)
 for seg in trace["Segments"]:
     for v in seg["Variants"]:
@@ -39,6 +40,7 @@ for seg in trace["Segments"]:
             if e["k"] == "death" and not e.get("cause"): continue
             if e["k"] == "death":
                 died += 1
+                every[v["Source"]].append(f"{e['t']:.0f} {e['who']} {e.get('cause', '').split(' (')[0][:26]} {e.get('hp', 100):.0f}%")
                 if v["Source"] not in fell or e["t"] <= fell[v["Source"]][0][0] + 0.3: fell.setdefault(v["Source"], []).append((e["t"], e.get("cause", "").split(" (")[0], e["who"], e.get("hp", 100)))
                 note((f"{seg['Name']}: " if many else "") + f"DEATH {e.get('cause', '')[:60]}" + (f" (already down to {round(e['hp'] / 20) * 20:.0f}%)" if e.get("hp", 100) < 85 else ""), [e["who"]], 0)
             if e["k"] != "act" or str(e["id"]) not in acts: continue
@@ -79,5 +81,7 @@ for (rank, what), hits in sorted(found.items(), key=lambda kv: (kv[0][0], -len(k
     out.append(f"{len(hits)}x {what} [{ts[0]:.0f}{'-%.0f' % ts[-1] if ts[-1] - ts[0] > 1 else ''}s] " + " ".join(f"{s}:{n}" for s, n in sorted(seats.items()))
                + f" | {run.split('/')[-1]}:{src.split('/')[-1]}{c} " + (" ".join(f"{s}{'*' if s in who else ''}{p[0]:.0f},{p[1]:.0f}" for s, p in ps.items()) if len(out) < 20 else ""))
 text = "\n".join(out)
+for src, l in every.items():
+    if "--github" in sys.argv: print(f"FELL {book['Key']} {src}: " + "; ".join(l[:9]))
 if "--github" in sys.argv: print("::notice title=" + book["Key"] + "::" + text.replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 else: print(text)

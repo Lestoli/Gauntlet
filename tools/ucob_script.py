@@ -1533,7 +1533,7 @@ class Octet(Pull):
             self.E(43.3, "act", a=h, id=9951, x=0.0, z=0.0, f=0.0, on=None, hits=[])
         beside = at((0.0, 0.0), Tb + way * 16.0, 20.5)
         # Whoever has had no mark knows they are hers, and is out there before she picks.
-        self.spot(34.6, order[7], beside, 41.5 if order[7] in stack else 38.7, by=38.0, hold=True)
+        self.spot(34.6, order[7], beside, 41.4 if order[7] in stack else 38.7, by=38.0, hold=True)
         soakers = [s for s in ALL if s not in stack]
         # Whoever baits her takes the tower nearest where they bait her, the rest round from there in party order.
         soakers.sort(key=lambda s: (s != order[7], ALL.index(s)))
@@ -1545,8 +1545,9 @@ class Octet(Pull):
             if seat == order[7]: self.spot(38.7, seat, p, 43.5, by=42.4, pin=True)
             else: self.spot(36.6, seat, p, 43.5, by=42.0, pin=True)
         for k, seat in enumerate(stack):
-            if seat != order[7]: self.spot(36.6, seat, beside, 41.5, by=40.6, hold=True)
-            self.spot(41.5, seat, at((0.0, 0.0), Tb + way * (35.0 * k - 36.0), 9.0), 43.52, by=42.3, hold=True)
+            if seat != order[7]: self.spot(36.6, seat, beside, 41.4, by=40.6, hold=True)
+            # Straight off her line once it has hit: she goes through a second later.
+            self.spot(41.4, seat, at((0.0, 0.0), Tb + way * (35.0 * k - 36.0), 9.0), 43.52, by=41.5, hold=True)
         self.E(41.25, "put", a=BPH(1), x=0.0, z=0.0, f=0.0, at=stack[0])
         self.E(41.37, "act", a=BPH(1), id=9950, x=0.0, z=0.0, f=0.0, on=stack[0], hits=list(stack))
         # Twisting Dive's twisters, under four of them as the towers go off; everyone steps off.

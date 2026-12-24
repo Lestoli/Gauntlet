@@ -77,7 +77,8 @@ def warp(lead, got):
 
 
 # Written differently on purpose, or not in the recordings as such.
-KNOWN = {"ctl 8160 36": "", "ctl 8162 36": "Nael's copies are unseen until they hit; the recordings only have them there", "ctl 8168 36": "", "gone 8162": "the same",
+KNOWN = {**{f"ctl {b} 36": "the dragons are spawned unseen; the pop-in control is not in our own log" for b in range(8163, 8168)}, **{f"tg {b} False": "the same" for b in range(8163, 8168)},
+         "ctl 8160 36": "", "ctl 8162 36": "Nael's copies are unseen until they hit; the recordings only have them there", "ctl 8168 36": "", "gone 8162": "the same",
          "ctl 8161 36": "", "status 4193": "Epic Villain and Fated Villain, on the two bosses: in the game's own log, not in the raw recordings", "status 4195": "the same", "status 2536": "the same",
          "octl 607": "an object told to fade out, where the game takes it away", "obj 2001151": "the neurolinks stay all fight; each stretch puts them back"}
 
@@ -93,6 +94,7 @@ def features(v, acts, w, ignore):
         b = base(v, a) if a else None
         if k in ("cast", "act"):
             if a in SEATS or e.get("id") in autos or e.get("id") in ignore: continue
+            if e["id"] in ROLLED.values(): b = ("rolled", False)
             if e["id"] in ROLLED: e = {**e, "id": ROLLED[e["id"]]}; b = ("rolled", False)
             add(t, (k, e["id"]), by=b, s=e.get("s"))
             for g in e.get("gives") or []:                  # what a recorded hit put on whom
@@ -193,7 +195,7 @@ def compare(ref, got, acts, names, ignore=(), every=False):
             gs = len({x[1] for x in s}) / len(G)
             slack = 1.3 if k[0] == "status" and played else .35
             if mm < lo - slack or mm > hi + slack: out.append((m, "LATE" if mm > m else "EARLY", nm(k), f"ours {mm:.2f}, real {lo:.2f}-{hi:.2f}"))
-            if seen >= .95 and gs < .9: out.append((m, "SELDOM", nm(k), f"ours in {gs:.0%}, real {seen:.0%}"))
+            if seen >= .95 and gs < .9: out.append((m, "SELDOM", nm(k), f"ours in {gs:.0%}, real {seen:.0%}" + ("; the others at " + ", ".join(f"{min(near, key=lambda t: abs(t - m)):.1f}" if near else "never" for q in sorted(set(range(len(G))) - {x[1] for x in s}) for near in [[x[0] for c in ms for x in c if x[1] == q]]) if played else "")))
             mp = Counter(x[1] for x in s); rn, gn = set(per.values()), set(mp.values())
             if not gn & rn or (min(gn) > max(rn)) or (max(gn) < min(rn)): out.append((m, "COUNT", nm(k), f"ours {sorted(gn)}, real {sorted(rn)}"))
             for f, tol, word in (("s", .12, "bar"), ("d", .6, "lasts")):
@@ -225,6 +227,6 @@ if __name__ == "__main__":
         if o.segment and o.segment not in s["Name"]: continue
         r = rs.get(s["Name"])
         if not r: print(f"## {s['Name']}: no recording"); continue
-        x = [l for l in compare(r, s["Variants"], acts, names, ign, every=o.all) if l[2].split()[0] not in o.skip.split(",") and tuple(l[2].split()[:2]) not in off and not (l[1] == "EXTRA" and any(l[2].startswith(k) for k in KNOWN))]
+        x = [l for l in compare(r, s["Variants"], acts, names, ign, every=o.all) if l[2].split()[0] not in o.skip.split(",") and tuple(l[2].split()[:2]) not in off and not (any(l[2].startswith(k) for k in KNOWN) and (l[1] == "EXTRA" or l[2].split()[0] in ("ctl", "tg")))]
         print(f"## {s['Name']}: {len(s['Variants'])} of ours against {len(r)} recorded, {len(x)} differences")
         for t, w, n, d in x: print(f"  {t:7.2f} {w:8} {n}: {d}")

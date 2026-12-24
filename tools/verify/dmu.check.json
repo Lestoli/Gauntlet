@@ -3,13 +3,22 @@
  "IgnoreStatuses": [
   43,
   44,
+  82,
+  87,
   364,
   409,
+  418,
+  863,
+  1174,
   1191,
   1193,
   1362,
   1457,
-  3414
+  2674,
+  2678,
+  3414,
+  3829,
+  3832
  ],
  "IgnoreActions": [],
  "IgnoreKeys": [
@@ -41,5 +50,6 @@
  "_hits_no_damage": "Pulse Wave, Tele-trouncing and the Path of Light deal no damage: the sim sends no hit for them (their knockback and statuses are checked on their own).",
  "_hits_gaze": "Indolent Will / Ave Maria: the recordings list all eight, hurt or not; the sim only lists whoever looked the wrong way.",
  "_hits_gravitas": "Gravitas / Gravity III: the recordings stack all four drops (4 split 8 ways); the sim splits each 2 ways. Both are fine strats (Anthony, 2026-12-20), so who they hit isn't compared.",
- "_ours": "1457, 1362, 1191, 1193 and 409 are the tanks' own; 43 and 44 a raise; 3414 the vulnerability a hit meant for one person leaves here."
+ "_ours": "1457, 1362, 1191, 1193 and 409 are the tanks' own; 43 and 44 a raise; 3414 the vulnerability a hit meant for one person leaves here.",
+ "_tanks": "3832, 3829, 87, 1174, 2678, 2674, 82 and 863 are the tanks' cooldowns; 418 is just raised."
 }

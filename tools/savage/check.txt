@@ -1,6 +1,6 @@
-dmu ucob pandora m2s m4s2 m12s1 p4s2 p8s2 p12s2 p3s m8s2 m12s2 p10s
-8
 dmu ucob
+8
+dmu ucob:2
 --kill 8159:60-150
-
-run 1798136803
+--kill 8159:80-80
+run 1798137743

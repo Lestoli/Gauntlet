@@ -29,7 +29,7 @@ public sealed class ScriptContext
     public Action<SimEnemy, float, ushort>? AddBoss;
     public Action<bool>? End;
     // A bot in that seat provokes the boss.
-    public Action<string>? Provoke;
+    public Action<string, bool>? Provoke;      // who, and whether the two tanks trade places at once
 }
 
 public interface IFightScript

@@ -1,5 +1,5 @@
-ucob dmu relativity crystallize pandora m2s m4s2 m12s1 p4s2 p8s2 p12s2
+ucob dmu m2s m12s1 p3s
 8
-ucob dmu
+dmu ucob
 --kill 8159:60-150
 

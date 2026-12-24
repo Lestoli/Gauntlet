@@ -1239,7 +1239,7 @@ public sealed class ReplayScript : IFightScript
         // A person has to do it themselves: if they don't, the second one is theirs.
         swap = (Now + cast + 4f, from, taker.IsLocal || taker.Handle is not SimPartyNpc ? "" : to);
         planHolder = to;
-        if (swap.To.Length > 0) After(cast * 0.5f, () => { if ((ctx.Aggro() ?? "T1") == from) ctx.Provoke?.Invoke(to); });
+        if (swap.To.Length > 0) After(cast * 0.5f, () => { if ((ctx.Aggro() ?? "T1") == from) ctx.Provoke?.Invoke(to, false); });
     }
 
     // A new plan at the start of each stretch, when a tank or a healer falls or gets up, and when the boss is on
@@ -1285,6 +1285,9 @@ public sealed class ReplayScript : IFightScript
                 {
                     var moment = (int)MathF.Round((offset + e.t) * 2f);
                     if (!struckBy.TryGetValue(moment, out var sum)) struckBy[moment] = sum = (offset + e.t, new(), Natives.Data.Action(e.id) is { AttackType: > 0 } kind ? kind.AttackType == 5 : null);
+                    // A puddle dropped by a pair of the same colour is shared by the two of them, whichever was marked.
+                    if (file.Strat is { } pairs && e.id == pairs.Puddle && struck.Length == 1 && pairs.Colors.TryGetValue(struck[0], out var colour))
+                        struck = pairs.Colors.Where(c => c.Value == colour).Select(c => c.Key).ToArray();
                     foreach (var h in struck) sum.On[h] = sum.On.GetValueOrDefault(h) + info.Base / (info.Split ? struck.Length : 1);
                 }
                 if (info.Base < 600_000f || struck.Length == 0 || !struck.All(h => h is "MT" or "OT" or "T1" or "T2")) continue;
@@ -2718,7 +2721,7 @@ public sealed class ReplayScript : IFightScript
         var ownTank = file.Written && e.on is "T1" or "T2" && file.Written;
         if (info.Auto && !ownTank && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
             && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
-            ctx.Provoke?.Invoke(swinger.Slot);
+            ctx.Provoke?.Invoke(swinger.Slot, true);
         var main = info.Auto ? ownTank ? Seat(e.on) is { Alive: true } own ? own : Seat(e.on == "T1" ? "T2" : "T1") : Seat("MT") : RangedTarget(e, caster) ?? Aimed(e);
         if (file.Holders.ContainsKey(e.id.ToString())) main = HolderFor(e) ?? main;
         if (info.SwapAfter && main is { Slot: "T1" or "T2" })
@@ -2726,7 +2729,7 @@ public sealed class ReplayScript : IFightScript
             var (had, takes) = (main.Slot, main.Slot == "T1" ? "T2" : "T1");
             After(0.5f, () =>
             {
-                if ((ctx.Aggro() ?? "T1") == had && H.Party().FirstOrDefault(p => p.Slot == takes) is { Alive: true, IsLocal: false, Handle: SimPartyNpc }) ctx.Provoke?.Invoke(takes);
+                if ((ctx.Aggro() ?? "T1") == had && H.Party().FirstOrDefault(p => p.Slot == takes) is { Alive: true, IsLocal: false, Handle: SimPartyNpc }) ctx.Provoke?.Invoke(takes, true);
             });
         }
         if (e.a != null && held.TryGetValue(e.a, out var grabbed) && H.Party().FirstOrDefault(p => p.Slot == grabbed.Slot) is { } taker) main = taker;

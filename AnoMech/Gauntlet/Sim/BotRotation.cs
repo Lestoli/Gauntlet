@@ -241,11 +241,11 @@ public static class BotRotation
         if (partyHits is not { Count: > 0 } hits) return;
         var input = new PartyPlan.Input { Hits = hits.Select(h => h with { In = h.In + planningFrom - now }).Where(h => h.In > 0.3f).ToList() };
         var least = double.MaxValue;
+        for (var seat = 2; seat < 8; seat++)
+            if (world.Party.Get(seat) is { } one && one.IsAlive() && PartyHealth.Read(one).Item2 is > 0 and var full) least = Math.Min(least, full);
         for (var seat = 0; seat < 8; seat++)
         {
             if (world.Party.Get(seat) is not { } member || !member.IsAlive()) continue;
-            var (_, max) = PartyHealth.Read(member);
-            if (seat > 1 && max > 0) least = Math.Min(least, max);
             if (member is not SimPartyNpc bot || HealersHold && seat is 2 or 3 || !PartyMit.TryGetValue(bot.ClassJob, out var list)) continue;
             foreach (var (name, every) in list)
             {
@@ -253,7 +253,7 @@ public static class BotRotation
                 if (id == 0) continue;
                 var ready = seats[seat].Ready.TryGetValue(name, out var at) ? at - now : -1e6f;
                 if (Weakens.TryGetValue(name, out var cut)) input.Buttons.Add(new(seat, name, name, id, every, cut.Seconds, cut.Magic, cut.Physical, 0, ready));
-                else if (PlayerKit.Value(id, bot, 0) is { } worth)
+                else if (PlayerKit.Value(id, bot, least < double.MaxValue ? least : 0) is { } worth)
                     input.Buttons.Add(new(seat, name, name is "Troubadour" or "Tactician" or "Shield Samba" ? "ranged" : name, id, every, worth.Seconds, worth.Magic, worth.Physical, worth.Shield * 0.8, ready));
             }
             if (Shielding.TryGetValue(bot.ClassJob, out var spells) && spells.Select(n => Id(bot.ClassJob, n)).FirstOrDefault(x => x != 0) is var spell and not 0
@@ -263,9 +263,12 @@ public static class BotRotation
         foreach (var press in presses) if (!press.Done && PartyMit.Values.Any(l => l.Any(x => x.Name == press.Button.Name))) input.Taken.Add((press.Seat, press.Button.Name, press.At - now));
         sharingFrom = now;
         sharing = System.Threading.Tasks.Task.Run(() => PartyPlan.Solve(input));
+        if (PlanAtOnce) ((IAsyncResult)sharing).AsyncWaitHandle.WaitOne();
     }
 
     private static float sharingFrom;
+    // Played faster than real time (the harness): the plan is waited for, as it would be there by then in the game.
+    public static bool PlanAtOnce;
 
     public static void PlanTanks(SimWorld world, List<TankPlan.Hit> hits, List<float> raids, List<PartyPlan.Hit>? party = null)
     {
@@ -321,6 +324,7 @@ public static class BotRotation
         input.HealPerSecond = 12_500 * healers;
         planningFrom = now;
         planning = System.Threading.Tasks.Task.Run(() => TankPlan.Solve(input));
+        if (PlanAtOnce) ((IAsyncResult)planning).AsyncWaitHandle.WaitOne();
     }
 
     private static void TakePlan(SimWorld world, float now)

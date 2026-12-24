@@ -89,7 +89,7 @@ public sealed class GauntletScenario : IScenario
                     catch (Exception) { return null; }
                 },
             };
-            if (selectedAi.HasValue) bots = new BotDirector(world, fight, runner, () => boss, () => aggroSeat >= 0 ? Slots[aggroSeat] : null, ProvokeBy, host.TravellingChasers);
+            if (selectedAi.HasValue) bots = new BotDirector(world, fight, runner, () => boss, () => aggroSeat >= 0 ? Slots[aggroSeat] : null, seat => ProvokeBy(seat), host.TravellingChasers);
             PartyHealth.DamageByStatus = fight.DamageTakenByStatus;
             script = Scripts.FightScripts.Create(fight.Script, new Scripts.ScriptContext
             {
@@ -113,7 +113,7 @@ public sealed class GauntletScenario : IScenario
                     GauntletCore.Training.AddBoss(enemy.BNpcBaseId, (uint)Math.Clamp(hp, 1_000f, 4_000_000_000f), gate);
                 },
                 End = cleared => Finish(cleared),
-                Provoke = slot => { var seat = Array.IndexOf(Slots, slot); if (seat >= 0) ProvokeBy(seat); },
+                Provoke = (slot, trade) => { var seat = Array.IndexOf(Slots, slot); if (seat >= 0) ProvokeBy(seat, trade); },
             });
         }
         else script = null;
@@ -317,12 +317,12 @@ public sealed class GauntletScenario : IScenario
     private bool following;
 
     // A bot tank's Provoke: the boss turns to it at once, and the two tanks trade places.
-    private void ProvokeBy(int seat)
+    private void ProvokeBy(int seat, bool trade = true)
     {
         if (seat == aggroSeat || world.Party.Get(seat) is not SimPartyNpc taker || !taker.IsAlive() || boss is not { IsActive: true }) return;
         taker.Face(boss.Position);
         taker.PlayAction(7533);
-        if (aggroSeat >= 0) bots?.TakeOver(aggroSeat, seat);
+        if (aggroSeat >= 0 && trade) bots?.TakeOver(aggroSeat, seat);
         aggroSeat = seat;
     }
 

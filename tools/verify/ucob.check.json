@@ -1,13 +1,21 @@
 {
  "IgnoreStatuses": [
+  43,
+  44,
+  67,
+  250,
+  287,
   344,
+  364,
+  409,
   464,
   465,
-  364,
-  250,
   642,
-  287,
-  67
+  1191,
+  1193,
+  1362,
+  1457,
+  3414
  ],
  "_344": "Standing in a neurolink: the sim gives it while you stand in one (an aura), not as a recorded event.",
  "Rolled": [
@@ -38,5 +46,6 @@
  "_tether4": "Tempest Wing's tether jumps between the nearest players several times a second in the recordings (the game re-picks the nearest); the sim puts it on the two tanks standing nearest.",
  "_tg8168": "Bahamut Prime and Nael carry on targetable from the stretch before (the recordings start each stretch with them already so); the sim says so as each stretch starts.",
  "_neuro": "The neurolinks stay all fight in the game (the recordings only see them made, in Twintania); the sim puts them back for each later stretch that uses them.",
- "_364": "364 is the duty's own (Reduced Rates). 250, 642, 287 and 67 come from standing in fire, voids and mud: up to the player."
+ "_364": "364 is the duty's own (Reduced Rates). 250, 642, 287 and 67 come from standing in fire, voids and mud: up to the player.",
+ "_ours": "1457, 1362, 1191, 1193 and 409 are the tanks' own; 43 and 44 a raise; 3414 the vulnerability a hit meant for one person leaves here."
 }

@@ -6,8 +6,8 @@ namespace Gauntlet.Sim;
 
 // Which party mitigation goes on which hit, for the whole rest of a fight (the tanks' own is TankPlan's). The hits
 // are known from the start, so the party spreads its cooldowns over them the way a group with a sheet does, instead
-// of everyone pressing everything for the first one that hurts: first enough on each for everyone to live, the worst
-// ones first, then what is left over on whichever hits hardest. Works on numbers alone, off the game's own thread.
+// of everyone pressing everything for the first one that hurts: each goes where it takes the most off the whole
+// fight's danger. Works on numbers alone, off the game's own thread.
 public static class PartyPlan
 {
     // Points: before defence, on whoever takes the most of it. Everyone: it is on the whole party.
@@ -62,33 +62,77 @@ public static class PartyPlan
             return worth;
         }
 
-        foreach (var enough in new[] { 0.86, 0.68, 0.5 })
-            foreach (var i in Enumerable.Range(0, hits.Count).OrderByDescending(Weight).ToList())
-            {
-                // (one that isn't on everyone is only seen to where it would kill)
-                if (enough < 0.7 && !hits[i].Everyone) continue;
-                for (var tries = 0; tries < 10 && Weight(i) > enough; tries++)
+        // How bad each hit is: it starts to matter once it takes half of somebody, a great deal more close to all of
+        // them, and most of all where it kills. Whatever takes the most off the whole fight's sum is pressed.
+        double Bad(int i, bool cliff)
+        {
+            var w = Weight(i);
+            var bad = Math.Pow(Math.Max(0, w - 0.45), 2) + 6 * Math.Max(0, w - 0.85);
+            if (cliff && w > 0.95) bad += 3;
+            return hits[i].Everyone ? bad : bad * 0.6;
+        }
+        double Around(float at, float seconds, bool cliff)
+        {
+            var sum = 0.0;
+            for (var i = 0; i < hits.Count; i++)
+                if (hits[i].In >= at && hits[i].In <= at + seconds + 7f) sum += Bad(i, cliff);
+            return sum;
+        }
+        // Late enough to hold through whatever follows, early enough to be up.
+        var moments = hits.Select(h => h.In).ToList();
+        // What each press was worth when last looked at; one that nothing has changed near is not worked out again.
+        var known = new Dictionary<(int, int, bool), double>();
+        void Changed(float at)
+        {
+            foreach (var key in known.Keys.Where(k => MathF.Abs(moments[k.Item2] - at) < 45f).ToList()) known.Remove(key);
+        }
+        (Button B, float At, double Gain)? Best(bool cliff)
+        {
+            (Button B, float At, double Gain)? best = null;
+            for (var bi = 0; bi < input.Buttons.Count; bi++)
+                for (var mi = 0; mi < moments.Count; mi++)
                 {
-                    var h = hits[i];
-                    var before = Weight(i);
-                    (Button B, float At, double Gain)? best = null;
-                    foreach (var b in input.Buttons)
+                    var (b, when) = (input.Buttons[bi], moments[mi]);
+                    var at = MathF.Max(0f, when - (b.Seconds > 12f ? 3f : 2f));
+                    if (when - at < 0.6f || b.Ready > at + 0.01f) continue;
+                    if (uses.Any(u => u.B.Seat == b.Seat && u.B.Name == b.Name && MathF.Abs(u.At - at) < b.Recast + 0.5f)) continue;
+                    if (uses.Any(u => u.B.Kind == b.Kind && u.At <= when && when <= u.At + u.B.Seconds)) continue;
+                    if (!known.TryGetValue((bi, mi, cliff), out var gain))
                     {
-                        if (uses.Any(u => u.B.Kind == b.Kind && Covers(u, h))) continue;
-                        // Late enough to hold through whatever follows, early enough to be up.
-                        var at = MathF.Max(0f, h.In - (b.Seconds > 12f ? 3f : 2f));
-                        if (h.In - at < 0.6f || b.Ready > at + 0.01f) continue;
-                        if (uses.Any(u => u.B.Seat == b.Seat && u.B.Name == b.Name && MathF.Abs(u.At - at) < b.Recast + 0.5f)) continue;
-                        uses.Add((b, at));
-                        // Worth more the more it takes off here, and the sooner it is back.
-                        var gain = (before - Weight(i)) / Math.Pow(b.Recast, 0.35);
-                        uses.RemoveAt(uses.Count - 1);
-                        if (gain > 0.001 && (best == null || gain > best.Value.Gain)) best = (b, at, gain);
+                        var before = Around(at, b.Seconds, cliff);
+                        if (before > 0.0005)
+                        {
+                            uses.Add((b, at));
+                            gain = before - Around(at, b.Seconds, cliff);
+                            uses.RemoveAt(uses.Count - 1);
+                        }
+                        known[(bi, mi, cliff)] = gain;
                     }
-                    if (best is not { } take) break;
-                    uses.Add((take.B, take.At));
+                    if (gain > 0.0005 && (best == null || gain > best.Value.Gain)) best = (b, at, gain);
                 }
+            return best;
+        }
+        for (var n = 0; n < 200 && Best(false) is { } take; n++) { uses.Add((take.B, take.At)); Changed(take.At); }
+        // Then each is taken out and put wherever it, or another, does more, until nothing moves.
+        for (var round = 0; round < 2; round++)
+        {
+            var moved = false;
+            for (var k = fixedUses; k < uses.Count; k++)
+            {
+                var had = uses[k];
+                var total = Enumerable.Range(0, hits.Count).Sum(i => Bad(i, true));
+                uses.RemoveAt(k);
+                Changed(had.At);
+                var kept = uses.Count;
+                for (var n = 0; n < 3 && Best(true) is { } next; n++) { uses.Add((next.B, next.At)); Changed(next.At); }
+                if (Enumerable.Range(0, hits.Count).Sum(i => Bad(i, true)) < total - 0.001) { moved = true; continue; }
+                foreach (var tried in uses.Skip(kept)) Changed(tried.At);
+                uses.RemoveRange(kept, uses.Count - kept);
+                uses.Insert(k, had);
+                Changed(had.At);
             }
+            if (!moved) break;
+        }
 
         var presses = new List<TankPlan.Press>();
         foreach (var seat in uses.Skip(fixedUses).GroupBy(u => u.B.Seat))

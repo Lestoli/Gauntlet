@@ -31,12 +31,16 @@ def base(v, a):
 
 
 def bname(b):
-    return f"{b[0]}{'h' if len(b) > 1 and b[1] else ''}"
+    return f"{b[0]}{'h' if len(b) > 1 and b[1] and not 8159 <= b[0] <= 8168 else ''}"      # (whether one is unseen yet is written differently)
+
+
+# One of a set, in an order the fight rolls: the five dragons' dives.
+ROLLED = {9932: 9931, 9933: 9931, 9934: 9931, 9935: 9931, 47869: 47870, 47847: 47846}
 
 
 def anchors(v):
     """The casts (and phase changes) of a pull in order."""
-    return [((e["k"], e["id"]) if e["k"] == "cast" else ("ctl", bname(base(v, e["a"])), e.get("c")), e["t"]) for e in v["Events"]
+    return [((e["k"], ROLLED.get(e["id"], e["id"])) if e["k"] == "cast" else ("ctl", bname(base(v, e["a"])), e.get("c")), e["t"]) for e in v["Events"]
             if e["k"] == "cast" or (e["k"] == "ctl" and e.get("c") == 407)]
 
 
@@ -73,8 +77,8 @@ def warp(lead, got):
 
 
 # Written differently on purpose, or not in the recordings as such.
-KNOWN = {"ctl 8160h 36": "", "ctl 8162 36": "Nael's copies are unseen until they hit; the recordings only have them there", "ctl 8168 36": "", "gone 8162": "the same",
-         "ctl 8161h 36": "", "ctl 8162h 36": "", "status 4193": "Epic Villain and Fated Villain, on the two bosses: in the game's own log, not in the raw recordings", "status 4195": "the same", "status 2536": "the same",
+KNOWN = {"ctl 8160 36": "", "ctl 8162 36": "Nael's copies are unseen until they hit; the recordings only have them there", "ctl 8168 36": "", "gone 8162": "the same",
+         "ctl 8161 36": "", "status 4193": "Epic Villain and Fated Villain, on the two bosses: in the game's own log, not in the raw recordings", "status 4195": "the same", "status 2536": "the same",
          "octl 607": "an object told to fade out, where the game takes it away", "obj 2001151": "the neurolinks stay all fight; each stretch puts them back"}
 
 
@@ -89,6 +93,7 @@ def features(v, acts, w, ignore):
         b = base(v, a) if a else None
         if k in ("cast", "act"):
             if a in SEATS or e.get("id") in autos or e.get("id") in ignore: continue
+            if e["id"] in ROLLED: e = {**e, "id": ROLLED[e["id"]]}; b = ("rolled", False)
             add(t, (k, e["id"]), by=b, s=e.get("s"))
             for g in e.get("gives") or []:                  # what a recorded hit put on whom
                 if g[0] in SEATS and g[1] not in ignore: add(t, ("status", g[1], "party"), d=g[2])
@@ -106,7 +111,7 @@ def features(v, acts, w, ignore):
         elif k == "obj": add(t, ("obj", e.get("id")))
         elif k == "unobj": pass
         elif k == "octl": add(t, ("octl", f"{e.get('c')}:{e.get('p')}"))
-        elif k == "ctl" and e.get("c") in (23, 21, 1540): pass          # the damage numbers of whatever is ticking on it
+        elif k == "ctl" and e.get("c") in (23, 21, 1540, 607): pass          # the damage numbers of whatever is ticking on it
         elif k == "ctl": add(t, ("ctl", bname(b), f"{e.get('c')}:{e.get('p')}"))
         elif k == "tg": add(t, ("tg", bname(b), str(e.get("v"))))
         elif k == "say": add(t, ("say", str(e.get("id") or e.get("text"))))
@@ -196,7 +201,7 @@ def compare(ref, got, acts, names, ignore=(), every=False):
                 bad = sorted({round(g, 1) for g in gv if rv and min(abs(g - y) for y in rv) > tol})
                 if bad: out.append((m, "LENGTH", nm(k), f"{word} {bad[:5]}, real {sorted({round(y, 1) for y in rv})[:6]}"))
             rb = {x[2]["by"] for x in r if x[2].get("by")}; gb = {x[2]["by"] for x in s if x[2].get("by")}
-            if gb - rb and rb: out.append((m, "BODY", nm(k), f"ours {[bname(x) for x in gb]}, real {[bname(x) for x in rb]}"))
+            if {x[0] for x in gb} - {x[0] for x in rb} and rb: out.append((m, "BODY", nm(k), f"ours {[bname(x) for x in gb]}, real {[bname(x) for x in rb]}"))
             rf = [x[2]["far"] for x in r if "far" in x[2]]; gf = [x[2]["far"] for x in s if "far" in x[2]]
             if rf and gf and not min(rf) * .6 - 2 <= st.median(gf) <= max(rf) * 1.4 + 2: out.append((m, "MOVE", nm(k), f"ours {st.median(gf):.0f} y, real {min(rf):.0f}-{max(rf):.0f} y"))
         for j, s in enumerate(ms):

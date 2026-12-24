@@ -21,6 +21,7 @@ public static class Program
 {
     public static DirectoryInfo ConfigDir = new(Path.Combine(Path.GetTempPath(), "gauntlet-harness"));
     private static bool verbose, filming;
+    private static int plansShown;
     private static readonly List<(float At, Delegate Run)> scheduled = [];
     private static float clock;
 
@@ -38,6 +39,7 @@ public static class Program
         var data = Arg("--data", Environment.GetEnvironmentVariable("GAUNTLET_DATAMINE") ?? "datamine");
         var outPath = Arg("--out", "trace.json");
         verbose = args.Contains("--log");
+        Gauntlet.Sim.BotRotation.PlanAtOnce = true;
         filming = args.Contains("--film");
         // --kill 8159:70-150: that boss loses its health over this many seconds, from the one to the other over the pulls.
         if (Arg("--kill", "") is { Length: > 0 } kill)
@@ -295,6 +297,7 @@ public static class Program
                         {
                             var text = Format(a);
                             if (KillLine.Match(text) is { Success: true } k) { Death(k.Groups[1].Value, k.Groups[2].Value); return null; }
+                            if (plansShown < 4 && Regex.IsMatch(text, "(party|tank) plan") && ++plansShown > 0) Console.WriteLine(text);
                             if (verbose || level is "Warning" or "Error" or "Fatal") Say($"[{level}] {text}");
                             return null;
                         };

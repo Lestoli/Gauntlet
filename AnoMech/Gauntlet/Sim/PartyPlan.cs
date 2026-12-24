@@ -59,7 +59,7 @@ public static class PartyPlan
             var worth = Taken(i);
             for (var k = i - 1; k >= 0 && hits[i].In - hits[k].In < 7f; k--)
                 // (two that each go on one or two of them are on different people)
-                if (hits[i].Everyone || hits[k].Everyone) worth += Math.Max(0, Taken(k) - (hits[i].In - hits[k].In) * input.HealPerSecond / input.Health);
+                if (hits[i].Everyone || hits[k].Everyone) worth += (hits[i].Everyone && hits[k].Everyone ? 1.0 : 0.35) * Math.Max(0, Taken(k) - (hits[i].In - hits[k].In) * input.HealPerSecond / input.Health);
             return worth;
         }
 
@@ -68,7 +68,8 @@ public static class PartyPlan
         double Bad(int i, bool cliff)
         {
             var w = Weight(i);
-            var bad = Math.Pow(Math.Max(0, w - 0.45), 2) + 6 * Math.Max(0, w - 0.85);
+            var over = Math.Max(0, w - 0.85);
+            var bad = Math.Pow(Math.Max(0, w - 0.45), 2) + 6 * over + 25 * over * over;
             if (cliff && w > 0.95) bad += 3;
             return hits[i].Everyone ? bad : bad * 0.6;
         }

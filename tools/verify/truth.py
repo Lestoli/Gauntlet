@@ -74,7 +74,8 @@ def warp(lead, got):
 
 # Written differently on purpose, or not in the recordings as such.
 KNOWN = {"ctl 8160h 36": "", "ctl 8162 36": "Nael's copies are unseen until they hit; the recordings only have them there", "ctl 8168 36": "", "gone 8162": "the same",
-         "ctl 8161h 36": "", "ctl 8162h 36": "", "obj 2001151": "the neurolinks stay all fight; each stretch puts them back"}
+         "ctl 8161h 36": "", "ctl 8162h 36": "", "status 4193": "Epic Villain and Fated Villain, on the two bosses: in the game's own log, not in the raw recordings", "status 4195": "the same", "status 2536": "the same",
+         "octl 607": "an object told to fade out, where the game takes it away", "obj 2001151": "the neurolinks stay all fight; each stretch puts them back"}
 
 
 def features(v, acts, w, ignore):
@@ -99,6 +100,7 @@ def features(v, acts, w, ignore):
         elif k == "unstatus": add(t, ("unstatus", e["id"], "party" if e.get("who") in SEATS else "body"))
         elif k == "icon": add(t, ("icon", e["id"]))
         elif k == "tether": add(t, ("tether", e["id"], bname(b) if b else "?"))
+        elif k == "map" and e.get("i"): add(t, ("map", f"tower={e.get('val')}"))          # which tower is rolled
         elif k == "map": add(t, ("map", f"{e.get('i')}={e.get('val')}"))
         elif k == "weather": add(t, ("weather", e.get("id", e.get("w"))))
         elif k == "obj": add(t, ("obj", e.get("id")))

@@ -14,6 +14,7 @@ DPS = ["D1", "D2", "D3", "D4"]
 ALL = SUP + DPS
 C = 100.0
 KEF, EXD, CHA, IMG = "2.0:K", "2.0:X", "2.0:C", "2.0:G"
+OLD = "2.0:K2"
 def H(i): return f"2.0:H{i}"
 def CL(i): return f"2.0:L{i}"
 def HO(w, i): return f"2.0:B{w}{i}"
@@ -88,7 +89,9 @@ class Pull3:
 
     def opening(self):
         r = self.r
-        self.E(0.0, "spawn", a=KEF, x=C, z=C, f=180.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=OLD, x=C, z=C, f=180.0, tg=False, hid=False)
+        self.E(0.02, "ctl", a=OLD, c=407, p=[7737, 0, 0, 0]); self.E(0.94, "gone", a=OLD)
+        self.E(0.0, "spawn", a=KEF, x=C, z=C, f=180.0, tg=False, hid=False, anim=[0, 0])
         for i in range(1, 14): self.E(0.0, "spawn", a=H(i), x=C, z=C, f=180.0, tg=False, hid=True)
         self.E(0.0, "weather", id=79, d=0.0)
         for oid, x, z, y, lay in self.fix:
@@ -239,7 +242,7 @@ class Pull3:
         self.E(125.45, "mark", a="umbra", who="far", b=CHA)
         self.cast(125.49, CHA, 47872, 4.7, north + 180.0)
         self.E(130.51, "act", a=CHA, id=47872, x=0.0, z=0.0, f=(north + 180.0) % 360, at="mark:umbra", hits=list(ALL))
-        self.E(131.6, "put", a=CHA, x=C, z=C, f=(north + 180) % 360, at="mark:umbra", v=True)
+        self.E(130.55, "put", a=CHA, x=C, z=C, f=(north + 180) % 360, at="mark:umbra", v=True, s=1.45)
         # Vacuum Wave: Headwind looking away from Exdeath, Tailwind at him, under the tank limit break.
         self.cast(125.6, EXD, 47891, 7.7, north + 180.0)
         self.E(124.5, "lbfull")
@@ -265,7 +268,10 @@ class Pull3:
         self.cast(t, CHA, 47870 if lat else 47869, 4.7, face)
         self.act(t + 4.95, CHA, 47870 if lat else 47869, face, on=CHA)
         for i, (at, off) in enumerate(((t + 5.72, 90.0 if lat else 0.0), (t + 7.68, 0.0 if lat else 90.0))):
-            for back in (0.0, 180.0): self.E(at, "act", a=CHA, id=47871, x=0.0, z=0.0, f=(face + off + back) % 360, hits=[])
+            for back in (0.0, 180.0):
+                h = self.helper()
+                self.E(at - 0.08, "put", a=h, x=C, z=C, f=round((face + off + back) % 360, 1), at=CHA)
+                self.act(at, h, 47871, face + off + back, hits=[])
 
     def thunder(self, t, hit, at, first, second, moved=None):
         """Two busters on whoever is nearest Exdeath; the tanks change places between them."""
@@ -275,7 +281,9 @@ class Pull3:
         self.go(hit + 0.2, second, hit + 3.6)
         for n in (0, 1):
             on = "T2" if (list(first)[0] == "T2") == (n == 0) else "T1"
-            self.act(hit + 3.07 * n, EXD, 47884, on=on, hits=[on], gives=[[on, 2998, 3.96, 0]])
+            h = self.helper()
+            self.E(hit + 3.07 * n - 0.08, "put", a=h, x=C, z=C, f=0.0, at=EXD)
+            self.act(hit + 3.07 * n, h, 47884, on=on, hits=[on], gives=[[on, 2998, 3.96, 0]])
 
     def limit_cut(self):
         r = self.r
@@ -298,7 +306,7 @@ class Pull3:
             b = first - way * 45.0 * n
             bx, bz = direction(b)
             at = 148.5 + 0.232 * n
-            self.E(at - 0.9, "put", a=CL(n), x=round(C + 20 * bx, 2), z=round(C + 20 * bz, 2), f=(b + 180.0) % 360)
+            self.E(at - 0.08, "put", a=CL(n), x=round(C + 20 * bx, 2), z=round(C + 20 * bz, 2), f=(b + 180.0) % 360)
             self.act(at, CL(n), 47844, b + 180.0, on=s, hits=[s], gives=[[s, 2941, 2.95, 0]])
             self.E(152.3, "gone", a=CL(n))
         self.walk(134.6, CHA, (-4.0, 0.0), 6.0, 270.0)
@@ -584,7 +592,7 @@ class Pull3:
 
 
 def actors3():
-    a = {KEF: {"Base": 19504, "Name": "Kefka", "Hidden": False, "First": 0.0},
+    a = {OLD: {"Base": 19506, "Name": "Kefka", "Hidden": False, "First": 0.0}, KEF: {"Base": 19504, "Name": "Kefka", "Hidden": False, "First": 0.0},
          IMG: {"Base": 19505, "Name": "Graven image", "Hidden": False, "First": 39.62, "Radius": 0.0},
          EXD: {"Base": 19509, "Name": "Exdeath", "Hidden": False, "First": 43.83, "Radius": 0.0, "HpMillions": 37.553},
          CHA: {"Base": 19508, "Name": "Chaos", "Hidden": False, "First": 43.83, "Radius": 0.0, "HpMillions": 37.553}}

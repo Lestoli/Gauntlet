@@ -541,7 +541,12 @@ class Nael(Pull):
         for (tc, group), seat, go, bait in zip(waves, icons, leave, chosen):
             # Out early (the first two take Hypernova out there too), back to the middle as the cast starts.
             self.job(seat, go, tc + 2.0)
-            self.spot(go, seat, bait, tc + 0.4, hold=True)
+            # The Hypernovas on the way fall beside where they bait from, a puddle's width off each time.
+            bb, br = bearing_of(bait), math.hypot(*bait)
+            stops = {0: [(124.0 - 1.25, 22.0)], 1: [(126.0, 44.0), (127.6, 22.0)]}.get(waves.index((tc, group)), [])
+            for until, step in stops:
+                self.spot(go, seat, at((0.0, 0.0), bb + step, br), until, hold=True); go = until
+            self.spot(go, seat, bait, tc + 0.4, pin=True)
             if tc < 127.0: self.spot(tc + 0.4, seat, self.IN, 127.7, hold=True)
             self.spot(max(tc + 0.4, 127.7), seat, ring[seat], 139.0, hold=True)
             for name in group:
@@ -1541,7 +1546,7 @@ class Octet(Pull):
             else: self.spot(36.6, seat, p, 43.5, by=42.0, pin=True)
         for k, seat in enumerate(stack):
             if seat != order[7]: self.spot(36.6, seat, beside, 41.5, by=40.6, hold=True)
-            self.spot(41.5, seat, at((0.0, 0.0), (Tb + way * (16.0 + 12.0 * k)) % 360.0, 6.0), 43.9, by=42.3, hold=True)
+            self.spot(41.5, seat, at((0.0, 0.0), Tb + way * (35.0 * k - 36.0), 9.0), 43.52, by=42.3, hold=True)
         self.E(41.25, "put", a=BPH(1), x=0.0, z=0.0, f=0.0, at=stack[0])
         self.E(41.37, "act", a=BPH(1), id=9950, x=0.0, z=0.0, f=0.0, on=stack[0], hits=list(stack))
         # Twisting Dive's twisters, under four of them as the towers go off; everyone steps off.
@@ -1552,9 +1557,9 @@ class Octet(Pull):
             self.E(49.35, "octl", a=key, c=106, p=[7, 0, 0, 0]); self.E(49.8, "unobj", a=key)
         spread = {}
         for seat, b in zip(soakers, [near[0]] + left): spread[seat] = at((0.0, 0.0), b + 24.0, 14.0)
-        for k, seat in enumerate(stack): spread[seat] = at((0.0, 0.0), Tb + way * (16.0 + 12.0 * k) + 180.0, 3.5)
-        for seat in ALL: self.spot(43.52 if seat in soakers else 43.9, seat, spread[seat], 47.0, hold=True)
-        for seat in ALL: self.spot(47.0, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 5.0), 59.7)
+        for k, seat in enumerate(stack): spread[seat] = at((0.0, 0.0), Tb + way * (35.0 * k - 36.0), 4.3)
+        for seat in ALL: self.spot(43.52, seat, spread[seat], 49.9, hold=True)
+        for seat in ALL: self.spot(49.9, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 5.0), 59.7)
         # Bahamut leaves for the north edge, the sky turns, and he calls Twintania and Nael back beside him.
         self.E(47.57, "put", a=BP, x=0.0, z=-24.0, f=180.0, v=True)
         self.E(47.67, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
@@ -1666,6 +1671,8 @@ def main():
     d["Auras"]["2001150"] = {"Status": 250, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
     d["Auras"]["2003393"] = {"Status": 642, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
     d["Auras"]["2004579"] = {"Status": 287, "Radius": 5.0, "Tick": 25.0, "Also": 67, "AlsoParam": 50}
+    # Bahamut's Favor strengthens the two dragons and hurts nobody.
+    a["9960"]["Kind"] = "none"
     # A tower nobody stands in goes off on the whole room (Megaflare Strike).
     d["Soaks"]["9951"] = {"Count": 1, "Unsoaked": 300.0, "Fail": 9952}
     # Heavensfall throws everyone out from the middle.

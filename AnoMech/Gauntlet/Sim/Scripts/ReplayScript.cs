@@ -1698,6 +1698,8 @@ public sealed class ReplayScript : IFightScript
             if (e.a != null) follows[e.a] = onSeat.Slot;
             return (onSeat.Position.X, onSeat.Position.Z);
         }
+        // On another body (a boss's unseen helper, where the boss is now).
+        if (e.at != null && Enemy(e.at) is { } body) return (body.Position.X + Middle.X, body.Position.Z + Middle.Z);
         if (e.a == null || Info(e.a) is not { Hidden: true }) return (x, z);
         var at = World3(x, z);
         foreach (var seat in Seats)

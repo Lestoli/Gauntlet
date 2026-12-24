@@ -36,7 +36,7 @@ public interface IMechanicHost
     void Lockon(Actor actor, uint lockonId);
     // The hit itself: the action's animation at the spot, and what it takes off each of those it
     // caught (a share of their maximum health; 0 = only shown as hit).
-    void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause);
+    void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause, double points = 0);
     // Returns a handle for RemoveObject (0 = nothing spawned).
     int SpawnObject(uint objectId, Vector3 position, float seconds);
     void RemoveObject(int handle);

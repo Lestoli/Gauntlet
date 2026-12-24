@@ -106,7 +106,7 @@ public sealed class LiveHost(LiveController owner, Vector3 offset, int seed) : I
 
     // A real duty has no spare actor to play an action's animation from, and Gauntlet spawns none
     // into a live instance. The omen and the consequence are the hit.
-    public void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause) { }
+    public void Strike(int actionId, Vector3 position, float rotation, bool fromBoss, IReadOnlyList<(Actor Actor, float DamagePercent)> caught, string cause, double points = 0) { }
 
     // Nothing is spawned into a live instance.
     public int SpawnObject(uint objectId, Vector3 position, float seconds) => 0;

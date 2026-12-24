@@ -229,7 +229,7 @@ public static unsafe class PlayerKit
     private static readonly Regex TakenAll = new(@"[Rr]educ(?:es?|ing)[^.\n]{0,80}?(?<!physical )(?<!magic )(?<!magical )damage taken[^.\n]{0,70}?by (\d+)%", RegexOptions.Compiled);
     private static readonly Regex TakenPhysical = new(@"physical damage taken[^.\n]{0,50}?by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex TakenMagic = new(@"magic(?:al)? damage taken[^.\n]{0,50}?by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex DealtAll = new(@"[Ll]owers target's damage dealt by (\d+)%", RegexOptions.Compiled);
+    private static readonly Regex DealtAll = new(@"(?:[Ll]owers target's damage dealt|[Rr]educes damage dealt by nearby enemies) by (\d+)%", RegexOptions.Compiled);
     private static readonly Regex DealtPhysical = new(@"physical damage dealt by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex DealtMagic = new(@"magic(?:al)? damage dealt by (\d+)%", RegexOptions.Compiled | RegexOptions.IgnoreCase);
     private static readonly Regex Duration = new(@"Duration:\s*(\d+)s", RegexOptions.Compiled);

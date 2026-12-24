@@ -93,7 +93,7 @@ def look(path, n=0):
         for e in ev:
             if e["k"] == "act" and e["a"] not in seen and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not any(i == e["id"] and abs(t - e["t"]) < 0.5 for i, t in doing):
                 found["unseen"].add((e["t"], f"{acts.get(str(e['id']), {}).get('Name')} ({e['id']})"))
-            if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF not in (4, rests.get(str(e["i"]), 4)): found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
+            if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF != 4 and str(e["i"]) not in rests: found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
         for e in ev:
             info = acts.get(str(e["id"])) if e["k"] == "act" else None
             if not info or info.get("Auto") or not (info.get("Base") or info.get("Percent")) or info.get("Base", 0) > 9e6: continue

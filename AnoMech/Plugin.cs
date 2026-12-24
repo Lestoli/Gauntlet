@@ -129,6 +129,7 @@ public sealed class Plugin : IAsyncDalamudPlugin
             DutyState.DutyWiped += OnDutyWiped;
             DutyState.DutyCompleted += OnDutyCompleted;
 
+            SaveLevels();
             // Initialize Pointers
             EventObjectManagerPointers.Initialize();
             GameMainPointers.Initialize();
@@ -287,6 +288,28 @@ public sealed class Plugin : IAsyncDalamudPlugin
             Multiplayer.Tick(fw->FrameDeltaTime);
         }
         catch (Exception e) { DiagnosticLog.Warn($"[Plugin] Multiplayer.Tick threw: {e}"); }
+    }
+
+    // Each duty's own list of skies is in its level file. Copied once beside the logs, so that the check on the fights'
+    // arenas (tools/savage/arena.py) has the game's word for them.
+    private static void SaveLevels()
+    {
+        var folder = System.IO.Path.Combine(PluginInterface.ConfigDirectory.FullName, "gauntlet-logs", "levels");
+        if (System.IO.Directory.Exists(folder)) return;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(folder);
+                foreach (var id in new uint[] { 733, 805, 1003, 1005, 1007, 1009, 1082, 1084, 1086, 1088, 1148, 1150, 1152, 1154, 1226, 1228, 1230, 1232, 1238, 1257, 1259, 1261, 1263, 1321, 1323, 1325, 1327, 1363 })
+                {
+                    var bg = DataManager.GetExcelSheet<TerritoryType>()?.GetRowOrDefault(id)?.Bg.ExtractText();
+                    if (string.IsNullOrEmpty(bg) || DataManager.GetFile($"bg/{bg}.lvb") is not { } level) continue;
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, $"{id}.lvb"), level.Data);
+                }
+            }
+            catch (Exception e) { Log.Warning(e, "The level files could not be copied."); }
+        });
     }
 
     private void OnTerritoryChanged(uint territory)

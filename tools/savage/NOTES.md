@@ -96,7 +96,9 @@ for those by hand. Tests run on real damage and only the bots' own healing.
 - `Still`: moving with Hot-blooded burns. `Cleanse`: each bot healer takes one Doom off; a player healer has to do their own.
 - While the platforms are up the wall at 20 yalms is gone (`Widen`): they reach out to 24.
 Map effect 33 is the room: 00200010 it is about to break up, 00800040 / 02000040 two platforms, 01000001 whole again.
-Not known, so left out: whatever turns the room from red to blue at the first and second Twisted Vision.
+Every Twisted Vision turns the room over: sky 106 then 107 by turns, slot 1 with it (0x02000400 / 0x00200040 five seconds ahead, then
+0x08000010 / 0x00800100), slot 32 off while the platforms are up. All from the March recording, which stops at the towers (T+138): the
+three visions after that follow the same pattern but have not been seen.
 `idyllic_wrong.py` is the same with mistakes put in; run it in the check after touching any of this: every pull should have deaths.
 
 ## Pandora (`pandora`, FRU's last phase)
@@ -135,3 +137,17 @@ How it works now:
 - Finale: both at once, no towers.
 - `waltz_wrong.py`: a mistake a pull; put it on line 1 of `check.txt` after touching the fight. Never commit what it builds.
 
+## Arenas (`arena.py`)
+
+`python3 tools/savage/arena.py --all` holds every fight's room, sky, floor effects and deadly floor against `ROOMS`; the check workflow runs it
+on whatever is on line 1 of check.txt. Run it after touching any `p.map`, `p.sky`, `p.director` or `p.zone`, and give a new fight its line in
+`ROOMS` with where it was seen. A sky nobody has seen stays None and is printed as not known.
+- A recording is the best source: in `FFXIV_004000174BAC5C65_002.dat` (March 2026) weather is opcode 784 (id, fade), map effects 472
+  (director 0x800375D1, state, slot at byte 8), casts 992. Opcodes move every patch: weather is 8 bytes, rare, id then a float of 1.0; map
+  effects 16 bytes beginning with the director.
+- Skies seen for M12S: 105 as part 2 begins, 106 / 107 through Idyllic Dream, 108 between the parts. Part 1's is not known.
+- M7S parts 2 and 3 are both at (100, 5), height -200. M8S part 2: a platform's effect ON is the platform being there.
+- M11S's floor splits on a director update (0x8000000D: 1 whole, 2 split, 8 west gone, 16 east gone), not on a map effect; 0x16-0x19 are its portals.
+- The plugin copies each duty's level file to `gauntlet-logs/levels` in its config folder once. The skies a duty has are listed in it.
+Not known: how P12S part 2's small room arrives, P1S's ring round the cells, the cracks under M12S part 1's other layout, and the
+sky of every savage fight but M12S part 2.

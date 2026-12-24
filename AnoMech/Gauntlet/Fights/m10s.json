@@ -8,7 +8,9 @@
  },
  "ArenaRadius": 20.0,
  "OwnMarks": true,
- "FloorStates": {},
+ "FloorStates": {
+  "1": 1
+ },
  "SquareArena": true,
  "BotsDodge": false,
  "Jumps": [

@@ -8,7 +8,13 @@
  },
  "ArenaRadius": 27.0,
  "OwnMarks": true,
- "FloorStates": {},
+ "FloorStates": {
+  "22": 1,
+  "23": 1,
+  "24": 1,
+  "25": 1,
+  "26": 1
+ },
  "SquareArena": false,
  "BotsDodge": false,
  "Jumps": [

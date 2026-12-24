@@ -52,7 +52,7 @@ def tower8(p, t):
     """Eight pools, one each."""
     spots = [(-11, -11), (11, -11), (0, -7), (-7, 0), (7, 0), (0, 7), (-11, 11), (11, 11)]; seat = ["H1", "H2", "T1", "D1", "D2", "T2", "D3", "D4"]
     p.move(t, BOSS, 0, 0)
-    for i, (q, s) in enumerate(zip(spots, seat)): p.map(t, 3 + i, 0x00020001); p.map(t + 10.0, 3 + i, 0x00080004); p.tower(t + 10.0, 30476, *q, 3.0, [s], s=9.5, name="Venom", base=150); p.go(t + 10.0, {s: q})
+    for i, (q, s) in enumerate(zip(spots, seat)): p.map(t, 3 + i, 0x00020001); p.map(t + 10.0, 3 + i, 0x00080004); p.tower(t + 10.0, 30476, *q, 5.0, [s], s=9.5, name="Venom", base=150); p.go(t + 10.0, {s: q})
 
 
 def venom(p, t, squall, where=None):

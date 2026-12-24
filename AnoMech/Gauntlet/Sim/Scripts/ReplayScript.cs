@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using AnoMech;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -1830,7 +1831,7 @@ public sealed class ReplayScript : IFightScript
             case "gone":
                 toSpawn.RemoveAll(x => x.a == e.a);
                 spawnOf.Remove(e.a ?? "");
-                if (e.a != null && live.TryGetValue(e.a, out var leaving)) { if (leaving.IsActive) leaving.Despawn(); live.Remove(e.a); }
+                if (e.a != null && live.TryGetValue(e.a, out var leaving)) { if (leaving.IsActive) { if (Info(e.a)?.Hidden != false) leaving.Despawn(); else leaving.FadeOut(); } live.Remove(e.a); }
                 break;
             case "put":
             {
@@ -1838,7 +1839,19 @@ public sealed class ReplayScript : IFightScript
                 if (Fixed(e.a) && !e.v) break;
                 var (px, pz) = Follow(e, e.x, e.z);
                 if (e.a != null && toSpawn.FindIndex(x => x.a == e.a) is >= 0 and var queued) toSpawn[queued] = Moved(toSpawn[queued], new Event { x = px, z = pz, f = e.f });
-                else Enemy(e.a)?.SetPosition(new Placement(Local(px, pz), Rot(e.f)));
+                else if (Enemy(e.a) is { } mover0)
+                {
+                    var landing = new Placement(Local(px, pz), Rot(e.f));
+                    // A jump there (s: how long the model takes to settle; id: the move that carries it, if none of its own does).
+                    // Already over by the start of a run that opens later on: it is simply there.
+                    if (e.s <= 0f || baseAt + e.t < startedAt) mover0.SetPosition(landing);
+                    else
+                    {
+                        if (e.id > 0 && Natives.Data.Action(e.id) is not null)
+                            mover0.Cast(new EnemyAction(e.id) { Cast = new CastSpec { CastSecondsOverride = 0f, AnimationLock = 0.6f, FaceTarget = false } }, landing.Position);
+                        mover0.LeapTo(landing, e.s);
+                    }
+                }
                 break;
             }
             case "weather":

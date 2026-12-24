@@ -195,7 +195,7 @@ def pull(p):
             p.drop(t, f"MD{n}{i}", g[0]); p.zone(t + 1.6, f"cream{n}{i}", "circle", 0, 0, 4.2, d=8.0, kills=False, hurts=40, why="stood in the cream", mark=f"MD{n}{i}")
             p.E(t + 0.6, "obj", a=f"0.0:CR{n}{i}", id=0x1EBD92, x=p.X(0), z=p.Z(0), at=f"mark:MD{n}{i}"); p.E(t + 9.5, "unobj", a=f"0.0:CR{n}{i}")
     p.cast(556.0, 42682, 4.0)
-    p.F.info(42683, "Moussacre", 190, cone(60, 30), AimFirst=True)
+    p.F.info(42683, "Moussacre", 190, cone(60, 45), AimFirst=True)
     four = ["T1", "T2", "H1"]
     for s in four: p.E(556.95, "act", a=p.helper(556.5, 556.95, 0, 0), id=42683, x=0, z=0, f=0.0, on=s, hits=next(g for g in teams if s in g))
     thunder(p, 563.1)

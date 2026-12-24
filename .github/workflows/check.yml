@@ -63,6 +63,7 @@ jobs:
           done
           for k in $(sed -n 1p tools/savage/check.txt); do python tools/savage/looks.py AnoMech/Gauntlet/Replays/$k.json.gz --github || echo "$k draws something other than what it does"; timeout 300 python tools/savage/reads.py $k --github || true; done
           python tools/savage/arena.py $(sed -n 1p tools/savage/check.txt | tr -d '\r') --github || echo "an arena is not what it should be"
+          python tools/savage/motion.py $(sed -n 1p tools/savage/check.txt | tr -d '\r') --github || echo "somebody does not move as they should"
           # The fights named on the third line, filmed: a pull written out for tools/savage/film.py, on the log.
           for k in $(sed -n 3p tools/savage/check.txt); do
             n=${k#*:}; [ "$n" = "$k" ] && n=0; k=${k%%:*}      # key, or key:which pull

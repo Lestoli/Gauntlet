@@ -9,7 +9,7 @@ FROG = 0x47BA
 def cut(p, t):
     p.cast(t, 42785, 5.0); p.show(t, 42785)
     p.icon(t - 5, TANKS, 471)
-    p.aimed(t, 42786, cone(60, 60), TANKS, name="Deep Cut", base=900, gives=[(2088, 9.0)])
+    p.aimed(t, 42786, cone(60, 45), TANKS, name="Deep Cut", base=900, gives=[(2088, 9.0)])
     p.go(t, {"T1": (-8, -3), "T2": (8, -3)}); p.camp(t, [(HEALS + DPS, (0, 9))])
 
 

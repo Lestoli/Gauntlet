@@ -64,14 +64,15 @@ def pull(p):
     base = r.randrange(0, 360, 45)
     for i in range(6): c = clone(p, 108.6, f"RC{i}", *at(60 * i, 7.0), 60 * i, 139.0); p.tether(113.8, c, order[1 + i], 368 if i < 3 else 369 if i < 5 else 367, 14.0)
     p.tether(113.8, BOSS, one, 374, 14.0)
-    p.cast(127.3, 46307, 5.7); p.spread(127.8, 46308, [one], 5.0, name="Firefall Splash", base=170); p.move(127.7, BOSS, at(base, 16.0)[0], at(base, 16.0)[1] * 0.7, base + 180)
-    # The room is not as deep as it is wide.
-    deep = lambda d, r: (at(d, r)[0], at(d, r)[1] * 0.7)
-    waves = [s for s in ALL if s != one][:4]; x, z = deep(base, 16.0)
-    p.go(127.7, {one: deep(base, 19.2)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
-    stood = {s: tuple(u + v for u, v in zip((x, z), at(base + 180 + (-45 + 15 * i), 9.0))) for i, s in enumerate([s for s in ALL if s != one])}
+    p.cast(127.3, 46307, 5.7); p.spread(127.8, 46308, [one], 5.0, name="Firefall Splash", base=170); p.move(127.7, BOSS, *at(base, 16.0), base + 180)
+    waves = [s for s in ALL if s != one][:4]; x, z = at(base, 16.0)
+    # Twenty yalms each, the three bursts: a quarter of the edge apiece, out there already, and everyone else in the fourth.
+    out = dict(zip(three, [at(base + d, 18.5) for d in (90, 180, 270)]))
+    stood = {**out, **{s: tuple(u + v for u, v in zip((x, z), at(base + 180 + d, 7.0))) for s, d in zip([s for s in ALL if s != one and s not in three], (-30, -13, 13, 30))}}
+    waves = [s for s in stood if s not in three]
+    p.go(127.7, {one: at(base, 19.2)}, 128.8); p.aimed(128.5, 46309, cone(50, 10), waves, x, z, name="Scalding Waves", base=170)
     p.go(127.7, stood, 128.7, exact=True)
-    p.show(131.0, 46310); bursts(p, 131.5, three, r_=13.0, spots=min(itertools.permutations([at(base + 60, 18.0), at(base + 180, 9.0), at(base + 300, 18.0)]), key=lambda o: max(math.dist(stood[s], q) for s, q in zip(three, o)))); p.camp(131.4, [([s for s in ALL if s not in three], at(base, 6.5))])
+    p.show(131.0, 46310); bursts(p, 131.5, three, r_=20.0, spots=[out[s] for s in three]); p.camp(131.4, [([s for s in ALL if s not in three], at(base, 15.5))])
     groups = [[slam[0], one, three[0], proj[0]], [slam[1], three[1], three[2], proj[1]]]
     for g, d in zip(groups, (90, 270)): p.stack(135.5, 46312, g[0], g, 5.0, name="Heavy Slam"); p.camp(135.5, [(g, at(base + d, 11.0))])
     for m, d in zip(proj, (90, 270)): h = p.helper(136.9, 137.3, 0, 0, on=m); p.F.info(46315, "Hemorrhagic Projection", 220, cone(50, 50), Spares=True); p.E(137.3, "act", a=h, id=46315, on=m, x=0, z=0, f=float((base + d) % 360)); p.go(137.2, {m: at(base + d, 15.5)}); p.show(136.7, 46313, by="0.0:RC5")

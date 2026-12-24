@@ -101,7 +101,7 @@ def pull(p):
             for k, (two, q) in enumerate(duo): col = (lt + n + k) % 2; e = p.enemy(t - 5.5, f"PG{n}{k}{x}", ADD, "Hemitheos", *q, until=t + 0.6); p.tower(t, 33603 + col, *q, 3.0, two, s=5.0, name="Umbral Advent" if col == 0 else "Astral Advent", base=150); p.camp(t - 0.1, [(two, q)], t + 0.2); p.status(t + 0.2, two, 3576 + (1 - col), 6.0)
             if n == 0: p.camp(t - 0.1, [(g[2:], (x, 9))])
     for i, s in enumerate(TANKS): e = p.enemy(266.5, f"FF{i}", 0x3F3A, "Forbidden Factor", -10 + 20 * i, 0, until=278.0); p.tether(268.0, e, s, 84, 9.4)
-    p.spread(277.4, 33607, TANKS, 18.0, name="Factor In", base=900); p.go(277.3, {"T1": (-19, 14), "T2": (19, 14)}); p.camp(277.3, [(HEALS + DPS, (0, -12))]); grasp(p, 281.6)
+    p.spread(277.4, 33607, TANKS, 20.0, name="Factor In", base=900); p.go(277.3, {"T1": (-19, 14), "T2": (19, 14)}); p.camp(277.3, [(HEALS + DPS, (0, -12))]); grasp(p, 281.6)
     p.mark(290, "The Classical Concepts 2"); concepts(p, 296.8, 325.2, 322.1, True); ultima(p, 333.1); helm(p, 343.0)
 
     p.mark(355, "Caloric Theory 2"); p.raid(362.5, 33592, 8.0, 300, "Caloric Theory"); a, b = p.one(SUP), p.one(DPS); p.icon(354.7, a, 469); p.icon(354.7, b, 470); p.spread(362.7, 33598, [a], 7.0, name="Caloric Theory", base=190); p.spread(362.7, 34706, [b], 7.0, name="Caloric Theory", base=190)

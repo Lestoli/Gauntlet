@@ -19,7 +19,8 @@ def forge(p, t, centre, f=0, aids=(30994, 30995), src=None):
     """Fangs down the middle, or wings to both sides. Returns what it covers."""
     if centre: hz = [(rect(42, 14), *turn((0, -21), f), f + 180)]
     else: hz = [(rect(42, 14), *turn((x, -21), f), f + 180) for x in (-14, 14)]
-    for h in hz: p.aoe(t, aids[0] if centre else aids[1], *h, s=8.0, name="Scorching Fang" if centre else "Sun's Pinion", base=330)
+    if centre: p.aoe(t, aids[0], *hz[0], s=8.0, name="Scorching Fang", base=330)
+    else: [p.aoe(t, aids[1], rect(14, 42), *turn((x, 0), f), f + (90 if x < 0 else 270), s=8.0, name="Sun's Pinion", base=330) for x in (-21, 21)]      # in from the walls
     return hz
 
 

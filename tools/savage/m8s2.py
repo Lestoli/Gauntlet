@@ -27,7 +27,7 @@ def pull(p):
         five = p.mix(ALL)[:5]; rest = [s for s in ALL if s not in five]
         p.say_cast(t, 42076, 6.0); p.icon(t - 6, five, 14)
         order = sorted(five, key=RING.index); d = 0
-        p.aimed(t + 0.1, 42077, rect(40, 8), order, name="Ultraviolent Ray", base=190)
+        p.aimed(t + 0.1, 42077, rect(40, 17), order, name="Ultraviolent Ray", base=190)
         p.go(t, {s: on(i, 0, -2.5) for i, s in enumerate(order)}, exact=True)
         p.go(t, {s: on(i, 0, 5.2) for i, s in enumerate(rest)}, exact=True)
 
@@ -61,8 +61,9 @@ def pull(p):
     p.icon(738.6 - T, flare, 23)
     p.aoe(743.7 - T, 42088, circle(16, Centre="target"), name="Aerotemporal Blast", base=500, hits=[flare], dd=False); p.ev[-1]["on"] = flare
     on_ = p.one(HEALS); p.icon(738.6 - T, on_, 93); p.stack(743.7 - T, 42089, on_, HEALS + DPS, 6.0, name="Geotemporal Blast", base=900)
-    p.show(743.6 - T, 42092); p.aimed(743.8 - T, 42093, cone(40, 140), [other], name="Hunter's Harvest", base=900)
-    p.go(743.6 - T, {flare: on(4, 4), other: on(3, -2)}); p.camp(743.6 - T, [(HEALS + DPS, on(1, 0))])
+    p.show(743.6 - T, 42092); p.aimed(743.8 - T, 42093, cone(40, 210), [other], name="Hunter's Harvest", base=900)
+    # More than half the room goes with the tank it is for: the other two light platforms are all that is left.
+    p.go(743.6 - T, {flare: on(2, 4), other: on(4, -2)}); p.camp(743.6 - T, [(HEALS + DPS, on(1, 0))])
     p.mark(747 - T, "Prowling Gale")
     p.say_cast(748.7 - T, 42094, 3.0)
     for i, pr in enumerate(PAIRS): p.tower(757.5 - T, 42095, *on(i + 1), 2.0, pr, s=8.0, name="Prowling Gale"); p.camp(757.4 - T, [(pr, on(i + 1))], 757.8 - T, exact=False)

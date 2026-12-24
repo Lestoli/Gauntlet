@@ -35,15 +35,14 @@ def wing(p, t, f=None, camp=True):
 
 def breeze(p, t):
     p.cast(t - 3.0, 26372, 3.0)
-    for s in ALL: k = f"SB{int(t)}{s}"; p.drop(t - 3.0, k, s); p.aoe(t, 36373, circle(6), s=2.9, name="Searing Breeze", mark=k, base=140)
+    for s in ALL: k = f"SB{int(t)}{s}"; p.drop(t - 3.0, k, s); p.aoe(t, 26373, circle(6), s=2.9, name="Searing Breeze", mark=k, base=140)
 
 
 def brand(p, cast, t, quarter=True):
     """The floor burns out from a cross; what is left is the corners between."""
     # Only the going off (00080004) has been seen; that it comes on the way most do is a guess.
     p.map(cast + 1.0, 0, 0x00020001); p.map(t + 0.5, 0, 0x00080004)
-    p.say_cast(cast, 26318, 3.0); p.aoe(t, 28035, circle(5), 0, 0, s=12.0, name="Devouring Brand", base=300)
-    for i in range(4): p.aoe(t, 26319, rect(20, 10), *at(90 * i, 20.0), 90 * i + 180, s=12.0, name="Devouring Brand", base=300)
+    p.say_cast(cast, 26318, 3.0); p.aoe(t, 28035, cross(40, 10), 0, 0, 0, s=t - cast - 0.2, name="Devouring Brand", base=300)
 
 
 def trail(p, t, d):
@@ -77,7 +76,7 @@ def pull(p):
     for i, s in enumerate(order): p.icon(63.0, s, 268 + i)
     # One at a time, in the order of the numbers, each onto a fire that needs it.
     for i, s in enumerate(order):
-        t = 69.0 + 1.24 * i; q = fires[i % 4]; a = off + 90 * (i % 4); p.spread(t, 26301, [s], 5.0, name="Brightened Fire", base=150); p.go(t, {s: at(a, 12.5)}, t + 0.2)
+        t = 69.0 + 1.24 * i; q = fires[i % 4]; a = off + 90 * (i % 4); p.spread(t, 26301, [s], 7.0, name="Brightened Fire", base=150); p.go(t, {s: at(a, 12.5)}, t + 0.2)
         if i < 7: p.go(68.8, {s: at(off + 45 + 90 * (i % 4), 17.0)}, 69.0) if i else None
         if i < 7: p.go(t + 1.6, {s: at(off + 45 + 90 * (i % 4), 17.5)}, 78.4)
     heat(p, 96.5); exalt(p, 104.7)
@@ -171,7 +170,7 @@ def pull(p):
     for n in range(4):
         d = 90 * n; q = at(d, 17.0); b = p.enemy(779.5 - B, f"TO{n}", 0x3540, "Sparkfledged", *q, d + 180, until=t + n + 0.5); p.cast(t + n * 1.0, 26342, 3.0, by=b, f=d + 180)
         hit = [s for s, k in tolls.items() if k == 4 or k == 1 and m.index(s) == n or k == 2 and n % 2 == m.index(s) - 4]
-        p.aoe(t + n * 1.0, 28342, cone(24, 50), *q, d + 180, name="Ashen Eye", base=110, hits=hit, dd=False)
+        p.aoe(t + n * 1.0, 26342, cone(60, 90), *q, d + 180, name="Ashen Eye", base=110, hits=hit, dd=False)
     p.camp(t - 0.1, [(m[6:], (0, 0))], t + 3.2)
     for n in range(4): p.go(t - 0.1, {m[n]: at(90 * n, 9.0)}, t + 3.2)
     for i in range(2): p.go(t - 0.1, {m[4 + i]: at(90 * i, 4.5)}, t + 3.2)

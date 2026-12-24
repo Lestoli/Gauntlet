@@ -50,7 +50,7 @@ def concept(p, t0, second):
     for i in range(3): p.status(t0 + 0.8, short[i], ids[i], 7.3); p.status(t0 + 0.8, long_[i], ids[i], 25.3)
     p.status(t0 + 0.8, s2, 3346, 7.3); p.status(t0 + 0.8, s3, 3347, 7.3); p.target(t0, False); p.cast(t0 + 7.7, 31158, 3.0)
     corner = [(-18.5, -18.5), (-18.5, 18.5), (18.5, 18.5)]
-    p.spread(t1, 31149, short, 18.0, name="Conceptual Shift", base=190); p.go(t1 - 0.1, dict(zip(short, corner)), t1 + 0.2)
+    p.spread(t1, 31149, short, 20.0, name="Conceptual Shift", base=190); p.go(t1 - 0.1, dict(zip(short, corner)), t1 + 0.2)
     p.stack(t1, 31155, s2, [s2, long_[0]], 6.0, name="Splicer", base=380); p.stack(t1, 31156, s3, [s3, long_[1], long_[2]], 6.0, name="Splicer", base=560); p.camp(t1 - 0.1, [([s2, long_[0]], (18, -18)), ([s3, long_[1], long_[2]], (10, -7))], t1 + 0.2)
     for i in range(3): p.status(t1 + 0.2, short[i], perf[i], 14.0)
     # Which two make it: green is the first and second, blue the first and third, purple the second and third.
@@ -61,7 +61,7 @@ def concept(p, t0, second):
     left = ashing(p, t1 + 11.8, camp=False); w = t1 + 11.8
     # The blaze takes one half; a tower at its line is held from just outside.
     p.camp(w, [([s for s in ALL if s not in two], (7 * left, 0))]); [p.go(w - 0.05, {s: (1.7 * left, z)}) for s, z in zip(two, (-10, 10))]
-    p.cast(t2 - 0.4, 31158, 3.0); p.spread(t2, 31149, long_, 18.0, name="Conceptual Shift", base=190); p.go(t2 - 0.1, dict(zip(long_, corner)), t2 + 0.2); rest = [s for s in ALL if s not in long_]; p.camp(t2 - 0.1, [(rest, (17, -17))], t2 + 0.2)
+    p.cast(t2 - 0.4, 31158, 3.0); p.spread(t2, 31149, long_, 20.0, name="Conceptual Shift", base=190); p.go(t2 - 0.1, dict(zip(long_, corner)), t2 + 0.2); rest = [s for s in ALL if s not in long_]; p.camp(t2 - 0.1, [(rest, (17, -17))], t2 + 0.2)
     for i in range(3): p.status(t2 + 0.2, long_[i], perf[i], 14.0)
     four = [long_[0], long_[1], s2, s3] if not second else [long_[0], long_[1], long_[2], next(s for s in short if s not in two)]
     if not second: c = p.r.randrange(3); spots, codes = [(0, -15), (0, -5), (0, 5), (0, 15)], {0: (0x1A, 0x1B, 0x1C, 0x1D), 1: (0x24, 0x25, 0x26, 0x27), 2: (0x2E, 0x2F, 0x30, 0x31)}[c]
@@ -71,7 +71,7 @@ def concept(p, t0, second):
         left = ashing(p, t3, camp=False); p.camp(t3, [(others, (7 * left, 0))]); [p.go(t3 - 0.05, {s: (1.7 * left, z)}) for s, (_, z) in zip(four, spots)]
     else:
         # Tied to those who are not needed: led off so that each line crosses nothing.
-        for i, s in enumerate(others): x = (-15, -15, 15, 15)[i]; q = (x, -18 if i % 2 else 18); e = p.enemy(t3 - 11.0, f"EM{i}", 0x3AE6, "Illusory Hephaistos", *q, 0 if i % 2 == 0 else 180, until=t3 + 0.8); p.tether(t3 - 9.0, e, s, 84, 9.0); p.F.info(31161, "End of Days", 180, rect(60, 8), AimFirst=True); p.E(t3, "act", a=e, id=31161, x=0, z=0, f=0.0, on=s, hits=[s]); p.go(t3, {s: (math.copysign(18.6, x), -14.5 if i % 2 else 14.5)})
+        for i, s in enumerate(others): x = (-15, -15, 15, 15)[i]; q = (x, -18 if i % 2 else 18); e = p.enemy(t3 - 11.0, f"EM{i}", 0x3AE6, "Illusory Hephaistos", *q, 0 if i % 2 == 0 else 180, until=t3 + 0.8); p.tether(t3 - 9.0, e, s, 84, 9.0); p.F.info(31161, "End of Days", 180, rect(60, 10), AimFirst=True); p.E(t3, "act", a=e, id=31161, x=0, z=0, f=0.0, on=s, hits=[s]); p.go(t3, {s: (math.copysign(18.6, x), -14.5 if i % 2 else 14.5)})
     p.target(t3 + 3.3, True); return t3
 
 

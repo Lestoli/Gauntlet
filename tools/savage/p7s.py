@@ -41,7 +41,7 @@ def holy(p, t, groups, places, s=6.0):
 
 def bough(p, t, kind):
     """Which platforms he brings a hand down on: the near one, the two far ones, or one whole side."""
-    if kind == "far": p.cast(t - 0.5, 30758, 6.2); p.aoe(t, 30759, circle(18), *at(S, 24.0), s=7.0, name="Bough of Attis", base=400)
+    if kind == "far": p.cast(t - 0.5, 30758, 6.2); p.aoe(t, 30759, circle(25), *at(S, 24.0), s=7.0, name="Bough of Attis", base=400)
     elif kind == "near": p.cast(t - 0.5, 30753, 5.8); [p.aoe(t, 30754, circle(19), *at(k, 20.0), s=7.0, name="Bough of Attis", base=400) for k in (NE, NW)]
     else:
         w = kind == "west"; p.cast(t - 0.5, 30755 if w else 30756, 4.0); p.aoe(t, 30757, rect(50, 25), -14.5 if w else 14.5, -26, 180, s=5.0, name="Bough of Attis", base=500)
@@ -120,7 +120,7 @@ def pull(p):
     for i in range(4): p.status(397.0, an[i], (3310, 3391, 3392, 3393)[i], T[i] - 397.0); p.status(397.0, hn[i], (3311, 3394, 3395, 3396)[i], T[i] - 397.0)
     # Each blast leaves a storm that takes its whole platform fifteen seconds on, with the next blasts: never where the last one went.
     for i, t in enumerate(T):
-        free = p.mix([k for k in PLAT if k != used]); a, b = free[0], free[1]; bonds(p, t, [an[i]], [hn[i]], [pf(a, 0, 5)], [pf(b)]); p.aoe(t + 15.1, 30751, circle(16), *pf(a), s=14.0, name="Hemitheos's Tornado", base=350)
+        free = p.mix([k for k in PLAT if k != used]); a, b = free[0], free[1]; bonds(p, t, [an[i]], [hn[i]], [pf(a, 0, 5)], [pf(b)]); p.aoe(t + 15.1, 30751, circle(25), *pf(a), s=14.0, name="Hemitheos's Tornado", base=350)
         if i == 0: birds(p, 390.3, 407.9, "BC", [(*pf(b, 8.0, 9), b + 180)]); 
         used = a
     p.camp(467.3, [(ALL, pf(next(k for k in PLAT if k != used)))]); p.raid(429.7, 30946, 6.0, 230, "Light of Life"); p.raid(460.8, 30946, 6.0, 230, "Light of Life")

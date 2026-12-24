@@ -61,7 +61,7 @@ def pillars(p, t, then):
 def wings(p, cast, t, web):
     """Two tied to him, each a third of the platform; the rest share a web with the partner they are given."""
     p.say_cast(cast, 33431, 3.0); two = [p.one(["D3", "H1"]), p.one(["D4", "H2"])]; [p.tether(cast + 1.0, BOSS, s, 242, t - cast - 1.0) for s in two]; x0 = 12.0
-    p.F.info(33432, "Dividing Wings", 230, cone(60, 70), AimFirst=True)
+    p.F.info(33432, "Dividing Wings", 230, cone(60, 120), AimFirst=True)
     for s, x in zip(two, (-1, 1)): h = p.enemy(cast + 1.0, f"DW{int(t)}{s}", 0x3F21, "", x * 4, -14.5, 180, until=t + 0.6); p.E(t, "act", a=p.helper(t - 0.3, t + 0.2, x * 4, -14.5), id=33432, x=0, z=0, f=float(90 * x % 360), on=s, hits=[s]); p.go(t, {s: (x * x0, -13.5)}, t + 0.2)
     p.show(web, 34595); rest = [s for s in ALL if s not in two]; tk = TANKS; hot = [s for s in rest if s not in tk]; g = [tk, hot]; p.icon(web + 0.5, [tk[0], hot[0]], 428)
     p.stack(t + 0.2, 33407, tk[0], tk, 6.0, name="Steel Web", base=1500); p.stack(t + 0.2, 33407, hot[0], hot, 6.0, name="Steel Web", base=1500); p.camp(t, [(tk, (-6, 11)), (hot, (6, 11))])
@@ -90,7 +90,7 @@ def spit(p, t): p.say_cast(t - 10.0, 33404, 3.0); p.icon(t - 7.0, ALL, 427); p.s
 
 def ray(p, t, passage):
     """Half of it, and then thin lines through where the spheres hang."""
-    left = p.coin(); s = -1 if left else 1; p.cast(t, 33417 if left else 33419, 5.0); p.aoe(t + 0.2, 33418, rect(50, 26), 13 * s, -20, 180, s=5.2, name="Pandaemoniac Ray", base=350)
+    left = p.coin(); s = -1 if left else 1; p.cast(t, 33417 if left else 33419, 5.0); p.aoe(t + 0.2, 33418, rect(30, 50), 0, 5, 90 * s, s=5.2, name="Pandaemoniac Ray", base=350)
     zs = p.mix([-12, -8, -4, 0, 4, 8, 12])[:4]; [(p.enemy(t - 3.0, f"SP{int(t)}{i}", 0x3F22, "Arcane Sphere", -s * 14, z, 270, until=passage + 0.5), p.aoe(passage, 33420, line(40, 2), -s * 14, z, 90, s=1.0, name="Jade Passage", base=280)) for i, z in enumerate(zs)]
     q = clear([(line(40, 2), 0, z, 90) for z in zs] + [(rect(60, 28), 14 * s, -30, 180)], (-6 * s, 2), 12, True, 0.7, 0.5); p.camp(t, [(ALL, (-6 * s, 2))]); p.camp(passage - 0.1, [(ALL, q)], exact=True); return s
 

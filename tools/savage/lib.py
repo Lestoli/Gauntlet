@@ -60,6 +60,14 @@ def tower_marker(n, r):
         fits = [k for k in TOWERS.get(m, {}) if k <= r + 0.01]
         if fits and n <= 4: return TOWERS[m][max(fits)]
 COMES_BACK = 7747      # warp/warp_end
+# What the real duty was seen to do: {id: [cast bar, bar and what follows it before the hit, who does it (base ids)]}.
+_r = os.path.join(os.path.dirname(os.path.abspath(__file__)), "real.json")
+REAL = {int(k): v for k, v in json.load(open(_r)).items()} if os.path.exists(_r) else {}
+OURS = {"verdict", "waltz"}      # fights of our own making borrow moves and time them as they please
+# The move each uses to get from one place to another: {duty: {who (0: the boss): action}}.
+HOPS = {1226: {0: 37640, 0x432C: 37640, 0x432A: 37640}, 1228: {0: 37219}, 1230: {0: 37876}, 1232: {0x43AA: 37577}, 1257: {0: 42693}, 1259: {0: 42611, 0x47A1: 42672}, 1261: {0: 42262},
+        1263: {0x4727: 41871}, 1321: {0: 45874}, 1323: {0: 46456, 0x4B58: 46457}, 1325: {0: 46084}, 1327: {0x4B02: 46297, 0x4B04: 46297},
+        1005: {0: 26678}, 1007: {0: 28438}, 1009: {0x35FD: 27086}, 1082: {0: 30453}, 1084: {0: 30796}, 1088: {0x3AC9: 28936}, 1152: {0: 34431}, 1154: {0x3F2E: 33557}, 1238: {17831: 40117, 17835: 40117}}
 TILES = dict(Kind="checker", HalfWidth=2.5)      # f 0: the tiles that start at the middle and south-east; 90: the others
 CELLS = dict(Kind="cells", Inner=12.0)      # eighths of a ring, and those between them past it; f where the first inner one starts
 SINGLE = dict(Kind="single")
@@ -217,7 +225,8 @@ class Pull:
 
     def aoe(self, hit, aid, shape, x=0.0, z=0.0, f=0.0, s=0.0, base=300, name="", by=None, keep=None, like=None, mark=None, dd=True, cast_id=None, gives=None, hits=None, spin=None):
         """Something on the floor to keep out of. by: who casts it (an unseen helper otherwise)."""
-        d = DRAWN.get(aid)
+        d = DRAWN.get(aid); real = REAL.get(cast_id or aid)
+        if s and real and real[0] and not (by or mark or like) and self.F.key not in OURS and min(abs(s - real[0]), abs(s - real[1])) > 0.6: s = min(real[1], hit - 0.5)      # on the floor as long as it really is
         if shape["Kind"] == "rect2" and d and d[0] == 12 and d[1] >= shape["Length"] and not (by or mark or like):
             # The game draws it ahead of its caster only: cast from the far end, not from the middle.
             a = math.radians(f); ax, az = math.sin(a), -math.cos(a)
@@ -400,7 +409,17 @@ class Pull:
         # A move of the boss's own body, done by an unseen helper on someone: nobody is seen doing it. The boss is.
         up = sorted({e["t"] for e in self.ev if e["k"] in ("act", "play") and e.get("a") == BOSS})
         for e in list(self.ev):
-            if e["k"] != "act" or not self.actors.get(e.get("a"), {}).get("Hidden") or not (e.get("on") or e.get("hits")): continue
+            if e["k"] != "act" or not self.actors.get(e.get("a"), {}).get("Hidden"): continue
+            doer = self.doer(e)
+            if doer:
+                seen = [x["t"] for x in self.ev if x["k"] in ("act", "play") and x.get("a") == doer and abs(x["t"] - e["t"]) < 0.4]
+                if seen: continue
+                on = e.get("on") if e.get("on") not in ("MT", "OT") else None
+                if not on and doer != BOSS and not e.get("like"): self.E(e["t"] - 0.05, "turn", a=doer, f=float(e.get("f") or 0.0))
+                self.E(e["t"], "play", a=doer, id=e["id"], on=on)
+                if doer == BOSS: up.append(e["t"])
+                continue
+            if not (e.get("on") or e.get("hits")): continue
             if "[SKL_ID]" not in DRAWN.get(e["id"], [0] * 5 + [""])[5] or vanishes(e["id"]) or appears(e["id"]) or any(abs(t - e["t"]) < 0.4 for t in up): continue
             on = e.get("on"); self.E(e["t"], "play", a=BOSS, id=e["id"], on=on if on not in ("MT", "OT") else None); up.append(e["t"])
         for a, info in self.actors.items():
@@ -413,6 +432,86 @@ class Pull:
                 if any(t < g <= (after[0] if after else 1e9) for g in gone.get(a, [])): continue
                 back = min(t + 4.0, after[0] - 0.8) if after else t + 4.0
                 if t + 0.4 < back < self.F.length - 2: self.E(back, "line", a=a, id=COMES_BACK)
+
+    def doer(self, e):
+        """Whose body makes this move in the real thing, if they are on the field: the nearest of them to where it comes from."""
+        real = REAL.get(e["id"])
+        if not real or 0x233C in real[2] or "[SKL_ID]" not in DRAWN.get(e["id"], [0] * 5 + [""])[5] or vanishes(e["id"]) or appears(e["id"]): return None
+        here = {}
+        for x in sorted(self.ev, key=lambda x: x["t"]):
+            if x["t"] > e["t"] + 0.01: break
+            a = x.get("a")
+            if a not in self.actors or self.actors[a].get("Hidden") and a != e.get("a"): continue
+            if x["k"] in ("spawn", "put", "walk"): here[a] = (x["x"], x["z"])
+            elif x["k"] == "gone": here.pop(a, None)
+        at_ = (e["x"], e["z"]) if e.get("x") else here.get(e.get("a"))
+        them = [a for a, i in self.actors.items() if a in here and not i.get("Hidden") and (i.get("Base") in real[2] or a == BOSS and self.F.boss in real[2])]
+        if not them: return None
+        best = min(them, key=lambda a: math.dist(here[a], at_) if at_ else 0)
+        # Another of them a way off is not the one that did it (a wave that has left its caster behind).
+        return best if best == BOSS or not at_ or math.dist(here[best], at_) < 6.0 or len(them) == 1 else None
+
+    def bars(self):
+        """Cast bars as long as they really are, where there is the time for it; none where there is none."""
+        if self.F.key in OURS: return
+        mine = {}
+        for e in self.ev:
+            if e.get("a") in self.actors and e["k"] in ("spawn", "cast", "act", "play"): mine.setdefault(e["a"], []).append(e)
+        for a, L in mine.items():
+            if self.actors[a].get("Hidden"): continue
+            L.sort(key=lambda e: e["t"])
+            for e in [x for x in L if x["k"] == "cast"]:
+                real = REAL.get(e["id"])
+                if not real or real[0] is None or e.get("like"): continue
+                now = e["s"] + 0.3; end = e["t"] + now
+                if real[0] == 0: self.ev.remove(e); continue
+                if min(abs(now - real[0]), abs(now - real[1])) <= 0.6: continue
+                free = max([x["t"] + (0.4 if x["k"] == "spawn" else x["s"] + 0.5 if x["k"] == "cast" else 0.7) for x in L if x is not e and x["t"] < e["t"]] or [0.3])
+                start = max(end - real[0], min(free, e["t"])) if real[0] > now else end - real[0]
+                was = e["t"]; e["t"], e["s"] = round(start, 2), round(max(0.2, end - start - 0.3), 2)
+                for x in self.ev:
+                    if x["k"] == "turn" and x.get("a") == a and abs(x["t"] - (was - 0.05)) < 0.02: x["t"] = round(max(0.0, start - 0.05), 2)
+                if a == BOSS: self.busy.append((start, end))
+
+    def gait(self):
+        """Nobody is in one place and then in another: a jump goes with the move that makes it, and the model lands a moment after."""
+        hops = HOPS.get(self.F.territory, {})
+        for a, info in self.actors.items():
+            if info.get("Hidden"): continue
+            hop = hops.get(info.get("Base"), 0) or (hops.get(0, 0) if a == BOSS else 0)
+            L = sorted((e for e in self.ev if e.get("a") == a and e["k"] in ("spawn", "put", "walk", "act", "play", "cast", "gone")), key=lambda e: (e["t"], e["k"] not in ("spawn", "put", "walk")))
+            at_, came = None, 0.0
+            auto = self.F.auto
+            for n, e in enumerate(L):
+                if e["k"] == "spawn": at_, came = (e["x"], e["z"]), e["t"]; continue
+                if e["k"] not in ("put", "walk"): continue
+                far = math.dist(at_, (e["x"], e["z"])) if at_ else 0.0; at_ = (e["x"], e["z"]); t = e["t"]
+                if far <= 1.5 or t <= max(0.3, came + 0.05) or e["k"] == "walk" and (e.get("s") or 6) < 40: continue
+                own = [x for x in L if x["k"] in ("act", "play") and x["id"] != auto and "[SKL_ID]" in DRAWN.get(x["id"], [0] * 5 + [""])[5]]
+                gone = [x for x in own if vanishes(x["id"]) and -4.0 < x["t"] - t <= 0.05]
+                with_ = [x for x in own if -0.3 <= x["t"] - t <= 0.6 and not vanishes(x["id"]) and not appears(x["id"])]
+                casting = any(x["k"] == "cast" and x["t"] < t - 0.05 < x["t"] + x["s"] for x in L)
+                if gone: continue
+                if with_: e["k"] = "put"; e["v"] = True; e["s"] = round(max(0.3, with_[0]["t"] - t + 0.45), 2); continue
+                if hop and not casting:
+                    after = next((x["t"] for x in L[n + 1:] if x["k"] in ("act", "play", "cast", "put", "walk") and x["t"] > t - 0.01), 1e9)
+                    before = max([x["t"] + (x["s"] + 0.4 if x["k"] == "cast" else 0.6) for x in L[:n] if x["k"] in ("act", "play", "cast", "spawn", "put") and x["t"] <= t] or [0.0]) if L[:n] else 0.0
+                    if after - t < 1.0: t = max(min(t, before), after - 1.0)
+                    e.update(k="put", t=round(t, 2), v=True, id=hop, s=round(min(0.9, max(0.35, after - t - 0.05)), 2))
+                    if a == BOSS: self.busy.append((t - 0.3, t + 1.0))
+                elif e["k"] == "put" and not casting:
+                    # No jump of theirs is known: they run.
+                    after = next((x["t"] for x in L[n + 1:] if x["k"] in ("act", "play", "cast", "put", "walk") and x["t"] > t + 0.01), t + 2.0)
+                    pace = min(14.0, max(6.0, far / max(0.3, min(2.0, after - t - 0.1)))); need = far / pace
+                    if after - t < need:
+                        before = max([x["t"] + (x["s"] + 0.4 if x["k"] == "cast" else 0.7) for x in L[:n] if x["k"] in ("act", "play", "cast", "spawn")] or [0.0]); t = max(before, after - need)
+                    e.update(k="walk", t=round(min(t, e["t"]), 2), s=round(pace, 1))
+
+        # Gone only once its last move has been seen.
+        for e in self.ev:
+            if e["k"] != "gone" or self.actors.get(e["a"], {}).get("Hidden", True): continue
+            last = max((x["t"] for x in self.ev if x.get("a") == e["a"] and x["k"] in ("act", "play") and x["t"] <= e["t"] and not vanishes(x["id"])), default=None)
+            if last is not None and e["t"] - last < 1.2: e["t"] = round(last + 1.2, 2)
 
     def finish(self):
         F = self.F
@@ -431,7 +530,7 @@ class Pull:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
                 self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=2 if exact in ("soft", "hold") else 1 if exact else None, at=exact if isinstance(exact, str) and exact not in ("soft", "hold") else None)
                 free, pos = until + 0.01, (x, z)
-        self.alone(); self.visuals()
+        self.alone(); self.bars(); self.visuals(); self.gait()
         if F.auto:
             F.info(F.auto, "", F.auto_base, SINGLE, Auto=True)
             t = 1.5

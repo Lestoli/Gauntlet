@@ -235,8 +235,8 @@ class Twintania(Pull):
                     self.spot(hatch_at[i] - 3.0, mate, at(link, 90.0, 0.8), hatch_at[i] + 0.6, by=hatch_at[i] - 0.8, hold=True)
                     hit.append(mate)
             self.E(hatch_at[i], "act", a=o, id=9903, x=0.0, z=0.0, f=0.0, on=seat, hits=hit, gives=[[h, 1434, 15.96, 0] for h in hit])
-            self.E(hatch_at[i] + 9.9, "ctl", a=o, c=39, p=[0, 0, 0, 0])
-            self.E(hatch_at[i] + 11.5, "gone", a=o)
+            self.E(hatch_at[i] + 9.1, "ctl", a=o, c=39, p=[0, 0, 0, 0])
+            self.E(hatch_at[i] + 11.0, "gone", a=o)
         return targets
 
     def holder_at(self, t):
@@ -276,7 +276,8 @@ class Twintania(Pull):
         self.one("fireball 11", 16.38 + g0 + 0.8, self.fireball, 11.11 + g0, 16.38 + g0, tank=False)
         self.one("death sentence 20", 20.49 + g0 + 4.8, self.death_sentence, 20.49 + g0)
         # (not while the tanks are still trading places after Death Sentence)
-        if 27.73 + g1 > 20.49 + g0 + 7.4: self.one("plummet 27", 27.73 + g1 + 0.8, self.plummet, 27.73 + g1)
+        # (only when she is slow to be pushed: seven seconds after it began, if she hasn't left for the neurolink by then)
+        if 30.09 + g1 - 1.1 > 20.49 + g0 + 7.5: self.one("plummet 27", 20.49 + g0 + 7.15 + 0.8, self.plummet, 20.49 + g0 + 7.15)
         self.neurolink(30.09 + g1, 1)
         self.one("liquid hell 38", 38.38 + g1 + 6.2, self.liquid_hell, 38.38 + g1, 28.0, self.healers)
         self.one("generate 44", 51.67 + g1 + 0.9, self.generate, 44.14 + g1, 1, [51.67 + g1], first=True)
@@ -290,10 +291,10 @@ class Twintania(Pull):
         self.one("liquid hell 95", 95.61 + g3 + 6.2, self.liquid_hell, 95.61 + g3, 62.0, self.ranged, -12.0)
         self.one("fireball 95", 102.59 + g3 + 0.8, self.fireball, 95.32 + g3, 102.59 + g3, NONTANK, tank=False)
         self.one("death sentence 107", 107.75 + g4 + 4.8, self.death_sentence, 107.75 + g4)
-        self.one("plummet 117", 117.82 + g4 + 0.8, self.plummet, 117.82 + g4)
-        self.one("generate 118", 125.10 + g5 + 0.9, self.generate, 118.94 + g5, 2, [124.90 + g5, 125.10 + g5])
+        self.one("plummet 114", 114.9 + g4 + 0.8, self.plummet, 114.9 + g4)
+        self.one("generate 118", 127.05 + g5 + 0.9, self.generate, 118.94 + g5, 2, [126.75 + g5, 127.05 + g5])
         self.one("twister 123", 123.12 + g5 + 8.7, self.twister, 123.12 + g5)
-        if r.random() < 0.6: self.one("plummet 131", 131.51 + g5 + 0.8, self.plummet, 131.51 + g5)
+        self.one("plummet 130", 130.35 + g5 + 0.8, self.plummet, 130.35 + g5)
         self.one("liquid hell 132", 132.63 + g5 + 6.2, self.liquid_hell, 132.63 + g5, 285.0, self.ranged)
         self.one("generate 138", 146.2 + g5 + 0.9, self.generate, 138.44 + g5, 2, [146.0 + g5, 146.2 + g5])
         # Her health moves her on: each neurolink at 74% and 44%, and she leaves when it is gone.
@@ -339,6 +340,10 @@ class Twintania(Pull):
             n = sum(1 for s in swaps if s + 0.6 <= t)
             return "T1" if n % 2 == 0 else "T2"
         self.autos(3.94, 143.0 + g5, holder_at)
+        # Whatever still burns on the floor goes out as she leaves.
+        left = 143.12 + g5
+        for e in self.ev:
+            if e["k"] in ("octl", "unobj") and str(e["a"]).startswith(("0.0:F", "0.0:W")) and e["t"] > left: e["t"] = round(left if e["k"] == "octl" else left + 0.3, 2)
         self.length = round(hf + 16.2, 2)
         self.ev.sort(key=lambda e: e["t"])
 
@@ -532,7 +537,7 @@ class Nael(Pull):
             if chosen[0]: break
         if not chosen[0]:
             chosen = [(o[0][2] if o else (0.0, -21.5)) for o in baits]
-        leave = [118.0, 121.9, 129.2]
+        leave = [118.0, 121.9, 127.8]
         for (tc, group), seat, go, bait in zip(waves, icons, leave, chosen):
             # Out early (the first two take Hypernova out there too), back to the middle as the cast starts.
             self.job(seat, go, tc + 2.0)
@@ -562,6 +567,7 @@ class Nael(Pull):
         self.E(0.0, "spawn", a=TWH(2), x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
         self.E(0.0, "spawn", a=BAHA_H, x=0.0, z=-15.0, f=180.0, tg=False, hid=True)
         self.E(0.0, "hold", v=True, f=0.0)
+        self.E(0.55, "octl", a=ARENA_OBJ(7081610), c=409, p=[1, 2147811900, 0, 0])
         # The five dragons come in on five of the eight compass points round the edge, facing in.
         slots = r.sample(range(8), 5)
         names = list(DRAGONS); r.shuffle(names)
@@ -1403,7 +1409,7 @@ class Tenstrike(Pull):
                 self.E(ta + 1.32, "obj", a=key, id=2004579, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
                 self.E(ta + 10.1, "octl", a=key, c=106, p=[7, 0, 0, 0]); self.E(ta + 10.6, "unobj", a=key)
         # Bahamut back in the middle, Gigaflare, then tanked as before.
-        self.E(24.24, "put", a=BP, x=0.0, z=0.0, f=180.0)
+        self.E(24.24, "put", a=BP, x=0.0, z=0.0, f=180.0, v=True)
         self.E(24.33, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
         self.E(25.43, "tg", a=BP, v=True)
         self.E(32.68, "cast", a=BP, id=9942, s=5.7, f=180.0)
@@ -1469,7 +1475,7 @@ class Octet(Pull):
         for a, p in ((BP, 7737), (GO_NAEL, 7737), (GO_TWIN, 7738)): self.E(6.05, "ctl", a=a, c=407, p=[p, 0, 0, 0])
         for a, b, c in ((BP, B, 7747), (GO_NAEL, Nb, 7747), (GO_TWIN, Tb, 7748)):
             p = at((0.0, 0.0), b, 24.0)
-            self.E(7.15, "put", a=a, x=p[0], z=p[1], f=(b + 180.0) % 360.0)
+            self.E(7.15, "put", a=a, x=p[0], z=p[1], f=(b + 180.0) % 360.0, v=True)
             self.E(7.22, "ctl", a=a, c=407, p=[c, 0, 0, 0])
         # Who is marked, in the order they are dived on; whoever is left is Twintania's.
         order = r.sample(ALL, 8)
@@ -1477,7 +1483,7 @@ class Octet(Pull):
         for seat, t in zip(order[1:6], (12.3, 14.28, 16.29, 18.28, 20.26)): self.E(t, "icon", who=seat, id=20)
         self.E(29.28, "icon", who=order[6], id=41); self.E(38.2, "icon", who=order[7], id=42)
         def dive(a, b, aid, seat, tc, ta):
-            self.E(tc - 0.3, "put", a=a, x=at((0.0, 0.0), b, 24.0)[0], z=at((0.0, 0.0), b, 24.0)[1], f=(b + 180.0) % 360.0)
+            self.E(tc - 0.3, "put", a=a, x=at((0.0, 0.0), b, 24.0)[0], z=at((0.0, 0.0), b, 24.0)[1], f=(b + 180.0) % 360.0, v=True)
             self.E(tc, "cast", a=a, id=aid, s=3.7, f=(b + 180.0) % 360.0, on=seat, v=True)
             self.E(ta, "act", a=a, id=aid, x=0.0, z=0.0, f=(b + 180.0) % 360.0, hits=[])
         dive(GO_NAEL, Nb, 9923, order[0], 12.45, 16.38)
@@ -1539,7 +1545,7 @@ class Octet(Pull):
         for seat in ALL: self.spot(43.52 if seat in soakers else 43.9, seat, spread[seat], 47.0, hold=True)
         for seat in ALL: self.spot(47.0, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 5.0), 59.7)
         # Bahamut leaves for the north edge, the sky turns, and he calls Twintania and Nael back beside him.
-        self.E(47.57, "put", a=BP, x=0.0, z=-24.0, f=180.0)
+        self.E(47.57, "put", a=BP, x=0.0, z=-24.0, f=180.0, v=True)
         self.E(47.67, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
         self.E(49.05, "octl", a=ARENA_OBJ(7103516), c=413, p=[4, 8, 0, 0])
         self.E(49.05, "weather", id=31, d=1.0)

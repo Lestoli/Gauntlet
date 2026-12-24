@@ -43,6 +43,7 @@ jobs:
         run: |
           python -m pip install -q numpy
           sed -n 1p tools/savage/check.txt | tr -d '\r' | tr ' ' '\n' | grep . | while read k; do [ ! -f tools/savage/$k.py ] || echo $k; done | xargs -r -P 4 -I{} python tools/savage/build.py {} --data data
+          ! sed -n 1p tools/savage/check.txt | grep -qw ucob || python tools/ucob_script.py AnoMech/Gauntlet/Replays/ucob.json.gz
       - name: Build
         shell: bash
         run: |

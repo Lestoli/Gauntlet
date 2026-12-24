@@ -82,8 +82,9 @@ class Pull:
 #     melee on the flanks, and once the twisters drop everyone runs in under the boss.
 #   - Hatch: the targets take the neurolinks on waymarks 1, 2 and 3; with two targets the one higher in the
 #     party list takes the first neurolink (waymark 1), the other the second.
-#   - (Not given: who baits Liquid Hell's chasing puddles is whoever the game picks, and they run them
-#     along the edge on the side away from the party and the neurolinks.)
+#   - Liquid Hell goes on whoever is furthest from Twintania, drop by drop (476 of the 623 drops in
+#     the static's recorded pulls, and most of the rest the second furthest): a healer baits the first two sets, a ranged damage dealer the rest, out by the edge
+#     where the static runs them.
 TW = "0.0:T"
 def RAG(i): return f"0.0:R{i}"      # Ragnarok: the hidden helpers of the transition
 def GEM(i): return f"0.0:G{i}"      # Nael Geminus: Meteor Stream's helpers
@@ -179,19 +180,19 @@ class Twintania(Pull):
         self.E(t, "obj", a=f"0.0:L{n}", id=2001151, x=x, z=z, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767)
         self.neuros.append(n)
 
-    def liquid_hell(self, t0, arc):
-        """Five drops 1.15s apart on one player, each leaving a burning puddle where it landed. The target
-        runs them along the edge, 15 degrees a drop."""
-        r = self.r
-        options = [s for s in NONTANK if s not in self.busy(t0) and s not in self.busy(t0 + 6.0)]
-        target = r.choice(options)
+    def liquid_hell(self, t0, arc, baits, step=12.0, out=19.0):
+        """Five drops 1.15s apart, each on whoever is furthest from Twintania as it goes off, leaving a burning puddle.
+        One of the party baits them all (a healer the first two sets, a ranged damage dealer after): out by the edge
+        beyond everyone else, running along it a step a drop."""
+        free = [s for s in baits + [x for x in NONTANK if x not in baits] if s not in self.busy(t0) and s not in self.busy(t0 + 6.0)]
+        target = free[0]
         self.jobs.append((target, t0 - 3.0, t0 + 5.5))
         for k in range(5):
             t = t0 + 1.15 * k
-            self.spot(t - (3.0 if k == 0 else 1.15), target, at((0.0, 0.0), (arc + 15.0 * k) % 360.0, 17.5), t + 0.4, by=t - 0.2)
+            self.spot(t - (3.0 if k == 0 else 1.15), target, at((0.0, 0.0), (arc + step * k) % 360.0, out), t + 0.4, by=t - 0.2)
             key = f"0.0:F{int(t0)}_{k}"
-            self.E(t, "mark", a=key, who=target)
-            self.E(t, "act", a=TW, id=9901, x=0.0, z=0.0, f=0.0, on=target, hits=[target])
+            self.E(t, "mark", a=key, who="far", b=TW, v=True)
+            self.E(t, "act", a=TW, id=9901, x=0.0, z=0.0, f=0.0, on=target, hits=[target], pick="farthest")
             self.E(t + 1.22, "obj", a=key, id=2001150, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
             self.E(t + 12.9, "octl", a=key, c=106, p=[7, 0, 0, 0])
             self.E(t + 13.2, "unobj", a=key)
@@ -247,6 +248,7 @@ class Twintania(Pull):
         r = self.r
         self.swaps = [20.49 + 3.99, 58.42 + 3.99, 107.75 + 3.99]
         self.jobs = []          # (seat, from, to): a player busy with something of their own
+        self.healers, self.ranged = r.sample(["H1", "H2"], 2), r.sample(["D3", "D4"], 2)
         self.neuros = []
         self.ovi = 0
         # The pace of the phase (how fast the party pushes Twintania's health): one of the paces the recorded
@@ -276,23 +278,23 @@ class Twintania(Pull):
         # (not while the tanks are still trading places after Death Sentence)
         if 27.73 + g1 > 20.49 + g0 + 7.4: self.one("plummet 27", 27.73 + g1 + 0.8, self.plummet, 27.73 + g1)
         self.neurolink(30.09 + g1, 1)
-        self.one("liquid hell 38", 38.38 + g1 + 6.2, self.liquid_hell, 38.38 + g1, 90.0)
+        self.one("liquid hell 38", 38.38 + g1 + 6.2, self.liquid_hell, 38.38 + g1, 28.0, self.healers)
         self.one("generate 44", 51.67 + g1 + 0.9, self.generate, 44.14 + g1, 1, [51.67 + g1], first=True)
-        self.one("liquid hell 50", 50.59 + g1 + 6.2, self.liquid_hell, 50.59 + g1, 100.0)
+        self.one("liquid hell 50", 50.59 + g1 + 6.2, self.liquid_hell, 50.59 + g1, 6.0, self.healers, -12.0)
         self.one("death sentence 58", 58.42 + g2 + 4.8, self.death_sentence, 58.42 + g2)
         self.one("generate 66", 74.06 + g2 + 0.9, self.generate, 66.49 + g2, 1, [74.06 + g2])
         self.one("twister 70", 70.75 + g2 + 8.7, self.twister, 70.75 + g2)
         self.neurolink(75.11 + g3, 2)
-        self.one("liquid hell 83", 83.36 + g3 + 6.2, self.liquid_hell, 83.36 + g3, 285.0)
+        self.one("liquid hell 83", 83.36 + g3 + 6.2, self.liquid_hell, 83.36 + g3, 333.0, self.ranged, -12.0)
         self.one("generate 89", 96.99 + g3 + 0.9, self.generate, 89.17 + g3, 2, [96.79 + g3, 96.99 + g3])
-        self.one("liquid hell 95", 95.61 + g3 + 6.2, self.liquid_hell, 95.61 + g3, 40.0)
-        self.one("fireball 95", 102.59 + g3 + 0.8, self.fireball, 95.32 + g3, 102.59 + g3, DPS, tank=False)
+        self.one("liquid hell 95", 95.61 + g3 + 6.2, self.liquid_hell, 95.61 + g3, 62.0, self.ranged, -12.0)
+        self.one("fireball 95", 102.59 + g3 + 0.8, self.fireball, 95.32 + g3, 102.59 + g3, NONTANK, tank=False)
         self.one("death sentence 107", 107.75 + g4 + 4.8, self.death_sentence, 107.75 + g4)
         self.one("plummet 117", 117.82 + g4 + 0.8, self.plummet, 117.82 + g4)
         self.one("generate 118", 125.10 + g5 + 0.9, self.generate, 118.94 + g5, 2, [124.90 + g5, 125.10 + g5])
         self.one("twister 123", 123.12 + g5 + 8.7, self.twister, 123.12 + g5)
         if r.random() < 0.6: self.one("plummet 131", 131.51 + g5 + 0.8, self.plummet, 131.51 + g5)
-        self.one("liquid hell 132", 132.63 + g5 + 6.2, self.liquid_hell, 132.63 + g5, 285.0)
+        self.one("liquid hell 132", 132.63 + g5 + 6.2, self.liquid_hell, 132.63 + g5, 285.0, self.ranged)
         self.one("generate 138", 146.2 + g5 + 0.9, self.generate, 138.44 + g5, 2, [146.0 + g5, 146.2 + g5])
         # Her health moves her on: each neurolink at 74% and 44%, and she leaves when it is gone.
         self.pushes = [dict(Hp=0.74, At=round(30.09 + g1 - 1.2, 2)), dict(Hp=0.44, At=round(75.11 + g3 - 1.2, 2)), dict(Hp=0.0, At=round(143.12 + g5, 2))]
@@ -535,14 +537,15 @@ class Nael(Pull):
             # Out early (the first two take Hypernova out there too), back to the middle as the cast starts.
             self.job(seat, go, tc + 2.0)
             self.spot(go, seat, bait, tc + 0.4, hold=True)
-            self.spot(tc + 0.4, seat, ring[seat], 139.0, hold=True)
+            if tc < 127.0: self.spot(tc + 0.4, seat, self.IN, 127.7, hold=True)
+            self.spot(max(tc + 0.4, 127.7), seat, ring[seat], 139.0, hold=True)
             for name in group:
                 d = DRG(name)
                 h = self.home[name]
                 face = (math.degrees(math.atan2(bait[0] - h[0], -(bait[1] - h[1])))) % 360.0
                 aid = 9931 + ["Firehorn", "Iceclaw", "Thunderwing", "Tail of darkness", "Fang of light"].index(name)
                 self.E(tc - 0.3, "put", a=d, x=h[0], z=h[1], f=round(face, 1))
-                self.E(tc, "cast", a=d, id=aid, s=3.7, f=round(face, 1))
+                self.E(tc, "cast", a=d, id=aid, s=3.7, f=round(face, 1), on=seat, v=True)
                 self.E(tc + 4.0, "act", a=d, id=aid, x=0.0, z=0.0, f=round(face, 1), hits=[])
 
     def play(self):
@@ -614,8 +617,8 @@ class Nael(Pull):
         for i, t in enumerate((122.72, 124.28, 125.94, 127.54)):
             seat = icons[i // 2]
             key = f"0.0:H{i}"
-            self.E(t, "mark", a=key, who=seat)
-            self.E(t, "act", a=NAEL, id=9919, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+            self.E(t, "mark", a=key, who="far", b=NAEL, v=True)
+            self.E(t, "act", a=NAEL, id=9919, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat], pick="farthest")
             self.E(t + 1.5, "obj", a=key, id=2003393, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
             self.E(t + 13.15, "octl", a=key, c=106, p=[7, 0, 0, 0])
             self.E(t + 13.6, "unobj", a=key)
@@ -641,10 +644,13 @@ class Nael(Pull):
         self.E(129.18, "ctl", a=NAEL, c=407, p=[7737, 0, 0, 0])
         for seat in ALL:
             if seat in icons: continue
-            self.E(118.0, "spot", who=seat, x=ring[seat][0], z=ring[seat][1], d=21.0, s=6.0)
+            # In by Nael until the last Hypernova is down (they go on whoever is furthest from her: the ones out at the edge).
+            near = ring[seat] if seat == holder else self.IN
+            self.E(118.0, "spot", who=seat, x=near[0], z=near[1], d=9.7, s=6.0)
+            self.E(127.7, "spot", who=seat, x=ring[seat][0], z=ring[seat][1], d=11.3, s=3.3)
         if q4 == 6500:
             # (those with a dragon are still on their way back in)
-            gem = r.sample([s for s in ALL if s not in icons], 4)
+            gem = ([s for s in r.sample(NONTANK, 6) if s not in icons] + icons)[:4]
             for i, seat in enumerate(gem):
                 # Nael's copies, come down on four of the party.
                 self.E(131.2, "spawn", a=NGEM(i + 1), x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
@@ -935,7 +941,7 @@ class Blackfire(Pull):
         for seat in ALL:
             self.spot(0.0, seat, start, 8.4, hold=True)
         # Liquid Hell on one: everyone runs with them to Nael's wall, the drops landing behind.
-        target = r.choice(ALL)
+        target = r.choice(NONTANK)
         self.E(8.32, "icon", who=target, id=41)
         for seat in ALL:
             self.spot(8.4, seat, wall, 14.0, hold=True)
@@ -952,8 +958,8 @@ class Blackfire(Pull):
         self.E(11.43, "act", a=BF_NAEL, id=9917, x=0.0, z=0.0, f=0.0, on=r.choice(ALL), hits=list(ALL))
         self.E(12.37, "act", a=BP, id=9953, x=0.0, z=0.0, f=bface, hits=[])
         self.E(14.25, "ctl", a=BF_TWIN, c=407, p=[7738, 0, 0, 0])
-        # The Megaflare stack on two supports and two damage dealers; the other four take the towers.
-        stackers = r.sample(SUP, 2) + r.sample(DPS, 2)
+        # The Megaflare stack on a tank, a healer and two damage dealers (every recorded pull with all eight up); the other four take the towers.
+        stackers = [r.choice(["T1", "T2"]), r.choice(["H1", "H2"])] + r.sample(DPS, 2)
         towers = {"front-left": at((0.0, 0.0), a - 45.0, 14.0), "back-left": at((0.0, 0.0), a - 135.0, 14.0),
                   "front-right": at((0.0, 0.0), a + 45.0, 14.0), "back-right": at((0.0, 0.0), a + 135.0, 14.0)}
         sup_soak = [s for s in SUP if s not in stackers]
@@ -1311,11 +1317,260 @@ def actors_hf():
     return a
 
 
+# ---------------------------------------------------------------- Tenstrike Trio
+#
+# The static's strat, read off how they moved in eight recorded pulls:
+#   - Meteor Stream goes one a second on the damage dealers, then the healers, then the tanks: spread out all through it.
+#   - The three marked for Hatch take a neurolink each (2, 1, 3 going down the party list: T1 T2 H1 H2 D1 D2 D4 D3), and
+#     once theirs has gone off step straight out behind it. They stay marked, so the second three orbs come the same way:
+#     three others stand in the neurolinks and take those (T1 or T2 on 2, D1 or H2 on 1, D4, D3 or D2 on 3).
+#   - Earth Shakers: the first four take theirs round the north half with everyone else close in south, then the other
+#     four round the south half with the first four close in north.
+TS_TWIN = "0.0:TT"; TS_NAEL = "0.0:TN"
+def TGEM(i): return f"0.0:TG{i}"
+def TOVI(i): return f"0.0:TV{i}"
+
+
+class Tenstrike(Pull):
+    def play(self):
+        r = self.r
+        self.E(0.0, "weather", id=30, d=0.0)
+        self.arena(); neurolinks(self)
+        self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
+        self.E(0.0, "cast", a=BP, id=9958, s=3.7, f=0.0)
+        self.E(0.0, "spawn", a=TS_TWIN, x=0.0, z=24.0, f=0.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=TS_NAEL, x=16.97, z=16.97, f=315.0, tg=False, hid=False)
+        for i in range(1, 5): self.E(0.0, "spawn", a=TGEM(i), x=0.0, z=-15.0, f=180.0, tg=False, hid=False)
+        for i in range(1, 5): self.E(0.0, "spawn", a=BPH(i), x=0.0, z=0.0, f=180.0, tg=False, hid=True)
+        self.E(0.05, "ctl", a=TS_NAEL, c=407, p=[7747, 0, 0, 0]); self.E(0.05, "ctl", a=TS_TWIN, c=407, p=[7748, 0, 0, 0])
+        self.E(3.93, "act", a=BP, id=9958, x=0.0, z=0.0, f=0.0, on=BP, hits=[])
+        self.E(6.03, "tg", a=BP, v=False)
+        for a, p in ((BP, 7737), (TS_NAEL, 7737), (TS_TWIN, 7738)): self.E(6.1, "ctl", a=a, c=407, p=[p, 0, 0, 0])
+        # Twintania comes down in the middle; Bahamut and Nael stay away.
+        self.E(7.12, "put", a=TS_TWIN, x=0.0, z=0.0, f=180.0)
+        self.E(7.22, "ctl", a=TS_TWIN, c=407, p=[7748, 0, 0, 0])
+        # The spread, clear of the neurolinks and of the way out behind each.
+        home = {"T1": (190.0, 14.0), "T2": (213.0, 17.0), "H1": (270.0, 16.0), "H2": (312.0, 16.0), "D1": (45.0, 16.0), "D2": (78.0, 15.0), "D3": (165.0, 15.0), "D4": (140.0, 16.0)}
+        home = {k: at((0.0, 0.0), *v) for k, v in home.items()}
+        first = sorted(r.sample(ALL, 3), key=["T1", "T2", "H1", "H2", "D1", "D2", "D4", "D3"].index)
+        links = {2: 240.0, 1: 0.0, 3: 120.0}
+        takes = dict(zip((2, 1, 3), first))
+        rest = [s for s in ALL if s not in first]
+        second = {}
+        for n, order in ((2, ["T1", "T2", "H1"]), (1, ["D1", "H2", "H1", "D2"]), (3, ["D4", "D3", "D2", "T2", "H1"])):
+            second[n] = next(s for s in order + rest if s in rest and s not in second.values())
+        for seat in ALL: self.spot(5.0, seat, home[seat], 60.0 if seat in rest else 9.3, by=11.2)
+        # Generate, twice, on the same three.
+        for ti, k0 in ((8.28, 0), (12.42, 3)):
+            for seat in first: self.E(ti, "icon", who=seat, id=118)
+            self.E(ti + 0.05, "cast", a=TS_TWIN, id=9902, s=2.7, f=180.0)
+            self.E(ti + 3.05, "act", a=TS_TWIN, id=9902, x=0.0, z=0.0, f=180.0, on=TS_TWIN, hits=[])
+            for i in range(3): self.E(ti + 0.15, "spawn", a=TOVI(k0 + i + 1), x=0.0, z=0.0, f=180.0, tg=False, hid=True, model=0, anim=[0, 0])
+        for i, n in enumerate((2, 1, 3)):
+            b = links[n]
+            for k, seat, t0, hit in ((i + 1, takes[n], 12.93, (14.25, 13.75, 14.35)[i]), (i + 4, second[n], 16.99, (18.38, 17.92, 18.45)[i])):
+                o = TOVI(k)
+                # Six yalms in, where it meets whoever is in the neurolink.
+                self.E(t0, "walk", a=o, x=at((0.0, 0.0), b, 6.5)[0], z=at((0.0, 0.0), b, 6.5)[1], f=b, s=5.2)
+                self.E(hit, "act", a=o, id=9903, x=0.0, z=0.0, f=b, on=seat, hits=[seat], gives=[[seat, 1434, 15.96, 0]])
+                self.E(hit + 9.1, "ctl", a=o, c=39, p=[0, 0, 0, 0]); self.E(hit + 11.0, "gone", a=o)
+            self.spot(9.3, takes[n], at((0.0, 0.0), b, 8.6), 14.6, by=12.2, hold=True)
+            self.spot(14.6, takes[n], at((0.0, 0.0), b, 18.5), 20.4, by=16.2, hold=True)
+            self.spot(14.6, second[n], at((0.0, 0.0), b, 8.6), 19.4, by=16.9, hold=True)
+        # Meteor Stream: one a second.
+        dps, heal, tank = r.sample(DPS, 4), r.sample(["H1", "H2"], 2), r.sample(["T1", "T2"], 2)
+        for k, (seat, t) in enumerate(zip(dps + heal + tank, (12.32, 13.33, 14.3, 15.38, 16.27, 17.29, 18.29, 19.29))):
+            g = TGEM(k % 4 + 1)
+            self.E(t - 0.1, "put", a=g, x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(t, "act", a=g, id=9920, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
+        self.E(19.65, "ctl", a=TS_TWIN, c=407, p=[7738, 0, 0, 0])
+        # Earth Shakers: four, then the other four.
+        west = ["T2", "T1", "H1", "H2", "D1", "D2", "D4", "D3"]
+        four = sorted(r.sample(ALL, 4), key=west.index); others = sorted([s for s in ALL if s not in four], key=west.index)
+        south, north = at((0.0, 0.0), 180.0, 8.0), at((0.0, 0.0), 0.0, 6.0)
+        waves = ((four, (257.0, 333.0, 33.0, 102.0), 20.24, 25.52), (others, (283.0, 210.0, 147.0, 78.0), 25.43, 30.5))
+        for seat in others: self.spot(20.4, seat, south, 25.7, by=24.6, hold=True)
+        for seat in four: self.spot(25.7, seat, north, 31.0, by=29.3, hold=True)
+        for w, (seats, ways, ti, ta) in enumerate(waves):
+            self.E(ta, "act", a=BP, id=9945, x=0.0, z=0.0, f=180.0, on=BP, hits=[])
+            for i, (seat, b) in enumerate(zip(seats, ways)):
+                self.E(ti, "icon", who=seat, id=40)
+                self.spot(20.4 if w == 0 else 25.7, seat, at((0.0, 0.0), b, 20.0), ta + 0.2, by=ta - 0.8, hold=True)
+                h, key = BPH(i + 1), f"0.0:TS{w}{i}"
+                self.E(ta - 0.1, "put", a=h, x=0.0, z=0.0, f=b)
+                self.E(ta, "mark", a=key, who=seat)
+                self.E(ta, "act", a=h, id=9946, x=0.0, z=0.0, f=b, on=seat, hits=[seat], gives=[[seat, 1053, 11.96, 0]])
+                self.E(ta + 1.32, "obj", a=key, id=2004579, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+                self.E(ta + 10.1, "octl", a=key, c=106, p=[7, 0, 0, 0]); self.E(ta + 10.6, "unobj", a=key)
+        # Bahamut back in the middle, Gigaflare, then tanked as before.
+        self.E(24.24, "put", a=BP, x=0.0, z=0.0, f=180.0)
+        self.E(24.33, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
+        self.E(25.43, "tg", a=BP, v=True)
+        self.E(32.68, "cast", a=BP, id=9942, s=5.7, f=180.0)
+        self.E(38.61, "act", a=BP, id=9942, x=0.0, z=0.0, f=180.0, on=r.choice(ALL), hits=list(ALL))
+        self.E(31.0, "hold", v=True, f=0.0)
+        for seat in ALL: self.spot(31.0, seat, MT_SPOT if seat == "T1" else BEHIND, 57.0, hold=True)
+        for t in (32.52, 41.57, 44.63, 51.62, 54.66): self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.E(45.77, "cast", a=BP, id=9941, s=3.7, f=0.0, on="T1")
+        self.E(49.77, "act", a=BP, id=9941, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.E(53.0, "act", a=BP, id=9940, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+        self.length = 57.05
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_ts():
+    a = actors_bp()
+    a[TS_NAEL] = {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0}
+    a[TS_TWIN] = {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0}
+    for i in range(1, 5): a[BPH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    for i in range(1, 5): a[TGEM(i)] = {"Base": 8162, "Name": "Nael Geminus", "Hidden": False, "First": 0.0, "Radius": 0.0}
+    for i in range(1, 7): a[TOVI(i)] = {"Base": 8160, "Name": "Oviform", "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 1.948}
+    return a
+
+
+# ---------------------------------------------------------------- Grand Octet
+#
+# The eight come in on the eight compass points: Bahamut, Nael and Twintania on three of them, the five dragons on the
+# rest. With Bahamut on a cardinal the dives go counter-clockwise from him, on an intercardinal clockwise: Nael first, on
+# the one she marked, the dragons in order round, Bahamut, and last Twintania on whoever has had no mark yet.
+# The static's strat, read off how they moved in seven recorded pulls:
+#   - Everyone in the middle until Nael has picked, then out to the edge across from Bahamut (an eighth further round if
+#     that is where Nael is) and round the edge together, the way the dives go, a step ahead of them all.
+#   - Past Bahamut and a bit further, then in to the middle for his dive.
+#   - The Megaflare stack goes out beside Twintania, an eighth of a turn less than half on (15 degrees), with whoever
+#     baits her; the other four take the towers. In again once the stack has gone off, out of her line and off the twisters.
+GO_TWIN = "0.0:GT"; GO_NAEL = "0.0:GN"
+def GDR(name): return "0.0:GD" + name.split()[0]
+
+
+class Octet(Pull):
+    def play(self):
+        r = self.r
+        self.E(0.0, "weather", id=30, d=0.0)
+        self.arena(); neurolinks(self)
+        self.E(0.0, "spawn", a=BP, x=0.0, z=0.0, f=0.0, tg=True, hid=False)
+        self.E(0.0, "cast", a=BP, id=9959, s=3.7, f=0.0)
+        self.E(0.0, "spawn", a=GO_TWIN, x=0.0, z=0.0, f=180.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=GO_NAEL, x=0.0, z=0.0, f=180.0, tg=False, hid=False)
+        for i in range(1, 6): self.E(0.0, "spawn", a=BPH(i), x=0.0, z=0.0, f=180.0, tg=False, hid=True)
+        self.E(0.03, "ctl", a=GO_NAEL, c=407, p=[7747, 0, 0, 0]); self.E(0.03, "ctl", a=GO_TWIN, c=407, p=[7748, 0, 0, 0])
+        slots = r.sample(range(8), 8)
+        B, Nb, Tb = (45.0 * k for k in slots[:3])
+        way = 1.0 if slots[0] % 2 else -1.0
+        def turn(b): return ((b - B) * way) % 360.0          # how far round from Bahamut, the way the dives go
+        def on(b, d): return at((0.0, 0.0), (B + way * b) % 360.0, d)
+        dragons = sorted(zip(DRAGONS, (45.0 * k for k in slots[3:])), key=lambda x: turn(x[1]))
+        for name, b in dragons:
+            p = at((0.0, 0.0), b, 24.0)
+            self.E(0.3, "spawn", a=GDR(name), x=p[0], z=p[1], f=(b + 180.0) % 360.0, tg=False, hid=True, model=0, anim=[0, 0])
+            self.E(1.0, "ctl", a=GDR(name), c=36, p=[1, 142, 0, 0]); self.E(1.0, "tg", a=GDR(name), v=False)
+        self.E(3.95, "act", a=BP, id=9959, x=0.0, z=0.0, f=0.0, on=BP, hits=[])
+        self.E(6.0, "tg", a=BP, v=False)
+        for a, p in ((BP, 7737), (GO_NAEL, 7737), (GO_TWIN, 7738)): self.E(6.05, "ctl", a=a, c=407, p=[p, 0, 0, 0])
+        for a, b, c in ((BP, B, 7747), (GO_NAEL, Nb, 7747), (GO_TWIN, Tb, 7748)):
+            p = at((0.0, 0.0), b, 24.0)
+            self.E(7.15, "put", a=a, x=p[0], z=p[1], f=(b + 180.0) % 360.0)
+            self.E(7.22, "ctl", a=a, c=407, p=[c, 0, 0, 0])
+        # Who is marked, in the order they are dived on; whoever is left is Twintania's.
+        order = r.sample(ALL, 8)
+        self.E(12.3, "icon", who=order[0], id=119)
+        for seat, t in zip(order[1:6], (12.3, 14.28, 16.29, 18.28, 20.26)): self.E(t, "icon", who=seat, id=20)
+        self.E(29.28, "icon", who=order[6], id=41); self.E(38.2, "icon", who=order[7], id=42)
+        def dive(a, b, aid, seat, tc, ta):
+            self.E(tc - 0.3, "put", a=a, x=at((0.0, 0.0), b, 24.0)[0], z=at((0.0, 0.0), b, 24.0)[1], f=(b + 180.0) % 360.0)
+            self.E(tc, "cast", a=a, id=aid, s=3.7, f=(b + 180.0) % 360.0, on=seat, v=True)
+            self.E(ta, "act", a=a, id=aid, x=0.0, z=0.0, f=(b + 180.0) % 360.0, hits=[])
+        dive(GO_NAEL, Nb, 9923, order[0], 12.45, 16.38)
+        base = ["Firehorn", "Iceclaw", "Thunderwing", "Tail of darkness", "Fang of light"]
+        for k, ((name, b), seat) in enumerate(zip(dragons, order[1:6])):
+            tc = (19.5, 21.52, 23.55, 25.6, 27.58)[k]
+            dive(GDR(name), b, 9931 + base.index(name), seat, tc, tc + 3.95)
+            self.E(tc + 7.2, "gone", a=GDR(name))
+        dive(BP, B, 9953, order[6], 29.6, 33.6)
+        dive(GO_TWIN, Tb, 9906, order[7], 38.48, 42.42)
+        # The party: middle, across from Bahamut, round the edge with the dives, in.
+        for n, seat in enumerate(ALL): self.spot(4.5, seat, at((0.0, 0.0), 45.0 * n, 1.2), 12.75, hold=True)
+        start = 180.0 if abs(turn(Nb) - 180.0) > 1.0 else 216.0
+        out = {seat: 18.3 + 0.25 * (n % 4) for n, seat in enumerate(ALL)}
+        for seat in ALL:
+            self.spot(12.75, seat, on(start, out[seat]), 17.5, by=16.2, hold=True)
+            t = 17.5
+            while t < 31.4:
+                # 17 degrees a second, so they are at 215 as the first dragon picks and at 25 past him as Bahamut does.
+                b = max(start, 184.0 + 17.4 * (t + 0.7 - 17.5))
+                self.spot(t, seat, on(b, out[seat]), t + 0.7, hold=True)
+                t = round(t + 0.7, 2)
+            self.spot(t, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 2.0), 36.6, hold=True)
+        # The stack on a tank, a healer and two damage dealers, four towers eleven yalms out for the others.
+        stack = [r.choice(["T1", "T2"]), r.choice(["H1", "H2"])] + r.sample(DPS, 2)
+        for seat in stack: self.E(36.28, "icon", who=seat, id=39)
+        tw = [45.0 * k for k in r.sample(range(8), 4)]
+        for i, b in enumerate(tw):
+            p = at((0.0, 0.0), b, 11.0); h = BPH(2 + i)
+            self.E(35.05, "put", a=h, x=p[0], z=p[1], f=0.0)
+            self.E(35.35, "cast", a=h, id=9951, s=7.7, f=0.0)
+            self.E(43.3, "act", a=h, id=9951, x=0.0, z=0.0, f=0.0, on=None, hits=[])
+        beside = at((0.0, 0.0), Tb + way * 16.0, 20.5)
+        soakers = [s for s in ALL if s not in stack]
+        # Whoever baits her takes the tower nearest where they bait her, the rest round from there in party order.
+        soakers.sort(key=lambda s: (s != order[7], ALL.index(s)))
+        def off(b): return abs((b - (Tb + way * 16.0) + 180.0) % 360.0 - 180.0)
+        near = sorted(tw, key=off)
+        left = sorted(near[1:], key=lambda b: ((b - near[0]) * way) % 360.0)
+        for seat, b in zip(soakers, [near[0]] + left):
+            p = at((0.0, 0.0), b, 11.0)
+            if seat == order[7]:
+                self.spot(36.6, seat, beside, 38.7, by=38.3, hold=True); self.spot(38.7, seat, p, 43.5, by=42.4, hold=True)
+            else: self.spot(36.6, seat, p, 43.5, by=42.0, hold=True)
+        for k, seat in enumerate(stack):
+            self.spot(36.6, seat, beside, 41.5, by=40.0, hold=True)
+            self.spot(41.5, seat, at((0.0, 0.0), (Tb + way * (16.0 + 12.0 * k)) % 360.0, 6.0), 43.9, by=42.3, hold=True)
+        self.E(41.25, "put", a=BPH(1), x=0.0, z=0.0, f=0.0, at=stack[0])
+        self.E(41.37, "act", a=BPH(1), id=9950, x=0.0, z=0.0, f=0.0, on=stack[0], hits=list(stack))
+        # Twisting Dive's twisters, under four of them as the towers go off; everyone steps off.
+        for i, seat in enumerate(r.sample(ALL, 4)):
+            key = f"0.0:GW{i}"
+            self.E(43.45, "mark", a=key, who=seat)
+            self.E(43.65, "obj", a=key, id=2001168, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=4, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(49.35, "octl", a=key, c=106, p=[7, 0, 0, 0]); self.E(49.8, "unobj", a=key)
+        spread = {}
+        for seat, b in zip(soakers, [near[0]] + left): spread[seat] = at((0.0, 0.0), b + 24.0, 14.0)
+        for k, seat in enumerate(stack): spread[seat] = at((0.0, 0.0), Tb + way * (16.0 + 12.0 * k) + 180.0, 3.5)
+        for seat in ALL: self.spot(43.52 if seat in soakers else 43.9, seat, spread[seat], 47.0, hold=True)
+        for seat in ALL: self.spot(47.0, seat, at((0.0, 0.0), 45.0 * ALL.index(seat), 5.0), 59.7)
+        # Bahamut leaves for the north edge, the sky turns, and he calls Twintania and Nael back beside him.
+        self.E(47.57, "put", a=BP, x=0.0, z=-24.0, f=180.0)
+        self.E(47.67, "ctl", a=BP, c=407, p=[7747, 0, 0, 0])
+        self.E(49.05, "octl", a=ARENA_OBJ(7103516), c=413, p=[4, 8, 0, 0])
+        self.E(49.05, "weather", id=31, d=1.0)
+        self.E(49.17, "ctl", a=BP, c=407, p=[3216, 0, 0, 0])
+        for a, x, c in ((GO_TWIN, -5.5, 7748), (GO_NAEL, 5.5, 7747)):
+            self.E(51.6, "put", a=a, x=x, z=-11.0, f=180.0)
+            self.E(51.7, "ctl", a=a, c=407, p=[c, 0, 0, 0])
+            self.E(53.6, "tether", a=a, b=BP, id=67, d=4.59)
+        self.E(58.2, "put", a=BPH(1), x=0.0, z=0.0, f=180.0)
+        self.E(58.3, "act", a=BPH(1), id=9960, x=0.0, z=0.0, f=180.0, on=GO_TWIN, hits=[])
+        for a in (GO_TWIN, GO_NAEL): self.E(58.5, "status", who=a, id=290, d=0.0, par=0, n="Damage Up")
+        self.length = 59.6
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_go():
+    a = actors_bp()
+    a[GO_NAEL] = {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0}
+    a[GO_TWIN] = {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0}
+    for name, base in DRAGONS.items(): a[GDR(name)] = {"Base": base, "Name": name, "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 1.948}
+    for i in range(1, 6): a[BPH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
 PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL),
           "Bahamut Prime": (Baha, actors_bp, BP), "Quickmarch Trio": (Quickmarch, actors_qm, BP),
           "Blackfire Trio": (Blackfire, actors_bf, BP),
           "Fellruin Trio": (Fellruin, actors_fr, BP),
-          "Heavensfall Trio": (Heavensfall, actors_hf, BP)}
+          "Heavensfall Trio": (Heavensfall, actors_hf, BP),
+          "Tenstrike Trio": (Tenstrike, actors_ts, BP),
+          "Grand Octet": (Octet, actors_go, BP)}
 
 
 POPS = 0x4002B      # spawned unseen, shown by the pop-in control (36)
@@ -1389,6 +1644,13 @@ def main():
         for v in s["Variants"]:
             for e in v["Events"]:
                 if e["k"] == "act" and e["id"] in (9920, 9948, 9946) and v["Source"].startswith("written/"): e["one"] = True; e["vuln"] = 1.5
+    # What each puddle does to whoever is in it: the fire and the void burn on for fifteen seconds after, the Earth
+    # Shaker's mud only while they are in it, and slows them. (How hard they burn isn't in the recordings: a guess.)
+    d["Auras"]["2001150"] = {"Status": 250, "Radius": 5.5, "Lasts": 15.0, "Tick": 12.0}
+    d["Auras"]["2003393"] = {"Status": 642, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
+    d["Auras"]["2004579"] = {"Status": 287, "Radius": 5.0, "Tick": 25.0, "Also": 67, "AlsoParam": 50}
+    # A tower nobody stands in goes off on the whole room (Megaflare Strike).
+    d["Soaks"]["9951"] = {"Count": 1, "Unsoaked": 300.0, "Fail": 9952}
     # Heavensfall throws everyone out from the middle.
     d["Knockbacks"]["9912"] = {"Distance": 11.0, "From": "caster", "Delay": 0.3}
     # Meteor Stream's helper lands where it hits.

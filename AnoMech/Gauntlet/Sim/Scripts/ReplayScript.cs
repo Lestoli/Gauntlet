@@ -306,7 +306,9 @@ public sealed class ReplayScript : IFightScript
         public string[] Baiters = [];
     }
 
-    public sealed class AuraInfo { public ushort Status; public float Radius = 3f; }
+    // Lasts: a burn that goes on this long after stepping out (0: only while standing in it). Tick: the share of health
+    // it takes every three seconds. Also: a second status with it (heavy, in an Earth Shaker's puddle).
+    public sealed class AuraInfo { public ushort Status; public float Radius = 3f; public float Lasts; public float Tick; public ushort Also; public ushort AlsoParam; }
 
     // Thrown back this far, from the caster or from the player it was aimed at, this long after it lands.
     // Wrong: how far it throws someone with Headwind or Tailwind who faces the wrong way (Tailwind
@@ -842,7 +844,7 @@ public sealed class ReplayScript : IFightScript
 
         part.Clear();
         holdFacing = front = null;
-        hitAlone.Clear();
+        hitAlone.Clear(); burns.Clear();
         bugs.Clear();
         stood.Clear();
         leashes.Clear(); owners.Clear(); carried.Clear(); anchors.Clear(); burnt.Clear(); cleansing.Clear();
@@ -967,12 +969,35 @@ public sealed class ReplayScript : IFightScript
             foreach (var member in H.Party())
             {
                 var inside = member.Alive && spots.Any(at => Vector2.Distance(new(at.X, at.Z), new(member.Position.X, member.Position.Z)) <= aura.Radius);
-                var had = inAura.Contains((member.Slot, aura.Status));
+                var key = (member.Slot, aura.Status);
+                if (aura.Tick > 0f) Burning(member, key, aura, inside);
+                var had = inAura.Contains(key);
                 if (inside == had) continue;
-                if (inside) { inAura.Add((member.Slot, aura.Status)); H.ApplyStatus(member, aura.Status, 0, 0f, "standing in it"); }
-                else { inAura.Remove((member.Slot, aura.Status)); H.RemoveStatus(member, aura.Status); }
+                if (inside) inAura.Add(key); else inAura.Remove(key);
+                if (aura.Lasts > 0f) continue;
+                if (inside) { H.ApplyStatus(member, aura.Status, 0, 0f, "standing in it"); if (aura.Also != 0) H.ApplyStatus(member, aura.Also, aura.AlsoParam, 0f, "standing in it"); }
+                else { H.RemoveStatus(member, aura.Status); if (aura.Also != 0) H.RemoveStatus(member, aura.Also); }
             }
         }
+    }
+
+    private readonly Dictionary<(string, ushort), (float Until, float Next)> burns = new();
+
+    // A burning puddle: it hurts every three seconds for as long as its status is on.
+    private void Burning(Actor member, (string, ushort) key, AuraInfo aura, bool inside)
+    {
+        if (!member.Alive) { burns.Remove(key); return; }
+        var lit = burns.TryGetValue(key, out var burn) && Now < burn.Until + 0.1f;
+        if (inside && (!lit || aura.Lasts <= 0f || burn.Until - Now < aura.Lasts - 2.5f))
+        {
+            if (aura.Lasts > 0f) H.ApplyStatus(member, aura.Status, 0, aura.Lasts, "stood in it");
+            burn = (Now + MathF.Max(0.3f, aura.Lasts), lit ? burn.Next : Now + 3f);
+            burns[key] = burn; lit = true;
+        }
+        if (!lit) { burns.Remove(key); return; }
+        if (Now < burn.Next) return;
+        burns[key] = (burn.Until, burn.Next + 3f);
+        H.Strike(7, member.Position, 0f, false, [(member, member.Slot is "T1" or "T2" ? aura.Tick * 0.6f : aura.Tick)], "standing in a puddle");
     }
 
     private void Paths()
@@ -2039,7 +2064,7 @@ public sealed class ReplayScript : IFightScript
                     var furthest = H.Party().Where(p => p.Alive).OrderByDescending(p => Vector2.Distance(Flat(p.Position), Flat(farFrom.Position + Middle))).FirstOrDefault();
                     if (furthest == null) break;
                     marks[e.a] = furthest.Position with { Y = Middle.Y };
-                    farFrom.SetRotation(Shapes.Toward(farFrom.Position + Middle, furthest.Position));
+                    if (!e.v) farFrom.SetRotation(Shapes.Toward(farFrom.Position + Middle, furthest.Position));      // (v: it doesn't turn to them)
                     Log($"mark {e.a}: {furthest.Slot} is the furthest");
                     break;
                 }
@@ -2237,6 +2262,13 @@ public sealed class ReplayScript : IFightScript
             if (Vector2.DistanceSquared(Flat(from), Flat(picked.Position)) > 0.04f)
                 rotation = Shapes.Toward(from, picked.Position) + (baited.Bait == "away" ? MathF.PI : 0f);
             Log($"{Name(e.id)} from ({from.X - Middle.X:0.#},{from.Z - Middle.Z:0.#}) baited by {picked.Slot} ({baited.Bait})");
+        }
+        // A dive on whoever was marked for it (v): it turns to them as the cast starts and holds that line.
+        if (e.v && Aimed(e) is { } marked)
+        {
+            var from = caster.Position + Middle;
+            if (Vector2.DistanceSquared(Flat(from), Flat(marked.Position)) > 0.04f) rotation = Shapes.Toward(from, marked.Position);
+            target = null;
         }
         // Something with a direction is cast facing that way, so its marker and its animation point where it hits.
         if (e.like != null && aimKept.TryGetValue(e.like, out var again)) rotation = again.Rotation;
@@ -2699,7 +2731,7 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
         if (info.Spares && main != null) caught.RemoveAll(p => p.Slot == main.Slot);
-        if (e.pick != null) caught.RemoveAll(p => p.Slot == e.who);      // it goes out from them
+        if (e.pick is not (null or "farthest")) caught.RemoveAll(p => p.Slot == e.who);      // it goes out from them
 
         if (area.Kind is not "none")
         {
@@ -3827,6 +3859,9 @@ public sealed class ReplayScript : IFightScript
 
     private Actor? RangedTarget(Event e, SimEnemy caster)
     {
+        // Picked as it goes off: whoever is furthest from the one doing it (Liquid Hell, Nael's Hypernova).
+        if (e.pick == "farthest")
+            return H.Party().Where(p => p.Alive).OrderByDescending(p => Vector2.Distance(Flat(p.Position), Flat(caster.Position + Middle))).FirstOrDefault();
         if (file == null || now == null || !file.Ranged.TryGetValue(e.id.ToString(), out var rule) || rule.Order.Length == 0) return null;
         if (!rangedOf.ContainsKey(e))
         {

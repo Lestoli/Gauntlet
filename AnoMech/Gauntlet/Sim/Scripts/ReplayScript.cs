@@ -1263,6 +1263,8 @@ public sealed class ReplayScript : IFightScript
     {
         var hits = new List<TankPlan.Hit>();
         var raids = new List<float>();
+        // What lands on the party, by moment: how much on each seat.
+        var struckBy = new SortedDictionary<int, (float In, Dictionary<string, double> On, bool? Magic)>();
         var offset = baseAt - Now;
         for (var s = segment; s < file!.Segments.Count; s++)
         {
@@ -1279,6 +1281,12 @@ public sealed class ReplayScript : IFightScript
                 }
                 var struck = e.hits ?? [];
                 if (struck.Length >= 6 && info.Base >= 200_000f && !info.Split) raids.Add(offset + e.t);
+                if (info.Base > 0f && struck.Length > 0 && !info.Auto && !info.NeverKills && !info.ToOne && !struck.All(h => h is "MT" or "OT" or "T1" or "T2"))
+                {
+                    var moment = (int)MathF.Round((offset + e.t) * 2f);
+                    if (!struckBy.TryGetValue(moment, out var sum)) struckBy[moment] = sum = (offset + e.t, new(), Natives.Data.Action(e.id) is { AttackType: > 0 } kind ? kind.AttackType == 5 : null);
+                    foreach (var h in struck) sum.On[h] = sum.On.GetValueOrDefault(h) + info.Base / (info.Split ? struck.Length : 1);
+                }
                 if (info.Base < 600_000f || struck.Length == 0 || !struck.All(h => h is "MT" or "OT" or "T1" or "T2")) continue;
                 bool? magic = Natives.Data.Action(e.id) is { AttackType: > 0 } sheet ? sheet.AttackType == 5 : null;
                 foreach (var h in struck)
@@ -1289,7 +1297,9 @@ public sealed class ReplayScript : IFightScript
             }
             offset += version.Length;
         }
-        BotRotation.PlanTanks(ctx.World, hits, raids);
+        var party = struckBy.Values.Select(x => new PartyPlan.Hit(x.In, x.On.Where(o => o.Key is not ("T1" or "T2" or "MT" or "OT")).Select(o => o.Value).DefaultIfEmpty(0).Max(), x.Magic, x.On.Count >= 6))
+            .Where(h => h.Points >= 120_000).ToList();
+        BotRotation.PlanTanks(ctx.World, hits, raids, party);
     }
 
     private Actor? Aimed(Event e)
@@ -2137,7 +2147,7 @@ public sealed class ReplayScript : IFightScript
             case "rewind":
                 foreach (var (slot, at) in stood)
                     if (H.Party().FirstOrDefault(p => p.Slot == slot) is { Alive: true, Handle: SimCharacter taken } back)
-                        taken.TeleportTo(new Placement(at, taken.Rotation));
+                        if (e.id > 0) taken.CarryTo(at, (ushort)e.id); else taken.TeleportTo(new Placement(at, taken.Rotation));
                 break;
             case "bind": Bind(e); break;
             case "leash": if (e.a != null) leashes[e.a] = (e, null, ""); break;

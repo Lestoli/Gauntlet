@@ -248,7 +248,7 @@ class Pull:
     def save(self, t, seats, d, vfx=1013):
         """Where these stand now, to be put back there by rewind()."""
         self.E(t, "save", id=vfx, hits=list(seats)); self.status(t, seats, 2452, d)
-    def rewind(self, t): self.E(t, "rewind")
+    def rewind(self, t): self.E(t, "rewind", id=8488)          # the clip they are drawn back in
     def head(self, t, who, side, d):
         """Off it flies, half round the room by the east (1) or the west (-1); not touched twice in d seconds, a wipe."""
         self.E(t, "head", a=who, f=float(side), d=d)

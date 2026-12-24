@@ -28,6 +28,7 @@ def pull(p):
     # ---- who has what
     for q in ALL:
         red = q in airs + ices; p.status(T(11.8), q, CLAW if red else FANG, 17.0 if q in ices else 40.0); p.status(T(11.8), q, RETURN, 33.0)
+    p.status(T(11.8), ALL, 2459, 37.0)      # no icon of its own: the clock over each of them
     for q in airs: p.status(T(11.8), q, AERO, 14.1)
     for q in ices + [cold]: p.status(T(11.8), q, ICE, 14.1)
     p.status(T(11.8), erupt, ERUPT, 14.1); p.status(T(11.8), wet, WATER, 12.1); p.status(T(11.8), dark, STACK, 17.0)

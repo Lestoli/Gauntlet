@@ -66,7 +66,7 @@ ROOMS = {
     "p12s1": (1154, (100, 100, 0), None, {}, "nothing known"),
     "p12s2": (1154, (100, 95, 0), None, {9: P(0x02000001), 11: P(0x00800001), 12: P(OFF)}, "bossmod (only how the small room goes away is seen there, not how it comes)"),
     "verdict": (1152, (100, 100, 0), None, {i: P(ON, BLUE, 0x00800004, OFF) for i in (1, 2)}, "bossmod"),
-    "relativity": (1238, (100, 100, 0), [105], {40: None, 41: None}, "sim"),
+    "relativity": (1238, (100, 100, 0), [105, 106, 105], {40: None, 41: None}, "sim"),
     "crystallize": (1238, (100, 100, 0), [105, 106, 105], {40: None, 41: None}, "sim"),
     "waltz": (1238, (100, 100, 0), [105], {40: None, 41: None}, "sim"),
     "pandora": (1238, (100, 100, 0), [108], {47: None}, "sim"),

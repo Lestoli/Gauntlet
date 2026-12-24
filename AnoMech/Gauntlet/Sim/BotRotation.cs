@@ -227,11 +227,52 @@ public static class BotRotation
     private static System.Threading.Tasks.Task<TankPlan.Result>? planning;
     private static float planningFrom;
     private static bool planned;
+    private static System.Threading.Tasks.Task<PartyPlan.Result>? sharing;
+    private static List<PartyPlan.Hit>? partyHits;
+    private static bool shared;             // the party's cooldowns are planned too
 
-    public static void PlanTanks(SimWorld world, List<TankPlan.Hit> hits, List<float> raids)
+    // What a party cooldown does where its tooltip isn't read as one: the ones that weaken the boss.
+    private static readonly Dictionary<string, (float Magic, float Physical, float Seconds)> Weakens = new(StringComparer.OrdinalIgnoreCase)
+        { ["Reprisal"] = (0.9f, 0.9f, 15f), ["Feint"] = (0.95f, 0.9f, 15f), ["Addle"] = (0.9f, 0.95f, 15f) };
+
+    // Once the tanks' plan is in: the party's cooldowns over every hit on the party still to come.
+    private static void PlanParty(SimWorld world, float now)
+    {
+        if (partyHits is not { Count: > 0 } hits) return;
+        var input = new PartyPlan.Input { Hits = hits.Select(h => h with { In = h.In + planningFrom - now }).Where(h => h.In > 0.3f).ToList() };
+        var least = double.MaxValue;
+        for (var seat = 0; seat < 8; seat++)
+        {
+            if (world.Party.Get(seat) is not { } member || !member.IsAlive()) continue;
+            var (_, max) = PartyHealth.Read(member);
+            if (seat > 1 && max > 0) least = Math.Min(least, max);
+            if (member is not SimPartyNpc bot || HealersHold && seat is 2 or 3 || !PartyMit.TryGetValue(bot.ClassJob, out var list)) continue;
+            foreach (var (name, every) in list)
+            {
+                var id = Id(bot.ClassJob, name);
+                if (id == 0) continue;
+                var ready = seats[seat].Ready.TryGetValue(name, out var at) ? at - now : -1e6f;
+                if (Weakens.TryGetValue(name, out var cut)) input.Buttons.Add(new(seat, name, name, id, every, cut.Seconds, cut.Magic, cut.Physical, 0, ready));
+                else if (PlayerKit.Value(id, bot, 0) is { } worth)
+                    input.Buttons.Add(new(seat, name, name is "Troubadour" or "Tactician" or "Shield Samba" ? "ranged" : name, id, every, worth.Seconds, worth.Magic, worth.Physical, worth.Shield * 0.8, ready));
+            }
+            if (Shielding.TryGetValue(bot.ClassJob, out var spells) && spells.Select(n => Id(bot.ClassJob, n)).FirstOrDefault(x => x != 0) is var spell and not 0
+                && PlayerKit.Value(spell, bot, 0) is { } barrier) input.Barrier = Math.Max(input.Barrier, barrier.Shield * 0.6);
+        }
+        if (least < double.MaxValue) input.Health = least;
+        foreach (var press in presses) if (!press.Done && PartyMit.Values.Any(l => l.Any(x => x.Name == press.Button.Name))) input.Taken.Add((press.Seat, press.Button.Name, press.At - now));
+        sharingFrom = now;
+        sharing = System.Threading.Tasks.Task.Run(() => PartyPlan.Solve(input));
+    }
+
+    private static float sharingFrom;
+
+    public static void PlanTanks(SimWorld world, List<TankPlan.Hit> hits, List<float> raids, List<PartyPlan.Hit>? party = null)
     {
         if (crew != null) return;
         var now = lastClock;
+        partyHits = party;
+        sharing = null;
         var input = new TankPlan.Input { Raids = raids };
         var healers = 0;
         for (var seat = 0; seat < 4; seat++)
@@ -282,14 +323,28 @@ public static class BotRotation
         planning = System.Threading.Tasks.Task.Run(() => TankPlan.Solve(input));
     }
 
-    private static void TakePlan()
+    private static void TakePlan(SimWorld world, float now)
     {
+        if (sharing is { IsCompleted: true } met)
+        {
+            sharing = null;
+            if (met.IsFaulted) AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] party plan failed: {met.Exception?.GetBaseException()}");
+            else
+            {
+                foreach (var press in met.Result.Presses) press.At += sharingFrom;
+                presses = presses.Where(p => !p.Done).Concat(met.Result.Presses).OrderBy(p => p.At).ToList();
+                shared = true;
+                AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] party plan: {string.Join("; ", met.Result.Notes)}");
+            }
+        }
         if (planning is not { IsCompleted: true } done) return;
         planning = null;
         if (done.IsFaulted) { AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] tank plan failed: {done.Exception?.GetBaseException()}"); return; }
         presses = done.Result.Presses;
         foreach (var press in presses) press.At += planningFrom;
         planned = true;
+        shared = false;
+        PlanParty(world, now);
         AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] tank plan (leaves {done.Result.Lowest:P0} at worst): {string.Join("; ", done.Result.Notes)}");
     }
 
@@ -306,7 +361,7 @@ public static class BotRotation
             if (now > press.At + 3f || s.Ready.TryGetValue(b.Name, out var at) && now < at || world.Party.Get(press.Target) is not { } target || !target.IsAlive()) continue;
             Spent(s, bot.ClassJob, b.Name, now, b.Recast, b.Seconds, b.Slot == "Short");
             s.NextPress = now + 0.6f;
-            var on = b.Name == "Reprisal" ? boss.GameObjectId : b.Name is "Sacred Soil" or "Kerachole" ? bot.GameObjectId : target.GameObjectId;
+            var on = Weakens.ContainsKey(b.Name) && boss.Targetable ? boss.GameObjectId : b.Name == "Reprisal" ? boss.GameObjectId : b.Name is "Sacred Soil" or "Kerachole" ? bot.GameObjectId : target.GameObjectId;
             Use(world, boss, bot, seat < 2 ? seat : -1, s, b.Id, on, now, 0f);
             return true;
         }
@@ -358,10 +413,11 @@ public static class BotRotation
             Use(world, boss, bot, seat, s, given, tank.GameObjectId, now);
             return true;
         }
-        if (partyHitIn is > 0.4f and < 4.5f && s.BracedParty < 3 && PartyMit.TryGetValue(job, out var shared)
+        // (planned ahead: only where the plan has fallen short and somebody would die)
+        if (partyHitIn > 0.4f && partyHitIn < (shared ? 1.3f : 4.5f) && s.BracedParty < 3 && PartyMit.TryGetValue(job, out var wideOnes)
             // Only as much as the hit calls for, so that there is some left for the next one.
-            && PartyHealth.Threat(world, partyHit, partyHitMagic) > (partyHitOnSome ? 0.88 : 0.72)
-            && Ready(job, shared.Where(x => !PlayerKit.Running(world, bot, x.Name) && !Kept(seat, x.Name, x.Every, now)).ToArray(), s, now) is { } wide)
+            && PartyHealth.Threat(world, partyHit, partyHitMagic) > (shared ? 0.97 : partyHitOnSome ? 0.88 : 0.72)
+            && Ready(job, wideOnes.Where(x => !PlayerKit.Running(world, bot, x.Name) && !Kept(seat, x.Name, x.Every, now)).ToArray(), s, now) is { } wide)
         {
             s.BracedParty++;
             var named = Natives.Data.ActionName(wide);
@@ -500,6 +556,7 @@ public static class BotRotation
         presses = [];
         planning = null;
         planned = false;
+        sharing = null; shared = false; partyHits = null;
         // The job test's bots and countdown go with its run.
         if (crew != null) { crew = null; HeldClock = null; HeldUntil = float.MinValue; }
         for (var i = 0; i < seats.Count; i++) seats[i].Pull(i);
@@ -592,7 +649,7 @@ public static class BotRotation
         lastClock = phaseSeconds;
         TickDots(world, delta);
         LookAhead(delta);
-        if (crew == null) TakePlan();
+        if (crew == null) TakePlan(world, phaseSeconds);
         for (var seat = 0; seat < SeatCount; seat++)
         {
             if (BotAt(world, seat) is not { } bot || !bot.IsAlive() || crew == null && PartyHealth.IsRaising(seat)) continue;
@@ -601,7 +658,7 @@ public static class BotRotation
             var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
             var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot);
             Stance(world, bot, s, boss, canHit, phaseSeconds);
-            if (crew == null && seat < 4) PressPlanned(world, boss, bot, seat, s, phaseSeconds);
+            if (crew == null) PressPlanned(world, boss, bot, seat, s, phaseSeconds);
             // A logged rotation, where the job has one (healers heal by need instead).
             if (Logged(job) is { } logged)
             {

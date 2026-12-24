@@ -23,12 +23,13 @@ def pull(p):
     holders = []
     for n in range(3): holders.append(p.one([s for s in ALL if fire[s] != n and s not in holders and s != ice]))
     place = lambda s, r, off=0.0: at(north + way[s] + off, r)
-    p.mark(8, "Ultimate Relativity"); p.raid(18.0, 40266, 10.0, 360, "Ultimate Relativity"); p.map(8.0, 40, 0x00200010)
+    p.mark(8, "Ultimate Relativity"); p.raid(18.0, 40266, 10.0, 360, "Ultimate Relativity"); p.map(8.0, 40, 0x00200010); p.E(8.0, "weather", id=106, d=0.0)      # time stops: the sky with it
     for s in ALL:
         if s == ice: p.status(A, s, BLIZZARD, FIRES[1])
         else: p.status(A, s, FIRE, FIRES[fire[s]])
         p.status(A, s, EYE if s in late else WATER if s == water else ERUPT, 43.0); p.status(A, s, RETURN, 26.0 if s in late else 16.0)
     for n, s in enumerate(holders): p.status(A, s, STACK, FIRES[n])
+    p.status(A, ALL, CLOCKFACE, 42.0)      # no icon of its own: the clock over each of them
     # Eight hourglasses; three are hurried and two held back.
     glass, slot = {}, lambda d: 26 + (north + d) // 45 % 8
     for d in range(0, 360, 45): x, z = at(north + d, 9.5); glass[d] = p.enemy(A, f"HG{d}", 17832, "Delight's Hourglass", x, z, (north + d + 180) % 360, until=A + 52.0, radius=1.0); p.map(A, slot(d), 0x00020001)
@@ -62,6 +63,6 @@ def pull(p):
     t = A + 43.0; p.spread(t, 40274, [s for s in early if s != water], 6.0, base=190, name="Dark Eruption"); p.stack(t, 40271, water, late + [water], 6.0, name="Dark Water III")
     p.F.info(40278, "Shadoweye", 0, circle(100, Centre="caster"), Gaze="away")
     for s in late: p.E(t, "act", a=p.helper(t - 0.3, t, 0, 0, on=s), id=40278, x=0, z=0, f=0.0, on=s)
-    p.map(t + 1.0, 40, 0x00400001); [p.map(t + 5.0, slot(d), 0x00080004) for d in glass]
+    p.map(t + 1.0, 40, 0x00400001); p.E(t + 1.0, "weather", id=105, d=0.0); [p.map(t + 5.0, slot(d), 0x00080004) for d in glass]
     p.cast(A + 46.9, 40286, 3.0); p.stack(A + 47.4, 40287, p.one(ALL), ALL, 6.0, name="Shell Crusher", by=BOSS); p.camp(A + 47.3, [(ALL, (0, 0))])
     p.raid(A + 57.0, 40282, 5.0, 360, "Shockwave Pulsar"); p.mark(A + 9, "First fires"); p.mark(A + 38, "Return")

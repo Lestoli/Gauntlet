@@ -58,7 +58,8 @@ public static class PartyPlan
         {
             var worth = Taken(i);
             for (var k = i - 1; k >= 0 && hits[i].In - hits[k].In < 7f; k--)
-                worth += Math.Max(0, Taken(k) - (hits[i].In - hits[k].In) * input.HealPerSecond / input.Health);
+                // (two that each go on one or two of them are on different people)
+                if (hits[i].Everyone || hits[k].Everyone) worth += Math.Max(0, Taken(k) - (hits[i].In - hits[k].In) * input.HealPerSecond / input.Health);
             return worth;
         }
 

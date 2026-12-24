@@ -1283,7 +1283,7 @@ public sealed class ReplayScript : IFightScript
                 if (struck.Length >= 6 && info.Base >= 200_000f && !info.Split) raids.Add(offset + e.t);
                 if (info.Base > 0f && struck.Length > 0 && !info.Auto && !info.NeverKills && !info.ToOne && !struck.All(h => h is "MT" or "OT" or "T1" or "T2"))
                 {
-                    var moment = (int)MathF.Round((offset + e.t) * 2f);
+                    var moment = struckBy.Count > 0 && offset + e.t - struckBy.Values.Last().In is >= 0f and < 0.4f ? struckBy.Keys.Last() : (int)MathF.Round((offset + e.t) * 10f);
                     if (!struckBy.TryGetValue(moment, out var sum)) struckBy[moment] = sum = (offset + e.t, new(), Natives.Data.Action(e.id) is { AttackType: > 0 } kind ? kind.AttackType == 5 : null);
                     // A puddle dropped by a pair of the same colour is shared by the two of them, whichever was marked.
                     if (file.Strat is { } pairs && e.id == pairs.Puddle && struck.Length == 1 && pairs.Colors.TryGetValue(struck[0], out var colour))

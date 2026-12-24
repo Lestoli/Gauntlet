@@ -12,6 +12,7 @@ def slayer(p, t):
     """Orbs fly two at a time at whoever is nearest each side: green to anyone, red to a tank."""
     p.cast(t - 0.3, 46229, 12.0)
     left, right = p.mix(["T1", "H1", "D1", "D3"]), p.mix(["T2", "H2", "D2", "D4"])
+    p.show(t - 15.2, 47044); p.show(t + 11.9, 47045)      # settles down to it, and up again
     for n in range(4):
         w = t + 3.0 * n
         for s, x in ((left[n], -13), (right[n], 13)):
@@ -26,9 +27,10 @@ def spotlights(p, times, seats=None):
 
 
 def reach(p, t, left, hits=None):
-    """A head sweeps one side of the room."""
-    h = p.enemy(t - 11.0, f"SN{int(t)}", 0x4AFC, "Lindwurm", 0, -17, 240 if left else 120, until=t + 1.5)
-    p.cast(t - 0.3, 46185, 1.0); p.aoe(t, 46237, cone(35, 120), 0, -15, 240 if left else 120, s=10.6, name="Ravenous Reach", base=300 if not hits else 100, hits=hits, dd=not hits)
+    """A head comes up in the middle and sweeps one side of the room, from ten yalms behind it."""
+    h = p.enemy(t - 11.2, f"SN{int(t)}", 0x4AFC, "Lindwurm", 0, 0, 180, until=t + 1.7)
+    p.show(t - 10.2, 46235 if left else 46234, by=h); p.show(t - 0.2, 46954 if left else 46953, by=h); p.show(t - 0.2, 46190)
+    p.cast(t - 0.3, 46185, 1.0); p.aoe(t, 46237, cone(35, 120), 10 if left else -10, 0, 270 if left else 90, s=10.6, name="Ravenous Reach", base=300 if not hits else 100, hits=hits, dd=not hits)
 
 
 def shed(p, t, k):
@@ -59,7 +61,7 @@ def pull(p):
     burst, shared = p.role(); p.status(70.5, burst, 4761, 17.5); p.status(70.5, shared[2], 4762, 17.5); p.status(70.5, ALL, 4976, 17.5)
     left = p.coin(); s = 1 if left else -1; reach(p, 87.7, left)
     p.spread(88.0, 46250, burst, 6.0, name="Dramatic Lysis", base=160); p.stack(88.0, 46254, shared[2], shared, 6.0, name="Fourth-wall Fusion", base=640)
-    p.go(87.9, dict(zip(burst, [(18 * s, -12), (18.5 * s, 1), (18 * s, 13), (6 * s, 13)]))); p.go(87.9, {m: (7 * s + s * at(d, 0.9)[0], -2 + at(d, 0.9)[1]) for m, d in zip(shared, (0, 300, 260, 215))})
+    p.go(87.9, dict(zip(burst, [(18 * s, -12), (18.5 * s, 1), (18 * s, 13), (8.5 * s, 14)]))); p.go(87.9, {m: (12.3 * s + s * at(d, 0.7)[0], -3 + at(d, 0.7)[1]) for m, d in zip(shared, (0, 300, 260, 215))})
     # Everyone throws a cone off to one side as it ends; theirs go out over the edge, or across the empty half.
     for m in ALL: h = p.helper(87.6, 88.05, 0, 0, on=m); p.F.info(46255, "Hemorrhagic Projection", 200, cone(60, 30), Spares=True); p.E(88.05, "act", a=h, id=46255, on=m, x=0, z=0, f=float((s * ((90, 90, 90, 180)[burst.index(m)] if m in burst else (0, 300, 260, 215)[shared.index(m)])) % 360), gives=[["T1", VULN, 1.0, 0]])
     b = p.one([-1, 1]); p.aoe(96.7, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)
@@ -96,7 +98,9 @@ def pull(p):
     if card: spots = [(-4, -14), (-19, 4), (11, 4), (-4, 6), (4, -6), (19, -4), (-11, -4), (4, 14)]
     else: spots = [(-19, -6), (-19, 14), (11, -6), (11, 14), (-11, -14), (19, -14), (-11, 6), (19, 6)]
     for i, (aid, w, x, z) in enumerate(hits):
-        n = 208.7 + 0.3 * i; h = p.helper(n - 0.2, n + 3.2, x, z + 5); p.cast(n + 2.7, {20: 46240, 15: 46241, 10: 46242}[w], 2.7, by=h)
+        # A snake comes up through each piece, and goes down with it.
+        n = 208.7 + 0.3 * i; h = p.enemy(n - 0.6, f"GE{i}", {20: 0x4AFD, 15: 0x4B27, 10: 0x4B28}[w], "Lindwurm", x, z + 5, 180, until=217.0)
+        p.cast(n + 2.7, {20: 46240, 15: 46241, 10: 46242}[w], 2.7, by=h); p.show(214.9, {20: 46447, 15: 46448, 10: 46449}[w], by=h)
         # The cracks under those five pieces (only this layout's slots are known from a recording).
         if card: p.map(211.7 + 0.35 * i, 16 + i, 0x00010001); p.map(212.1 + 0.35 * i, 26 + i, 0x00010001); p.map(215.6, 16 + i, 0x00040004); p.map(215.6, 26 + i, 0x00040004)
         p.aoe(215.6, aid, rect(10, w), x, z, 180, s=1.0, name="Bring Down the House", base=330); p.zone(216.0, f"hole{i}", "rect", x, z + 5, w / 2, 5.0, d=3.6, why="fell through the floor")
@@ -125,8 +129,9 @@ def pull(p):
     rot, bst = p.role(); p.status(252.5, rot, 4763, 14.5); p.status(252.5, bst, 4761, 14.5)
     left = p.coin(); s = -1 if left else 1; reach(p, 266.5, left, rot)
     half = [(16, 0), (7, -10), (7, 1), (7, 11)] if card else [(15.5, -10), (15.5, 10), (7.5, 0), (7.5, 13)]      # on what floor there is
+    away = [(18.7, 0), (7, -10), (12.2, 0), (7, 11)] if card else [(15.5, -10), (15.5, 10), (7.5, -13.5), (7.5, 6.5)]      # behind the sweep, which starts ten out
     p.spread(266.65, 46252, rot, 6.0, name="Cell Shedding", base=140); p.spread(266.8, 46250, bst, 6.0, name="Dramatic Lysis", base=160)
-    p.go(266.4, {**{m: (x * s, z) for m, (x, z) in zip(rot, half)}, **{m: (-x * s, z) for m, (x, z) in zip(bst, half)}}, 267.0)
+    p.go(266.4, {**{m: (x * s, z) for m, (x, z) in zip(rot, half)}, **{m: (-x * s, z) for m, (x, z) in zip(bst, away)}}, 267.0)
     b = p.one([-1, 1]); p.aoe(279.4, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)
     p.cast(286.1, 47555, 3.0); p.raid(288.5, 47558, 0, 380, "Splattershed")
     p.mark(301, "Mortal Slayer 2"); slayer(p, 314.4)

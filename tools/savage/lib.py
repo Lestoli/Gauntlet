@@ -59,6 +59,8 @@ def tower_marker(n, r):
     for m in (n, 1):
         fits = [k for k in TOWERS.get(m, {}) if k <= r + 0.01]
         if fits and n <= 4: return TOWERS[m][max(fits)]
+    fits = [k for k in TOWERS[1] if k <= r + 0.01]      # no marker says eight: the plain one
+    if fits: return TOWERS[1][max(fits)]
 COMES_BACK = 7747      # warp/warp_end
 # What the real duty was seen to do: {id: [cast bar, bar and what follows it before the hit, who does it (base ids)]}.
 _r = os.path.join(os.path.dirname(os.path.abspath(__file__)), "real.json")
@@ -454,6 +456,13 @@ class Pull:
         them = [a for a, i in self.actors.items() if a in here and not i.get("Hidden") and (i.get("Base") in real[2] or a == BOSS and self.F.boss in real[2])]
         if not them: return None
         # Something sent at someone (an orb): the one that is gone with it. Otherwise the nearest to where it comes from.
+        if len(them) > 1:
+            taken = {x["a"] for x in self.ev if x["k"] in ("act", "play") and x.get("a") in them and abs(x["t"] - e["t"]) < 0.4}
+            them = [a for a in them if a not in taken]
+            if not them: return None
+            # Whoever's cast bar has just ended in it.
+            bar = [x["a"] for x in self.ev if x["k"] == "cast" and x["a"] in them and -0.6 < e["t"] - (x["t"] + x["s"] + 0.3) < 1.7 and abs(x["id"] - e["id"]) <= 3]
+            if bar: return min(bar, key=lambda a: math.dist(here[a], at_) if at_ and not e.get("on") else 0)
         if e.get("on") and len(them) > 1:
             first = min(them, key=lambda a: leaves.get(a, 1e9))
             return first if leaves.get(first, 1e9) - e["t"] < 3.0 else None
@@ -461,12 +470,12 @@ class Pull:
         if at_ and info.get("Kind") in ("rect", "rect2"):
             # Anyone standing along its line will do: long ones are cast from their far end.
             f = math.radians(e.get("f") or 0.0); ax, az = math.sin(f), -math.cos(f)
-            def off(a): dx, dz = here[a][0] - at_[0], here[a][1] - at_[1]; return abs(dx * az - dz * ax) if -2 < dx * ax + dz * az < info["Length"] + 2 else 99.0
+            def off(a): dx, dz = here[a][0] - at_[0], here[a][1] - at_[1]; return abs(dx * az - dz * ax) if -12 < dx * ax + dz * az < info["Length"] + 2 else 99.0
             along = [a for a in them if off(a) < 1.5]
             if along: return min(along, key=lambda a: math.dist(here[a], at_))
         best = min(them, key=lambda a: math.dist(here[a], at_) if at_ else 0)
         # Another of them a way off is not the one that did it (a wave that has left its caster behind).
-        return best if best == BOSS or not at_ or math.dist(here[best], at_) < 6.0 or len(them) == 1 else None
+        return best if best == BOSS or not at_ or math.dist(here[best], at_) < 15.0 or len(them) == 1 else None
 
     def bars(self):
         """Cast bars as long as they really are, where there is the time for it; none where there is none."""
@@ -502,7 +511,7 @@ class Pull:
             for n, e in enumerate(L):
                 if e["k"] == "spawn": at_, came = (e["x"], e["z"]), e["t"]; continue
                 if e["k"] not in ("put", "walk"): continue
-                far = math.dist(at_, (e["x"], e["z"])) if at_ else 0.0; at_ = (e["x"], e["z"]); t = e["t"]
+                far = math.dist(at_, (e["x"], e["z"])) if at_ else 0.0; at_ = (e["x"], e["z"]); t = was = e["t"]
                 if far <= 1.5 or t <= max(0.3, came + 0.05) or e["k"] == "walk" and (e.get("s") or 6) < 40: continue
                 own = [x for x in L if x["k"] in ("act", "play") and x["id"] != auto and "[SKL_ID]" in DRAWN.get(x["id"], [0] * 5 + [""])[5]]
                 gone = [x for x in own if vanishes(x["id"]) and -4.0 < x["t"] - t <= 0.05]
@@ -516,7 +525,18 @@ class Pull:
                     if after - t < 1.0: t = max(min(t, before), after - 1.0)
                     e.update(k="put", t=round(t, 2), v=True, id=hop, s=round(min(0.9, max(0.35, after - t - 0.05)), 2))
                     if a == BOSS: self.busy.append((t - 0.3, t + 1.0))
-                elif e["k"] == "put" and not casting:
+                elif casting:
+                    # In the middle of a bar: there first, and the bar after it.
+                    bar = next(x for x in L if x["k"] == "cast" and x["t"] < t - 0.05 < x["t"] + x["s"]); ends = bar["t"] + bar["s"]
+                    before = max([x["t"] + (x["s"] + 0.4 if x["k"] == "cast" else 0.5) for x in L if x["k"] in ("act", "play", "cast", "spawn", "put") and x is not bar and x["t"] < bar["t"]] or [0.0])
+                    t = max(before, bar["t"] - 0.95); start = max(bar["t"], t + 0.95)
+                    if ends - start < 1.0: continue
+                    bar["t"], bar["s"] = round(start, 2), round(ends - start, 2)
+                    if hop: e.update(k="put", t=round(t, 2), v=True, id=hop, s=0.9)
+                    else: e.update(k="walk", t=round(t, 2), s=round(min(16.0, max(6.0, far / 0.95)), 1))
+                    for x in self.ev:
+                        if x["k"] == "front" and a == BOSS and abs(x["t"] - was) < 0.02 or x["k"] == "turn" and x.get("a") == a and t - 0.1 < x["t"] < start: x["t"] = round(t + 0.02 if x["k"] == "front" else start - 0.02, 2)
+                elif e["k"] == "put":
                     # No jump of theirs is known: they run.
                     after = next((x["t"] for x in L[n + 1:] if x["k"] in ("act", "play", "cast", "put", "walk") and x["t"] > t + 0.01), t + 2.0)
                     pace = min(14.0, max(6.0, far / max(0.3, min(2.0, after - t - 0.1)))); need = far / pace

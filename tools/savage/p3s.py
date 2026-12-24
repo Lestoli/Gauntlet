@@ -145,7 +145,7 @@ def pull(p):
         else: p.spread(t, 26309, ALL, 6.0, name="Ashplume"); p.clock(t, 16.5)
     plume2(689.8 - B, k1); flames(702.7 - B)
     p.mark(476, "Storms of Asphodelos"); t = 713.0 - B; p.cast(t - 0.1, 26357, 8.0); tw = [at(0, 12.5), at(120, 12.5), at(240, 12.5)]
-    for i, q in enumerate(tw): b = p.enemy(t - 7.0, f"TW{i}", 0x3547, "Darkblaze Twister", *q, until=t + 24.0); p.tether(t - 6.0, b, ["T1", "T2", "D1"][i], 84, 6.0)
+    for i, q in enumerate(tw): b = p.enemy(t - 7.0, f"TW{i}", 0x3547, "Darkblaze Twister", *q, until=t + 28.5); p.tether(t - 6.0, b, ["T1", "T2", "D1"][i], 84, 6.0)
     p.spread(t + 0.1, 26359, HEALS + ["D3", "D4", "D2"], 6.0, name="Beacons of Asphodelos"); p.go(t, dict(zip(["H1", "H2", "D3", "D4", "D2"], (at(60, 12), at(180, 7), at(300, 12), at(180, 18.5), at(0, 3)))))
     for s, q, d in zip(("T1", "T2", "D1"), tw, (0, 120, 240)): p.F.info(26358, "Winds of Asphodelos", 230, cone(50, 60), AimFirst=True); p.E(t, "act", a=p.helper(t - 0.3, t + 0.1, *q), id=26358, x=0, z=0, f=float(d), on=s, hits=[s]); p.go(t, {s: at(d, 17.5)})
     p.mark(488, "Darkblaze Twister"); p.cast(719.0 - B, 26360, 4.0); dark = p.r.randrange(3); d = 120 * dark

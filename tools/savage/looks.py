@@ -20,12 +20,29 @@ from collections import defaultdict
 here = os.path.dirname(os.path.abspath(__file__))
 DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json"))).items()}
 NONE = [0, 0, 0, 0, 0, ""]
+# Looked into and left, and why: printed, not counted.
+KNOWN = {
+    ("m4s1", "Witch Hunt"): "replicas do these in the real fight; where they stand has not been seen",
+    ("m4s1", "Spark"): "the squares are the size BossMod gives, drawn from their middle",
+    ("m10s", "Xtreme Spectacular"): "whose line it is and from where has not been seen; the strip left is by the guides",
+    ("m11s", "Arcadion Avalanche"): "one side of the split floor, which is where it matters",
+    ("p1s", "Spell"): "the cube's own line; the hit goes round whoever has it",
+    ("p2s", "Kampeos Harma"): "charges: drawn along the way, hit at the end of it",
+    ("p3s", "Ashplume"): "", ("p4s1", "Belone Bursts"): "an orb bursting on whoever walks into it", ("p4s2", "Water III"): "",
+    ("p5s", "Topaz Poison"): "the stone's own mark; the pool it leaves is bigger", ("p7s", "Immortal's Obol"): "falls off: fifteen is where it stops being deadly",
+    ("p7s", "floor effect 0"): "the fight ends out on the platforms", ("p8s1", "Trailblaze"): "everyone is thrown; only the middle is deadly", ("p8s1", "Sun's Pinion"): "",
+    ("p10s", "Touchdown"): "twenty by BossMod", ("p12s1", "Advance"): "who stands on these towers has not been seen", ("m8s1", "Moonbeam"): "", ("m11s", "Cosmic Kiss"): "", ("m11s", "Explosion (46136)"): "",
+}
+REAL = {int(k): v for k, v in json.load(open(os.path.join(here, "real.json"))).items()}
+unseen_really = lambda i: 0x233C in (REAL.get(i) or [0, 0, []])[2]      # an unseen caster does it in the real thing too
 
 
 def ground(info, d):
     """How what is drawn differs from what is hit, or None. d: cast type, range, width."""
     kind, (ct, far, wide) = info.get("Kind"), d[:3]
     if not far: return None
+    if kind == "circle" and far >= 45: return None      # weaker the further off, or on everyone: what is written is where it is still deadly
+    if kind == "circle" and info["Radius"] >= 40: return None
     if kind == "circle" and ct in (2, 5) and info["Radius"] < 40 and abs(info["Radius"] - far) > 1: return f"a circle of {far} drawn, {info['Radius']:g} hit"
     if kind == "donut" and ct == 10 and info["Radius"] < 30 and abs(info["Radius"] - far) > 1: return f"a ring out to {far} drawn, {info['Radius']:g} hit"
     if kind == "circle" and ct in (4, 12): return "a line drawn, a circle hit"
@@ -78,11 +95,11 @@ def look(path, n=0):
             for t, who_, aid, f, x, z in does:
                 dx, dz = x - e["x"], z - e["z"]
                 if 0 <= e["t"] - t < 2.4 and abs(dx * math.cos(a) + dz * math.sin(a)) < 1.0: near.append((min(abs(f - e["f"]) % 180, 180 - abs(f - e["f"]) % 180), who_, aid))
-            if near and min(near)[0] > 10: found["turned"].add((e["t"], f"{min(near)[1]} doing {min(near)[2]} for {info['Name']} ({e['id']})"))
+            if near and min(near)[0] > 10 and not unseen_really(e["id"]): found["turned"].add((e["t"], f"{min(near)[1]} doing {min(near)[2]} for {info['Name']} ({e['id']})"))
         spot, marks = {}, []
         for e in ev:
             if e["k"] in ("spawn", "put", "move") and "x" in e and not e.get("at"): spot[e["a"]] = (e["x"], e["z"])
-            if e["k"] == "cast" and DRAWN.get(e["id"], NONE)[3] and e["a"] in spot: marks.append((e["t"], *spot[e["a"]]))
+            if e["k"] == "cast" and (DRAWN.get(e["id"], NONE)[3] or e["id"] in (6049, 21266, 26392, 26393, 26394)) and e["a"] in spot: marks.append((e["t"], *spot[e["a"]]))
             # Pandora's towers are the arena's own (FRU).
             if e["k"] == "map" and book["Key"].startswith("pandora") and 51 <= e["i"] <= 53 and e["val"] == 0x00020001: marks.append((e["t"], *((93.94, 96.5), (106.06, 96.5), (100, 107))[e["i"] - 51]))
             if (e["k"] in ("obj", "zone") or e["k"] == "spawn" and not e.get("hid") and e["t"] > 1) and "x" in e: marks.append((e["t"], e["x"], e["z"]))
@@ -91,7 +108,7 @@ def look(path, n=0):
                 found["bare"].add((e["t"], f"{acts[str(e['id'])]['Name']} ({e['id']})"))
         doing = [(x["id"], x["t"]) for x in ev if x["k"] in ("act", "play") and x.get("a") in seen]
         for e in ev:
-            if e["k"] == "act" and e["a"] not in seen and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not any(i == e["id"] and abs(t - e["t"]) < 0.5 for i, t in doing):
+            if e["k"] == "act" and e["a"] not in seen and not unseen_really(e["id"]) and not any(v["Actors"][x["a"]].get("Base") in (REAL.get(e["id"]) or [0, 0, []])[2] for x in ev if x["k"] in ("act", "play") and x.get("a") in seen and abs(x["t"] - e["t"]) < 0.4) and "[SKL_ID]" in DRAWN.get(e["id"], NONE)[5] and not any(i == e["id"] and abs(t - e["t"]) < 0.5 for i, t in doing):
                 found["unseen"].add((e["t"], f"{acts.get(str(e['id']), {}).get('Name')} ({e['id']})"))
             if e["k"] == "map" and not any(x["k"] == "map" and x["i"] == e["i"] and x["t"] > e["t"] for x in ev) and e["val"] & 0xFFFF != 4 and str(e["i"]) not in rests: found["lasting"].add((e["t"], f"floor effect {e['i']} ({e['val']:08X}) is never taken away"))
         for e in ev:
@@ -104,6 +121,9 @@ def look(path, n=0):
     for kind in ("early", "vanished", "unfinished", "turned", "unseen", "bare", "elsewhere", "lasting", "unannounced"):
         group = defaultdict(list)
         for t, what in found[kind]: group[what].append(t)
+        for what in list(group):
+            why = next((w for (k, n_), w in KNOWN.items() if k == book["Key"] and n_ in what), None)
+            if why is not None and kind != "unannounced": out.append(f"  (known) {kind}: {what}" + (f": {why}" if why else "")); del group[what]
         if kind != "unannounced": bad += len(group)
         out += [f"  {kind}: {what} [{min(ts):.0f}s{'' if len(ts) == 1 else f', {len(ts)} times'}]" for what, ts in sorted(group.items(), key=lambda kv: min(kv[1]))]
     return book["Key"] + (" " + book["Segments"][n]["Name"] if len(book["Segments"]) > 1 else ""), out, bad

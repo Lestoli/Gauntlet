@@ -1,8 +1,8 @@
-"""AAC Cruiserweight M3 (Savage), back in the first room: Brute Abombinator to the end."""
+"""AAC Cruiserweight M3 (Savage), down among the buildings still, the floor broken out square: Brute Abombinator to the end."""
 from m7_common import *
 
 T = 364.0
-FIGHT = Fight("m7s3", "M7S Part 3 - Brute Abombinator", 1261, 0x4783, "Brute Abombinator", 307.0, square=True, auto=42330, start=(0, 0))
+FIGHT = Fight("m7s3", "M7S Part 3 - Brute Abombinator", 1261, 0x4783, "Brute Abombinator", 307.0, center=(100.0, 5.0), y=-200.0, square=True, auto=42330, start=(0, 0), floors={0: 1, 1: 1})
 
 
 def swing(p, t, club):
@@ -36,7 +36,7 @@ def electro(p, t, w):
 
 
 def pull(p):
-    r = p.r
+    r = p.r; p.map(0.02, 1, 0x00020001)
     impact(p, 381.5 - T, 7)
     p.mark(393 - T, "Stoneringer 2")
     club = p.coin(); p.say_cast(395.3 - T, 42400 if club else 42401, 2.0)

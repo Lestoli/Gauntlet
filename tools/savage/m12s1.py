@@ -87,26 +87,41 @@ def pull(p):
     p.mark(203, "Grotesquerie: Act 3")
     p.say_cast(205.9, 48831, 3.0); p.target(209.0, False); p.say_cast(211.0, 48649, 2.0); p.status(206.5, ALL, 4764, 11.5)
     card = p.coin()
-    if card: hits = [(46246, 10, -12.5, -15), (46246, 10, -12.5, 5), (46246, 10, 12.5, -15), (46246, 10, 12.5, 5), (46244, 20, 0, -5)]; spots = [(-19.2, -13), (-19.2, 13), (19.2, -13), (19.2, 13), (-5.8, -14), (5.8, 14), (5.8, -14), (-5.8, 14)]
-    else: hits = [(46244, 20, 0, -15), (46244, 20, -10, -5), (46244, 20, 10, -5), (46244, 20, 0, 5)]; spots = [(-11.2, -6.2), (-11.2, 6.2), (11.2, -6.2), (11.2, 6.2), (-19, -14), (19, 14), (19, -14), (-19, 14)]
-    p.map(215.6, 0, 0x00200010 if card else 0x08000400)
+    # Five pieces of floor go, and what is left is four islands: the cardinals, or the corners. Four seconds on some of it is
+    # back; the rest stays gone for the better part of a minute.
+    if card: hits = [(46245, 15, -12.5, -15), (46245, 15, -12.5, 5), (46245, 15, 12.5, -15), (46245, 15, 12.5, 5), (46244, 20, 0, -5)]
+    else: hits = [(46244, 20, 0, -15), (46244, 20, 0, -5), (46244, 20, 0, 5), (46246, 10, -15, -5), (46246, 10, 15, -5)]
+    # Two to an island, corner to corner of it (T1 H1 T2 H2, then who shares with each).
+    if card: spots = [(-4, -14), (-19, 4), (11, 4), (-4, 6), (4, -6), (19, -4), (-11, -4), (4, 14)]
+    else: spots = [(-19, -6), (-19, 14), (11, -6), (11, 14), (-11, -14), (19, -14), (-11, 6), (19, 6)]
     for i, (aid, w, x, z) in enumerate(hits):
-        p.aoe(215.6, aid, rect(10, w), x, z, 180, s=1.0, name="Bring Down the House", base=330); p.zone(216.0, f"hole{i}", "rect", x, z + 5, w / 2, 5.0, d=9.0, why="fell through the floor")
-    seats = ["T1", "H1", "T2", "H2"] + DPS; p.go(215.4, dict(zip(seats, spots)), 218.2)
+        n = 208.7 + 0.3 * i; h = p.helper(n - 0.2, n + 3.2, x, z + 5); p.cast(n + 2.7, {20: 46240, 15: 46241, 10: 46242}[w], 2.7, by=h)
+        # The cracks under those five pieces (only this layout's slots are known from a recording).
+        if card: p.map(211.7 + 0.35 * i, 16 + i, 0x00010001); p.map(212.1 + 0.35 * i, 26 + i, 0x00010001); p.map(215.6, 16 + i, 0x00040004); p.map(215.6, 26 + i, 0x00040004)
+        p.aoe(215.6, aid, rect(10, w), x, z, 180, s=1.0, name="Bring Down the House", base=330); p.zone(216.0, f"hole{i}", "rect", x, z + 5, w / 2, 5.0, d=3.6, why="fell through the floor")
+    p.map(215.6, 0, 0x00020001 if card else 0x02000100); p.map(219.6, 0, 0x00200010 if card else 0x08000400); p.map(267.6, 0, 0x00080004 if card else 0x10000004)
+    gone = [(x, z, 5.0, 5.0) for x in (-15, 15) for z in (-10, 10)] if card else [(0, -10, 5.0, 5.0), (0, 10, 5.0, 5.0), (-15, 0, 5.0, 5.0), (15, 0, 5.0, 5.0)]
+    for i, (x, z, w, l) in enumerate(gone): p.zone(219.6, f"gap{i}", "rect", x, z, w, l, d=48.0, why="fell through the floor")
+    seats = ["T1", "H1", "T2", "H2"] + DPS; p.go(215.4, dict(zip(seats, spots)), 218.2, exact=True)
     p.spread(218.0, 46256, ALL, 9.0, name="Dramatic Lysis", base=170)
-    # What each leaves behind stands a way off: it is the partner's, across the same piece of floor or the next.
-    mate = [4, 7, 6, 5, 0, 3, 2, 1]
+    # What each leaves behind is the other's on that island.
+    mate = [4, 6, 5, 7, 0, 2, 1, 3]
     for i, m in enumerate(seats): q = spots[mate[i]]; p.tower(220.6, 47395, *q, 3.0, [m], s=1.8, name="Metamitosis", base=140); p.go(220.5, {m: q}, 220.8)
-    p.map(225.0, 0, 0x00020001); p.target(220.6, True)
-    for i, x in enumerate((-10, 10)): h = p.enemy(221.0, f"SH{i}", 0x4AFC, "Lindwurm", x, -17, 180, until=231.5); p.cast(226.9, 46247, 3.0, by=h, f=180); p.aimed(228.0, 46251, rect(60, 10), [TANKS[i]], x, -15, name="Split Scourge", base=600); p.go(228.0, {TANKS[i]: (x, -9)})
-    p.camp(227.9, [(HEALS + DPS, (0, 6))]); p.spread(230.4, 46248, HEALS + DPS, 5.0, name="Venomous Scourge", base=170); p.go(230.4, dict(zip(HEALS + DPS, [(-14, 10), (14, 10), (-5, 0), (5, 0), (-4.5, 13), (4.5, 13)])))
+    p.target(220.6, True); rest = HEALS + DPS; ways = [["H1", "D1", "D3"], ["H2", "D2", "D4"]]
+    for i, x in enumerate((-10, 10)): h = p.enemy(221.0, f"SH{i}", 0x4AFC, "Lindwurm", x, -17, 180, until=231.5); p.cast(226.9, 46247, 3.0, by=h, f=180); p.aimed(228.0, 46251, rect(60, 10), [TANKS[i]], x, -15, name="Split Scourge", base=600); p.go(228.0, {TANKS[i]: (x * (0.95 if card else 1.25), -9)}, exact=True)
+    if card: p.camp(227.9, [(rest, (0, 7))]); p.go(230.4, dict(zip(rest, [(-8, 12), (8, 12), (-11, 3), (11, 3), (0, 1), (0, 8)])), exact=True)
+    else:
+        p.camp(227.9, [(g, (x, 8)) for g, x in zip(ways, (-7.5, 7.5))])
+        p.go(230.4, {s: (x * k, z) for g, k in zip(ways, (-1, 1)) for s, (x, z) in zip(g, ((13.5, 8), (7.5, 1), (7.5, 14)))}, exact=True)
+    p.spread(230.4, 46248, rest, 5.0, name="Venomous Scourge", base=170)
+    p.camp(238.0, [(ALL, (0, 0))], 251.0)
     fixer(p, 239.6)
 
     p.mark(248, "Curtain Call")
     p.say_cast(251.7, 48832, 3.0); spotlights(p, (255.7, 257.6, 259.6, 261.6, 263.6))
     rot, bst = p.role(); p.status(252.5, rot, 4763, 14.5); p.status(252.5, bst, 4761, 14.5)
     left = p.coin(); s = -1 if left else 1; reach(p, 266.5, left, rot)
-    half = [(18, -10), (18, 9), (6.5, 0.5), (8, 13.5)]
+    half = [(16, 0), (7, -10), (7, 1), (7, 11)] if card else [(15.5, -10), (15.5, 10), (7.5, 0), (7.5, 13)]      # on what floor there is
     p.spread(266.65, 46252, rot, 6.0, name="Cell Shedding", base=140); p.spread(266.8, 46250, bst, 6.0, name="Dramatic Lysis", base=160)
     p.go(266.4, {**{m: (x * s, z) for m, (x, z) in zip(rot, half)}, **{m: (-x * s, z) for m, (x, z) in zip(bst, half)}}, 267.0)
     b = p.one([-1, 1]); p.aoe(279.4, 46239, circle(12), 9 * b, 0, s=2.5, name="Burst", base=300)

@@ -40,6 +40,8 @@ def breeze(p, t):
 
 def brand(p, cast, t, quarter=True):
     """The floor burns out from a cross; what is left is the corners between."""
+    # Only the going off (00080004) has been seen; that it comes on the way most do is a guess.
+    p.map(cast + 1.0, 0, 0x00020001); p.map(t + 0.5, 0, 0x00080004)
     p.say_cast(cast, 26318, 3.0); p.aoe(t, 28035, circle(5), 0, 0, s=12.0, name="Devouring Brand", base=300)
     for i in range(4): p.aoe(t, 26319, rect(20, 10), *at(90 * i, 20.0), 90 * i + 180, s=12.0, name="Devouring Brand", base=300)
 

@@ -3,7 +3,7 @@ from m7_common import *
 
 T = 158.0
 HOME = {"T1": (0, -8), "T2": (4, -7), "D1": (-4, -5), "D2": (4, -3), "H1": (-4, 4), "H2": (4, 4), "D3": (-3, 8), "D4": (3, 8)}
-FIGHT = Fight("m7s2", "M7S Part 2 - Brute Abombinator", 1261, 0x4783, "Brute Abombinator", 198.0, center=(100.0, 5.0), y=-200.0, radius=25.0, square=True, auto=42330, start=(0, -22), begin=12.0, homes=HOME)
+FIGHT = Fight("m7s2", "M7S Part 2 - Brute Abombinator", 1261, 0x4783, "Brute Abombinator", 198.0, center=(100.0, 5.0), y=-200.0, radius=25.0, square=True, auto=42330, start=(0, -22), begin=12.0, homes=HOME, floors={0: 1})
 WALLS = {0: (0, -25), 90: (12.5, 0), 180: (0, 25), 270: (-12.5, 0)}
 
 
@@ -36,6 +36,7 @@ def flare(p, t):
 
 def pull(p):
     r = p.r
+    p.map(0.02, 0, 0x00020001)
     p.zone(0.05, "room", "outrect", 0, 0, 12.5, 25.0, why="fell between the buildings")
     p.F.info(42367, "", 0, dict(Kind="none")); p.F.info(42368, "", 0, dict(Kind="none"))
     p.mark(168 - T, "Brutish Swing")

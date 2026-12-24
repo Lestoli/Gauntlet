@@ -617,7 +617,7 @@ public sealed class ReplayScript : IFightScript
                         arrived.SetPosition(new Placement(Local(e.x, e.z), Rot(e.f)));
                     continue;
                 }
-                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "obj" or "unobj" or "state" or "mark" or "walk" or "zone" or "unzone")
+                if (e.k is "spawn" or "gone" or "put" or "move" or "tg" or "weather" or "map" or "director" or "obj" or "unobj" or "state" or "mark" or "walk" or "zone" or "unzone")
                     try { Run(e); }
                     catch (Exception x) { Log($"{e.t:0.00} {e.k} (before the start) threw: {x.Message}"); }
                 continue;
@@ -718,7 +718,8 @@ public sealed class ReplayScript : IFightScript
     {
         // One of the simulator's own arenas is put back to its resting state by each run's start.
         if (floorStay == World.Map.Stay && GauntletCore.Store.Settings.Arena < 0)
-            foreach (var (slot, off) in floorOn) { World.Map.AddEffect(off, slot); Log($"floor effect {slot} was left on by the last run; off ({off:X8})"); }
+            // (A slot the fight itself rests in something is left to the resting state each run starts with.)
+            foreach (var (slot, off) in floorOn.Where(x => !GauntletCore.Store.Settings.FloorStates.ContainsKey(x.Key.ToString()))) { World.Map.AddEffect(off, slot); Log($"floor effect {slot} was left on by the last run; off ({off:X8})"); }
         floorOn.Clear();
     }
 
@@ -1926,6 +1927,10 @@ public sealed class ReplayScript : IFightScript
                 break;
             case "map":
                 Floor((byte)e.i, e.val);
+                break;
+            // What the duty tells the arena: some floors break on this rather than on a map effect.
+            case "director":
+                World.Map.DirectorUpdate(e.id, e.val);
                 break;
             case "ctl":
                 if (Enemy(e.a) is { } told && e.p is { Length: >= 4 } p) told.ActorControl.Send((uint)e.c, (uint)p[0], (uint)p[1], (uint)p[2], (uint)p[3]);

@@ -146,6 +146,7 @@ def pull(p):
     p.mark(172, "Tactical Pack")
     p.move(172.4, BOSS, 0, -9); p.say_cast(177.7, 41928, 3.0); p.target(179.7, False)
     p.raid(186.8, 41949, 0, 330, "Howling Havoc")
+    p.map(181.7, 1, 0x00200010); p.map(187.3, 1, 0x00020001); p.map(237.0, 1, 0x00080004); p.zone(187.4, "middle", "circle", 0, 0, 8.0, d=49.4, why="fell through the middle")
     wind = p.enemy(181.0, "PW", 0x472B, "Wolf of Wind", -9, 0, 90, until=249.0, hp=8.5, add=True)
     stone = p.enemy(181.0, "PS", 0x4731, "Wolf of Stone", 9, 0, 270, until=249.0, hp=8.5, add=True)
     p.cast(186.8, 41947, 5.0, by=wind); p.cast(186.8, 41948, 5.0, by=stone)

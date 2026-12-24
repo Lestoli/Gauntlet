@@ -147,7 +147,7 @@ def pull(p):
     a = p.coin(); flip(p, 226.9, a)
     p.say_cast(232.6, 42836, 3.5)
     # Two tiles wide and one deep, walking south; the next row of them is a column over.
-    col = p.coin()
+    col = p.coin(); p.map(232.9, 4, 0x02000200 if col else 0x00800080); p.map(274.0, 4, 0x00080004)
     for n in range(12):
         t = 236.4 + 2.0 * n
         for k in range(0, n + 1, 3):

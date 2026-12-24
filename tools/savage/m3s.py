@@ -74,7 +74,7 @@ def dive(p, t, near=None, spread=None):
 def barrage(p, t):
     """Towers that throw you to the next: two of four, four of two, one of all. t: the first."""
     p.say_cast(t - 11.1, 37883, 4.0)
-    f = p.one([0, 90])
+    f = p.one([0, 90]); p.map(t - 10.1, 0x0E if f == 0 else 0x0F, 0x00020001); p.map(t + 0.5, 0x0E if f == 0 else 0x0F, 0x00080004)
     lps = [G1, G2]
     corners = [(-11, 11), (11, 11)]
     where = {}
@@ -173,6 +173,7 @@ def pull(p):
 
     p.mark(293, "Fusefield")
     p.say_cast(297.0, 37870, 4.0); p.say_cast(303.1, 37871, 3.0)
+    p.map(296.2, 0x13, 0x00020001); p.map(305.3, 0x13, 0x00200010); p.map(345.4, 0x13, 0x00080004); p.zone(305.5, "fuse", "circle", 0, 0, 5.0, d=39.9, why="stepped in the sparks")
     order = p.mix(SUP[:2] + DPS[:2]) + p.mix(SUP[2:] + DPS[2:])
     first = order[:4]
     p.status(303.2, order[:4], 4020, 25.0); p.status(303.2, order[4:], 4020, 47.0)

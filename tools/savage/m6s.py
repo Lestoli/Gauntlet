@@ -150,7 +150,7 @@ def pull(p):
 
     p.mark(424, "River and storm")
     p.move(426.1, BOSS, 0, -14)
-    p.say_cast(428.3, 42595, 1.0); p.map(434.0, 4, 0x00800040)
+    p.say_cast(428.3, 42595, 1.0); p.map(434.0, 4, 0x00800040); p.map(441.1, 4, 0x00200010)
     fire = p.coin()
     p.cast(448.4, 42631 if fire else 42633, 6.0)
     f = p.one(CARD); half = [-17.5, -10.5, -3.5]
@@ -181,7 +181,7 @@ def pull(p):
     p.camp(515.8, [(ALL, (0, 0))], 520.7)
 
     p.mark(526, "Lava")
-    p.say_cast(529.9, 42649, 1.0); p.map(536.0, 4, 0x02000100)
+    p.say_cast(529.9, 42649, 1.0); p.map(536.0, 4, 0x02000100); p.map(543.1, 5, 0x00020001)
     # Three islands; bridges join them. A pair or three to an island, dropping cream as they go round it.
     isles = [at(54, 13.0), at(174, 13.0), at(294, 13.0)]
     teams = [["T1", "D1"], ["T2", "D2", "H2", "D4"], ["H1", "D3"]]
@@ -213,7 +213,7 @@ def pull(p):
     thunder(p, 589.3)
     for i, (g, q) in enumerate(zip((["T1", "D1"], ["T2", "D2"], ["H1", "D3"], ["H2", "D4"]), ((-12, -8), (-2, -8), (-12, -16.5), (-2, -16.5)))):
         p.tower(591.3, 42659, *q, 3.0, g, name="Explosion", base=130); p.camp(591.3, [(g, q)])
-    p.map(594.0, 4, 0x00080004)
+    p.map(594.0, 4, 0x00080004); p.map(594.0, 5, 0x00080004)
     p.raid(596.3, 42684, 5.0, 360, "Mousse Mural")
     p.mark(600, "Repeats")
     mousse(p, 607.3); riot(p, 620.6); p.move(625.8, BOSS, 0, 0)

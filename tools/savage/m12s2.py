@@ -52,7 +52,7 @@ def bursts(p, t, seats, aid=46311, r_=15.0, spots=None):
 
 
 def pull(p):
-    r = p.r
+    r = p.r; idyllic.enter(p)
     p.raid(15.7, 46376, 5.0, 380, "Arcadia Aflame"); p.move(22.9, BOSS, 0, 0)
     p.mark(24, "Replication 1"); p.say_cast(28.0, 46296, 3.0); magic(p, 39.7, "A"); kick(p, 45.3); magic(p, 61.0, "B"); sobat(p, 70.0)
 

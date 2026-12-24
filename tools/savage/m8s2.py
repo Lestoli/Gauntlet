@@ -4,7 +4,7 @@ from lib import *
 T = 642.0
 PLAT = [180, 252, 324, 36, 108]
 HOME = {"T1": at(180, 13.5), "T2": at(182, 13.8), "D1": at(168, 14.5), "D2": at(192, 14.5), "H1": at(170, 19), "H2": at(190, 19), "D3": at(176, 21), "D4": at(184, 21)}
-FIGHT = Fight("m8s2", "M8S Part 2 - Howling Blade", 1263, 0x472E, "Howling Blade", 396.0, y=-150.0, radius=27.0, auto=42227, start=(0, 0), begin=20.0, homes=HOME)
+FIGHT = Fight("m8s2", "M8S Part 2 - Howling Blade", 1263, 0x472E, "Howling Blade", 396.0, y=-150.0, radius=27.0, auto=42227, start=(0, 0), begin=20.0, homes=HOME, floors={0x16 + i: 1 for i in range(5)})
 
 
 def on(i, dr=0.0, dx=0.0):
@@ -49,8 +49,8 @@ def pull(p):
         """A platform goes."""
         p.say_cast(t - 1.0, cast, 4.0); p.aoe(t, aid, circle(8), *on(i), s=s, name="Mooncleaver", base=400)
         p.zone(t + 0.4, f"gone{i}", "circle", *on(i), 8.6, d=back - t, why="that platform is gone")
-        p.map(t, 0x16 + i, 0x00020001)
-        if back < 395: p.map(back, 0x16 + i, 0x00080004)
+        p.map(t, 0x16 + i, 0x00080004)      # on is the platform being there
+        if back < 395: p.map(back, 0x16 + i, 0x00020001)
 
     quake(662.3 - T); p.mark(665 - T, "Ultraviolent Ray 1"); ray(674.3 - T); bite(685.3 - T); blow(697.4 - T); ray(707.4 - T); quake(718.4 - T)
 

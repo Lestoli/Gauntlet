@@ -12,13 +12,20 @@ TOWER = dict(wind=0x1EBF25, dark=0x1EBF26, earth=0x1EBF27, fire=0x1EBF28)
 STILL = dict(Status=BLOODED, Percent=70.0, Why="moved while Hot-blooded")
 LAYOUTS = ({(-1, -1): "earth", (1, -1): "wind", (-1, 1): "dark", (1, 1): "fire"}, {(-1, -1): "wind", (1, -1): "earth", (-1, 1): "fire", (1, 1): "dark"})
 ISLES = 33      # the map effect that turns the room into two platforms
+# Part 2's room, as the duty recording has it the moment part 2 begins: sky 105 and these five floor effects. The state each rests in.
+ROOM = {0: 0x4000, 1: 1, 31: 1, 32: 1, ISLES: 1}
+SKY, RED, BLUE = 105, 106, 107
+
+
+def enter(p, t=0.02):
+    p.sky(t, SKY, 0.0); [p.map(t, i, v) for i, v in ((0, 0x20004000), (1, 0x00020001), (ISLES, 0x00020001), (31, 0x00010001), (32, 0x00020001))]
 LENGTH = 217.0
-FIGHT = Fight("idyllic", "Idyllic Dream (M12S)", 1327, 0x4B02, "Lindwurm II", LENGTH, auto=46367, hp=130.0, start=(0, 0), floors={ISLES: 1}, still=STILL, cleanse=[DOOM])
+FIGHT = Fight("idyllic", "Idyllic Dream (M12S)", 1327, 0x4B02, "Lindwurm II", LENGTH, auto=46367, hp=130.0, start=(0, 0), floors=ROOM, still=STILL, cleanse=[DOOM])
 
 
 def dream(p, O):
     T = lambda s: O + s; F = p.F; r = p.r
-    F.still, F.cleanse = STILL, [DOOM]; F.grab = [368, 369]; F.floors.setdefault(ISLES, 1)
+    F.still, F.cleanse = STILL, [DOOM]; F.grab = [368, 369]; F.floors.update(ROOM)
     def go(t, where, until=None, exact=True): p.go(T(t), where, T(until or t + 0.3), exact=exact)
     def bunch(seats, x, z, k=0.7): return {s: (x + k * a, z + k * b) for s, (a, b) in zip(seats, ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1)))}
     def linked(key, write, when=None):
@@ -35,8 +42,14 @@ def dream(p, O):
         """Two platforms where the room was, and back."""
         if first: p.map(T(t - 9.1), ISLES, 0x00200010)
         p.map(T(t), ISLES, (0x00800040 if first else 0x02000040) if on else 0x01000001)
+        p.map(T(t), 32, 0x00080004 if on else 0x00020001)
         if on: p.zone(T(t + 0.4), "isles", "islands", 0, 0, 10.0, 14.0, f=270, d=on - t - 0.4, count=2, why="fell between the platforms")
     p.mark(T(0), "Idyllic Dream")
+    # Every Twisted Vision turns the room over, red and blue by turns; five seconds before each the middle shows it coming.
+    for n, t in enumerate((10.0, 31.2, 49.8, 75.5, 104.2, 134.9, 170.8, 186.1, 193.5)):
+        red = n % 2 == 0
+        if n: p.map(T(t - 5.3), 1, 0x02000400 if red else 0x00200040)
+        p.map(T(t), 1, 0x00080010 if not n else 0x08000010 if red else 0x00800100); p.sky(T(t), RED if red else BLUE)
     p.raid(T(8.8), 46345, 5.0, 360, "Idyllic Dream")
 
     # ---- a clone for everyone: four at once on the cardinals or between them, then the other four
@@ -206,4 +219,4 @@ def dream(p, O):
     p.raid(T(210.7), 46345, 5.0, 360, "Idyllic Dream")
 
 
-def pull(p): dream(p, 0.0)
+def pull(p): enter(p); dream(p, 0.0)

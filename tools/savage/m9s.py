@@ -9,7 +9,7 @@ def hardcore(p, t, big):
     """A blast round each tank, small or large."""
     p.say_cast(t - 2.0, 45914, 3.0); p.icon(t - 5, TANKS, 468)
     p.spread(t, 45952 if big else 45951, TANKS, 15.0 if big else 6.0, name="Hardcore", s=5.0, base=950)
-    if big: p.go(t, {"T1": (-18, -18), "T2": (18, -18)}); p.camp(t, [(HEALS + DPS, (0, 14))])
+    if big: p.go(t, {"T1": (-13.2, -13.2), "T2": (13.2, -13.2)}); p.camp(t, [(HEALS + DPS, (0, 14))])
     else: p.go(t, {"T1": (-8, -8), "T2": (8, -8)}); p.camp(t, [(HEALS + DPS, (0, 6))])
 
 
@@ -85,8 +85,8 @@ def pull(p):
 
     p.mark(62, "Coffinmaker")
     # The room is cut down to its middle strip, and the saw eats a quarter of that at a time.
-    p.map(61.0, 0x0F, 0x00020001)
-    for i, x in enumerate((-15.0, 15.0)): p.zone(64.5, f"side{i}", "rect", x, 0, 5.0, 21.0, d=73.0, why="walked into the saws")
+    p.map(61.0, 0x0F, 0x00020001); p.map(64.5, 0, 0x00020001)
+    for i, x in enumerate((-15.0, 15.0)): p.zone(64.5, f"side{i}", "rect", x, 0, 5.0, 21.0, d=74.5, why="walked into the saws")
     p.target(67.5, False)
     c = p.enemy(66.5, "COFFIN", 0x4AE0, "Coffinmaker", 0, -24, 180, until=138.0, hp=13.0, add=True)
     lanes = (-7.5, -2.5, 2.5, 7.5)
@@ -95,7 +95,7 @@ def pull(p):
         row = {67.9: 0, 85.3: 1, 102.6: 2}.get(t)
         if aid is None:
             p.cast(t - 0.5, 46853, 4.5, by=c); p.aoe(t, 45927, rect(10, 20), 0, -20 + 10 * row, 180, s=5.0, name="Dead Wake", base=400)
-            p.zone(t + 0.6, f"row{row}", "rect", 0, -15 + 10 * row, 10.0, 5.0, d=137.5 - t, why="walked into the saws"); p.move(t + 0.6, c, 0, -14 + 10 * row, 180)
+            p.zone(t + 0.6, f"row{row}", "rect", 0, -15 + 10 * row, 10.0, 5.0, d=138.4 - t, why="walked into the saws"); p.map(t + 0.6, 0x11, (0x00020001, 0x00200010, 0x00800040)[row]); p.move(t + 0.6, c, 0, -14 + 10 * row, 180)
             continue
         top = -10 + 10 * (0 if t < 80 else 1 if t < 100 else 2)
         deep = top + 6 if t < 100 else top + 5
@@ -106,12 +106,16 @@ def pull(p):
             for l in hit: p.aoe(w, aid, rect({45928: 32, 45929: 22, 45930: 12}[aid], 5), l, top, 180, s=5.0, name="Coffinfiller", base=230)
             p.camp(w, [(ALL, (keep, deep))], w + 0.15, exact=True)
         if t in (75.1, 109.8): p.cast(t, 46854, 5.0, by=c)
-    p.target(120.1, True); p.map(139.0, 0x0F, 0x00080004)
+    p.target(120.1, True); [p.map(139.0, i, 0x00080004) for i in (0x0F, 0x11, 0)]
     p.move(120.2, BOSS, 0, 15); screech(p, 137.9); p.move(143.2, BOSS, 0, 0)
     p.mark(145, "Crowd Kill")
     p.say_cast(152.3, 45886, 0.5); p.raid(157.3, 45933, 0, 380, "Crowd Kill")
     p.say_cast(171.3, 45889, 5.0); p.raid(172.6, 45936, 0, 380, "Finale Fatale")
 
+    def round_(t, until):
+        """The corners go."""
+        p.map(t, 0x10, 0x00020001); p.map(until, 0x10, 0x00080004); p.zone(t + 0.4, f"round{int(t)}", "donut", 0, 0, 40.0, 20.0, d=until - t - 0.4, why="walked off the edge")
+    round_(172.7, 271.4); round_(390.3, 569.8)
     def pulses(t, n=8):
         for s in p.mix(ALL)[:n]: p.drop(t - 4.05, f"PP{int(t)}{s}", s); p.aoe(t, 45939, circle(5), s=4.0, name="Pulping Pulse", mark=f"PP{int(t)}{s}", base=150)
     pulses(176.2, 4)
@@ -125,7 +129,7 @@ def pull(p):
     for n, (t, c0) in enumerate(zip((192.3, 194.3, 196.3, 198.3), (one, two, two, one))):
         p.icon(t - 5, prs[n], 652)
         for i, s in enumerate(prs[n]):
-            q = at(c0 + 180 * i + (-9 * way if n % 2 else 4 * way), 24.5)
+            q = at(c0 + 180 * i + (-9 * way if n % 2 else 4 * way), 19.0)
             p.spread(t, 45970, [s], 6.0, name="Aetherletting", s=5.0, base=170); p.go(t, {s: q}, exact=True)
             k = f"AE{n}{i}"; p.drop(t, k, s); p.aoe(t + 14.4, 45971, cross(40, 10), s=14.0, name="Aetherletting", mark=k, base=280)
     p.camp(206.4, [(ALL, (0, 0))], 213.0)
@@ -135,8 +139,11 @@ def pull(p):
     p.say_cast(268.0, 45892, 2.8); p.raid(271.3, 45938, 0, 380, "Insatiable Thirst"); p.move(274.1, BOSS, 0, 0); screech(p, 283.1)
 
     p.mark(288, "Flails and saws")
+    # The room is cut down to the middle strip for this too.
+    p.map(283.4, 0x0F, 0x00020001); p.map(286.9, 0, 0x00020001); p.map(356.6, 0x0F, 0x00080004); p.map(356.6, 0, 0x00080004)
+    for i, x in enumerate((-15.0, 15.0)): p.zone(286.9, f"side{i}", "rect", x, 0, 5.0, 21.0, d=69.7, why="walked into the saws")
     for n, t in enumerate((295.3, 313.4, 331.5)):
-        sides = [(-14, 0), (14, 0)] if n % 2 == 0 else [(0, -16), (0, 16)]
+        sides = [(0, -16), (0, 16)] if n % 2 == 0 else [(-6, 15), (6, -15)]
         for i, (x, z) in enumerate(sides):
             p.tower(t, 45963, x, z, 3.0, [TANKS[i]], s=7.0, name="Plummet", base=330); p.go(t, {TANKS[i]: (x, z)})
             p.enemy(t + 0.2, f"FL{n}{i}", 0x4AE1, "Fatal Flail", x, z, 180, until=t + 16.0, hp=1.8, add=True)

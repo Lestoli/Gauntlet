@@ -1,7 +1,7 @@
 """AAC Heavyweight M2 (Savage): Red Hot and Deep Blue."""
 from lib import *
 
-FIGHT = Fight("m10s", "M10S - Red Hot and Deep Blue", 1323, 0x4B57, "Red Hot", 598.0, square=True, auto=48639, start=(-4, -5), hp=92.0,
+FIGHT = Fight("m10s", "M10S - Red Hot and Deep Blue", 1323, 0x4B57, "Red Hot", 598.0, square=True, auto=48639, start=(-4, -5), hp=92.0, floors={1: 1},
               homes={"T1": (-7, -8), "T2": (7, -8), "D1": (-6, -1), "D2": (6, -1), "H1": (-6, 5), "H2": (6, 5), "D3": (-3, 8), "D4": (3, 8)})
 RED, BLUE = BOSS, "0.0:BLUE"
 W, E_ = G1, G2            # the fire side and the water side
@@ -89,7 +89,8 @@ def insane(p, t, n, second=False):
         p.say_cast(t - 3.0, c, 5.9 if n == 0 else 3.9, by=who)
         x = 12.0 * sx; p.move(t - 1.6, who, x, z)
         k = p.one(["spread", "stack", "tank"]); w = t + 1.1
-        p.map(t - 5.5, 0x0E + {-13: 0, 0: 3, 13: 6}[z] + (0 if fire else 2), {("spread", 0): 0x00020001, ("stack", 0): 0x00200010, ("tank", 0): 0x00800040, ("spread", 1): 0x02000100, ("stack", 1): 0x08000400, ("tank", 1): 0x20001000}[(k, int(fire))])
+        slot = 0x0E + {-13: 0, 0: 3, 13: 6}[z] + (0 if fire else 2); p.map(w + 0.4, slot, 0x00080004)
+        p.map(t - 5.5, slot, {("spread", 0): 0x00020001, ("stack", 0): 0x00200010, ("tank", 0): 0x00800040, ("spread", 1): 0x02000100, ("stack", 1): 0x08000400, ("tank", 1): 0x20001000}[(k, int(fire))])
         face = 90 * sx
         def spot(d, r): u, v = at(face + d, r); return (max(-19.3, min(19.3, x + u)), max(-19.3, min(19.3, z + v)))
         if k == "spread":
@@ -177,7 +178,7 @@ def pull(p):
     dare(p, 321.9)
 
     p.mark(325, "Watery Grave")
-    p.move(326.7, RED, -4, -5); p.cast(333.8, 46563, 5.0, by=BLUE); p.map(333.0, 1, 0x00020001)
+    p.move(326.7, RED, -4, -5); p.cast(333.8, 46563, 5.0, by=BLUE); p.map(330.5, 1, 0x00200010); p.map(335.5, 1, 0x00800040)
     p.zone(335.5, "round", "donut", 0, 0, 40.0, 20.0, d=57.0, why="washed off the edge")
     two = [p.one(HEALS), p.one(RANGED)]; free = [s for s in ALL if s not in two]
     p.tower(334.8, 46564, 0, 0, 6.0, two, s=6.0, name="Deep Aerial", base=150); p.camp(334.7, [(two, (0, 0))], 391.0); p.camp(334.7, [(free, (0, 13))])
@@ -196,7 +197,7 @@ def pull(p):
         p.aimed(t + 0.5, 46545, rect(60, 8), [s], x, z, name="Xtreme Wave", base=170); p.aimed(t + 0.5, 46546, rect(60, 8), [o], u, v, name="Xtreme Wave", base=170)
         p.go(t + 0.4, {s: at(a + 130, 18.5), o: at(a + 270, 18.5)}); p.camp(t + 0.4, [([w for w in free if w not in (s, o)], at(a + 210, 14.0))])
         p.raid(t + 2.1, 44487, 0, 170, "Scathing Steam", by=RED)
-    p.target(390.6, True); p.target(390.6, True, BLUE); p.map(391.5, 1, 0x00080004); p.move(390.8, RED, -4, -5); p.move(390.8, BLUE, 4, -5)
+    p.target(390.6, True); p.target(390.6, True, BLUE); p.map(392.5, 1, 0x00020001); p.move(390.8, RED, -4, -5); p.move(390.8, BLUE, 4, -5)
     dare(p, 398.7)
 
     p.mark(402, "Split")

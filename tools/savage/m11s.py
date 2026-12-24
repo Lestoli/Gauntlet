@@ -82,6 +82,7 @@ def omen(p, t):
 
 def pull(p):
     r = p.r
+    p.director(0.02, 0x01)
     p.zone(0.05, "floor", "outrect", 0, 0, 20.0, 20.0, d=361.7, why="fell off the edge")
     crown = lambda t: p.raid(t, 46086, 5.0, 360, "Crown of Arcadia")
     crown(10.6)
@@ -140,7 +141,7 @@ def pull(p):
     p.zone(362.0, "wide", "outrect", 0, 0, 26.0, 20.0, d=117.0, why="fell off the edge"); p.zone(362.6, "gap", "rect", 0, 0, 6.0, 20.5, d=116.0, why="fell down the middle")
     west, east = list(G1), list(G2)
     sx = {**{s: -16 for s in west}, **{s: 16 for s in east}}
-    p.map(362.0, 0x16, 0x00020001)
+    p.director(362.0, 0x02)
     p.say_cast(375.9, 46144, 5.0)
     def towers(t, cross_=True, safe=None):
         nonlocal sx
@@ -154,9 +155,11 @@ def pull(p):
             if safe is None: sx[s] = -sx[s]
             else: sx[s] = safe
     towers(389.0)
+    out = p.coin()      # the portals come in two pairs, one and then the other: 0x16 with 0x18, 0x17 with 0x19
     for t in (403.9, 436.0):
         p.cast(t - 1.0, 46150, 8.0)
-        lanes = [p.one([-21, -11]), p.one([11, 21])]
+        lanes = [-21, 11] if out == (t < 420) else [-11, 21]
+        for x in lanes: k = {-21: 0x16, -11: 0x17, 11: 0x18, 21: 0x19}[x]; p.map(t - 8.0, k, 0x00200010); p.map(t + 1.0, k, 0x00080004)
         for x in lanes: p.aoe(t, 46146, rect(60, 10), x, -25, 180, name="Majestic Meteorain", base=280)
         for m in (3.9, 1.9, -0.2):
             for s in p.mix(ALL)[:3]: k = f"MM{int(t)}{int(m)}{s}"; p.drop(t - m - 3.05, k, s); p.aoe(t - m, 46145, circle(6), s=3.0, name="Majestic Meteor", mark=k, base=160)
@@ -176,8 +179,9 @@ def pull(p):
     safe = p.one([-16, 16]); towers(458.8, safe=safe)
     p.say_cast(459.1, p.one([46154, 46156, 46158, 46160]), 6.0)
     p.aoe(468.7, 46155 if safe > 0 else 46159, rect(20.5, 40), -5.5 if safe > 0 else 5.5, 0, 270 if safe > 0 else 90, s=9.0, name="Arcadion Avalanche", base=400)
+    p.director(469.2, 0x08 if safe > 0 else 0x10); p.zone(469.6, "side", "rect", -safe, 0, 10.0, 20.5, d=9.6, why="that side is gone")
     p.camp(468.5, [(ALL, (safe, 0))]); p.camp(478.0, [(ALL, (8 if safe > 0 else -8, 0))], 479.5)
-    p.zone(479.2, "again", "outrect", 0, 0, 20.0, 20.0, why="fell off the edge"); crown(479.4); p.map(479.4, 0x16, 0x00080004)
+    p.zone(479.2, "again", "outrect", 0, 0, 20.0, 20.0, why="fell off the edge"); crown(479.4); p.director(479.4, 0x01)
     p.mark(484, "Great Wall of Fire 2"); wall(p, 490.7); omen(p, 513.1); crown(521.8)
 
     p.mark(527, "Ecliptic Stampede")

@@ -2,7 +2,7 @@
 from lib import *
 
 HOME = {"T1": (-3, -9), "T2": (3, -9), "D1": (-6, -7), "D2": (6, -7), "H1": (-5, 4), "H2": (5, 4), "D3": (-9, 1), "D4": (9, 1)}
-FIGHT = Fight("m4s2", "M4S Part 2 - Wicked Thunder", 1232, 0x43AE, "Wicked Thunder", 418.0, center=(100.0, 165.0), square=True, auto=36446, start=(0, -22), begin=12.0, homes=HOME)
+FIGHT = Fight("m4s2", "M4S Part 2 - Wicked Thunder", 1232, 0x43AE, "Wicked Thunder", 418.0, center=(100.0, 165.0), square=True, auto=36446, start=(0, -22), begin=12.0, homes=HOME, floors={17: 1})
 T = 390.0        # the first half's length: times below are the whole fight's
 HALF = cone(60, 180)
 
@@ -114,7 +114,7 @@ def pull(p):
     p.mark(576 - T, "Flame Slash")
     p.cast(583.9 - T, 38420, 6.0, f=180.0)
     aoe(584.9 - T, 38421, rect(40, 20), 0, -20, 180, s=7.0, name="Flame Slash", base=350)
-    p.zone(585.8 - T, "split", "rect", 0, 0, 10.0, 16.0, d=43.0, why="fell through the middle")
+    p.zone(585.8 - T, "split", "rect", 0, 0, 10.0, 16.0, d=46.6, why="fell through the middle")
     p.map(585.0 - T, 17, 0x00020001); p.map(632.5 - T, 17, 0x00400001)
     p.camp(584.8 - T, [(G1, (-15, 0)), (G2, (15, 0))])
     p.say_cast(589.0 - T, 38422, 2.0)

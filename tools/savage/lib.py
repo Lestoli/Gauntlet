@@ -339,6 +339,10 @@ class Pull:
         for seat in ([seats] if isinstance(seats, str) else seats): self.E(t, "icon", who=seat, id=iid)
     def tether(self, t, a, b, tid, d): self.E(t, "tether", a=a, b=b, id=tid, d=d)
     def map(self, t, i, val): self.E(t, "map", i=i, val=val)
+    def sky(self, t, wid, fade=1.0): self.E(t, "weather", id=wid, d=fade)
+    def director(self, t, val, cat=0x8000000D):
+        """What the duty itself tells the arena (some floors break on this, not on a map effect)."""
+        self.E(t, "director", id=cat, val=val)
 
     # ---- the floor
     def zone(self, t, key, kind, x, z, s, l=0.0, f=0.0, d=0.0, kills=True, hurts=None, why=None, mark=None, count=None):

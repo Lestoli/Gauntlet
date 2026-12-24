@@ -165,3 +165,14 @@ Four checks, all on every key in check.txt: `score.py` (played), `looks.py` (see
 An add must not be called H1, H2… or K: those are the unseen casters and the boss (P4S part 2 had eleven that were).
 Ravenous Reach (M12S) is from ten yalms behind the middle, sideways (46234/46953 east, 46235/46954 west), by the recording.
 
+
+## Party cooldowns, and healers who look ahead (24 December)
+
+- `PartyPlan` places the party's cooldowns over every hit still to come, after the tanks have had theirs (`TankPlan`): each goes where
+  it takes the most off the whole fight's danger. The harness prints both plans; `DEATH`/`FELL` lines say how hard the hit was, what
+  barrier and health it went into, and what mitigation was up.
+- Reprisal did nothing, for bots or players, until this: its tooltip reads "damage dealt by nearby enemies" now.
+- Shapes going off (Forsaken) hit tanks for a share of their own health. They hit in points now, less a tank's defences.
+- `Doomed` / `Short` / `Aimed` in BotRotation: who the healers save first.
+- Still thin: Chaos and Exdeath from 4:00 on (black holes), where about half the test pulls lose somebody.
+- UCoB ends with Grand Octet. The recordings go on for half a minute into Twintania and Nael together; nothing after that has been seen.

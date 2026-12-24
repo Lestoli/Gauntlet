@@ -79,3 +79,15 @@ presses has to score 0.
 (the game's can differ from ModelChara x Scale) show up at 0.7 or 1.3. In the harness, T1 is the
 local player, walked by the sim's debug control rather than the strat, so it stands in for a person:
 mechanics the bots plan around a player's position get exercised there.
+
+## truth.py: an ultimate as played, against its recordings
+
+`python3 tools/verify/truth.py tools/verify/ref/<key>.truth.json.gz <trace or film json> --config tools/verify/<key>.check.json [--segment NAME]`
+
+Lines each pull up with the recordings by the casts they share, then compares everything a client is sent: casts, hits, spawns,
+moves, jumps, statuses on the party and the bosses, head markers, tethers, floor effects, objects and what they are told to do, skies.
+MISSING / EXTRA / EARLY / LATE / COUNT / LENGTH / BODY (somebody else does it) / MOVE / SELDOM (not in every pull of ours).
+Sets the fight rolls (Future's End or Past's End, front or back halves, the five dragons) count as one: `ROLLED`.
+Differences that are meant are in `KNOWN`, with why. check.yml runs it for every ultimate it plays; its lines start with `TRUTH`.
+The reference files hold events only (no players' names): UCoB from four recordings of the 21st and 22nd of December, Dancing Mad from
+the pulls of the 10th to the 15th. Only three of those reach Chaos and Exdeath, and none goes past 5:13 into it.

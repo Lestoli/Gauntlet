@@ -37,6 +37,9 @@ public sealed class ReplayScript : IFightScript
         // Whose shape it takes ("U3": whoever that clone was bound to).
         public string? Copies;
         public uint[][] Wears = [];
+        // One that is dressed as a person is: what is in its hand, and what it has on.
+        public ulong Hand;
+        public uint[] Dress = [];
         public int Parts = -1; }
 
     public sealed class ActionInfo
@@ -209,7 +212,8 @@ public sealed class ReplayScript : IFightScript
         public List<Event> Events = [];
     }
 
-    public sealed class Segment { public string Name = ""; public float Start; public List<Variant> Variants = []; }
+    // Radius, Square: this stretch's own room, where they are not all the same (Dragonsong's Reprise).
+    public sealed class Segment { public string Name = ""; public float Start; public List<Variant> Variants = []; public float Radius; public bool Square; }
 
     // An attack that has to be taken several times (a black hole's beam): each hit moves its target one status
     // on, and the one after the last takes the crust off - or kills, with no crust left to take.
@@ -533,6 +537,7 @@ public sealed class ReplayScript : IFightScript
         WatchTanks();
         Spread();
         Burning();
+        Washing();
         Cleansing();
         Leash();
         Widen(zones.Values.Any(z => z.E.n == "islands" && z.E.v && Now >= z.From && Now < z.Until));
@@ -760,6 +765,7 @@ public sealed class ReplayScript : IFightScript
         PartyHealth.JustLeft.Clear();
         pullSeed = Random.Shared.Next();
         marks.Clear();
+        washing.Clear();
         stretchBoss = null;
         picked.Clear();
         pickedFor.Clear();
@@ -811,6 +817,7 @@ public sealed class ReplayScript : IFightScript
         gated.RemoveAll(g => !g.IsActive);
         segment = index;
         baseAt = start;
+        if (file!.Segments[index] is { Radius: > 0f } room) Room(room.Radius, room.Square);
         var versions = file!.Segments[index].Variants;
         now = versions.Count == 0 ? null : versions[H.Random(versions.Count)];
         if (now != null && file.Coins.Count > 0) now = Tossed(now);
@@ -2160,7 +2167,12 @@ public sealed class ReplayScript : IFightScript
                     Log($"mark {e.a}: {furthest.Slot} is the furthest");
                     break;
                 }
-                if (e.a != null && e.who != null && Seat(e.who) is { } markedSeat) marks[e.a] = markedSeat.Position with { Y = Middle.Y };
+                if (e.a != null && e.who != null && Seat(e.who) is { } markedSeat)
+                {
+                    marks[e.a] = markedSeat.Position with { Y = Middle.Y };
+                    // l: this far ahead of them (behind, if less than nothing), whichever way they face (a dive that carries on past them).
+                    if (e.l != 0f && markedSeat.Handle is SimCharacter ahead) marks[e.a] += new Vector3(MathF.Sin(ahead.Rotation), 0f, MathF.Cos(ahead.Rotation)) * e.l;
+                }
                 break;
             case "spot":
                 if (e.who != null)
@@ -2284,6 +2296,10 @@ public sealed class ReplayScript : IFightScript
             case "unzone":
                 if (e.a != null) zones.Remove(e.a);
                 break;
+            // A pool that takes a debuff (id) off the first to step in it, and is gone with it (Wings of Salvation).
+            case "wash":
+                if (Marked(e.at) is { } washAt) washing.Add((washAt, e.s, e.id, Now + e.d, e.a));
+                break;
             case "unobj":
                 if (e.a != null && objects.Remove(e.a, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
                 break;
@@ -2354,7 +2370,8 @@ public sealed class ReplayScript : IFightScript
             DisplayFlags: e.df != 0 ? e.df : null,
             InitialModeAttributeFlags: info.Parts >= 0 ? (byte)info.Parts : null,
             Statuses: info.Wears.Length > 0 ? info.Wears.Select(w => new SpawnStatus((ushort)w[0], (ushort)w[1])).ToList() : null,
-            Appearance: info.Copies is { } whose && Seat(owners.GetValueOrDefault(whose, whose))?.Handle is SimCharacter model ? Likeness.Of(model) : null,
+            Appearance: info.Copies is { } whose && Seat(owners.GetValueOrDefault(whose, whose))?.Handle is SimCharacter model ? Likeness.Of(model)
+                : info.Hand != 0 || info.Dress.Length > 0 ? new NpcAppearance(MainHand: info.Hand, Equipment: info.Dress) : null,
             ModelScale: info.Scale,
             ModelState: (byte)e.model));
         if (spawned == null) { Log($"{e.t:0.00} could not spawn {info.Name} (base {info.Base:X})"); return; }
@@ -2695,6 +2712,13 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
+    private void Room(float radius, bool square)
+    {
+        (ctx.Fight.ArenaRadius, ctx.Fight.SquareArena) = (radius, square);
+        (GauntletCore.Store.Settings.ArenaRadius, GauntletCore.Store.Settings.SquareArena) = (radius, square);      // the edge drawn, and the next run's
+        World.EnforceArenaBoundary(square ? new AnoMech.Core.Map.SquareArena(radius) : new AnoMech.Core.Map.CircleArena(radius));
+    }
+
     // With the room gone from under them it is the platforms that count, and they reach further out than its wall did.
     private bool wide;
     private void Widen(bool on)
@@ -2733,6 +2757,21 @@ public sealed class ReplayScript : IFightScript
             Log($"{p.Slot} and {other.Slot} {gap:0.0} yalms apart: {e.text}");
             H.Kill(p, e.text ?? "too far apart"); if (e.v) H.Kill(other, e.text ?? "too far apart");
         }
+    }
+
+    private readonly List<(Vector3 At, float Radius, uint Status, float Until, string? Thing)> washing = [];
+    private void Washing()
+    {
+        if (washing.Count == 0) return;
+        washing.RemoveAll(pool =>
+        {
+            if (Now > pool.Until) return true;
+            if (H.Party().FirstOrDefault(p => p.Alive && Vector2.Distance(Flat(p.Position), Flat(pool.At)) <= pool.Radius) is not { } bather) return false;
+            Log($"{bather.Slot} steps in a cleansing pool");
+            H.RemoveStatus(bather, pool.Status);
+            if (pool.Thing != null && objects.Remove(pool.Thing, out var gone) && gone.Handle != 0) H.RemoveObject(gone.Handle);
+            return true;
+        });
     }
 
     private void Burning()

@@ -41,7 +41,7 @@ def watch(F, p):
             x, z, f = at_.get(a, (None, None, None)); omen = lib.DRAWN.get(e["id"], [0] * 6)[3]
             if a in shown or omen: see(e["t"], k, (e["id"], None if x is None else (round(x), round(z)), round(e["f"]) % 360), None if x is None else (x, z), e["f"], e.get("on"))
         elif k == "walk" and a in shown: see(e["t"], k, (p.actors[a]["Base"], round(e["x"]), round(e["z"])), (e["x"], e["z"]), extra=p.actors[a]["Base"])
-        elif k in ("icon", "status"): see(e["t"], k, (e["id"], e["who"]), seat=e["who"])
+        elif k in ("icon", "status"): see(e["t"], k, (e["id"], e["who"], e.get("par")), seat=e["who"])
         elif k == "tether": see(e["t"], k, (e["id"], e["a"], e["b"]), seat=e["a"]); seen.append((e["t"], ("other end",), None, None, None, e["b"]))
         elif k == "map": see(e["t"], k, (e["i"], e["val"]))
         elif k in ("zone", "obj"): see(e["t"], k, tuple(sorted((n, round(v) if isinstance(v, float) else v) for n, v in e.items() if n not in ("t", "d", "k") and not isinstance(v, (list, dict)))), (e["x"], e["z"]) if "x" in e else None, e.get("f"))
@@ -83,6 +83,11 @@ def near(hit, seen):
         if hit[6]["Kind"] in ("rect", "rect2", "charge", "cone"):
             a = math.radians(f)
             if abs(dx * math.cos(a) + dz * math.sin(a)) < 1.6 and math.hypot(dx, dz) < 60 and (g is None or min(abs((g - f) % 180), 180 - abs((g - f) % 180)) < 3): return True
+        # One of a row that sets off from a marker, the way it points or square to it (exaflares).
+        if hit[6]["Kind"] == "circle" and f and g is not None and g % 45 == 0:
+            for turn in (0, 90, 180, 270):
+                a = math.radians(g + turn); ahead, aside = dx * -math.sin(a) + dz * math.cos(a), abs(dx * math.cos(a) + dz * math.sin(a))
+                if aside < 1.6 and 0 < ahead < 60: return True
     return False
 
 

@@ -77,9 +77,10 @@ class Way:
 def solve(p, t0, t1, only=None, rounds=10):
     F = p.F; cx, cz = F.center; ALL = ["T1", "T2", "H1", "H2", "D1", "D2", "D3", "D4"]; name = lambda s: {"MT": "T1", "OT": "T2"}.get(s, s)
     G, DG = base(F.radius, F.square); ev = sorted(p.ev, key=lambda e: e["t"])
-    drops = {}
+    drops, ahead = {}, {}
     for e in ev:
         if e["k"] == "mark" and e.get("who"): drops[e["a"]] = (e["t"], name(e["who"]))
+        if e["k"] == "mark" and e.get("l"): ahead[e["a"]] = (e["l"] * math.sin(math.radians(e["f"])), -e["l"] * math.cos(math.radians(e["f"])))
     moves = {}
     for e in ev:
         if e["k"] in ("spawn", "put", "walk", "move"): moves.setdefault(e.get("a"), []).append(e)
@@ -96,7 +97,9 @@ def solve(p, t0, t1, only=None, rounds=10):
         if what in ALL or name(what) in ALL: s = name(what); return ways[s].at(t) if s in ways else None
         if what in drops:
             when, s = drops[what]
-            return left_at[what] if what in left_at else place(s, when)
+            at_ = left_at[what] if what in left_at else place(s, when)
+            if at_ is not None and what in ahead: at_ = (at_[0] + ahead[what][0], at_[1] + ahead[what][1])      # past them, the way they are to face
+            return at_
         last = [e for e in moves.get(what, []) if e["t"] <= t + 0.01]
         if not last: return (0.0, 0.0)
         e = last[-1]; at_ = e.get("at")
@@ -107,6 +110,7 @@ def solve(p, t0, t1, only=None, rounds=10):
     for e in ev:
         if e["k"] != "act" or not t0 - 0.01 <= e["t"] <= t1 + 0.01: continue
         i = F.actions.get(str(e["id"]))
+        if i and i.get("Kind") == "charge" and e.get("ax"): i = dict(i, Kind="rect", Length=math.dist((e["x"], e["z"]), (e["ax"], e["az"])) + 0.5)      # from where it sets off to where it ends
         if not i or i.get("Auto") or not i["Base"] or i["Base"] > 9e6 or i.get("Kind") in (None, "none", "single", "listed", "charge") or i.get("Gaze"): continue
         if i["Kind"] == "circle" and i["Radius"] >= 40: continue
         if str(e["id"]) in F.soaks: continue

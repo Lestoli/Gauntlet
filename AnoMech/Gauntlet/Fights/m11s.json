@@ -14,55 +14,55 @@
  "Jumps": [
   {
    "Name": "Raw Steel Trophy",
-   "At": 14
+   "At": 14.0
   },
   {
    "Name": "Trophy Weapons",
-   "At": 36
+   "At": 36.0
   },
   {
    "Name": "Void Stardust",
-   "At": 75
+   "At": 75.0
   },
   {
    "Name": "Dance of Domination",
-   "At": 131
+   "At": 131.0
   },
   {
    "Name": "Ultimate Trophy Weapons",
-   "At": 174
+   "At": 174.0
   },
   {
    "Name": "Great Wall of Fire",
-   "At": 246
+   "At": 246.0
   },
   {
    "Name": "Orbital Omen",
-   "At": 262
+   "At": 262.0
   },
   {
    "Name": "Meteorain",
-   "At": 288
+   "At": 288.0
   },
   {
    "Name": "Flatliner",
-   "At": 353
+   "At": 353.0
   },
   {
    "Name": "Great Wall of Fire 2",
-   "At": 484
+   "At": 484.0
   },
   {
    "Name": "Ecliptic Stampede",
-   "At": 527
+   "At": 527.0
   },
   {
    "Name": "Heartbreak Kick",
-   "At": 588
+   "At": 588.0
   },
   {
    "Name": "Heartbreaker (enrage)",
-   "At": 650
+   "At": 650.0
   }
  ],
  "Phases": [

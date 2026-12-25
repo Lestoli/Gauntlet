@@ -14,27 +14,27 @@
  "Jumps": [
   {
    "Name": "Mortal Slayer",
-   "At": 28
+   "At": 28.0
   },
   {
    "Name": "Grotesquerie: Act 1",
-   "At": 66
+   "At": 66.0
   },
   {
    "Name": "Grotesquerie: Act 2",
-   "At": 116
+   "At": 116.0
   },
   {
    "Name": "Grotesquerie: Act 3",
-   "At": 203
+   "At": 203.0
   },
   {
    "Name": "Curtain Call",
-   "At": 248
+   "At": 248.0
   },
   {
    "Name": "Mortal Slayer 2",
-   "At": 301
+   "At": 301.0
   },
   {
    "Name": "Slaughtershed 1",
@@ -50,7 +50,7 @@
   },
   {
    "Name": "Refreshing Overkill (enrage)",
-   "At": 420
+   "At": 420.0
   }
  ],
  "Phases": [

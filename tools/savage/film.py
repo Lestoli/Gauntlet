@@ -31,6 +31,11 @@ EV.sort(key=lambda e: e["t"])
 CX, CZ = book["Center"]; R = fight["ArenaRadius"]; SQ = fight.get("SquareArena"); K = (A / 2 - 26) / (R + 3.0)
 NAMES = {int(r[0]): r[1] for r in csv.reader(open(os.path.join(sheets, "Action.csv"), encoding="utf-8-sig")) if r[0].isdigit()}
 NAMES.update({46297: "(clones move)", 46365: "(into the tear)", 46366: "(out of the tear)", 40244: "(head leaves)", 40177: "Hallowed Wings", 40178: "Hallowed Wings"})
+ROOMS = [(at_, book["Segments"][n].get("Radius") or R, book["Segments"][n].get("Square", SQ) if book["Segments"][n].get("Radius") else SQ) for at_, n, _ in ROLLS]; K = (A / 2 - 26) / (max([R] + [x[1] for x in ROOMS]) + 3.0)
+def room(t):
+    """The room as it is at this moment: its size and shape can change with the phase."""
+    global R, SQ
+    _, R, SQ = next((x for x in reversed(ROOMS) if x[0] <= t), ROOMS[0] if ROOMS else (0, R, SQ))
 JUMPS = [(0, "Pull")] + [(j["At"], j["Name"]) for j in fight.get("Jumps") or []]
 if len(PARTS) > 1: JUMPS = PARTS
 RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (.66, .42, 1), (1, 1, 1)
@@ -239,7 +244,7 @@ def floor_effect(p, i, val, since, t):
 
 
 def frame(p, t):
-    c = p.c; party, foes = state(t); c.set_source_rgb(.055, .06, .085); c.paint()
+    room(t); c = p.c; party, foes = state(t); c.set_source_rgb(.055, .06, .085); c.paint()
     # ---- the arena
     c.save(); c.new_path()
     split = isles(t); apart = split not in (None, 0x00200010)

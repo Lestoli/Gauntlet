@@ -48,6 +48,8 @@ for seg in trace["Segments"]:
             if info.get("Auto") or not (info.get("Base") or info.get("Percent")) or info.get("Base", 0) > 9e6: continue
             near = [w for w in written[e["id"]] if abs(w["t"] - e["t"]) < 0.4 and not w.get("seen")]
             if not near: continue
+            # The same move played by a body at the same moment, for the look of it: not another hit.
+            if not e.get("hits") and str(e["id"]) in soaks and any(x is not e and x["k"] == "act" and x["id"] == e["id"] and abs(x["t"] - e["t"]) < 0.4 and x.get("hits") for x in v["Events"]) and len(near) < len([x for x in v["Events"] if x["k"] == "act" and x["id"] == e["id"] and abs(x["t"] - e["t"]) < 0.4]): continue
             seat = e.get("on")
             w = next((w for w in near if w.get("on") == seat and seat), None) or min(near, key=lambda w: (-len(set(w.get("hits") or []) & set(e.get("hits") or [])), abs(w["t"] - e["t"])))
             w["seen"] = True

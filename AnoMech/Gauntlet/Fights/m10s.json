@@ -16,39 +16,39 @@
  "Jumps": [
   {
    "Name": "Flame Floater",
-   "At": 18
+   "At": 18.0
   },
   {
    "Name": "Sick Swell",
-   "At": 86
+   "At": 86.0
   },
   {
    "Name": "Xtreme Spectacular",
-   "At": 157
+   "At": 157.0
   },
   {
    "Name": "Insane Air",
-   "At": 187
+   "At": 187.0
   },
   {
    "Name": "Firesnaking and Watersnaking",
-   "At": 240
+   "At": 240.0
   },
   {
    "Name": "Watery Grave",
-   "At": 325
+   "At": 325.0
   },
   {
    "Name": "Split",
-   "At": 402
+   "At": 402.0
   },
   {
    "Name": "Xtreme Snaking",
-   "At": 462
+   "At": 462.0
   },
   {
    "Name": "Over the Falls (enrage)",
-   "At": 585
+   "At": 585.0
   }
  ],
  "Phases": [

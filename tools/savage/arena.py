@@ -55,6 +55,8 @@ ROOMS = {
     "dmu": (1363, (100, 100, 0), {"Kefka": [77, 78], "Kefka, second form": [78, 79, 89, 79], "Chaos and Exdeath": [79, 174]}, {0: P(0x00080004, 0x00200010, 0x00800040, 0x01000040, 0x04000200), 1: P(0x00020001, 0x00080004), 2: P(0x00020001, 0x00080004), 3: P(0x00020001, 0x00080004), 4: P(0x00020001, 0x00080004), 5: P(0x00020001, 0x00080004), 6: P(0x00020001, 0x00080004), 7: P(0x00020001, 0x00080004), 8: P(0x00020001, 0x00080004), 17: P(0x00020001, 0x00080004), 18: P(0x00040001), 19: P(0x00080004), 34: P(0x00020001, 0x00080004)}, "rec"),
     "uwu": (777, (100, 100, 0), {"Garuda": [28], "Ifrit": [26], "Titan": [29], "Lahabrea": [95], "The Ultima Weapon": [95]}, {}, "the zone's own default is Garuda's (28), sim: Titan's and Ultima's; Ifrit's is his own trial's, a guess"),
     "tea": (887, (100, 100, 0), {"Living Liquid": [2], "Cruise Chaser and Brute Justice": [2, 105], "": [71]}, {**{i: P({1: 0x00010001, 2: 0x00040004, 3: 0x00010001}.get(i, 0x00040004)) for i in (1, 3, 4, 5, 6)}, 2: P(0x00010001), 7: P(0x00020004), DUTY: None}, "sim: the limit cut's and the third phase's; the last phase's sky has not been seen (the third's is kept)"),
+    "dsr": (968, (100, 100, 0), {"Ser Adelphel and Ser Grinnaux": [2], "Ser Charibert": [2], "King Thordan": [2], "Nidhogg": [66], "The Eyes": [66], "Haurchefant": [2], "King Thordan again": [46], "Nidhogg and Hraesvelgr": [3], "Dragon-king Thordan": [47]},
+            {**{i: P(0x00040004, ON, 0x00100001, 0x00400020) for i in range(8)}, 5: P(0x00040004, 0x00200020, ON, 0x00100001, 0x00400020), 8: P(0x00040004)}, "sim: Nidhogg's, both of the second half's and the last; the first Thordan's sky has not been seen, and the Eyes' is taken to be Nidhogg's"),
     "p1s": (1003, (100, 100, 0), None, {i: None for i in range(24)}, "bossmod"),
     "p2s": (1005, (100, 100, 0), None, span(0, 4, BLUE, ON, OFF), "bossmod"),
     "p3s": (1007, (100, 100, 0), None, {0: P(ON, OFF)}, "bossmod (only the going off is seen there)"),
@@ -80,13 +82,14 @@ ROOMS = {
 }
 # What is known to be off and cannot be put right from what there is to go on.
 KNOWN = {
+    ("dsr", "unlit"): "the tear itself hangs there, standing on the spot",
     ("uwu", "unlit"): "the ring shows four seconds before the ground past it kills, as it was recorded",
     ("p1s", "unlit"): "the cells' ring comes with the cast; what it sends the floor has not been seen",
     ("p12s2", "unlit"): "how the small room comes has not been seen, only how it goes",
     ("p7s", "stuck"): "the fight ends out on the platforms, and they stay",
 }
 # Every sky a duty has, as the game lists it: read out of the plugin's own log, or off its level file (Plugin.SaveLevels).
-SKIES = {887: {2, 71, 105}, 805: {2, 77, 78, 79}, 1238: {2, 4, 35, 141, 142, 105, 106, 108, 132, 1}, 733: {2, 21, 30, 31, 32}, 1363: {2, 77, 78, 79, 89, 174, 175, 176}, 1327: {2, 105, 106, 107, 108}}
+SKIES = {887: {2, 71, 105}, 968: {2, 3, 46, 47, 66}, 805: {2, 77, 78, 79}, 1238: {2, 4, 35, 141, 142, 105, 106, 108, 132, 1}, 733: {2, 21, 30, 31, 32}, 1363: {2, 77, 78, 79, 89, 174, 175, 176}, 1327: {2, 105, 106, 107, 108}}
 
 
 def look(key):

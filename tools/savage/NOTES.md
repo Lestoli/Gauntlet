@@ -203,3 +203,14 @@ which seats the compressed debuffs, ice and mines pick; Inception's places after
 the dolls share one health and may die before they are fed; Nisi is copied by standing together for most of a second and never kills by itself; the plasma shield can be hit from any side; the heart need not be steered, and crystals left up are not punished;
 Temporal Stasis and the prisons do not hold a player still; Alexander Prime cannot be killed early.
 The harness's `--kill` takes `base@stretch:seconds`, and works on adds.
+
+## Dragonsong's Reprise (`dsr`)
+
+Nine stretches: Ser Adelphel and Ser Grinnaux; Ser Charibert; King Thordan; Nidhogg; the Eyes; Haurchefant; King Thordan again; Nidhogg and Hraesvelgr; Dragon-king Thordan. Timings are cactbot's and BossMod's, shapes and roles BossMod's;
+Nidhogg's dives, both trios of the second Thordan, Wroth Flames and the exaflares follow the simulator's own recorded scenarios. New for it: a room of its own per stretch (`Radius`, `Square` on a segment: `FIGHT.part(..., radius=, square=)`),
+people's clothes and weapons on adds (`dress=(weapon, [equipment])`), `drop(..., l=, f=)` (a mark so far ahead of somebody, the way they face: the arrows' towers), `wash` (a pool that takes a debuff off the first to step in it).
+An unseen caster set on a mark made at the same moment used to go before the mark was there, so its marker was drawn in the middle of the room (or where the last one was): fixed in `helper`, for every fight that does it.
+Guesses: damage of everything; the first Thordan's sky, and so his floor (the duty's default is kept, under a round edge) and the Eyes' (Nidhogg's is kept); the swords and faces of Adelphel, Janlenoux, Hermenost and Haumeric; Spear of the Fury's line and where Haurchefant stands;
+where Shining Blade's timing falls between the two that are known; where the dimensional pools and first towers lie; the last phase's towers (8.6 yalms out, a third of the room apart) and gigaflares (14 out); where the Eyes hang and Nidhogg himself behind them (left out).
+Simpler than the real one: red and blue in the Eyes' phase change hands by the clock, for those standing together; the two soul tethers start on the tanks; Holiest Hallowing is left out, so there is nothing to interrupt; dragons need not be kept level;
+Trinity's third goes to fixed seats in turn, not to whoever is nearest; which breath one had does not change what Cauterize does; Heavenly Heel does not make the next hits deadlier, though the tanks change over; Broad Swing's debuff is left out.

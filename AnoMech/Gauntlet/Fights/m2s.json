@@ -14,35 +14,35 @@
  "Jumps": [
   {
    "Name": "Venom and beeline",
-   "At": 12
+   "At": 12.0
   },
   {
    "Name": "1st Beat",
-   "At": 70
+   "At": 70.0
   },
   {
    "Name": "Alarm Pheromones 1",
-   "At": 205
+   "At": 205.0
   },
   {
    "Name": "2nd Beat",
-   "At": 243
+   "At": 243.0
   },
   {
    "Name": "Alarm Pheromones 2",
-   "At": 318
+   "At": 318.0
   },
   {
    "Name": "3rd Beat",
-   "At": 402
+   "At": 402.0
   },
   {
    "Name": "Rotten Heart",
-   "At": 505
+   "At": 505.0
   },
   {
    "Name": "Sheer Heart Attack (enrage)",
-   "At": 592
+   "At": 592.0
   }
  ],
  "Phases": [

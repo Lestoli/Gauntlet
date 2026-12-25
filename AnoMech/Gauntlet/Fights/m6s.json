@@ -14,35 +14,35 @@
  "Jumps": [
   {
    "Name": "Color Riot",
-   "At": 16
+   "At": 16.0
   },
   {
    "Name": "Wingmark",
-   "At": 31
+   "At": 31.0
   },
   {
    "Name": "Desert",
-   "At": 88
+   "At": 88.0
   },
   {
    "Name": "Adds",
-   "At": 215
+   "At": 215.0
   },
   {
    "Name": "River and storm",
-   "At": 424
+   "At": 424.0
   },
   {
    "Name": "Lava",
-   "At": 526
+   "At": 526.0
   },
   {
    "Name": "Repeats",
-   "At": 600
+   "At": 600.0
   },
   {
    "Name": "Artistic Anarchy (enrage)",
-   "At": 668
+   "At": 668.0
   }
  ],
  "Phases": [

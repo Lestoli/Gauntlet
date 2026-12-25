@@ -79,7 +79,7 @@ def build(key, rolls, sheets):
             if n_: v = json.loads(json.dumps(v).replace('"0.0:', f'"{n_}.0:'))      # each phase's actors by a name of their own
             mine.append(v)
         jumps += ([(start, G.part_name)] if len(parts) > 1 else []) + [(start + t, w) for t, w in marks if t > 0.5 or len(parts) == 1]
-        segments.append(dict(Name=G.part_name if len(parts) > 1 else F.name, Start=start if len(parts) > 1 else 0.0, Variants=mine)); start += G.length
+        segments.append(dict(Name=G.part_name if len(parts) > 1 else F.name, Start=start if len(parts) > 1 else 0.0, Variants=mine, **(dict(Radius=G.radius, Square=G.square) if len({(q.radius, q.square) for q, _ in parts}) > 1 else {}))); start += G.length
     variants = [v for s in segments for v in s["Variants"]]
     if len(parts) > 1: F.length = start; F.hp = parts[0][0].hp
     # The strengths in these files were settled with 30% off every hit; the game takes nothing off. What is meant to be

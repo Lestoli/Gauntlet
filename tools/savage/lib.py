@@ -133,7 +133,7 @@ class Pull:
             for s in "EW":
                 a = f"0.0:HEAD{s}"; self.actors[a] = dict(Base=9020, Name=fight.boss_name, Hidden=True, First=0.0, Radius=0.0)
                 self.E(0.0, "spawn", a=a, x=self.X(0), z=self.Z(0), f=180.0, tg=False, hid=True)
-        self.actors[BOSS] = dict(Base=fight.boss, Name=fight.boss_name, Hidden=False, First=0.0, HpMillions=fight.hp)
+        self.actors[BOSS] = dict(Base=fight.boss, Name=fight.boss_name, Hidden=False, First=0.0, HpMillions=fight.hp, **(dict(Hand=fight.wears[0], Dress=fight.wears[1]) if fight.wears[0] or fight.wears[1] else {}))
         self.E(0.0, "spawn", a=BOSS, x=self.X(fight.start[0]), z=self.Z(fight.start[1]), f=fight.faces(*fight.start), tg=True, hid=False, boss=True)
 
     def X(self, x): return round(self.F.center[0] + x, 2)
@@ -166,10 +166,12 @@ class Pull:
             self.actors[h["a"]] = dict(Base=9020, Name=self.F.boss_name, Hidden=True, First=0.0, Radius=0.0)
             self.E(0.0, "spawn", a=h["a"], x=self.X(0), z=self.Z(0), f=180.0, tg=False, hid=True)
         h["used"].append((t0, t1))
-        self.E(t0 - 0.12, "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
+        # Onto a mark only once it has been made: what is seen from there would be seen in the middle of the room.
+        made = max([e["t"] for e in self.ev if e["k"] == "mark" and e["a"] == mark] or [0.0]) if mark else 0.0
+        self.E(max(t0 - 0.12, made), "put", a=h["a"], x=self.X(x), z=self.Z(z), f=f, at=on or (f"mark:{mark}" if mark else None))
         return h["a"]
 
-    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False, wears=None, parts=None, scale=0, model=0, copies=None):
+    def enemy(self, t, key, base, name, x, z, f=180.0, until=None, hp=0.0, tg=False, radius=None, add=False, pair=False, wears=None, parts=None, scale=0, model=0, copies=None, dress=None):
         """Someone else on the field: a clone, an add, a sword."""
         # H1, H2… are the unseen casters and K is the boss: an add of that name would take one's place.
         if re.fullmatch(r"H\d+|K|HEAD[EW]|BUG\w\d", key): raise ValueError(f"{self.F.key}: an add cannot be called {key}")
@@ -182,6 +184,7 @@ class Pull:
         if parts is not None: self.actors[a]["Parts"] = parts
         if scale: self.actors[a]["Scale"] = scale
         if copies: self.actors[a]["Copies"] = copies
+        if dress: self.actors[a].update(Hand=dress[0], Dress=dress[1])      # what is in its hand, and what it has on
         self.E(t, "spawn", a=a, x=self.X(x), z=self.Z(z), f=f, tg=tg, hid=False, model=model or None)
         if until: self.E(until, "gone", a=a)
         return a
@@ -280,7 +283,7 @@ class Pull:
         """Off it flies, half round the room by the east (1) or the west (-1); not touched twice in d seconds, a wipe."""
         self.E(t, "head", a=who, f=float(side), d=d)
     def vfx(self, t, i, x, z): self.E(t, "vfx", id=i, x=self.X(x), z=self.Z(z))
-    def drop(self, t, key, seat): self.E(t, "mark", a=key, who=seat)
+    def drop(self, t, key, seat, l=None, f=None): self.E(t, "mark", a=key, who=seat, l=l, f=f)      # l: so far ahead of them, who are to face f
 
     def spread(self, hit, aid, seats, r, base=190, name="", s=0.0, icon=None, gives=None, icon_at=None, by=None, lands=False):
         """One each on these seats, not to be shared."""

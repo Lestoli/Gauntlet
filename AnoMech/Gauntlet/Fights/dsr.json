@@ -1,0 +1,300 @@
+{
+ "Name": "Dragonsong's Reprise (Ultimate)",
+ "TerritoryId": 968,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 22.0,
+ "OwnMarks": true,
+ "FloorStates": {
+  "0": 4,
+  "1": 4,
+  "2": 4,
+  "3": 4,
+  "4": 4,
+  "5": 4,
+  "6": 4,
+  "7": 4,
+  "8": 4
+ },
+ "SquareArena": true,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Ser Adelphel and Ser Grinnaux",
+   "At": 0.0
+  },
+  {
+   "Name": "Empty Dimension and Holy Shield Bash",
+   "At": 14.0
+  },
+  {
+   "Name": "Hyperdimensional Slash",
+   "At": 33.0
+  },
+  {
+   "Name": "Shining Blade",
+   "At": 54.0
+  },
+  {
+   "Name": "Heavensflame",
+   "At": 74.0
+  },
+  {
+   "Name": "Empty or Full Dimension",
+   "At": 98.0
+  },
+  {
+   "Name": "Enrage",
+   "At": 119.0
+  },
+  {
+   "Name": "Ser Charibert",
+   "At": 141.0
+  },
+  {
+   "Name": "Spear of the Fury",
+   "At": 141.6
+  },
+  {
+   "Name": "Brightwing",
+   "At": 152.5
+  },
+  {
+   "Name": "King Thordan",
+   "At": 187.0
+  },
+  {
+   "Name": "Ascalon's Mercy Concealed",
+   "At": 189.0
+  },
+  {
+   "Name": "Strength of the Ward",
+   "At": 203.5
+  },
+  {
+   "Name": "Skyward Leap and Holy Shield Bash",
+   "At": 232.0
+  },
+  {
+   "Name": "Heavenly Heel",
+   "At": 247.0
+  },
+  {
+   "Name": "Sanctity of the Ward",
+   "At": 271.0
+  },
+  {
+   "Name": "Hiemal Storm and towers",
+   "At": 299.5
+  },
+  {
+   "Name": "Ultimate End",
+   "At": 332.0
+  },
+  {
+   "Name": "Broad Swing",
+   "At": 355.4
+  },
+  {
+   "Name": "Broad Swing",
+   "At": 363.9
+  },
+  {
+   "Name": "Nidhogg",
+   "At": 381.0
+  },
+  {
+   "Name": "Dive from Grace",
+   "At": 397.0
+  },
+  {
+   "Name": "Drachenlance",
+   "At": 443.0
+  },
+  {
+   "Name": "Darkdragon Dive towers",
+   "At": 454.6
+  },
+  {
+   "Name": "The Eyes",
+   "At": 506.5
+  },
+  {
+   "Name": "Hatebound",
+   "At": 519.5
+  },
+  {
+   "Name": "Mirage Dive",
+   "At": 545.5
+  },
+  {
+   "Name": "Steep in Rage",
+   "At": 572.5
+  },
+  {
+   "Name": "Haurchefant",
+   "At": 599.0
+  },
+  {
+   "Name": "Spear of the Fury",
+   "At": 599.6
+  },
+  {
+   "Name": "Brightwing",
+   "At": 610.5
+  },
+  {
+   "Name": "Pierce",
+   "At": 637.0
+  },
+  {
+   "Name": "King Thordan again",
+   "At": 653.0
+  },
+  {
+   "Name": "Wrath of the Heavens",
+   "At": 677.0
+  },
+  {
+   "Name": "Death of the Heavens",
+   "At": 736.0
+  },
+  {
+   "Name": "Meteor Circles",
+   "At": 777.7
+  },
+  {
+   "Name": "Nidhogg and Hraesvelgr",
+   "At": 832.0
+  },
+  {
+   "Name": "Wyrmsbreath",
+   "At": 842.0
+  },
+  {
+   "Name": "Mortal Vow",
+   "At": 854.0
+  },
+  {
+   "Name": "Akh Afah",
+   "At": 863.3
+  },
+  {
+   "Name": "Hallowed Wings",
+   "At": 875.5
+  },
+  {
+   "Name": "Wroth Flames",
+   "At": 895.0
+  },
+  {
+   "Name": "Hot Wing or Hot Tail",
+   "At": 916.0
+  },
+  {
+   "Name": "Akh Afah",
+   "At": 932.4
+  },
+  {
+   "Name": "Hallowed Wings and Hot Wing or Tail",
+   "At": 943.5
+  },
+  {
+   "Name": "Wyrmsbreath",
+   "At": 963.0
+  },
+  {
+   "Name": "Cauterize and Touchdown",
+   "At": 974.0
+  },
+  {
+   "Name": "Enrage",
+   "At": 994.0
+  },
+  {
+   "Name": "Dragon-king Thordan",
+   "At": 1020.5
+  },
+  {
+   "Name": "Exaflare's Edge",
+   "At": 1051.4
+  },
+  {
+   "Name": "Akh Morn's Edge",
+   "At": 1072.6
+  },
+  {
+   "Name": "Gigaflare's Edge",
+   "At": 1097.2
+  },
+  {
+   "Name": "Exaflare's Edge",
+   "At": 1130.2
+  },
+  {
+   "Name": "Akh Morn's Edge",
+   "At": 1151.2
+  },
+  {
+   "Name": "Gigaflare's Edge",
+   "At": 1176.9
+  },
+  {
+   "Name": "Exaflare's Edge",
+   "At": 1210.2
+  },
+  {
+   "Name": "Akh Morn's Edge",
+   "At": 1231.1
+  },
+  {
+   "Name": "Morn Afah's Edge",
+   "At": 1257.9
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Ser Adelphel",
+   "BossBaseId": 12601,
+   "BossName": "Ser Adelphel",
+   "HpMillions": 16.0,
+   "TankSeat": "T1",
+   "BossMainHand": 4295033033,
+   "BossEquipment": [
+    131073,
+    131073,
+    0,
+    131073
+   ],
+   "BossX": 0,
+   "BossZ": -5,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:dsr",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 1312.5,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

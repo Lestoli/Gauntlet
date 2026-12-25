@@ -17,7 +17,7 @@ DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json")))
 line = lambda i: DRAWN.get(i, [0] * 5 + [""])[5]
 # Moves with nothing to them that would carry anyone: a bare cast flick.
 FLICK = ("",)
-SCENERY = {"Embolus", "Liquid Rage", "Sword", "Scythe", "Axe", "Comet", "Mana Sphere", "Electromine", "Spotlight", "Serpent's Tongue", "Suneater"}      # things, not creatures: they stand there until something goes off at them
+SCENERY = {"Haurchefant", "Aetherial Tear", "Embolus", "Liquid Rage", "Sword", "Scythe", "Axe", "Comet", "Mana Sphere", "Electromine", "Spotlight", "Serpent's Tongue", "Suneater"}      # things, not creatures: they stand there until something goes off at them
 NOT_YET = {("m5s", "idle"): "the row of frogs at the back: which dance they do has not been seen"}      # (key, kind): why it stays, printed beside it and not counted
 
 

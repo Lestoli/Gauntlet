@@ -26,6 +26,8 @@ KNOWN = {
     ("m4s1", "Spark"): "the squares are the size BossMod gives, drawn from their middle",
     ("m10s", "Xtreme Spectacular"): "whose line it is and from where has not been seen; the strip left is by the guides",
     ("m11s", "Arcadion Avalanche"): "one side of the split floor, which is where it matters",
+    ("dsr", "Dimensional Collapse"): "it is drawn as it starts, three yalms, and grows to nine",
+    ("dsr", "Holy Comet"): "twenty is how far one can be felt that lands on another",
     ("tea", "Hidden Mine"): "three yalms is what sets it off, eight how far the blast is drawn",
     ("tea", "Temporal Prison"): "the arena's own pieces come up as the prisons (its objects' states)",
     ("p1s", "Spell"): "the cube's own line; the hit goes round whoever has it",

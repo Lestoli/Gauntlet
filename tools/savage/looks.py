@@ -26,6 +26,8 @@ KNOWN = {
     ("m4s1", "Spark"): "the squares are the size BossMod gives, drawn from their middle",
     ("m10s", "Xtreme Spectacular"): "whose line it is and from where has not been seen; the strip left is by the guides",
     ("m11s", "Arcadion Avalanche"): "one side of the split floor, which is where it matters",
+    ("top", "floor effect 10"): "the room of the later phases: up from Omega-M and Omega-F on, for good",
+    ("top", "for Optical Laser"): "the eye does it, not her", ("top", "for Cosmo Arrow"): "lines from the walls: which way he is turned says nothing",
     ("dsr", "Dimensional Collapse"): "it is drawn as it starts, three yalms, and grows to nine",
     ("dsr", "Holy Comet"): "twenty is how far one can be felt that lands on another",
     ("tea", "Hidden Mine"): "three yalms is what sets it off, eight how far the blast is drawn",

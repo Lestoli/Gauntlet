@@ -57,6 +57,8 @@ ROOMS = {
     "tea": (887, (100, 100, 0), {"Living Liquid": [2], "Cruise Chaser and Brute Justice": [2, 105], "": [71]}, {**{i: P({1: 0x00010001, 2: 0x00040004, 3: 0x00010001}.get(i, 0x00040004)) for i in (1, 3, 4, 5, 6)}, 2: P(0x00010001), 7: P(0x00020004), DUTY: None}, "sim: the limit cut's and the third phase's; the last phase's sky has not been seen (the third's is kept)"),
     "dsr": (968, (100, 100, 0), {"Ser Adelphel and Ser Grinnaux": [2], "Ser Charibert": [2], "King Thordan": [2], "Nidhogg": [66], "The Eyes": [66], "Haurchefant": [2], "King Thordan again": [46], "Nidhogg and Hraesvelgr": [3], "Dragon-king Thordan": [47]},
             {**{i: P(0x00040004, ON, 0x00100001, 0x00400020) for i in range(8)}, 5: P(0x00040004, 0x00200020, ON, 0x00100001, 0x00400020), 8: P(0x00040004)}, "sim: Nidhogg's, both of the second half's and the last; the first Thordan's sky has not been seen, and the Eyes' is taken to be Nidhogg's"),
+    "top": (1122, (100, 100, 0), {"Omega": [77], "Omega-M and Omega-F": [78], "Omega, Hello World": [78], "Blue Screen": [78], "Run: Dynamis": [174], "Alpha Omega": [175]}, {0x0A: P(0x00020001), **span(1, 8, 0x00020001, 0x00800040, 0x10000001, 0x00080004)},
+            "sim (the eye, and the skies of Party Synergy, Run: Dynamis and Alpha Omega) and cactbot (the floor of the second phase); the first phase's sky is the zone's own, and those of Hello, World and Blue Screen nobody has looked at"),
     "p1s": (1003, (100, 100, 0), None, {i: None for i in range(24)}, "bossmod"),
     "p2s": (1005, (100, 100, 0), None, span(0, 4, BLUE, ON, OFF), "bossmod"),
     "p3s": (1007, (100, 100, 0), None, {0: P(ON, OFF)}, "bossmod (only the going off is seen there)"),
@@ -89,7 +91,7 @@ KNOWN = {
     ("p7s", "stuck"): "the fight ends out on the platforms, and they stay",
 }
 # Every sky a duty has, as the game lists it: read out of the plugin's own log, or off its level file (Plugin.SaveLevels).
-SKIES = {887: {2, 71, 105}, 968: {2, 3, 46, 47, 66}, 805: {2, 77, 78, 79}, 1238: {2, 4, 35, 141, 142, 105, 106, 108, 132, 1}, 733: {2, 21, 30, 31, 32}, 1363: {2, 77, 78, 79, 89, 174, 175, 176}, 1327: {2, 105, 106, 107, 108}}
+SKIES = {1122: {2, 77, 78, 79, 173, 174, 175, 176}, 887: {2, 71, 105}, 968: {2, 3, 46, 47, 66}, 805: {2, 77, 78, 79}, 1238: {2, 4, 35, 141, 142, 105, 106, 108, 132, 1}, 733: {2, 21, 30, 31, 32}, 1363: {2, 77, 78, 79, 89, 174, 175, 176}, 1327: {2, 105, 106, 107, 108}}
 
 
 def look(key):

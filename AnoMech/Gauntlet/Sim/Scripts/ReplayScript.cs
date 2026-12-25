@@ -538,6 +538,7 @@ public sealed class ReplayScript : IFightScript
         Spread();
         Burning();
         Washing();
+        Bonds();
         Cleansing();
         Leash();
         Widen(zones.Values.Any(z => z.E.n == "islands" && z.E.v && Now >= z.From && Now < z.Until));
@@ -1466,6 +1467,8 @@ public sealed class ReplayScript : IFightScript
         confused.Clear();
         foreach (var h in held.Values) if (h.Tether.IsActive) try { h.Tether.Despawn(); } catch (Exception) { }
         held.Clear();
+        foreach (var bond in bonds) if (bond.Line is { IsActive: true }) try { bond.Line.Despawn(); } catch (Exception) { }
+        bonds.Clear();
         marker.Clear();
         markersDealt = false;
         towerSet = 0;
@@ -1628,12 +1631,14 @@ public sealed class ReplayScript : IFightScript
             foreach (var p in party)
             {
                 if (!p.Alive || p.Slot == slot || p.Handle is not SimCharacter taker) continue;
+                // A bot on its way past leaves it be: it takes those it has been told to.
+                if (World.Party.IsBotDriven(taker) && !(holds.TryGetValue(p.Slot, out var told) && told.Take && told.From.Contains(key))) continue;
                 var q = Flat(p.Position);
                 var ab = b - a;
                 var along = Math.Clamp(Vector2.Dot(q - a, ab) / MathF.Max(0.01f, ab.LengthSquared()), 0f, 1f);
                 if (along < 0.1f || along > 0.9f || Vector2.Distance(q, a + ab * along) > 0.7f) continue;
                 try { tether.Despawn(); } catch (Exception) { }
-                var moved = World.Tether(source, taker, tid, MathF.Max(0.5f, until - Now));
+                var moved = Tie(key, source, taker, tid, MathF.Max(0.5f, until - Now));
                 held[key] = (moved, p.Slot, tid, until);
                 break;
             }
@@ -1865,6 +1870,8 @@ public sealed class ReplayScript : IFightScript
     private SimEnemy? Enemy(string? key)
     {
         if (key == null) return null;
+        // One of several tethers it holds at once ("0.0:K#2"): each can be taken on its own.
+        if (key.IndexOf('#') is var several and > 0) key = key[..several];
         if (live.TryGetValue(key, out var e) && e.IsActive) return e;
         // Still waiting its turn to spawn: it is needed now.
         var waiting = toSpawn.FindIndex(x => x.a == key);
@@ -1874,6 +1881,10 @@ public sealed class ReplayScript : IFightScript
         SpawnNow(spawn);
         return live.TryGetValue(key, out e) && e.IsActive ? e : null;
     }
+
+    // Whoever a tether starts from can only have the one: of several to the same enemy, each starts from the player.
+    private SimTether Tie(string key, SimCharacter from, SimCharacter to, ushort id, float seconds)
+        => key.Contains('#') ? World.Tether(to, from, id, seconds) : World.Tether(from, to, id, seconds);
 
     private SimCharacter? Anyone(string? reference)
         => reference == null ? null : Enemy(reference) ?? Seat(reference)?.Handle as SimCharacter;
@@ -2030,7 +2041,7 @@ public sealed class ReplayScript : IFightScript
                     if (file!.Grab.Contains(e.id) && e.a != null)
                     {
                         if (held.TryGetValue(e.a, out var h) && h.Until > Now && h.Tether.IsActive) break;
-                        var tether = World.Tether(tetherFrom, tetherTo, (ushort)e.id, MathF.Max(0.5f, e.d));
+                        var tether = Tie(e.a, tetherFrom, tetherTo, (ushort)e.id, MathF.Max(0.5f, e.d));
                         if (Seat(e.b) is { } holder) held[e.a] = (tether, holder.Slot, (ushort)e.id, Now + MathF.Max(0.5f, e.d));
                         break;
                     }
@@ -2210,7 +2221,8 @@ public sealed class ReplayScript : IFightScript
                     // ...unless something really is about to land there (left by a player who went another way).
                     if (e.rel == 2) wary.Add(Part(e.who)); else wary.Remove(Part(e.who));
                     if (e.rel == 3) pinned.Add(Part(e.who)); else pinned.Remove(Part(e.who));
-                    if (e.s > 0f) spotBy[Part(e.who)] = Now + e.s;
+                    // One of several tethers from the same enemy is fetched at once, not at the last moment.
+                    if (e.s > 0f && !(e.at is { } fetched && fetched.Contains('#'))) spotBy[Part(e.who)] = Now + e.s;
                     else spotBy.Remove(Part(e.who));
                 }
                 break;
@@ -2236,6 +2248,14 @@ public sealed class ReplayScript : IFightScript
             case "must":
                 Must(e);
                 break;
+            // Two tied together until they come close (n: "near") or get far enough apart ("far"): Hello, World's tethers.
+            case "bond":
+                if (Anyone(e.who) is { } bondFrom && Anyone(e.b) is { } bondTo)
+                    bonds.Add((e, World.Tether(bondFrom, bondTo, (ushort)e.id, MathF.Max(0.5f, e.d) + 1f), Now + e.d));
+                break;
+            case "screen": Screen(e); break;
+            // Hello, Near or Distant World: off whoever holds it, then on to the nearest or furthest from them, and again from there.
+            case "hello": if (e.who != null) Hello(e, Part(e.who), 0); break;
             // Walked off by a debuff, whether they like it or not: at someone (v) or away from them, d yalms at walking pace.
             case "march":
                 if (Seat(e.who) is { Alive: true, Handle: SimCharacter led } marcher && Seat(e.on) is { } beacon && beacon.Slot != marcher.Slot)
@@ -2683,7 +2703,7 @@ public sealed class ReplayScript : IFightScript
             held.Remove(e.a);
         }
         Log($"lock {e.link} ({e.n}): {slot}" + (slot != e.on ? $" (written for {e.on})" : ""));
-        if (Enemy(e.a) is { } clone && Seat(slot)?.Handle is SimCharacter body) World.Tether(clone, body, (ushort)e.id, MathF.Max(0.5f, e.d));
+        if (Enemy(e.a) is { } clone && Seat(slot)?.Handle is SimCharacter body) Tie(e.a, clone, body, (ushort)e.id, MathF.Max(0.5f, e.d));
         Relink(e.link, slot);
         if (!carried.TryGetValue(slot, out var does)) carried[slot] = does = [];
         if (e.n != null) does.Add(e.n);
@@ -2753,6 +2773,13 @@ public sealed class ReplayScript : IFightScript
             });
             return;
         }
+        // A line taken down its length: whoever is nearest the caster had better be a tank.
+        if (e.n == "lead")
+        {
+            var from = Flat((Enemy(e.a)?.Position ?? Vector3.Zero) + Middle);
+            if (asked.OrderBy(p => Vector2.Distance(Flat(p.Position), from)).FirstOrDefault() is { Slot: not ("T1" or "T2") } first) H.Kill(first, e.text ?? "stood in front of the tanks");
+            return;
+        }
         if (e.n == "have") { foreach (var p in asked.Where(p => !H.HasStatus(p, e.id))) H.Kill(p, e.text ?? "without what was asked for"); return; }
         if (Seat(e.on) is not { } other) return;
         foreach (var p in asked.Where(p => p.Slot != other.Slot))
@@ -2762,6 +2789,62 @@ public sealed class ReplayScript : IFightScript
             Log($"{p.Slot} and {other.Slot} {gap:0.0} yalms apart: {e.text}");
             H.Kill(p, e.text ?? "too far apart"); if (e.v) H.Kill(other, e.text ?? "too far apart");
         }
+    }
+
+    // e.val goes off as one breaks, e.par if it has not by the end of e.d (or one of them is dead); e.c is the debuff it stands for.
+    private readonly List<(Event E, SimTether? Line, float Until)> bonds = [];
+    private void Bonds()
+    {
+        foreach (var bond in bonds.ToList())
+        {
+            var (e, line, until) = bond;
+            var (one, two) = (Seat(e.who), Seat(e.b));
+            var gap = one != null && two != null ? Vector2.Distance(Flat(one.Position), Flat(two.Position)) : 0f;
+            var whole = one is { Alive: true } && two is { Alive: true };
+            var broke = whole && (e.n == "near" ? gap <= e.s : gap >= e.s);
+            if (!broke && whole && Now < until) continue;
+            bonds.Remove(bond);
+            try { line?.Despawn(); } catch (Exception) { }
+            if (e.c != 0) foreach (var end in new[] { one, two }) if (end != null) H.RemoveStatus(end, (uint)e.c);
+            Log($"tether {e.who}-{e.b} {(broke ? "breaks" : "is not broken")} {gap:0.0} yalms apart");
+            if (now != null) Act(new Event { t = Now - baseAt, k = "act", a = e.a, id = broke ? e.val : e.par, hits = [.. H.Party().Select(p => p.Slot)] });
+        }
+    }
+
+    private void Hello(Event e, string on, int hop)
+    {
+        if (Seat(on) is not { } from) return;
+        if (!from.Alive && hop == 0) { Log($"{on} is dead with it still to go off"); Act(new Event { t = Now - baseAt, k = "act", a = e.a, id = e.par, hits = [.. H.Party().Select(p => p.Slot)] }); return; }
+        var target = from;
+        if (hop > 0)
+        {
+            var order = H.Party().Where(p => p.Alive && p.Slot != on).OrderBy(p => Vector2.Distance(Flat(p.Position), Flat(from.Position))).ToList();
+            if ((e.n == "far" ? order.LastOrDefault() : order.FirstOrDefault()) is not { } next) return;
+            target = next;
+        }
+        Log($"hello, {e.n} world {hop}: {target.Slot}");
+        Act(new Event { t = Now - baseAt, k = "act", a = e.a, id = hop == 0 ? e.id : e.val, on = target.Slot, hits = [target.Slot] });
+        if (hop < 2) After(e.d, () => Hello(e, target.Slot, hop + 1));
+    }
+
+    // A monitor: a blast on two of those it points at, whichever side of the boss (e.f) or of whoever carries it (e.c: 1 right, -1 left) that is.
+    private void Screen(Event e)
+    {
+        var holder = Seat(e.who);
+        if (e.who != null && holder is not { Alive: true }) return;
+        var at = Flat(holder?.Position ?? Middle);
+        var way = Flat(Shapes.Direction(Rot(e.f)));
+        if (holder is { Handle: SimCharacter body } && !World.Party.IsBotDriven(body))
+        {
+            var ahead = Flat(Shapes.Direction(body.Rotation));
+            way = new Vector2(-ahead.Y, ahead.X) * (e.c == 1 ? 1f : -1f);
+        }
+        var seen = H.Party().Where(p => p.Alive && p.Slot != holder?.Slot && Vector2.Dot(Flat(p.Position) - at, way) > 0f).Select(p => p.Slot).ToList();
+        var meant = (e.hits ?? []).Select(Part).ToList();
+        if (!meant.All(seen.Contains)) while (seen.Count > Math.Max(1, meant.Count)) seen.RemoveAt(H.Random(seen.Count));
+        if (meant.All(seen.Contains)) seen = meant;
+        Log($"screen of {e.who ?? "the boss"}: {string.Join(",", seen)}");
+        foreach (var slot in seen) Act(new Event { t = Now - baseAt, k = "act", a = e.a, id = e.id, on = slot, hits = [slot], one = true });
     }
 
     private readonly List<(Vector3 At, float Radius, uint Status, float Until, string? Thing)> washing = [];

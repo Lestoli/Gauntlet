@@ -1,0 +1,201 @@
+{
+ "Name": "The Omega Protocol (Ultimate)",
+ "TerritoryId": 1122,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {},
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Omega",
+   "At": 0.0
+  },
+  {
+   "Name": "Program Loop",
+   "At": 10.5
+  },
+  {
+   "Name": "Pantokrator",
+   "At": 63.5
+  },
+  {
+   "Name": "Wave Cannon Kyrios",
+   "At": 102.5
+  },
+  {
+   "Name": "Omega-M and Omega-F",
+   "At": 130.0
+  },
+  {
+   "Name": "Party Synergy",
+   "At": 156.5
+  },
+  {
+   "Name": "Limitless Synergy",
+   "At": 207.0
+  },
+  {
+   "Name": "Beyond Defense",
+   "At": 230.0
+  },
+  {
+   "Name": "Omega, Hello World",
+   "At": 279.5
+  },
+  {
+   "Name": "Wave Repeater and Colossal Blow",
+   "At": 284.5
+  },
+  {
+   "Name": "Hello, World",
+   "At": 315.0
+  },
+  {
+   "Name": "Latent Defect 1",
+   "At": 333.9
+  },
+  {
+   "Name": "Latent Defect 2",
+   "At": 354.9
+  },
+  {
+   "Name": "Latent Defect 3",
+   "At": 375.9
+  },
+  {
+   "Name": "Latent Defect 4",
+   "At": 396.9
+  },
+  {
+   "Name": "Critical Error",
+   "At": 418.5
+  },
+  {
+   "Name": "Oversampled Wave Cannon",
+   "At": 436.5
+  },
+  {
+   "Name": "Blue Screen",
+   "At": 469.0
+  },
+  {
+   "Name": "Wave Cannon",
+   "At": 478.0
+  },
+  {
+   "Name": "Blue Screen",
+   "At": 522.0
+  },
+  {
+   "Name": "Run: Dynamis",
+   "At": 533.0
+  },
+  {
+   "Name": "Run: Dynamis (Delta)",
+   "At": 567.0
+  },
+  {
+   "Name": "Run: Dynamis (Sigma)",
+   "At": 648.5
+  },
+  {
+   "Name": "Rear Lasers",
+   "At": 692.0
+  },
+  {
+   "Name": "Run: Dynamis (Omega)",
+   "At": 737.6
+  },
+  {
+   "Name": "Hello, World and monitors",
+   "At": 769.2
+  },
+  {
+   "Name": "Blaster",
+   "At": 782.0
+  },
+  {
+   "Name": "Blind Faith",
+   "At": 820.0
+  },
+  {
+   "Name": "Alpha Omega",
+   "At": 834.0
+  },
+  {
+   "Name": "Cosmo Memory",
+   "At": 847.5
+  },
+  {
+   "Name": "Cosmo Arrow and Cosmo Dive",
+   "At": 864.5
+  },
+  {
+   "Name": "Unlimited Wave Cannon",
+   "At": 898.8
+  },
+  {
+   "Name": "Cosmo Arrow and Wave Cannon",
+   "At": 941.0
+  },
+  {
+   "Name": "Unlimited Wave Cannon and Cosmo Dive",
+   "At": 975.0
+  },
+  {
+   "Name": "Cosmo Meteor",
+   "At": 1014.6
+  },
+  {
+   "Name": "Magic Number",
+   "At": 1050.0
+  },
+  {
+   "Name": "Enrage",
+   "At": 1093.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Omega",
+   "BossBaseId": 15708,
+   "BossName": "Omega",
+   "HpMillions": 33.0,
+   "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:top",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 1143.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

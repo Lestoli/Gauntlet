@@ -39,6 +39,9 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
     private float lastElapsed;
     private readonly HashSet<BotStepDef> done = [];
     private float sinceDecision;
+    private bool thrown;
+    private readonly bool[] inAir = new bool[8];
+    private readonly Vector3[] stoodAt = new Vector3[8];
     private int phase = -1;
 
     private Vector3 Center => fight.Center.ToVector3();
@@ -71,12 +74,25 @@ public sealed class BotDirector(SimWorld world, FightDef fight, MechanicRunner r
             }
         }
 
+        // Back on their feet after being thrown: straight on with what comes next.
+        var up = Enumerable.Range(0, 8).Any(s => world.Party.Get(s) is SimPartyNpc { IsForcedMoving: true });
+        if (thrown && !up) sinceDecision = 1f;
+        thrown = up;
         sinceDecision += deltaSeconds;
         if (sinceDecision < 0.2f) return;
         sinceDecision = 0f;
         for (var seat = 0; seat < 8; seat++)
         {
             if (world.Party.Get(seat) is not SimPartyNpc bot || !bot.IsAlive()) continue;
+            // Thrown from where it was told to stand: that no longer holds, or it would walk back there as it lands.
+            if (bot.IsForcedMoving)
+            {
+                if (!inAir[seat] && planned[seat] is { } stood && Vector3.Distance(stood, stoodAt[seat]) < 2f && bot.MoveDestination is { } landing) planned[seat] = ToFight(landing);
+                inAir[seat] = true;
+                continue;
+            }
+            inAir[seat] = false;
+            stoodAt[seat] = ToFight(bot.Position);
             if (following[seat] >= 0 && world.Party.Get(following[seat]) is { } leader && leader.IsAlive())
                 planned[seat] = ToFight(leader.Position);
             var home = planned[seat] ?? ToFight(bot.Position);

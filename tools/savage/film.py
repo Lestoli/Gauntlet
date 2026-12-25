@@ -18,10 +18,10 @@ sheets, stills = opt("--data"), opt("--stills")
 key, src, dst = args[:3]
 DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json"))).items()}
 book = json.load(gzip.open(os.path.join(root, "Replays", key + ".json.gz"))); fight = json.load(open(os.path.join(root, "Fights", key + ".json")))
-film = json.load(open(src)); EV, WHO, PARTS, END = [], {}, [], 0.0
+film = json.load(open(src)); EV, WHO, PARTS, END, ROLLS = [], {}, [], 0.0, []
 for s_, seg in enumerate(film["Segments"]):      # its stretches end to end
     if not seg["Variants"]: continue
-    V = seg["Variants"][0]; PARTS.append((END, seg["Name"])); WHO.update(V["Actors"])
+    V = seg["Variants"][0]; ROLLS.append((END, s_, V["Actors"].get("_rolled", {}).get("Name"))); PARTS.append((END, seg["Name"])); WHO.update(V["Actors"])
     for e in V["Events"]:
         if e["t"] < 0 and s_: continue
         e["t"] += END; EV.append(e)
@@ -64,10 +64,32 @@ for e in EV: by[e["k"]].append(e)
 hidden = lambda a: WHO.get(a, {}).get("Hidden", True)
 base = lambda a: WHO.get(a, {}).get("Base", 0)
 BOSS = next(a for a in WHO if base(a) == fight["Phases"][0]["BossBaseId"])
-MAIN = {a for a in WHO if a == BOSS or len(PARTS) > 1 and not hidden(a) and base(a) in (8159, 8161, 8168)}
+# Each phase's own boss: the first of its kind on the field in it.
+LEADS = set()
+if fight["TerritoryId"] not in (733, 1363):
+    for n, sg in enumerate(book["Segments"]):
+        v = sg["Variants"][0]; kind = v["Actors"][v["Boss"]]["Base"] if v.get("Boss") else 0
+        first = next((e["a"] for e in by["spawn"] if e["a"].startswith(f"{n}.0:") and base(e["a"]) == kind), None)
+        LEADS |= {first} if first else {a for a in WHO if a.startswith(f"{n}.0:") and base(a) == kind}
+MAIN = {a for a in WHO if a == BOSS or len(PARTS) > 1 and not hidden(a) and (base(a) in (8159, 8161, 8168) or a in LEADS)}
 UCOB = fight["TerritoryId"] == 733
 if UCOB and not film["Waymarks"]: film["Waymarks"] = [[4, 0, -8], [5, -6.93, 4], [6, 6.93, 4], [7, 0, 9]]
 GROUND = {2001151: ("neurolink", (.45, .8, 1), 2.0), 2001150: ("fire", (1, .35, .15), 4.0), 2001168: ("twister", (.75, .95, .85), 1.4), 2003393: ("hypernova", (.5, .3, .8), 5.0)} if UCOB else {}
+# From the fight as written: floor that kills, and who has left the field for a while (warp start, warp end).
+ZONES, AWAY = [], defaultdict(list)
+for off, n, who in ROLLS:
+    for v in book["Segments"][n]["Variants"]:
+        if v["Source"] != who: continue
+        for e in v["Events"]:
+            if e["k"] == "zone" and e.get("v") and not e.get("at") and e["n"] in ("circle", "donut"): ZONES.append((off + e["t"], off + (e["t"] + e["d"] if e.get("d") else 1e9), e))
+for e in by["ctl"]:
+    if e.get("c") != 407: continue
+    if e["p"][0] in (7737, 7738): AWAY[e["a"]].append([e["t"], 1e9])
+    if e["p"][0] == 7747 and AWAY[e["a"]]: AWAY[e["a"]][-1][1] = min(AWAY[e["a"]][-1][1], e["t"])
+if fight["TerritoryId"] not in (733, 1363):
+    for sg in book["Segments"]:
+        for i in sg["Variants"][0]["Actors"].values():      # each kind of add by its name
+            if not i.get("Hidden") and i["Base"] not in LOOKS and (i.get("Add") or i["Name"] in ("Bomb Boulder", "Granite Gaol", "Aetheroplasm", "Ultimaplasm")): LOOKS[i["Base"]] = (i["Name"], (.6, .75, .6), 1.5)
 def name(i):
     # (the newest fights' names are placeholders in the sheets: the fight's own file has them)
     said = [x for x in (NAMES.get(i), book["Actions"].get(str(i), {}).get("Name")) if x and not x.startswith("_rsv_")]
@@ -298,16 +320,24 @@ def frame(p, t):
     for e in by["tether"]:
         if e["t"] <= t < e["t"] + e.get("d", 5) and spot(e["a"]) and spot(e["b"]):
             c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else (VIOLET if e["id"] == 1 else GOLD) if key.startswith("pandora") else CLONES[e["id"]][0] if e.get("id") in CLONES else (.8, .82, .9) if e.get("id") == 373 else (.95, .75, .3)), .8); c.stroke()
+    for a, b, e in ZONES:
+        if not a <= t < b: continue
+        px, py = pos(e["x"], e["z"]); c.new_path()
+        if e["n"] == "circle": c.arc(px, py, e["s"] * K, 0, 7); c.set_source_rgba(.45, .3, .1, .6); c.fill()
+        else: c.arc(px, py, R * K, 0, 2 * math.pi); c.new_sub_path(); c.arc_negative(px, py, e["l"] * K, 2 * math.pi, 0); c.set_source_rgba(.5, .05, .05, .45); c.fill()
     # ---- enemies
     for a, (x, z, f, unseen) in sorted(foes.items(), key=lambda kv: kv[0] in MAIN):
         fade = 1
         for off, back in VANISH.get(a, []):
             if off <= t < back and a not in MAIN: fade = max(0, 1 - (t - off) / .9)
         born = next((e["t"] for e in by["spawn"] if e["a"] == a), 0); fade *= min(1, max(.15, (t - born) / .4))
+        for off, back in AWAY.get(a, []):
+            if off <= t < back: fade = max(0, 1 - (t - off) / .9)
         if unseen or fade <= 0: continue
         px, py = pos(x, z); nm, col, size = LOOKS.get(base(a), ("", (.93, .9, .82) if a in MAIN else (.72, .74, .85), 2.6 if a in MAIN else 2.1)); r = size * K
         act = next(((u, n) for u, n in reversed(POSED[a]) if u <= t < u + .9), None)
         if act: q = (t - act[0]) / .9; p.disc(px, py, r * (1 + 1.1 * q), GOLD, (1 - q) * fade, 4)
+        if nm and size == 1.5: p.text(nm, px, py + r * 1.7 + 14, 10, col, .8 * fade, False, True)
         if size < 2: p.disc(px, py, r * 1.7, col, .25 * fade); p.disc(px, py, r, col, fade)
         else:
             c.save(); c.translate(px, py); c.rotate(-f); c.new_path(); c.move_to(0, r * 1.35); c.line_to(r * .85, -r * .75); c.line_to(0, -r * .35); c.line_to(-r * .85, -r * .75); c.close_path(); c.restore()

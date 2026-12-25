@@ -583,6 +583,7 @@ class Pull:
         if self.stretches:
             import solve
             for t0, t1, only in sorted(self.stretches, key=lambda x: x[0]): solve.solve(self, t0, t1, only)
+        thrown_ = [(e["t"], e["t"] + k.get("Delay", 0.3) + max(0.3, k["Distance"] / 20.0) + 0.08) for e in self.ev if e["k"] == "act" and (k := F.knocks.get(str(e["id"])))]
         for seat in ALL:
             mine = sorted((s for s in self.spots if s[2] == seat), key=lambda s: s[0])
             free, pos = 0.0, None
@@ -591,6 +592,8 @@ class Pull:
                     gap = math.hypot(mine[i + 1][3] - x, mine[i + 1][4] - z)
                     until = min(until, max(by + 0.1, mine[i + 1][0] - gap / 7.6 - 0.15))
                 start = free if exact == "hold" else max(free, by - 7.0)
+                # Nobody sets off while they are about to be thrown, or in the air.
+                start = max([start] + [down for thrown, down in thrown_ if start < down and thrown < by - 0.5 and down < by + 0.05])
                 if pos is not None and math.hypot(x - pos[0], z - pos[1]) / 6.3 > by - free + 0.4:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
                 self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=2 if exact in ("soft", "hold") else 1 if exact else None, at=exact if isinstance(exact, str) and exact not in ("soft", "hold") else None)

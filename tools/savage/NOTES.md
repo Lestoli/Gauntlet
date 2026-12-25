@@ -176,3 +176,19 @@ Ravenous Reach (M12S) is from ten yalms behind the middle, sideways (46234/46953
 - `Doomed` / `Short` / `Aimed` in BotRotation: who the healers save first.
 - Still thin: Chaos and Exdeath from 4:00 on (black holes), where about half the test pulls lose somebody.
 - UCoB ends with Grand Octet. The recordings go on for half a minute into Twintania and Nael together; nothing after that has been seen.
+
+## A fight in several phases, and building here (25 December)
+
+- `PARTS = [(FIGHT, pull), (FIGHT.part(name, boss, ...), pull), ...]` in a script: each phase has its own clock and boss; killing a boss (`killed`) moves on.
+  `p.leave`/`p.arrive` are the warps out and in; `p.begin` places the boss as a phase opens.
+- `Falloff` works with `Base` now, `FarPercent` being what is left at the edge. `Covered` (build.py) says a hit lands under a limit break. `Shelter`: shut in a gaol.
+  `pick="path"` with `who`: goes for one, stops at the first in the way. `lb` with n="heal" is the healers' limit break; `duty` is the director's own byte; `gim` an object's shared group.
+- The plugin and the harness build and run on Linux with the .NET 10 SDK and Dalamud's zip (`DALAMUD_HOME`). The harness needs every sheet CsvGameData asks for: without ClassJobCategory the bots lose half their mitigation and the numbers mean nothing.
+- `--kill base:seconds,base:seconds` pushes each boss; without it a fight in phases never leaves its first.
+
+## The Weapon's Refrain (`uwu`)
+
+All five phases, from cactbot's and BossMod's timings; places in Predation, Annihilation and Suppression from the simulator's own scenarios. Guesses: Ifrit's sky (26, his trial's) and Lahabrea's;
+how many plumes and where; which boulders come second round Titan; the order of the four charges; damage of everything. Simpler than the real one: primals wake by the clock, not by being hit;
+Friction's Thermal Low goes to fixed seats; satin plumes do not put anyone to sleep; Magitek Bits and Lahabrea die to ordinary damage (the healer's and tank's limit breaks are used, the caster's and melee's are not needed);
+infernal fetters do not hurt; Titan's arena shrinks once; landslides are aimed when the pull is rolled, not at whoever they should follow; razor plumes are left out of Suppression.

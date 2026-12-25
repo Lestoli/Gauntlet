@@ -91,7 +91,7 @@ def build(key, rolls, sheets):
     if cut: print(f"   weakened to be healable: " + ", ".join(f"{actions[i]['Name'] or i} {left:.0%}" for i, left in sorted(cut.items(), key=lambda kv: kv[1])))
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,
                Segments=segments, Actions=actions, Soaks=F.soaks, Knockbacks=F.knocks, Ranged=F.ranged,
-               Grab=F.grab, Bugs=F.bugs, Heads=F.heads, Still=F.still, Cleanse=F.cleanse, StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))
+               Grab=F.grab, Bugs=F.bugs, Heads=F.heads, Still=F.still, Cleanse=F.cleanse, Shelter=getattr(F, "shelter", []), StartZ=F.begin, Homes=F.homes, Strat=dict(Loose=True, Wall=F.radius - 2.0, Front=F.faces(*F.start)))
     text = json.dumps(out, separators=(",", ":")).encode()
     buf = io.BytesIO()
     with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0, compresslevel=9) as g: g.write(text)

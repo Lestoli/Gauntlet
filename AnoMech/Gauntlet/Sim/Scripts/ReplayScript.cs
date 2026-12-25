@@ -83,6 +83,8 @@ public sealed class ReplayScript : IFightScript
         public bool SwapAfter;
         // Weaker the further from its middle: Percent on the spot, down to FarPercent from Falloff yalms out.
         public float Falloff, FarPercent;
+        // What it does to those who stand where they should.
+        public float Meant => Falloff > 0f ? Base * FarPercent / MathF.Max(1f, Percent) : Base;
         // Drops everyone it hits to a single point of health (Earthquake).
         public bool ToOne;
         // Kills whoever is not at full health (White Hole); bots only need to be well up.
@@ -227,6 +229,8 @@ public sealed class ReplayScript : IFightScript
         public StillInfo? Still;
         // Debuffs that kill as they run out ("expire") unless a healer takes them off: a bot healer sees to one each.
         public uint[] Cleanse = [];
+        // Shut away with one of these on (a gaol): what lands around them does not reach them, only what is meant for them.
+        public uint[] Shelter = [];
         // "status:4192" -> handed to the N nearest to (or farthest from) an actor, "Chaos#4C34".
         public Dictionary<string, DealRule> Rules = new();
         // Enemy base id (hex) -> the status a player must hold to hurt it.
@@ -647,6 +651,7 @@ public sealed class ReplayScript : IFightScript
         Push();
         MoveOn();
         Track();
+        Landed();
         Plan(delta);
         Auras(delta);
         Zones(delta);
@@ -1235,6 +1240,16 @@ public sealed class ReplayScript : IFightScript
     private string planHolder = "";
     private int planState = -1;
     private bool replan;
+    private readonly HashSet<string> airborne = [];
+
+    // Thrown bots think again the moment they land.
+    private void Landed()
+    {
+        foreach (var bot in H.Party())
+            if (bot is { IsLocal: false, Handle: SimPartyNpc thrown })
+                if (thrown.IsForcedMoving) airborne.Add(bot.Slot);
+                else if (airborne.Remove(bot.Slot)) sincePlan = 99f;
+    }
 
     private void Swap(string from, float cast)
     {
@@ -1286,7 +1301,7 @@ public sealed class ReplayScript : IFightScript
                     continue;
                 }
                 var struck = e.hits ?? [];
-                if (struck.Length >= 6 && info.Base >= 200_000f && !info.Split) raids.Add(offset + e.t);
+                if (struck.Length >= 6 && info.Meant >= 200_000f && !info.Split) raids.Add(offset + e.t);
                 // The shapes the towers set off: one on everybody.
                 if (file.Markers is { Tower: not 0 } shapes && e.id == shapes.Tower && ShapeBase(shapes) is > 0f and var shape)
                 {
@@ -1298,14 +1313,14 @@ public sealed class ReplayScript : IFightScript
                     }
                     continue;
                 }
-                if (info.Base > 0f && struck.Length > 0 && !info.Auto && !info.NeverKills && !info.ToOne && !struck.All(h => h is "MT" or "OT" or "T1" or "T2"))
+                if (info.Meant > 0f && struck.Length > 0 && !info.Auto && !info.NeverKills && !info.ToOne && !struck.All(h => h is "MT" or "OT" or "T1" or "T2"))
                 {
                     var moment = struckBy.Count > 0 && offset + e.t - struckBy.Values.Last().In is >= 0f and < 0.4f ? struckBy.Keys.Last() : (int)MathF.Round((offset + e.t) * 10f);
                     if (!struckBy.TryGetValue(moment, out var sum)) struckBy[moment] = sum = (offset + e.t, new(), Natives.Data.Action(e.id) is { AttackType: > 0 } kind ? kind.AttackType == 5 : null);
                     // A puddle dropped by a pair of the same colour is shared by the two of them, whichever was marked.
                     if (file.Strat is { } pairs && e.id == pairs.Puddle && struck.Length == 1 && pairs.Colors.TryGetValue(struck[0], out var colour))
                         struck = pairs.Colors.Where(c => c.Value == colour).Select(c => c.Key).ToArray();
-                    foreach (var h in struck) sum.On[h] = sum.On.GetValueOrDefault(h) + info.Base / (info.Split ? struck.Length : 1);
+                    foreach (var h in struck) sum.On[h] = sum.On.GetValueOrDefault(h) + info.Meant / (info.Split ? struck.Length : 1);
                 }
                 if (info.Base < 600_000f || struck.Length == 0 || !struck.All(h => h is "MT" or "OT" or "T1" or "T2")) continue;
                 bool? magic = Natives.Data.Action(e.id) is { AttackType: > 0 } sheet ? sheet.AttackType == 5 : null;
@@ -2795,6 +2810,7 @@ public sealed class ReplayScript : IFightScript
         else if (area.Kind == "listed") caught = alive.Where(p => e.hits?.Any(h => Part(h) == p.Slot) == true).ToList();
         else if (area.Kind == "single") caught = main is { Alive: true } ? [main] : [];
         else caught = alive.Where(p => Inside(area, p.Position)).ToList();
+        if (file.Shelter.Length > 0) caught.RemoveAll(p => e.hits?.Any(h => Part(h) == p.Slot) != true && file.Shelter.Any(s => H.HasStatus(p, s)));
         if (info.Spares && main != null) caught.RemoveAll(p => p.Slot == main.Slot);
         if (e.pick is not (null or "farthest" or "path")) caught.RemoveAll(p => p.Slot == e.who);      // it goes out from them
 
@@ -2894,7 +2910,7 @@ public sealed class ReplayScript : IFightScript
             if (info.Gaze.Length > 0) percent = member is SimPartyNpc || Looks(member, e) == (info.Gaze == "toward") ? 0f : 2000f;
             if (file.Beams.TryGetValue(e.id.ToString(), out var beam)) percent = Beam(actor, member, beam, percent);
             if (percent <= 0f) { targets.Add(new ActionEffectTarget(member.GameObjectId)); continue; }
-            var hit = info.Base > 0f && forced <= 0f && percent < 2000f ? info.Base / (info.Split && caught.Count > 0 ? caught.Count : 1) : JobStats.Base(percent, tank);
+            var hit = info.Base > 0f && forced <= 0f && percent < 2000f ? info.Base / (info.Split && caught.Count > 0 ? caught.Count : 1) * (info.Falloff > 0f ? percent / MathF.Max(1f, info.Percent) : 1f) : JobStats.Base(percent, tank);
             var amount = PartyHealth.Amount(member, hit, row.AttackType <= 0 ? null : row.AttackType == 5);
             if (e.one && hitAlone.TryGetValue(actor.Slot, out var until) && Now < until) amount = (uint)Math.Min(uint.MaxValue, amount * 10ul);
             if (info.ToOne) amount = Math.Max(1u, PartyHealth.Read(member).Health) - 1u;
@@ -4180,25 +4196,25 @@ public sealed class ReplayScript : IFightScript
             }
             if (file.Strat is { } pairs && e.id == pairs.Puddle && pairs.Colors.Count > 0)
             {
-                yield return (lands, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = info.Base / 2f, Magic = magic, OnSome = true });
+                yield return (lands, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = info.Meant / 2f, Magic = magic, OnSome = true });
                 continue;
             }
             // One that finds its targets when it goes off, or takes a few of the party, hard enough to need help.
-            if (e.hits is null or { Length: 0 } ? info.Base is >= 250_000f and < 900_000f && !info.Split
-                : info.Base is >= 230_000f and < 900_000f && !info.Split && e.hits.Length < 6 && !e.hits.All(h => h is "MT" or "OT"))
+            if (e.hits is null or { Length: 0 } ? info.Meant is >= 250_000f and < 900_000f && !info.Split
+                : info.Meant is >= 230_000f and < 900_000f && !info.Split && e.hits.Length < 6 && !e.hits.All(h => h is "MT" or "OT"))
             {
-                yield return (lands, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = info.Base, Magic = magic, OnSome = true });
+                yield return (lands, new MechanicDef { Name = info.Name, AoeSize = 60f, BaseDamage = info.Meant, Magic = magic, OnSome = true });
                 continue;
             }
             if (e.hits == null) continue;
             // One on a single person who is no tank.
-            if (e.hits.Length == 1 && !info.Split && e.hits[0] is not ("MT" or "OT" or "T1" or "T2") && (info.Base > 0f ? info.Base : info.Percent is >= 30f and < 200f ? JobStats.Base(info.Percent, false) : 0) is >= 90_000 and var alone)
+            if (e.hits.Length == 1 && !info.Split && e.hits[0] is not ("MT" or "OT" or "T1" or "T2") && (info.Meant > 0f ? info.Meant : info.Percent is >= 30f and < 200f ? JobStats.Base(info.Percent, false) : 0) is >= 90_000 and var alone)
             {
                 yield return (lands, new MechanicDef { Name = info.Name, PlayerNames = [Part(e.hits[0])], AoeSize = 1f, BaseDamage = (float)alone, Magic = magic });
                 continue;
             }
             if (e.hits.Length >= 6 && info.Percent >= 20f)
-                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f), BaseDamage = info.Base / (info.Split ? Math.Max(1, e.hits.Length) : 1), Magic = magic });
+                yield return (baseAt + e.t - Now, new MechanicDef { Name = info.Name, AoeSize = 60f, DamagePercent = MathF.Min(info.Percent, 200f), BaseDamage = info.Meant / (info.Split ? Math.Max(1, e.hits.Length) : 1), Magic = magic });
             // A written fight names its tanks by who the boss is on (MT, OT), a recorded one by seat. A
             // buster both tanks share warns both.
             else if (e.hits.Length is 1 or 2 && e.hits.All(h => h is "MT" or "OT" or "T1" or "T2") && (info.TankPercent >= 40f || info.Base >= 600_000f) && e.on != null)

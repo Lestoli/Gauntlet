@@ -168,7 +168,7 @@ def ifrit(p):
     d = p.one(CARD); x, z = at(d, 19.5); p.begin(x, z, (d + 180) % 360, up=False); p.mark(0.6, "Crimson Cyclone")
     p.busy.append((0.0, 14.0)); p.E(1.0, "line", a=BOSS, id=7747); dash(9.0, BOSS, d); plumes(p, 10.0); p.solve(7.0, 10.3)
     p.arrive(12.2, 0, 0, 0.0); p.target(13.1, True); p.raid(16.1, 11102, 3.0, base=370, name="Hellfire")
-    p.push(24.3, 11095, 15.0, by=BOSS, base=170, name="Vulcan Burst"); p.camp(24.2, [(["T1", "T2"], (0, -2.6)), (HEALS + DPS, (0, 2.6))], 24.4, exact=True)
+    p.push(24.3, 11095, 15.0, by=BOSS, base=170, name="Vulcan Burst"); p.camp(24.2, [(["T1"], (0, -2.6)), (["T2"] + HEALS + DPS, (0, 2.6))], 24.4, exact=True)
     burn(27.2, 30.3, 34.4); p.camp(26.9, [(["T1"], (0, -4)), ([s for s in ALL if s != "T1"], (0, 5))], 34.6)
     # ---- the nails: three together, one across the room from them. North is now where the three are.
     p.mark(36.0, "Infernal Nails"); c = p.one([45 * i for i in range(8)]); p.show(37.5, 461)
@@ -182,7 +182,7 @@ def ifrit(p):
     p.camp(54.2, [([s for s in near], q(0, 7.0))], 67.2)
     walk = {0: 12.0, 1: 40.0, 2: 68.0, 3: 96.0}
     for i in range(4): p.go(51.8 + 2 * i, {"D3": q(walk[i], 17.0), "D4": q(-walk[i], 17.0)}, 51.85 + 2 * i, exact=True)
-    p.go(60.2, {"D3": q(64, 10.0), "D4": q(-64, 10.0)}, 61.0)
+    p.go(57.9, {"D3": q(96, 17.0), "D4": q(-96, 17.0)}, 59.0, exact=True); p.go(60.4, {"D3": q(125, 15.5), "D4": q(-125, 15.5)}, 61.0, exact=True); p.go(64.0, {"D3": q(70, 9.0), "D4": q(-70, 9.0)}, 65.0)
     # ---- away, and back in a corner
     k = p.one(INTER); bx, bz = at(k, 9.0); p.leave(71.7); p.arrive(74.6, bx, bz, float(k)); p.target(75.9, True); p.raid(78.9, 11102, 3.0, base=370, name="Hellfire")
     front, back = at(k, 12.5), at(k, 5.0); others = lambda *no: [s for s in ALL if s not in no and s != "T1"]
@@ -191,14 +191,15 @@ def ifrit(p):
     two = [seen(93.0, f"IFA{i}", (k - 45 if (i == 0) else k + 45)) for i in range(2)]
     for i, w in enumerate(two): dash(100.3, w, k - 45 if i == 0 else k + 45)
     p.go(92.8, {h1: at(k + 120, 17.5)}, 95.4, exact=True)
-    out = {0: (-62, 16), 1: (-34, 17), 2: (-6, 17), 3: (24, 16)}
-    for i in range(4): o, r = out[i]; p.go(90.3 + 2 * i, {"D3": at(k + o, r), "D4": at(k + o + 7, r - 2.0)}, 90.35 + 2 * i, exact=True)
+    out = {0: (-33, 16), 1: (-64, 16), 2: (-95, 16), 3: (-120, 7.6)}
+    for i in range(4): o, r = out[i]; p.go(90.3 + 2 * i, {"D3": at(k + o, r), "D4": at(k + o - 2, r + 0.8)}, 90.35 + 2 * i, exact=True)
     p.go(99.7, {h1: at(k + 180, 17.0)}, 101.2, exact=True)
-    corner = {s: (at(k, 17.2)[0] + at(60 * i, 0.9)[0], at(k, 17.2)[1] + at(60 * i, 0.9)[1]) for i, s in enumerate(others(h1) + ["T1"])}
+    corner = {s: (at(k, 17.2)[0] + at(60 * i, 0.9)[0], at(k, 17.2)[1] + at(60 * i, 0.9)[1]) for i, s in enumerate([s for s in ALL if s not in RANGED + [h1]])}
+    p.go(96.35, {s: at(k - 120, 7.6 + 0.8 * i) for i, s in enumerate(RANGED)}, 97.4, exact=True); p.go(99.9, {s: at(k - 90, 16.8 + 0.6 * i) for i, s in enumerate(RANGED)}, 100.4, exact=True)
     p.go(99.9, corner, 100.4, exact=True)
     searing(p, 105.2, h2, 5); crushed = p.one([s for s in ALL if s not in HEALS + ["T1"]]); p.icon(110.5, crushed, 117)
     p.stack(115.6, 11101, crushed, [s for s in ALL if s not in HEALS], 4.0, base=1050, name="Flaming Crush", by=BOSS)
-    p.go(104.6, {h1: at(k + 95, 17.6), h2: at(k - 95, 17.6)}, 118.0, exact=True); p.camp(110.9, [([s for s in ALL if s not in HEALS], at(k, 13.2))], 116.0)
+    p.go(104.6, {h1: at(k + 95, 17.6), h2: at(k - 95, 17.6)}, 117.5, exact=True); p.camp(110.9, [([s for s in ALL if s not in HEALS], at(k, 13.2))], 116.0)
     # ---- four of him, one after another; the first is him, and leaves a cross behind
     p.mark(117.5, "Four charges"); p.leave(119.6); v = c      # where the last nail was
     turns = [v + 90, v + 45, v + 135, v + 270]; order = [0] + p.mix([1, 2, 3])
@@ -209,7 +210,7 @@ def ifrit(p):
     for n, i in enumerate(order): dash(127.1 + 1.45 * n, whos[i], turns[i])
     for o in (45, -45): cx, cz = at(turns[0] + o, 19.5); p.aoe(129.3, 11104, rect(44.5, 10), cx, cz, (turns[0] + o + 180) % 360, name="Crimson Cyclone (cross)", base=900)
     safe = at(v, 16.8); p.go(126.4, {s: (safe[0] + at(72 * i, 0.8)[0], safe[1] + at(72 * i, 0.8)[1]) for i, s in enumerate(["T1", "T2"] + MELEE + RANGED)}, 131.7, exact=True)
-    p.go(122.8, {h1: at(v + 95, 17.6)}, 123.4); p.go(126.4, {h2: at(v + 180, 17.4)}, 135.6, exact=True); p.go(126.4, {h1: at(v, 17.8)}, 131.7, exact=True)
+    p.go(122.9, {h2: at(v + 180, 17.4)}, 135.6, exact=True); p.camp(122.8, [([s for s in ALL if s != h2], at(v, 9.0))], 123.5); p.go(126.4, {h1: at(v, 17.8)}, 131.7, exact=True)
     charge_up(p, BOSS, [47.4, 59.4, 65.4], 66.6)
     p.arrive(134.2, 0, 0, 0.0); p.target(135.5, True); burn(139.6, 142.7, 146.8); p.camp(139.0, [(["T1"], (0, -4)), ([s for s in ALL if s != "T1"], (0, 5))], 147.0)
     p.mark(147.5, "Eruptions and Flaming Crush"); p.say_cast(149.5, 11097, 2.5); eruptions(p, 153.0, RANGED)
@@ -226,7 +227,7 @@ def titan(p):
     def tumult(t, n):
         for i in range(n): p.raid(t + 1.11 * i, 11288, 0, base=105, name="Tumult")
     def fall(t, aid, x, z, far):
-        F.info(aid, "Geocrush", 950, circle(100, Centre="caster"), Falloff=far, FarPercent=27.0); p.cast(t, aid, 3.0); p.E(t, "act", a=BOSS, id=aid, x=0, z=0, f=0.0, hits=list(ALL))
+        F.info(aid, "Geocrush", 900, circle(100, Centre="caster"), Falloff=far, FarPercent=20.0); p.cast(t, aid, 3.0); p.E(t, "act", a=BOSS, id=aid, x=0, z=0, f=0.0, hits=list(ALL))
     def boulder(t, key, x, z):
         """Drops at t, bursts four seconds later."""
         b = p.enemy(t, key, BOULDER, "Bomb Boulder", x, z, 0, until=t + 6.6); p.aoe(t + 0.65, 11113, circle(4.3), by=b, name="Bury", base=260, dd=False)
@@ -244,7 +245,7 @@ def titan(p):
     lx, lz = 27.0 / 27.23, 3.5 / 27.23
     F.knocks["11111"] = dict(Distance=24.0, From="caster", Delay=0.3, All=True); F.info(11111, "Upheaval", 260, FULL)
     p.cast(44.3, 11111, 4.0); p.E(44.3, "act", a=BOSS, id=11111, x=0, z=0, f=0.0, hits=list(ALL)); up = q(14 - 3.3 * lx, 3.3 * lz * S)
-    p.go(43.9, {s: up for s in ALL}, 44.4, exact=True); p.go(47.2, {s: q(-12.6 + 0.4 * (i % 3), S * (3.6 + 0.5 * (i // 3))) for i, s in enumerate(ALL)}, 47.3, exact=True)
+    p.go(43.9, {s: up for s in ALL}, 44.35, exact=True); p.go(46.0, {s: q(-12.8 + 0.2 * (i % 3), S * (3.5 + 0.2 * (i // 3))) for i, s in enumerate(ALL)}, 47.4, exact=True)
     # ---- the gaols: in a line, so that the bomb breaks the first and each breaks the next
     held = p.mix([s for s in ALL if s != "T1"])[:3]; held.sort(key=ALL.index); row = [q(5.4, 0.0), q(0.0, 1.0 * S), q(-6.7, 1.2 * S)]
 
@@ -258,9 +259,9 @@ def titan(p):
     p.status(51.4, held, FETTERED, 6.6)
     for i, (s, xz) in enumerate(zip(held, row)):
         go_ = 57.2 - 1.1 * i; g = p.enemy(52.6, f"GAOL{i}", GAOL, "Granite Gaol", *xz, 0, until=go_ + 0.4); p.E(53.5, "cast", a=g, id=11117, s=16.0, f=0.0)
-        p.aoe(go_, 11118, circle(6), by=g, name="Freefire", base=200, hits=held); p.E(go_ + 0.85, "obj", a=f"0.0:SLU{i}", id=0x1EA988, x=p.X(xz[0]), z=p.Z(xz[1]), ev=0x80037573, tgt=5, val=(0x50 + i) << 16 | 3)
+        p.aoe(go_, 11118, circle(6), by=g, name="Freefire", base=200, hits=[held[2]] if i == 2 else held[:2]); p.E(go_ + 0.85, "obj", a=f"0.0:SLU{i}", id=0x1EA988, x=p.X(xz[0]), z=p.Z(xz[1]), ev=0x80037573, tgt=5, val=(0x50 + i) << 16 | 3)
         p.unstatus(go_ + 1.0, s, FETTERED); p.zone(go_ + 2.6, f"SLUDGE{i}", "circle", *xz, 5.0, d=13.0, why="gaol sludge"); p.E(go_ + 18.0, "unobj", a=f"0.0:SLU{i}", id=0x1EA988)
-    p.solve(47.4, 58.6); tumult(57.4, 8)
+    p.solve(47.4, 58.6); tumult(57.4, 8); p.go(59.5, {s: q(row_, -8.6 * S) for s, row_ in zip(held, (7.0, 0.0, -6.7))}, 60.5, exact=True)
     p.move(65.6, BOSS, *q(5.6, -4.5 * S), speed=6.0)
     charge_up(p, BOSS, [62.5, 65.5, 68.5], 71.5)
     p.camp(66.0, [(["T1"], q(6.0, -10.5 * S)), ([s for s in ALL if s != "T1"], q(12.5, -5.0 * S))], 69.5)
@@ -288,7 +289,7 @@ def titan(p):
 # ------------------------------------------------------------------------------------------------ Lahabrea, and Ultima waking
 def lahabrea(p):
     F = p.F; dress(p, 95, True); p.begin(0, -10, 180, up=False); p.busy.append((0, 70)); p.E(0.02, "line", a=BOSS, id=7737, off=True)
-    p.mark(0.6, "Freefire"); F.info(11509, "Freefire", 1100, circle(100, Centre="caster"), Falloff=18.0, FarPercent=26.0)
+    p.mark(0.6, "Freefire"); F.info(11509, "Freefire", 1100, circle(100, Centre="caster"), Falloff=18.0, FarPercent=20.0)
     h = p.helper(3.0, 9.0, 0, 0); p.E(4.0, "cast", a=h, id=11509, s=4.7, f=0.0); p.E(9.0, "act", a=h, id=11509, x=0, z=0, f=0.0, hits=list(ALL)); p.clock(8.7, 17.8, until=9.3)
     bits = [p.enemy(9.4, f"BIT{i}", BIT, "Magitek Bit", *at(45 * i + 22.5, 7.0 + 5.0 * (i % 2)), 180, until=24.6, hp=0.55, add=True) for i in range(8)]
     F.info(11122, "Self-detonate", 9999, FULL, Percent=9999.0, TankPercent=9999.0)
@@ -370,7 +371,7 @@ def ultima(p):
     for x, z, f in ((0, 19.4, 0), (-19.4, 0, 90) if sw else (19.4, 0, 270)): p.aoe(134.1, 11104, rect(44.5, 10), x, z, f, name="Crimson Cyclone (cross)", base=900)
     landslides(p, 132.8, T2, *at(od, 19.4), od + 180)
     p.go(129.2, {wind: (0, 17.8)}, 129.9, exact=True); p.solve(119.9, 137.0)
-    eye(137.8); G = come(133.0, "G", 0, 19.5, 0, 147.0); p.tether(135.1, G, second, 4, 5.1); p.spread(140.2, 11081, [second], 3.0, name="Mesohigh", base=420, by=G); p.go(139.6, {second: (9.0, 4.0)}, 140.4, exact=True); cyclone(p, 140.6, second, 1)
+    eye(137.8); G = come(133.0, "G", 0, 19.5, 0, 147.0); p.tether(135.1, G, second, 4, 5.1); p.spread(140.2, 11081, [second], 3.0, name="Mesohigh", base=420, by=G); p.go(137.5, {second: (9.0, 4.0)}, 140.4, exact=True); cyclone(p, 140.6, second, 1)
     tank_purge(143.0); feathers(p, 144.8); p.go(137.3, {wind: at(180, 11.0)}, 138.0); p.go(141.2, {wind: (-9.0, 10.0)}, 142.1, exact=True); p.go(147.3, {wind: (0, 15.0)}, 148.1, exact=True)
     p.camp(140.9, [([s for s in party if s != second], (-4.6, -9.0))], 141.9); p.camp(147.3, [([s for s in ALL if s != wind], (0, -5.5))], 148.0); p.solve(141.0, 145.2)
     p.leave(146.9); p.arrive(149.3, 0, 0, 0.0); eye(154.8); p.go(153.2, {wind: (0, 11.0)}, 154.9); p.camp(153.2, [([s for s in ALL if s != wind], (0, -5.0))], 154.9)
@@ -381,7 +382,7 @@ def ultima(p):
     def diffract(t): p.E(t, "act", one=True, a=BOSS, id=11128, x=0, z=0, f=0.0, on="MT", hits=["MT"]); p.camp(t - 0.3, [(["T1"], (0, -6)), ([s for s in ALL if s != "T1"], (0, 5))], t + 0.3)
     diffract(171.5)
     for t, e in ((175.6, 177.6), (187.3, 189.5)):
-        p.push(t, 11508, 15.0, by=BOSS, base=150, name="Vulcan Burst"); p.camp(t - 0.1, [(["T1"], (0, -1.4)), ([s for s in ALL if s != "T1"], (0, 1.4))], t + 0.05, exact=True); eye(e); p.camp(e - 0.2, [(["T1"], (0, -10.0)), ([s for s in ALL if s != "T1"], (0, 10.0))], e + 0.1, exact=True)
+        p.push(t, 11508, 15.0, by=BOSS, base=150, name="Vulcan Burst", delay=0.05); p.camp(t - 0.1, [(["T1"], (0, -0.7)), ([s for s in ALL if s != "T1"], (0, 0.7))], t + 0.05, exact=True); eye(e); p.camp(e - 0.2, [(["T1"], (0, -10.0)), ([s for s in ALL if s != "T1"], (0, 10.0))], e + 0.1, exact=True)
     homing(183.2, "T2"); p.camp(182.9, apart, 183.4); diffract(191.2)
     # ---- Ultimate Suppression
     p.mark(194.0, "Ultimate Suppression"); p.say_cast(199.0, 11597, 3.0); p.leave(203.5); suppress(p, F, come)
@@ -423,13 +424,13 @@ def suppress(p, F, come):
     jobs = p.mix(HEALS + DPS); lit, songs, erupt, jail, crush = jobs[0], jobs[1:3], jobs[3:5], jobs[5], jobs[0 if p.coin() else 1]
     p.icon(208.8, songs, 16); p.say_cast(210.2, 11097, 2.5, by=I); eruptions(p, 210.8, erupt)
     for i in range(2): k = f"EG{i}"; p.drop(207.8 + 2 * i, k, jail); p.aoe(210.8 + 2 * i, 11098, circle(8), s=3.0, mark=k, name="Eruption", base=700)
-    p.go(207.7, {s: at(30 + 24 * i, 8.0) for i, s in enumerate(jobs)}, 207.85); p.go(209.6, {s: (0.3 * (i - 3), 0) for i, s in enumerate(jobs)}, 209.85)
-    p.camp(211.6, [(jobs, (2, 2))], 211.85); p.go(213.6, {erupt[0]: (12, -2), erupt[1]: (12.5, -1.5)}, 213.9)
+    p.go(207.7, {s: at(270 + 18 * i, 17.6) for i, s in enumerate(jobs)}, 207.85); p.go(209.6, {s: (0.3 * (i - 3), 0) for i, s in enumerate(jobs)}, 209.85)
+    p.go(211.6, {erupt[0]: (6.0, -3.2), erupt[1]: (6.4, -2.8)}, 211.85); p.go(213.6, {erupt[0]: (13.5, 1.0), erupt[1]: (13.8, 0.6)}, 213.9, exact=True)
     p.E(209.8, "act", a=T, id=11115, x=0, z=0, f=0.0, on=jail, hits=[jail]); cell = (8.0, 8.0); p.status(214.8, jail, FETTERED, 8.8)
-    g = p.enemy(216.2, "GAOLU", GAOL, "Granite Gaol", *cell, 0, until=223.6); p.E(216.9, "cast", a=g, id=11448, s=6.7, f=0.0); p.show(223.5, 11118, by=g); p.unstatus(223.6, jail, FETTERED)
-    p.go(214.6, {jail: cell}, 223.6, exact=True)
+    g = p.enemy(216.2, "GAOLU", GAOL, "Granite Gaol", *cell, 0, until=223.6); p.E(216.9, "cast", a=g, id=11448, s=6.7, f=0.0); p.E(223.5, "play", a=g, id=11118); p.unstatus(223.6, jail, FETTERED)
+    p.go(212.5, {jail: cell}, 223.6, exact=True)
     # each sister goes for the one she marked and stops at the first in her way: a tank
-    p.go(207.0, {"T1": (-5.2, 8.1), "T2": (-5.8, 7.6)}, 214.1, exact=True); p.go(213.7, {s: (-8.0 - 0.3 * i, 10.0) for i, s in enumerate(songs + [lit])}, 214.1, exact=True)
+    p.go(207.0, {"T1": (-5.2, 8.1), "T2": (-5.8, 7.6)}, 214.1, exact=True); p.go(212.5, {s: (-8.0 - 0.3 * i, 10.0) for i, s in enumerate(songs + [lit])}, 214.1, exact=True)
     for s, tank, on in zip(sis, TANKS, songs):
         p.E(213.2, "turn", a=s, f=deg(-8 - (6 if tank == "T1" else -6), 10 - (6 if tank == "T1" else -6))); p.E(214.0, "act", one=True, a=s, id=11083, x=0, z=0, f=0.0, on=tank, who=on, hits=[tank], pick="path")
         p.drop(214.0, f"GY{tank}", tank); p.aoe(220.1, 11073, circle(8), s=3.0, mark=f"GY{tank}", name="Great Whirlwind", base=700)
@@ -438,7 +439,6 @@ def suppress(p, F, come):
     # the light: six pillars after one player, a second apart
     p.show(215.8, 11138)
     for i in range(6): t = 219.0 + 1.0 * i; p.drop(t - 1.0, f"LP{i}", lit); p.aoe(t, 11139, circle(3), s=1.0, mark=f"LP{i}", name="Light Pillar", base=700)
-    p.go(219.2, {lit: (-12.0, -2.0)}, 219.4)
     way = p.mix([(11140, 0), (11141, -45), (11142, 45)])
     for t, (aid, o) in zip((221.0, 225.2, 229.3), way): p.busy.append((t - 3.1, t + 0.5)); p.aoe(t, aid, rect(46, 8), s=3.0, by=BOSS, f=(225.0 + o) % 360, name="Aetherochemical Laser", base=900)
     T = come(224.1, "T", -13.7, 13.7, 45, 235.0); landslides(p, 228.5, T, -13.7, 13.7, 45 + p.one([-20, 0, 20]))
@@ -449,7 +449,7 @@ def suppress(p, F, come):
     feathers(p, 236.9); p.solve(232.6, 237.2); p.raid(237.6, 11143, 4.0, base=360, name="Tank Purge"); p.leave(239.4, tg=False)
 
 
-FIGHT.part_name, FIGHT.killed = "Garuda", True; FIGHT.hp = 41.0
+FIGHT.part_name, FIGHT.killed = "Garuda", True; FIGHT.hp = 41.0; FIGHT.shelter = [FETTERED]
 PARTS = [(FIGHT, garuda),
          (FIGHT.part("Ifrit", 8730, "Ifrit", 170.0, auto=11089, hp=32.0), ifrit),
          (FIGHT.part("Titan", 8727, "Titan", 184.5, auto=872, hp=36.0), titan),

@@ -30,6 +30,11 @@ for seg in trace["Segments"]:
                 if e["t"] >= m["from"] - 1e-3 and e.get("g") not in m["begun"]: e["t"] += m["by"]
         for e in plan: written[e["id"]].append(e)
         if many: v["Source"] += "@" + seg["Name"].replace(" ", "")
+        # Written, and never gone off: whoever does it may never have come on the field.
+        lasted = max((e["t"] for e in v["Events"] if e["k"] == "pos"), default=0); went = __import__('collections').Counter(e["id"] for e in v["Events"] if e["k"] == "act"); adds = {a for a, x in roll["Actors"].items() if x.get("Add") and not x.get("Pair")}
+        for i, w in written.items():
+            due = sum(1 for e in w if 0 < e["t"] < lasted - 1.5 and e.get("a") not in adds)
+            if went[i] < due * 0.8: found[(1, f"{acts.get(str(i), {}).get('Name') or i} ({i}) in {seg['Name']}: NEVER WENT OFF, or not all")].append((w[0]["t"], v["Source"], roll["Source"], ["x"], {}, w[0]))
         for e in v["Events"]:
             def note(what, seats, rank):
                 ps = {k: (round(p[0] - cx, 1), round(p[1] - cz, 1)) for k, p in (e.get("ps") or {}).items()}

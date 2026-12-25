@@ -81,7 +81,8 @@ if fight["TerritoryId"] not in (733, 1363):
 MAIN = {a for a in WHO if a == BOSS or len(PARTS) > 1 and not hidden(a) and (base(a) in (8159, 8161, 8168) or a in LEADS)}
 UCOB = fight["TerritoryId"] == 733
 if UCOB and not film["Waymarks"]: film["Waymarks"] = [[4, 0, -8], [5, -6.93, 4], [6, 6.93, 4], [7, 0, 9]]
-GROUND = {2001151: ("neurolink", (.45, .8, 1), 2.0), 2001150: ("fire", (1, .35, .15), 4.0), 2001168: ("twister", (.75, .95, .85), 1.4), 2003393: ("hypernova", (.5, .3, .8), 5.0)} if UCOB else {}
+PUDS = {0x1EBC4F: ("light", (.95, .9, .6), 6.0), 0x1EA1CB: ("ray", (.7, .9, 1), 4.0)}
+GROUND = {**(PUDS if fight["TerritoryId"] == 1238 else {}), **{2001151: ("neurolink", (.45, .8, 1), 2.0), 2001150: ("fire", (1, .35, .15), 4.0), 2001168: ("twister", (.75, .95, .85), 1.4), 2003393: ("hypernova", (.5, .3, .8), 5.0)}} if UCOB else (PUDS if fight["TerritoryId"] == 1238 else {})
 # From the fight as written: floor that kills, and who has left the field for a while (warp start, warp end).
 ZONES, AWAY = [], defaultdict(list)
 for off, n, who in ROLLS:
@@ -91,7 +92,7 @@ for off, n, who in ROLLS:
             if e["k"] == "zone" and e.get("v") and not e.get("at") and e["n"] in ("circle", "donut"): ZONES.append((off + e["t"], off + (e["t"] + e["d"] if e.get("d") else 1e9), e))
 for e in by["ctl"]:
     if e.get("c") != 407: continue
-    if e["p"][0] in (7737, 7738): AWAY[e["a"]].append([e["t"], 1e9])
+    if e["p"][0] in (7737, 7738, 4581): AWAY[e["a"]].append([e["t"], 1e9])
     if e["p"][0] == 7747 and AWAY[e["a"]]: AWAY[e["a"]][-1][1] = min(AWAY[e["a"]][-1][1], e["t"])
 if fight["TerritoryId"] not in (733, 1363):
     for sg in book["Segments"]:
@@ -306,6 +307,12 @@ def frame(p, t):
         if e["id"] not in METEORS: continue
         off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9)
         if e["t"] <= t < off: nm, col = METEORS[e["id"]]; x, y = pos(e["x"], e["z"]); p.disc(x, y, 3 * K, col, .2); p.disc(x, y, 3 * K, col, .95, 3); p.text(nm, x, y - 3 * K - 6, 12, col, 1, True, True)
+    for e in by["obj"]:
+        if e["id"] != 0x1EB0FF: continue      # Apocalypse's lights: each flares, curling the way they go round, ahead of the blast there
+        off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9)
+        if not e["t"] <= t < off: continue
+        x, y = pos(e["x"], e["z"]); p.disc(x, y, 6, VIOLET, .5); b = max((b["t"] for b in by["octl"] if b.get("a") == e["a"] and b.get("c") == 413 and b["t"] <= t), default=-9)
+        if t - b < 1.6: q = (t - b) / 1.6; p.disc(x, y, (2 + 3 * q) * K, VIOLET, .6 * (1 - q)); p.disc(x, y, (2 + 3 * q) * K, WHITE, .9 * (1 - q), 3)
     for e in by["obj"]:
         if e["id"] != 0x1EBBF7: continue      # a seam: the lines start from it, both ways
         off = min((x["t"] for x in by["unobj"] if x["id"] == e["id"] and x.get("a", e["a"]) == e["a"] and x["t"] >= e["t"]), default=1e9); armed = [b["t"] for b in by["octl"] if b.get("a") == e["a"] and b.get("p", [0])[0] == 32]

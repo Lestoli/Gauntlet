@@ -2551,7 +2551,8 @@ public sealed class ReplayScript : IFightScript
         {
             "circle" => Shapes.Contains(Shape(0, area.Radius), area.At, area.Rotation, point),
             "donut" => Shapes.Contains(Shape(0, area.Radius, area.Inner), area.At, area.Rotation, point),
-            "cone" => Shapes.Contains(Shape(2, length: area.Length, w: area.HalfAngle), area.At, area.Rotation, point),
+            // (Inner: not on whoever stands right where it starts.)
+            "cone" => (area.Inner <= 0f || Vector2.Distance(Flat(area.At), Flat(point)) >= area.Inner) && Shapes.Contains(Shape(2, length: area.Length, w: area.HalfAngle), area.At, area.Rotation, point),
             "rect" => Shapes.Contains(Shape(1, length: area.Length, w: area.HalfWidth), area.At, area.Rotation, point),
             "rect2" => Shapes.Contains(Shape(1, length: area.Length, w: area.HalfWidth), area.At, area.Rotation, point)
                        || Shapes.Contains(Shape(1, length: area.Length, w: area.HalfWidth), area.At, area.Rotation + MathF.PI, point),

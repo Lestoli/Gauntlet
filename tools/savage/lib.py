@@ -418,6 +418,9 @@ class Pull:
             if room < 0.35: continue
             e["one"] = True
             if room > 1.4: e["vuln"] = round(min(e.pop("long", 3.0), room - 0.5), 2)
+        # Which of those aimed at the nearest takes which is only known as they go off: all as the shortest of them.
+        for e in mine:
+            if str(e["id"]) in self.F.ranged and "vuln" in e: e["vuln"] = min(x["vuln"] for x in mine if x["id"] == e["id"] and abs(x["t"] - e["t"]) < 0.1 and "vuln" in x)
 
     def visuals(self):
         """Every cast bar ends in its move, and whoever a move makes vanish comes back before they next do anything."""
@@ -463,6 +466,7 @@ class Pull:
             does = sorted((e["t"], e["id"]) for e in self.ev if e.get("a") == a and e["k"] in ("act", "cast", "play"))
             for i, (t, aid) in enumerate(does):
                 if not vanishes(aid) or not any(e["k"] in ("act", "play") and e.get("a") == a and e["id"] == aid and e["t"] == t for e in self.ev): continue
+                if any(e["k"] == "line" and e.get("a") == a and e.get("off") and -0.5 < e["t"] - t < 1.0 for e in self.ev): continue      # gone for good, until it is said to be back
                 after = next(((u, b) for u, b in does[i + 1:] if u > t + 0.05), None)
                 if after is None and a != BOSS or after and appears(after[1]): continue
                 if any(t < g <= (after[0] if after else 1e9) for g in gone.get(a, [])): continue
@@ -473,7 +477,7 @@ class Pull:
         """Whose body makes this move in the real thing, if they are on the field: the nearest of them to where it comes from."""
         real = REAL.get(e["id"])
         if not real or 0x233C in real[2] or "[SKL_ID]" not in DRAWN.get(e["id"], [0] * 5 + [""])[5]: return None
-        here, leaves = {}, {}
+        here, leaves, away = {}, {}, {}
         for x in self.ev:
             if x["k"] == "gone" and x["t"] >= e["t"] - 0.01: leaves[x["a"]] = min(x["t"], leaves.get(x["a"], 1e9))
         for x in sorted(self.ev, key=lambda x: x["t"]):
@@ -482,6 +486,8 @@ class Pull:
             if a not in self.actors or self.actors[a].get("Hidden") and a != e.get("a"): continue
             if x["k"] in ("spawn", "put", "walk"): here[a] = (x["x"], x["z"])
             elif x["k"] == "gone": here.pop(a, None)
+            elif x["k"] == "line" and x["id"] in (7737, 7738) and x.get("off"): away[a] = here.pop(a, None)      # off the field (leave)
+            elif x["k"] == "line" and x["id"] == 7747 and away.get(a): here.setdefault(a, away.pop(a))
         at_ = (e["x"], e["z"]) if e.get("x") else here.get(e.get("a"))
         them = [a for a, i in self.actors.items() if a in here and not i.get("Hidden") and (i.get("Base") in real[2] or a == BOSS and self.F.boss in real[2])]
         if not them: return None
@@ -637,7 +643,7 @@ def inside(shape, ox, oz, f, x, z, grow=0.0):
         return any(hot(x + a, z + b) for a, b in ((0, 0), (grow, 0), (-grow, 0), (0, grow), (0, -grow)))
     if k == "cone":
         off = abs((deg(dx, dz) - f + 180) % 360 - 180)
-        return r <= shape["Length"] + grow and (r < 0.1 or off <= shape["HalfAngle"] + (math.degrees(math.asin(min(1, grow / r))) if grow and r > 0 else 0))
+        return r <= shape["Length"] + grow and r >= shape.get("Inner", 0) and (r < 0.1 or off <= shape["HalfAngle"] + (math.degrees(math.asin(min(1, grow / r))) if grow and r > 0 else 0))
     a = math.radians(f); ax, az = math.sin(a), -math.cos(a)
     along, across = dx * ax + dz * az, abs(dx * az - dz * ax)
     w, l = shape["HalfWidth"] + grow, shape["Length"] + grow

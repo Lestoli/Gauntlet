@@ -75,6 +75,7 @@ ROOMS = {
     "p12s1": (1154, (100, 100, 0), None, {}, "nothing known"),
     "p12s2": (1154, (100, 95, 0), None, {9: P(0x02000001), 11: P(0x00800001), 12: P(OFF)}, "bossmod (only how the small room goes away is seen there, not how it comes)"),
     "verdict": (1152, (100, 100, 0), None, {i: P(ON, BLUE, 0x00800004, OFF) for i in (1, 2)}, "bossmod"),
+    "fru": (1238, (100, 100, 0), {"Fatebreaker": [2], "Usurper of Frost": [35], "The Ice Veil": [35], "Oracle of Darkness": [35, 105, 106, 105], "Usurper and Oracle": [105, 106, 105], "Pandora": [108]}, {i: None for i in (*range(0, 25), *range(26, 48), *range(48, 54))}, "sim"),
     "relativity": (1238, (100, 100, 0), [105, 106, 105], {40: None, 41: None}, "sim"),
     "crystallize": (1238, (100, 100, 0), [105, 106, 105], {40: None, 41: None}, "sim"),
     "waltz": (1238, (100, 100, 0), [105], {40: None, 41: None}, "sim"),

@@ -1,0 +1,265 @@
+{
+ "Name": "Futures Rewritten (Ultimate)",
+ "TerritoryId": 1238,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {},
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Fatebreaker",
+   "At": 0.0
+  },
+  {
+   "Name": "Cyclonic Break",
+   "At": 6.5
+  },
+  {
+   "Name": "Utopian Sky",
+   "At": 30.5
+  },
+  {
+   "Name": "Turn of the Heavens",
+   "At": 56.8
+  },
+  {
+   "Name": "Fall of Faith",
+   "At": 90.0
+  },
+  {
+   "Name": "Explosion",
+   "At": 131.0
+  },
+  {
+   "Name": "Enrage",
+   "At": 148.0
+  },
+  {
+   "Name": "Usurper of Frost",
+   "At": 162.0
+  },
+  {
+   "Name": "Quadruple Slap",
+   "At": 170.5
+  },
+  {
+   "Name": "Diamond Dust",
+   "At": 186.0
+  },
+  {
+   "Name": "Hallowed Ray",
+   "At": 239.0
+  },
+  {
+   "Name": "Mirror, Mirror",
+   "At": 251.0
+  },
+  {
+   "Name": "Light Rampant",
+   "At": 289.5
+  },
+  {
+   "Name": "the House of Light",
+   "At": 326.2
+  },
+  {
+   "Name": "Absolute Zero",
+   "At": 338.5
+  },
+  {
+   "Name": "The Ice Veil",
+   "At": 355.0
+  },
+  {
+   "Name": "Crystals",
+   "At": 375.0
+  },
+  {
+   "Name": "Hiemal Storm",
+   "At": 395.0
+  },
+  {
+   "Name": "Oracle of Darkness",
+   "At": 430.0
+  },
+  {
+   "Name": "Junction",
+   "At": 436.0
+  },
+  {
+   "Name": "Ultimate Relativity",
+   "At": 464.4
+  },
+  {
+   "Name": "First fires",
+   "At": 484.2
+  },
+  {
+   "Name": "Return",
+   "At": 513.2
+  },
+  {
+   "Name": "Black Halo",
+   "At": 533.0
+  },
+  {
+   "Name": "Apocalypse",
+   "At": 544.8
+  },
+  {
+   "Name": "Spirit Taker",
+   "At": 565.3
+  },
+  {
+   "Name": "Darkest Dance",
+   "At": 581.8
+  },
+  {
+   "Name": "Memory's End",
+   "At": 601.8
+  },
+  {
+   "Name": "Usurper and Oracle",
+   "At": 616.0
+  },
+  {
+   "Name": "Akh Rhai",
+   "At": 625.0
+  },
+  {
+   "Name": "Darklit Dragonsong",
+   "At": 648.0
+  },
+  {
+   "Name": "Hallowed Wings",
+   "At": 664.8
+  },
+  {
+   "Name": "Somber Dance",
+   "At": 671.2
+  },
+  {
+   "Name": "Akh Morn",
+   "At": 685.5
+  },
+  {
+   "Name": "Morn Afah",
+   "At": 694.8
+  },
+  {
+   "Name": "Crystallize Time",
+   "At": 705.3
+  },
+  {
+   "Name": "Dragon heads",
+   "At": 724.3
+  },
+  {
+   "Name": "Tidal Light",
+   "At": 733.3
+  },
+  {
+   "Name": "Return",
+   "At": 747.3
+  },
+  {
+   "Name": "Hallowed Wings",
+   "At": 755.3
+  },
+  {
+   "Name": "Akh Morn",
+   "At": 767.3
+  },
+  {
+   "Name": "Morn Afah",
+   "At": 777.3
+  },
+  {
+   "Name": "Enrage",
+   "At": 784.0
+  },
+  {
+   "Name": "Pandora",
+   "At": 798.0
+  },
+  {
+   "Name": "Fulgent Blade ",
+   "At": 803.3
+  },
+  {
+   "Name": "Paradise Regained ",
+   "At": 840.4
+  },
+  {
+   "Name": "Polarizing Strikes",
+   "At": 869.5
+  },
+  {
+   "Name": "Pandora's Box",
+   "At": 896.0
+  },
+  {
+   "Name": "Fulgent Blade ",
+   "At": 916.4
+  },
+  {
+   "Name": "Paradise Regained ",
+   "At": 957.7
+  },
+  {
+   "Name": "Polarizing Strikes",
+   "At": 981.5
+  },
+  {
+   "Name": "Fulgent Blade ",
+   "At": 1007.0
+  },
+  {
+   "Name": "Paradise Lost (enrage)",
+   "At": 1048.3
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Fatebreaker",
+   "BossBaseId": 17819,
+   "BossName": "Fatebreaker",
+   "HpMillions": 33.5,
+   "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:fru",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 1101.5,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

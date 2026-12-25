@@ -26,6 +26,8 @@ KNOWN = {
     ("m4s1", "Spark"): "the squares are the size BossMod gives, drawn from their middle",
     ("m10s", "Xtreme Spectacular"): "whose line it is and from where has not been seen; the strip left is by the guides",
     ("m11s", "Arcadion Avalanche"): "one side of the split floor, which is where it matters",
+    ("fru", "floor effect"): "the rooms of its phases: up for as long as each lasts", ("fru", "Explosion (40320)"): "Pandora's towers, as in the fight of her own",
+    ("fru", "The Path of"): "Pandora's lines, as in the fight of her own",
     ("top", "floor effect 10"): "the room of the later phases: up from Omega-M and Omega-F on, for good",
     ("top", "for Optical Laser"): "the eye does it, not her", ("top", "for Cosmo Arrow"): "lines from the walls: which way he is turned says nothing",
     ("dsr", "Dimensional Collapse"): "it is drawn as it starts, three yalms, and grows to nine",

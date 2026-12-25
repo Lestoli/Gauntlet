@@ -225,3 +225,13 @@ Guesses: damage of everything; the skies of Hello, World and Blue Screen (78 is 
 which of the arms are left and right in the intermission; where Unlimited Wave Cannon's four lines start (45 degrees apart, right across the middle); how many comets and meteors there are, where, and what they have to live; how far apart the flares have to be.
 Simpler than the real one: Packet Filter is only shown, it does not keep anyone from hurting either of the two; Omega-M is out of reach during Passage of Arms, rather than shielded; Dynamis stacks are counted and shown, but do nothing, and who has the monitors and tethers of the last version does not hang on them;
 fists that meet the wrong colour are only judged by who should have met whom; Magic Number and Cosmo Memory have the limit breaks used on time by themselves; a rot is not caught in passing, only by standing together.
+
+## Futures Rewritten (`fru`)
+
+Six stretches: Fatebreaker; the Usurper of Frost; the Ice Veil; the Oracle of Darkness; Usurper and Oracle; Pandora. Timings are cactbot's and BossMod's, shapes and roles BossMod's; Diamond Dust, Light Rampant, Apocalypse and Darklit Dragonsong follow the simulator's own
+recorded scenarios. Ultimate Relativity, Crystallize Time and Pandora are the fights of those names, set into it by `joined` (a fight played from a given moment on, with its own spots, casters and debuffs). The short ones are still there by themselves.
+`score.py` now also names every attack that was written and never went off: an unseen caster that never came on the field had two stretches passing with nobody hit.
+Guesses: damage of everything; Fatebreaker's sky; which strategy each part is stood for (tanks and healers on the cardinals, Fall of Faith west and east); where the storms of the Ice Veil land and how long what they leave lasts, that they are on whoever is by each crystal, and what the crystals have to live;
+when the veil itself can first be hit; what Junction looks like before the Oracle is there; how many of Darklit's chains' yalms are too few (4, for the simulator's 9.5 is marked unsure and the strategy itself comes near it).
+Simpler than the real one: the Usurper cannot be killed in the shared phase and the two need not be kept level for Morn Afah, only the Oracle's health ends it; the Fragment of Fate is not hurt by anything; nobody is frozen by Swelling Frost; a fifth stack of Lightsteeped does nothing; a snapped chain does its own damage;
+a tower of Fatebreaker's takes any number from what it asks for up; Black Halo and the dances do not leave a tank weak to the next.

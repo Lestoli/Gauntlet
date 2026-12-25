@@ -93,7 +93,7 @@ for off, n, who in ROLLS:
 for e in by["ctl"]:
     if e.get("c") != 407: continue
     if e["p"][0] in (7737, 7738, 4581): AWAY[e["a"]].append([e["t"], 1e9])
-    if e["p"][0] == 7747 and AWAY[e["a"]]: AWAY[e["a"]][-1][1] = min(AWAY[e["a"]][-1][1], e["t"])
+    if e["p"][0] in (7747, 4561) and AWAY[e["a"]]: AWAY[e["a"]][-1][1] = min(AWAY[e["a"]][-1][1], e["t"])
 if fight["TerritoryId"] not in (733, 1363):
     for sg in book["Segments"]:
         for i in sg["Variants"][0]["Actors"].values():      # each kind of add by its name
@@ -334,6 +334,15 @@ def frame(p, t):
     for e in by["tether"]:
         if e["t"] <= t < e["t"] + e.get("d", 5) and spot(e["a"]) and spot(e["b"]):
             c.new_path(); c.move_to(*spot(e["a"])); c.line_to(*spot(e["b"])); c.set_line_width(4); c.set_source_rgba(*((.72, .45, 1) if e.get("id") == 133 else (VIOLET if e["id"] == 1 else GOLD) if key.startswith("pandora") else CLONES[e["id"]][0] if e.get("id") in CLONES else (.8, .82, .9) if e.get("id") == 373 else (.95, .75, .3)), .8); c.stroke()
+    if fight["TerritoryId"] == 1363:      # Celestriad's towers, dim until it is their turn; the ground Forsaken leaves
+        for e in by["obj"]:
+            if e["id"] not in (2015294, 2015295, 2015296) or not e["t"] <= t < e["t"] + 24.2: continue
+            nm, col = {2015294: ("fire", (1, .45, .2)), 2015295: ("ice", (.5, .8, 1)), 2015296: ("thunder", (.8, .55, 1))}[e["id"]]; x, y = pos(e["x"], e["z"])
+            told = [q["p"][1] for q in by["octl"] if q["a"] == e["a"] and q["c"] == 413 and e["t"] <= q["t"] <= t]; lit = told and told[-1] == 32
+            p.disc(x, y, 3 * K, col, .45 if lit else .08); p.disc(x, y, 3 * K, col, 1 if lit else .3, 2); p.text(nm, x, y + 3 * K + 11, 10, col, 1 if lit else .5, mid=True)
+        cells = {20: (0, 0), 21: (13.5, 0), 22: (0, -13.5), 23: (-13.5, 0), 24: (0, 13.5), 25: (13.5, 13.5), 26: (13.5, -13.5), 27: (-13.5, -13.5), 28: (-13.5, 13.5)}
+        for e in by["map"]:
+            if e["i"] in cells and e["val"] == 0x00200010 and e["t"] <= t: x, y = pos(CX + cells[e["i"]][0], CZ + cells[e["i"]][1]); p.disc(x, y, 8 * K, (.75, .2, .3), .3); p.disc(x, y, 8 * K, (.75, .2, .3), .8, 2)
     for a, b, e in ZONES:
         if not a <= t < b: continue
         px, py = pos(e["x"], e["z"]); c.new_path()

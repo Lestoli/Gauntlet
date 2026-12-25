@@ -14,31 +14,31 @@
  "Jumps": [
   {
    "Name": "Act 1",
-   "At": 26
+   "At": 26.0
   },
   {
    "Name": "Act 2",
-   "At": 78
+   "At": 78.0
   },
   {
    "Name": "Act 3",
-   "At": 138
+   "At": 138.0
   },
   {
    "Name": "Act 4",
-   "At": 209
+   "At": 209.0
   },
   {
    "Name": "Finale",
-   "At": 294
+   "At": 294.0
   },
   {
    "Name": "Curtain Call",
-   "At": 383
+   "At": 383.0
   },
   {
    "Name": "Ultimate Impulse (enrage)",
-   "At": 494
+   "At": 494.0
   }
  ],
  "Phases": [

@@ -590,6 +590,7 @@ public static class BotRotation
         HealersHold = false;
         ExtraUpcoming = null;
         TargetFor = null;
+        Hold = null;
         presses = [];
         planning = null;
         planned = false;
@@ -666,6 +667,9 @@ public static class BotRotation
     // Which enemy a bot attacks, where a fight has more than one at once; null = the fight's boss.
     public static Func<SimPartyNpc, SimEnemy?>? TargetFor;
 
+    // Bots that leave their enemy be for now (two bosses to be finished together, theirs well ahead of the other); null = nobody.
+    public static Func<SimPartyNpc, bool>? Hold;
+
     // Turned for a gaze: they keep attacking, but don't turn back to the boss until it is over.
     private static float facingHeld = float.MinValue;
     public static void HoldFacing(float seconds) => facingHeld = lastClock + seconds;
@@ -693,7 +697,7 @@ public static class BotRotation
             var s = seats[seat];
             var job = bot.ClassJob;
             var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
-            var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot);
+            var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot) && Hold?.Invoke(bot) != true;
             Stance(world, bot, s, boss, canHit, phaseSeconds);
             if (crew == null) PressPlanned(world, boss, bot, seat, s, phaseSeconds);
             // A logged rotation, where the job has one (healers heal by need instead).
@@ -816,6 +820,7 @@ public static class BotRotation
         direct |= rolls.NextDouble() < 0.25;
         var dealt = (uint)Math.Clamp(potency * scale * (0.95 + rolls.NextDouble() * 0.10) * (crit ? 1.58 : 1.0) * (direct ? 1.25 : 1.0), 1, 9_999_999);
         if (crew != null) JobTest.BotHit(bot.ClassJob, name, dealt, expected);
+        training.Count(boss.BNpcBaseId, dealt);
         if (boss.BNpcBaseId != training.BossBaseId) training.DamageTo(boss.BNpcBaseId, dealt);
         else if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(0, dealt);
         else training.BotDamage(dealt);
@@ -1146,7 +1151,7 @@ public static class BotRotation
                     GauntletCore.Training.ShowBotTick((uint)s.Dots[id].PerTick, (uint)(ulong)ticker.GameObjectId, StatusShow.EnemyStatusOf(id));
             }
         }
-        if (total >= 1) GauntletCore.Training.BotDamage(total);
+        if (total >= 1) { GauntletCore.Training.Count(GauntletCore.Training.BossBaseId, total); GauntletCore.Training.BotDamage(total); }
     }
 
     // A job with no plan (a class below its job, or one added since): its basic combo at the flat figure.

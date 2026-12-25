@@ -14,59 +14,59 @@
  "Jumps": [
   {
    "Name": "Dividing Wings",
-   "At": 31
+   "At": 31.0
   },
   {
    "Name": "Entangling Web",
-   "At": 75
+   "At": 75.0
   },
   {
    "Name": "Pandaemoniac Pillars",
-   "At": 92
+   "At": 92.0
   },
   {
    "Name": "Daemoniac Bonds",
-   "At": 121
+   "At": 121.0
   },
   {
    "Name": "Pandaemoniac Turrets",
-   "At": 182
+   "At": 182.0
   },
   {
    "Name": "Wicked Step",
-   "At": 270
+   "At": 270.0
   },
   {
    "Name": "Pandaemoniac Pillars 2",
-   "At": 312
+   "At": 312.0
   },
   {
    "Name": "Touchdown",
-   "At": 336
+   "At": 336.0
   },
   {
    "Name": "Pandaemoniac Web",
-   "At": 402
+   "At": 402.0
   },
   {
    "Name": "Harrowing Hell",
-   "At": 434
+   "At": 434.0
   },
   {
    "Name": "Wicked Step 2",
-   "At": 505
+   "At": 505.0
   },
   {
    "Name": "Parted Plumes",
-   "At": 539
+   "At": 539.0
   },
   {
    "Name": "Pandaemoniac Pillars 3",
-   "At": 583
+   "At": 583.0
   },
   {
    "Name": "Harrowing Hell 2 (enrage)",
-   "At": 619
+   "At": 619.0
   }
  ],
  "Phases": [

@@ -14,43 +14,43 @@
  "Jumps": [
   {
    "Name": "Paradeigma 1",
-   "At": 18
+   "At": 18.0
   },
   {
    "Name": "Paradeigma 2",
-   "At": 54
+   "At": 54.0
   },
   {
    "Name": "Superchain Theory I",
-   "At": 112
+   "At": 112.0
   },
   {
    "Name": "Trinity of Souls",
-   "At": 150
+   "At": 150.0
   },
   {
    "Name": "Dialogos",
-   "At": 167
+   "At": 167.0
   },
   {
    "Name": "Paradeigma 3",
-   "At": 191
+   "At": 191.0
   },
   {
    "Name": "Ultima Blade",
-   "At": 258
+   "At": 258.0
   },
   {
    "Name": "Superchain Theory IIA",
-   "At": 347
+   "At": 347.0
   },
   {
    "Name": "Superchain Theory IIB",
-   "At": 398
+   "At": 398.0
   },
   {
    "Name": "Theos's Ultima (enrage)",
-   "At": 456
+   "At": 456.0
   }
  ],
  "Phases": [

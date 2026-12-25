@@ -14,63 +14,63 @@
  "Jumps": [
   {
    "Name": "Aetheric Polyominoid",
-   "At": 38
+   "At": 38.0
   },
   {
    "Name": "Pathogenic Cells",
-   "At": 62
+   "At": 62.0
   },
   {
    "Name": "Exchange of Agonies",
-   "At": 93
+   "At": 93.0
   },
   {
    "Name": "Transmission",
-   "At": 148
+   "At": 148.0
   },
   {
    "Name": "Polyominoid Sigma",
-   "At": 176
+   "At": 176.0
   },
   {
    "Name": "Exchange of Agonies 2",
-   "At": 206
+   "At": 206.0
   },
   {
    "Name": "Polyominoid Sigma 2",
-   "At": 258
+   "At": 258.0
   },
   {
    "Name": "Dark Ashes",
-   "At": 290
+   "At": 290.0
   },
   {
    "Name": "Cachexia",
-   "At": 313
+   "At": 313.0
   },
   {
    "Name": "Polyominoid and Dark Sphere",
-   "At": 390
+   "At": 390.0
   },
   {
    "Name": "Exchange of Agonies 3",
-   "At": 420
+   "At": 420.0
   },
   {
    "Name": "Polyominoid Sigma 3",
-   "At": 447
+   "At": 447.0
   },
   {
    "Name": "Cachexia 2",
-   "At": 505
+   "At": 505.0
   },
   {
    "Name": "Polyominoid and Dark Dome",
-   "At": 554
+   "At": 554.0
   },
   {
    "Name": "Hemitheos's Dark IV (enrage)",
-   "At": 630
+   "At": 630.0
   }
  ],
  "Phases": [

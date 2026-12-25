@@ -14,51 +14,51 @@
  "Jumps": [
   {
    "Name": "Ruby Glow 1",
-   "At": 18
+   "At": 18.0
   },
   {
    "Name": "Venom Towers",
-   "At": 68
+   "At": 68.0
   },
   {
    "Name": "Ruby Glow 2",
-   "At": 111
+   "At": 111.0
   },
   {
    "Name": "Ruby Glow 3",
-   "At": 155
+   "At": 155.0
   },
   {
    "Name": "Venom Squall",
-   "At": 207
+   "At": 207.0
   },
   {
    "Name": "Starving Stampede",
-   "At": 241
+   "At": 241.0
   },
   {
    "Name": "Ruby Glow 4",
-   "At": 288
+   "At": 288.0
   },
   {
    "Name": "Ruby Glow 5",
-   "At": 348
+   "At": 348.0
   },
   {
    "Name": "Ruby Glow 6",
-   "At": 438
+   "At": 438.0
   },
   {
    "Name": "Venom Squall 2",
-   "At": 507
+   "At": 507.0
   },
   {
    "Name": "Sonic Shatter",
-   "At": 560
+   "At": 560.0
   },
   {
    "Name": "Acidic Slaver (enrage)",
-   "At": 588
+   "At": 588.0
   }
  ],
  "Phases": [

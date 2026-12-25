@@ -14,39 +14,39 @@
  "Jumps": [
   {
    "Name": "Gaiaochos",
-   "At": 33
+   "At": 33.0
   },
   {
    "Name": "The Classical Concepts",
-   "At": 102
+   "At": 102.0
   },
   {
    "Name": "Caloric Theory",
-   "At": 166
+   "At": 166.0
   },
   {
    "Name": "Ekpyrosis",
-   "At": 203
+   "At": 203.0
   },
   {
    "Name": "Pangenesis",
-   "At": 235
+   "At": 235.0
   },
   {
    "Name": "The Classical Concepts 2",
-   "At": 290
+   "At": 290.0
   },
   {
    "Name": "Caloric Theory 2",
-   "At": 355
+   "At": 355.0
   },
   {
    "Name": "Gaiaochos 2",
-   "At": 420
+   "At": 420.0
   },
   {
    "Name": "Ignorabimus (enrage)",
-   "At": 505
+   "At": 505.0
   }
  ],
  "Phases": [

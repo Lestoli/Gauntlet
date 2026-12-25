@@ -239,3 +239,16 @@ Guesses: damage of everything; Fatebreaker's sky; which strategy each part is st
 when the veil itself can first be hit; what Junction looks like before the Oracle is there; how many of Darklit's chains' yalms are too few (4, for the simulator's 9.5 is marked unsure and the strategy itself comes near it).
 Simpler than the real one: the Usurper cannot be killed in the shared phase and the two need not be kept level for Morn Afah, only the Oracle's health ends it; the Fragment of Fate is not hurt by anything; nobody is frozen by Swelling Frost; a fifth stack of Lightsteeped does nothing; a snapped chain does its own damage;
 a tower of Fatebreaker's takes any number from what it asks for up; Black Halo and the dances do not leave a tank weak to the next.
+
+## Dancing Mad (`dmu`)
+
+Five stretches. Kefka and his second form come from the recordings (`tools/dmu_script.py`); Chaos and Exdeath is written (`tools/dmu_p3_script.py`), and so are Kefka Says and the last form (`tools/savage/dmu_end.py`), from a recorded pull that got to the last enrage. `dat2rec.py` reads recordings of both patches by itself.
+All of it is made with `python3 tools/dmu_script.py AnoMech/Gauntlet/Replays/dmu.json.gz`. New for it: two bosses kept level and what happens when only one falls (`Both`, `Alone`), a boss each half of the party may hit, `must` with `side`, bots that go loose part of the way through a stretch.
+Bots' damage on a boss was never counted in the test harness, so every fight's health had only ever been tried with `--kill`: it counts now. `--kill` brings a boss down along a line, whatever bots do to it, and what they dealt is in each `pos` note.
+Guesses: damage of everything; the order of the floor's corner squares (25 and 26); that Chaotic Holy is meant for four together (the recorded party used an invulnerability); which way each strategy goes.
+Simpler than the real one: health is what bots manage in the time (Chaos and Exdeath 28 million each of 37.6, Kefka Says 27.5 of 34, the last form 47.5 of 56.9); the pause before the last form is ten seconds; standing still in the last Blizzard III kills instead of freezing;
+the squares Forsaken puts under players are not snapped to the grid, nor left burning; raid-wides are eased where too many land at once for bots to heal.
+
+## Health (`health.json`)
+
+What a phase's bosses may have for bots to kill them before it ends: nine tenths of the least that bots were seen to deal by then, where that is less than what the fight asks for. `build.py` puts it in.

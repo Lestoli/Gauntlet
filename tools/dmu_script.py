@@ -6,9 +6,9 @@ there are, what shape they are, roughly when they go off and what the game picks
 pull's randomness (spell combos, angles, who gets what) is rolled here, many times over, and each
 run of the simulator plays one of those rolls.
 
-usage: dmu_script.py <dmu.json>   (replaces the Kefka stretch's pulls in place)
+usage: dmu_script.py <dmu.json.gz>   (replaces the Kefka stretch's pulls in place)
 """
-import json, math, random, sys
+import gzip, json, math, os, random, sys, tempfile
 import p2_plan as P2
 import dmu_p3_script as P3
 
@@ -703,9 +703,38 @@ def actors2():
     return a
 
 
+# What the fight's phases and their parts are called in the window's list, by each phase's own clock.
+PARTS = [("Kefka", 0.0), ("Kefka, second form", 201.0), ("Forsaken", 229.0), ("Trine", 351.0), ("Chaos and Exdeath", 381.5), ("The crystals", 445.0), ("Limit Cut", 507.0), ("Earthquake", 549.0),
+         ("Black holes", 579.0), ("Black holes 2", 609.5), ("Black holes 3", 644.0), ("Black holes 4", 677.5), ("Blizzards and stomps", 694.0)]
+
+
+SHARED = {47764, 47765, 47768, 47771, 47774, 47775, 47776, 47777, 49746, 50173, 50516, 50517}      # the first phase's own
+
+
+def ending(d, path):
+    """The last two phases, written the way the other fights are (savage/dmu_end.py): built there, and put after these."""
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "savage"); sys.path.insert(0, here)
+    import build
+    with tempfile.TemporaryDirectory() as t:
+        os.makedirs(t + "/Replays"); os.makedirs(t + "/Fights"); was, build.root = build.root, t; build.build("dmu_end", 40, None); build.root = was
+        end, about = json.load(gzip.open(t + "/Replays/dmu_end.json.gz")), json.load(open(t + "/Fights/dmu_end.json"))
+    n = len(d["Segments"]); begins = sum(s["Variants"][0]["Length"] for s in d["Segments"])
+    for i, s in reversed(list(enumerate(end["Segments"]))):      # the last first: 1.0 becomes 4.0 before 0.0 becomes 3.0
+        for v in s["Variants"]: v["Loose"] = 0.0
+        d["Segments"].insert(n, dict(json.loads(json.dumps(s).replace(f'"{i}.0:', f'"{i + n}.0:').replace(f"mark:{i}.0:", f"mark:{i + n}.0:")), Start=0.0))
+    for k in ("Actions", "Soaks", "Ranged", "Knockbacks"):
+        for a, x in end[k].items():
+            if k != "Actions" or int(a) not in SHARED: d[k][a] = x
+    d["End"] = begins + end["End"]
+    fight = path.replace("Replays", "Fights").replace(".json.gz", ".json"); f = json.load(open(fight)); f["Name"] = "Dancing Mad (Ultimate)"
+    f["Jumps"] = [dict(Name=a, At=t) for a, t in PARTS] + [dict(j, At=round(j["At"] + begins, 1)) for j in about["Jumps"]]; f["Mechanics"][0]["MechanicDelay"] = d["End"] + 30.0
+    json.dump(f, open(fight, "w"), indent=1)
+
+
 def main():
     path = sys.argv[1]
-    d = json.load(open(path))
+    d = json.load(gzip.open(path))
+    d["Segments"] = d["Segments"][:3]
     seg = d["Segments"][0]
     variants = []
     for n in range(40):
@@ -764,7 +793,8 @@ def main():
         if str(k) in d["Actions"]: d["Actions"][str(k)]["Base"] = thousands * 1000.0
     # An arrow takes whoever is on it for a fifth of a second, not someone thrown across it mid-flight.
     d["Teleporters"]["2015267"]["Grace"] = 0.2
-    json.dump(d, open(path, "w"), separators=(",", ":"))
+    ending(d, path)
+    with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as z: z.write(json.dumps(d, separators=(",", ":")).encode())
     print(f"Kefka phases 1 and 2, Chaos and Exdeath: {len(variants)} + {len(second)} + {third} written pulls")
 
 

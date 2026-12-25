@@ -14,55 +14,55 @@
  "Jumps": [
   {
    "Name": "Jury Overruling",
-   "At": 33
+   "At": 33.0
   },
   {
    "Name": "Upheld Overruling",
-   "At": 52
+   "At": 52.0
   },
   {
    "Name": "Divisive Overruling",
-   "At": 72
+   "At": 72.0
   },
   {
    "Name": "Arcane Revelation",
-   "At": 103
+   "At": 103.0
   },
   {
    "Name": "Shadowed Messengers",
-   "At": 143
+   "At": 143.0
   },
   {
    "Name": "Jury Overruling 2",
-   "At": 185
+   "At": 185.0
   },
   {
    "Name": "Lightstream",
-   "At": 216
+   "At": 216.0
   },
   {
    "Name": "Dark and Light",
-   "At": 288
+   "At": 288.0
   },
   {
    "Name": "Dark Current",
-   "At": 393
+   "At": 393.0
   },
   {
    "Name": "Jury Overruling 3",
-   "At": 420
+   "At": 420.0
   },
   {
    "Name": "Letter of the Law",
-   "At": 500
+   "At": 500.0
   },
   {
    "Name": "Lightstream 2",
-   "At": 576
+   "At": 576.0
   },
   {
    "Name": "Ultimate Verdict (enrage)",
-   "At": 662
+   "At": 662.0
   }
  ],
  "Phases": [

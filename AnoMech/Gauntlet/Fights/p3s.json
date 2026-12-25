@@ -14,63 +14,63 @@
  "Jumps": [
   {
    "Name": "Experimental Fireplume",
-   "At": 28
+   "At": 28.0
   },
   {
    "Name": "Darkened Fire",
-   "At": 52
+   "At": 52.0
   },
   {
    "Name": "Devouring Brand",
-   "At": 110
+   "At": 110.0
   },
   {
    "Name": "Trail of Condemnation",
-   "At": 154
+   "At": 154.0
   },
   {
    "Name": "Sunbirds",
-   "At": 180
+   "At": 180.0
   },
   {
    "Name": "Fledgling Flight",
-   "At": 300
+   "At": 300.0
   },
   {
    "Name": "Experimental Gloryplume",
-   "At": 338
+   "At": 338.0
   },
   {
    "Name": "Fountain of Fire",
-   "At": 370
+   "At": 370.0
   },
   {
    "Name": "Firestorms of Asphodelos",
-   "At": 436
+   "At": 436.0
   },
   {
    "Name": "Storms of Asphodelos",
-   "At": 476
+   "At": 476.0
   },
   {
    "Name": "Darkblaze Twister",
-   "At": 488
+   "At": 488.0
   },
   {
    "Name": "Death's Toll",
-   "At": 528
+   "At": 528.0
   },
   {
    "Name": "Experimental Gloryplume 2",
-   "At": 570
+   "At": 570.0
   },
   {
    "Name": "Devouring Brand 2",
-   "At": 606
+   "At": 606.0
   },
   {
    "Name": "Final Exaltation (enrage)",
-   "At": 656
+   "At": 656.0
   }
  ],
  "Phases": [

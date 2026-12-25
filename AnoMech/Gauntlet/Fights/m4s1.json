@@ -14,31 +14,31 @@
  "Jumps": [
   {
    "Name": "Bewitching Flight",
-   "At": 29
+   "At": 29.0
   },
   {
    "Name": "Widening / Narrowing Witch Hunt",
-   "At": 62
+   "At": 62.0
   },
   {
    "Name": "Electrope Edge 1",
-   "At": 105
+   "At": 105.0
   },
   {
    "Name": "Electrope Edge 2 (cages)",
-   "At": 153
+   "At": 153.0
   },
   {
    "Name": "Ion Cluster",
-   "At": 218
+   "At": 218.0
   },
   {
    "Name": "Electrope Transplant",
-   "At": 305
+   "At": 305.0
   },
   {
    "Name": "Transition",
-   "At": 372
+   "At": 372.0
   }
  ],
  "Phases": [

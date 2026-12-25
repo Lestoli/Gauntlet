@@ -14,6 +14,9 @@ from collections import defaultdict, Counter
 DATA = "/home/claude/datamine/"
 KINDS = {842: "effect1", 872: "effect8", 700: "effect16", 804: "cast", 373: "control", 846: "controlself", 639: "controltarget",
          962: "move", 939: "setpos", 300: "npc", 209: "npc", 805: "free", 605: "result", 568: "object", 157: "statuslist", 525: "hp", 294: "hpafter", 185: "yell", 334: "mapeffect", 313: "weather"}
+# The same for a recording from before that patch (7.4, June 2026): told by which cast packet it holds.
+JUNE = {915: "effect1", 211: "effect8", 167: "effect16", 758: "cast", 488: "control", 457: "controlself", 637: "controltarget",
+        950: "move", 655: "setpos", 619: "npc", 733: "free", 215: "result", 437: "object", 838: "statuslist", 222: "hp", 596: "hpafter", 613: "yell", 951: "mapeffect", 305: "weather"}
 PETS = {"Carbuncle", "Eos", "Selene", "Seraph", "Earthly Star", "Solar Bahamut", "Emerald Garuda", "Topaz Titan", "Ruby Ifrit", "Emerald Carbuncle",
         "Topaz Carbuncle", "Ruby Carbuncle", "Demi-Phoenix", "Demi-Bahamut", "Automaton Queen", "Rook Autoturret", "Living Shadow", "Esteem", "Bunshin",
         "Liturgic Bell", "Garuda-Egi", "Titan-Egi", "Ifrit-Egi"}
@@ -69,6 +72,8 @@ def main():
         for (op, ln), n in c.most_common(60): print(op, ln, n, KINDS.get(op, ""))
         return
 
+    seen = Counter(op for _, op, _, b in records(src) if len(b) == 32)
+    if seen[758] > seen[804]: KINDS.clear(); KINDS.update(JUNE)
     out = open(dst, "w", encoding="utf-8")
     out.write(f"# Gauntlet duty record from the game's duty recording {src.split('/')[-1]}\n")
     out.write("# t = seconds since combat began (negative before). Positions are x,z; rotation in degrees, 0 = north, clockwise.\n")

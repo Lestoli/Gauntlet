@@ -14,43 +14,43 @@
  "Jumps": [
   {
    "Name": "Lariat and dive",
-   "At": 28
+   "At": 28.0
   },
   {
    "Name": "Barbarous Barrage",
-   "At": 74
+   "At": 74.0
   },
   {
    "Name": "Tag Team",
-   "At": 191
+   "At": 191.0
   },
   {
    "Name": "Final Fusedown",
-   "At": 249
+   "At": 249.0
   },
   {
    "Name": "Fusefield",
-   "At": 293
+   "At": 293.0
   },
   {
    "Name": "Bombarian Special",
-   "At": 382
+   "At": 382.0
   },
   {
    "Name": "Fuses of Fury",
-   "At": 421
+   "At": 421.0
   },
   {
    "Name": "Fuse or Foe",
-   "At": 511
+   "At": 511.0
   },
   {
    "Name": "Barbarous Barrage 2",
-   "At": 569
+   "At": 569.0
   },
   {
    "Name": "Special Bombarian Special (enrage)",
-   "At": 647
+   "At": 647.0
   }
  ],
  "Phases": [

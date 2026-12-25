@@ -14,11 +14,11 @@
  "Jumps": [
   {
    "Name": "Quadruple Crossing",
-   "At": 5
+   "At": 5.0
   },
   {
    "Name": "Nine Lives 1",
-   "At": 45
+   "At": 45.0
   },
   {
    "Name": "Mouser 1",
@@ -26,7 +26,7 @@
   },
   {
    "Name": "Nine Lives 2",
-   "At": 251
+   "At": 251.0
   },
   {
    "Name": "Mouser 2",
@@ -34,15 +34,15 @@
   },
   {
    "Name": "Raining Cats",
-   "At": 507
+   "At": 507.0
   },
   {
    "Name": "Predaceous Pounce",
-   "At": 540
+   "At": 540.0
   },
   {
    "Name": "Mouser (enrage)",
-   "At": 582
+   "At": 582.0
   }
  ],
  "Phases": [

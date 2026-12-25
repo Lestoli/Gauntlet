@@ -196,20 +196,25 @@ public static class Program
     }
 
     private static readonly Dictionary<(uint Base, int Stretch), List<float>> killIn = new();
+    private static readonly Dictionary<(int Pull, uint Base, int Stretch), double> fallen = new();
     private static List<float>? Fall(uint id) => killIn.GetValueOrDefault((id, Trace.Clock().Segment)) ?? killIn.GetValueOrDefault((id, -1));
 
     private static void Step(float dt)
     {
-        if (GauntletCore.Training is { Armed: true } boss && Fall(boss.BossBaseId) is { } fall && Trace.Clock().At > 0f)
-            boss.BotDamage(boss.MaxHp / (double)fall[Math.Min(Trace.Pull, fall.Count - 1)] * dt);
-        // Lesser enemies named there too: over so many seconds from when they come.
-        if (GauntletCore.Training is { Armed: true } others && Trace.Clock().At > 0f)
+        // Their health goes down along a line, whatever the bots do to it (what they did is noted beside it).
+        if (GauntletCore.Training is { Armed: true } boss && Trace.Clock().At > 0f)
             foreach (var id in killIn.Keys.Select(k => k.Base).Distinct())
-                if (Fall(id) is { } over && id != others.BossBaseId && others.HpOf(id) > 0) others.DamageTo(id, (uint)(others.MaxOf(id) / (double)over[Math.Min(Trace.Pull, over.Count - 1)] * dt));
+                if (Fall(id) is { } over && boss.HpOf(id) > 0)
+                {
+                    var key = (Trace.Pull, id, Trace.Clock().Segment);
+                    var went = fallen[key] = fallen.GetValueOrDefault(key) + dt;
+                    var left = 1.0 - went / over[Math.Min(Trace.Pull, over.Count - 1)];
+                    if (left > 0) boss.Already(id, left); else if (id == boss.BossBaseId) boss.BotDamage(boss.MaxHp); else boss.DamageTo(id, boss.MaxOf(id));
+                }
         clock += dt;
         TopUp();
         // Everyone's position twice a second, for reading a run afterwards (never compared).
-        if ((int)(clock * 2f) != (int)((clock - dt) * 2f)) Trace.Note("pos", new() { ["ps"] = Trace.Positions(), ["hp"] = Trace.Health() });
+        if ((int)(clock * 2f) != (int)((clock - dt) * 2f)) Trace.Note("pos", new() { ["ps"] = Trace.Positions(), ["hp"] = Trace.Health(), ["dealt"] = GauntletCore.Training.Dealt.ToDictionary(d => d.Key.ToString(), d => Math.Round(d.Value / 1e6, 2)), ["bosses"] = GauntletCore.Training is { Armed: true } alive ? alive.Everyone.DistinctBy(b => b.Base).ToDictionary(b => b.Base.ToString(), b => (int)(b.Hp * 100.0 / Math.Max(1u, b.Max))) : new Dictionary<string, int>() });
         if (filming && (int)(clock * 15f) != (int)((clock - dt) * 15f)) Trace.Film(((FakeBattleCharas)Natives.BattleCharas).All);
         foreach (var c in ((FakeBattleCharas)Natives.BattleCharas).All) c.Tick(dt);
         ((FakeInput)Natives.PlayerInput).Tick(dt);

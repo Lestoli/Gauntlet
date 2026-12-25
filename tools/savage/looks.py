@@ -22,6 +22,8 @@ DRAWN = {int(k): v for k, v in json.load(open(os.path.join(here, "drawn.json")))
 NONE = [0, 0, 0, 0, 0, ""]
 # Looked into and left, and why: printed, not counted.
 KNOWN = {
+    ("dmu", "floor effect"): "the floors of its last phases and the ground Forsaken burns stay for good", ("dmu", ":L"): "the recording's own clones come and go between Ultima Blasters",
+    ("dmu", ":K by 478"): "Kefka goes and comes back, as recorded",
     ("m4s1", "Witch Hunt"): "replicas do these in the real fight; where they stand has not been seen",
     ("m4s1", "Spark"): "the squares are the size BossMod gives, drawn from their middle",
     ("m10s", "Xtreme Spectacular"): "whose line it is and from where has not been seen; the strip left is by the guides",

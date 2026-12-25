@@ -14,27 +14,27 @@
  "Jumps": [
   {
    "Name": "Stonefang / Windfang",
-   "At": 22
+   "At": 22.0
   },
   {
    "Name": "Wolves' Reign",
-   "At": 34
+   "At": 34.0
   },
   {
    "Name": "Millennial Decay",
-   "At": 59
+   "At": 59.0
   },
   {
    "Name": "Great Divide",
-   "At": 117
+   "At": 117.0
   },
   {
    "Name": "Terrestrial Titans",
-   "At": 132
+   "At": 132.0
   },
   {
    "Name": "Tactical Pack",
-   "At": 172
+   "At": 172.0
   },
   {
    "Name": "Terrestrial Rage",

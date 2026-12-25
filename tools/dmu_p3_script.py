@@ -24,6 +24,7 @@ SELF = 0x40000000      # stands for the object's own id: the simulator puts this
 ENTROPY, FLUID, HEAD, TAIL = 1600, 1601, 1602, 1603
 CRUST, FIRST, SECOND, THIRD, ACCRETION = 5454, 3004, 3005, 3006, 1604
 RUN = 6.2
+HEALTH = 28.0      # each; really 37.553, which takes more than a party of bots does
 
 
 def direction(deg):
@@ -58,7 +59,7 @@ class Pull3:
     def act(self, t, a, aid, f=0.0, **k): self.E(t, "act", a=a, id=aid, x=0.0, z=0.0, f=round(f % 360, 1), **k)
 
     def helper(self):
-        self.h = self.h % 13 + 1
+        self.h = self.h % 24 + 1
         return H(self.h)
 
     def blast(self, t, aid, x=None, z=None, on=None, seat=None, f=180.0, **k):
@@ -85,6 +86,7 @@ class Pull3:
         self.orbs()
         self.limit_cut()
         self.earthquake()
+        self.moles()
         self.ev.sort(key=lambda e: e["t"])
 
     def opening(self):
@@ -92,7 +94,7 @@ class Pull3:
         self.E(0.0, "spawn", a=OLD, x=C, z=C, f=180.0, tg=False, hid=False)
         self.E(0.02, "ctl", a=OLD, c=407, p=[7737, 0, 0, 0]); self.E(0.94, "gone", a=OLD)
         self.E(0.0, "spawn", a=KEF, x=C, z=C, f=180.0, tg=False, hid=False, anim=[0, 0])
-        for i in range(1, 14): self.E(0.0, "spawn", a=H(i), x=C, z=C, f=180.0, tg=False, hid=True)
+        for i in range(1, 25): self.E(0.0, "spawn", a=H(i), x=C, z=C, f=180.0, tg=False, hid=True)
         self.E(0.0, "weather", id=79, d=0.0)
         for oid, x, z, y, lay in self.fix:
             self.E(0.0, "obj", a=f"2.0:O{lay}", id=oid, x=x, z=z, y=y, lay=lay, ev=2147710418, tl=4, tgt=5, rot=32767)
@@ -454,16 +456,84 @@ class Pull3:
         self.act(253.8, KEF, 50362, ways[2], on=KEF)
         self.quake(311.5, cd)
         warp(300.5, ways[4])
-        self.despair(304.85, ways[4], 47853)
+        self.despair(304.85, ways[4], 47853, up=6)
+        self.lay = ways[4]
 
         # Swings at each boss's own tank, between everything else.
         busy = [(e["t"], e["t"] + e["s"] + 1.2) for e in self.ev if e["k"] == "cast" and e["a"] in (CHA, EXD)]
+        # (Not straight on top of a Thunder III: whoever took it gets a moment to be healed.)
+        busters = [(e["t"], e["on"]) for e in self.ev if e["k"] == "act" and e["id"] in (47884, 47868)]
+        quakes = {e["t"] for e in self.ev if e["k"] == "act" and e["id"] == 47866}
         for a, aid, on in ((CHA, 49746, "T1"), (EXD, 49744, "T2")):
             t = 56.0
-            while t < 311:
-                if not any(x - 0.6 <= t <= y for x, y in busy) and not 131 < t < 139 and not 147 < t < 151:
+            while t < 347:
+                if not any(x - 0.6 <= t <= y for x, y in busy) and not 131 < t < 139 and not 147 < t < 151 and not 330 < t < 334 and not any(q == on and -0.8 < t - h < 3.6 for h, q in busters) and not any(-0.6 < t - h < 1.6 for h in quakes):
                     self.act(t, a, aid, on=on, hits=[on])
                 t += 3.05
+
+    # ---- the last of it (from a recorded clear: what is cast and when, and how hard it hits)
+    def moles(self):
+        """Blizzards dropped twice, Kefka's four stomps soaked by two at a time while the others share Knock Down in the
+        middle, the two roles changing over; then nobody may stand still, and the two shared spots go off."""
+        r = self.r
+        stomps, shares = r.choice([(SUP, DPS), (DPS, SUP)])
+        f = self.lay
+        right, left = (tuple(10.0 * v for v in direction(f + a)) for a in (90.0, -90.0))      # his right foot comes down first
+        ahead, behind = (tuple(10.0 * v for v in direction(f + a)) for a in (0.0, 180.0))
+        def round_(p, seats, by=0.6): return {s: (p[0] + by * math.cos(i * 2.1), p[1] + by * math.sin(i * 2.1)) for i, s in enumerate(seats)}
+        self.act(311.97, KEF, 50483, f, on=KEF)
+        self.go(313.05, round_((0.0, 0.0), ALL), 319.3, by=318.6)
+        self.cast(316.07, EXD, 47887, 2.7)
+        self.act(319.1, EXD, 47887, on=EXD)
+        def blizzards(t):
+            for s in ALL:
+                h = self.helper()
+                self.E(t - 0.03, "mark", a=f"bz{int(t)}{s}", who=s)
+                self.E(t, "put", a=h, x=C, z=C, f=0.0, at=f"mark:bz{int(t)}{s}")
+                self.cast(t + 0.02, h, 47885, 2.7)
+                self.act(t + 3.0, h, 47885, hits=[])
+        blizzards(319.2); blizzards(322.25)
+        self.go(319.3, {**round_(ahead, stomps[:2] + shares[:2]), **round_(behind, stomps[2:] + shares[2:])}, 322.35, by=321.9)
+        self.cast(318.04, KEF, 47855, 4.7, f)
+        self.act(323.03, KEF, 47855, f, on=KEF)
+        for t, at in ((324.7, right), (326.07, left), (327.37, right), (328.68, left)):
+            h = self.helper(); soaks = {324.7: stomps[:2], 326.07: stomps[2:], 327.37: shares[:2], 328.68: shares[2:]}[t]
+            self.E(t - 1.6, "put", a=h, x=round(C + at[0], 2), z=round(C + at[1], 2), f=180.0)
+            self.cast(t - 1.47, h, 47856, 1.2, 180.0)
+            self.act(t, h, 47856, 180.0, hits=soaks, gives=[[s, 2941, 3.0, 0] for s in soaks])
+        self.E(324.7, "ctl", a=KEF, c=63, p=[5, 0, 0, 0])
+        self.cast(319.54, CHA, 47874, 4.7)
+        self.act(324.52, CHA, 47874, on=CHA)
+        for t, group, sign in ((324.6, shares, 319.54), (330.19, stomps, 325.04)):
+            on = r.choice(group)
+            self.E(sign, "icon", who=on, id=161)
+            self.blast(t, 47875, seat=on, on=on, hits=list(group), gives=[[s, 2941, 1.96, 0] for s in group])
+            self.E(t + 0.02, "mark", a=f"kd{int(t)}", who=on)
+        self.go(322.35, round_(right, stomps[:2]), 324.8, by=324.3); self.go(322.35, round_(left, stomps[2:]), 326.17, by=325.5)
+        self.go(322.35, round_((0.0, 0.0), shares), 324.7, by=324.2)
+        self.go(324.7, round_(right, shares[:2]), 327.47, by=326.9); self.go(324.7, round_(left, shares[2:]), 328.78, by=328.3)
+        self.go(324.8, round_((0.0, 0.0), stomps[:2]), 330.29, by=326.7); self.go(326.17, round_((0.4, 0.4), stomps[2:]), 330.29, by=328.1)
+        # Blizzard III: whoever is not moving as it lands is frozen where they stand.
+        self.E(329.23, "map", i=34, val=131073)
+        self.E(329.42, "tether", a=EXD, b=IMG, id=64, d=4.03)
+        self.cast(329.42, EXD, 47889, 3.7)
+        self.act(333.45, EXD, 47889, on="T1", hits=list(ALL))
+        self.E(333.3, "must", n="moving", hits=list(ALL), text="Blizzard III: frozen for standing still")
+        self.E(337.43, "map", i=34, val=524292)
+        way = dict(zip(shares + stomps, (67.5, 112.5, 247.5, 292.5, 22.5, 337.5, 157.5, 202.5)))
+        ring = lambda turn_: {s: tuple(9.8 * v for v in direction(f + way[s] + turn_)) for s in ALL}
+        self.go(327.47, {s: ring(0.0)[s] for s in shares[:2]}, 332.75); self.go(328.78, {s: ring(0.0)[s] for s in shares[2:]}, 332.75)
+        self.go(330.29, {s: ring(0.0)[s] for s in stomps}, 332.75)
+        self.go(332.75, ring(38.0), 335.2)
+        self.cast(329.71, CHA, 47877, 4.7)
+        self.act(334.71, CHA, 47877, on=CHA)
+        for t in (324, 330):
+            h = self.helper(); self.E(334.7, "put", a=h, x=C, z=C, f=180.0, at=f"mark:kd{t}"); self.act(334.8, h, 47878, 180.0, hits=[])
+        near = {"T1": (-3.5, -3.0), "T2": (8.0, 0.0), "D1": (-2.0, 4.5), "D2": (3.5, 5.0), "H1": (-6.0, 5.0), "H2": (6.0, 6.5), "D3": (-1.0, 9.0), "D4": (2.5, 9.0)}
+        self.go(335.3, near, 353.0)
+        # What is left of the two of them by now is the end of the party.
+        self.cast(348.2, CHA, 49753, 4.7); self.cast(348.2, EXD, 49752, 4.7)
+        self.act(353.2, CHA, 49753, hits=[]); self.act(353.2, EXD, 49752, hits=[])
 
     def quake(self, t, out):
         """The earth crystal, as a crust or an Accretion comes off someone: everyone but them."""
@@ -476,15 +546,16 @@ class Pull3:
         self.act((cast or t) + 5.0, CHA, 47873, hits=[])
         self.go(t + 0.1, stand, (cast or t) + 5.1, by=(cast or t) + 4.3, at="back:" + CHA, v=either)
 
-    def despair(self, t, f, aid):
+    def despair(self, t, f, aid, up=5):
         self.cast(t, KEF, aid, 3.7, f)
         h = self.helper()
-        self.E(t - 0.1, "put", a=h, x=C, z=C, f=f)
+        x, z = direction(f + 180.0)      # from fifty yalms back, as it is: what is drawn runs a hundred ahead of its caster
+        self.E(t - 0.1, "put", a=h, x=round(C + 50 * x, 2), z=round(C + 50 * z, 2), f=f)
         self.cast(t + 0.05, h, 47854, 4.7, f, od=4.0)
         self.act(t + 3.95, KEF, aid, f, on=KEF)
         self.act(t + 5.0, h, 47854, f, hits=[])
         self.E(t + 5.15, "ctl", a=KEF, c=63, p=[7, 0, 0, 0])
-        self.E(t + 7.9, "ctl", a=KEF, c=63, p=[5, 0, 0, 0])
+        self.E(t + 7.9, "ctl", a=KEF, c=63, p=[up, 0, 0, 0])
 
     def slap(self, t, f, start):
         """Slap Happy: the hand's half of the room, then the middle, then one shared cone or one per role."""
@@ -594,9 +665,9 @@ class Pull3:
 def actors3():
     a = {OLD: {"Base": 19506, "Name": "Kefka", "Hidden": False, "First": 0.0}, KEF: {"Base": 19504, "Name": "Kefka", "Hidden": False, "First": 0.0},
          IMG: {"Base": 19505, "Name": "Graven image", "Hidden": False, "First": 39.62, "Radius": 0.0},
-         EXD: {"Base": 19509, "Name": "Exdeath", "Hidden": False, "First": 43.83, "Radius": 0.0, "HpMillions": 37.553},
-         CHA: {"Base": 19508, "Name": "Chaos", "Hidden": False, "First": 43.83, "Radius": 0.0, "HpMillions": 37.553}}
-    for i in range(1, 14): a[H(i)] = {"Base": 9020, "Name": "Kefka", "Hidden": True, "First": 0.0}
+         EXD: {"Base": 19509, "Name": "Exdeath", "Hidden": False, "First": 43.83, "Radius": 0.0, "HpMillions": HEALTH, "Both": True, "Alone": 50718, "AloneFor": 10.0},
+         CHA: {"Base": 19508, "Name": "Chaos", "Hidden": False, "First": 43.83, "Radius": 0.0, "HpMillions": HEALTH, "Alone": 50719, "AloneFor": 10.0}}
+    for i in range(1, 25): a[H(i)] = {"Base": 9020, "Name": "Kefka", "Hidden": True, "First": 0.0}
     for i in range(8): a[CL(i)] = {"Base": 19451, "Name": "Kefka", "Hidden": False, "First": 125.79, "Radius": 0.0}
     for w in range(1, 5):
         for i in range(11): a[HO(w, i)] = {"Base": 19512, "Name": "Black hole", "Hidden": False, "First": 197.8, "Radius": 0.0}
@@ -612,8 +683,8 @@ def write(d, fixtures, count=40):
             p.play()
             if not p.failed: break
         else: print("pull", n, "never came out clean:", p.failed)
-        out.append({"Source": f"written/chaos-exdeath/{n}", "Boss": None, "End": 313.0, "Length": 313.0, "BossLost": 0.0,
-                    "Killed": False, "Whole": True, "Actors": actors3(), "Events": p.ev})
+        out.append({"Source": f"written/chaos-exdeath/{n}", "Boss": CHA, "End": 355.0, "Length": 355.0, "BossLost": 0.0, "Loose": 313.0,
+                    "Killed": True, "Whole": True, "Actors": actors3(), "Events": p.ev})
     d["Segments"][2]["Variants"] = out
     a = d["Actions"]
     def fix(aid, **k): a.setdefault(str(aid), {}).update(k)
@@ -636,13 +707,24 @@ def write(d, fixtures, count=40):
     fix(47869, **{k: v for k, v in a["47870"].items()})
     a["47871"].update(Kind="cone", Centre="caster", Length=40.0, HalfAngle=45.0)
     a["47873"].update(Bait="toward", Kind="rect", Centre="caster", Length=60.0, HalfWidth=40.0)
-    a["47854"].update(Kind="rect2", Centre="caster", Length=100.0, HalfWidth=8.0)
-    a["47868"].update(Kind="rect", AimFirst=True, Percent=42.0, TankPercent=20.0)
+    a["47854"].update(Kind="rect", Centre="caster", Length=100.0, HalfWidth=8.0)
+    a["47868"].update(Kind="rect", AimFirst=True, Percent=36.0, TankPercent=16.0)
     fix(47850, Split=True, Percent=400.0, TankPercent=400.0, AimFirst=True)
     fix(47851, Percent=55.0, TankPercent=30.0, AimFirst=True)
     fix(47866, Percent=22.0, TankPercent=16.0, Spares=True)
     fix(50546, ToOne=True, Percent=1.0, TankPercent=1.0)
     fix(48486, NeedsFull=True, Percent=1.0, TankPercent=1.0, Most=8)
+    ring = dict(Kind="circle", Centre="caster", Most=1)
+    a["47885"] = dict(ring, Name="Blizzard III", Radius=6.0, Percent=250.0, TankPercent=250.0)
+    a["47856"] = dict(ring, Name="Stomp-a-Mole", Radius=5.0, Percent=100.0, TankPercent=100.0, Base=230000.0)
+    a["47875"] = dict(ring, Name="Knock Down", Radius=6.0, Centre="target", Split=True, Percent=100.0, TankPercent=100.0, Base=880000.0)
+    a["47878"] = dict(ring, Name="Big Bang", Radius=6.0, Percent=250.0, TankPercent=250.0)
+    a["47889"] = dict(Name="Blizzard III", Kind="circle", Centre="caster", Radius=100.0, Percent=0.0, TankPercent=0.0, Most=8)
+    a["49752"] = dict(ring, Name="Meteor", Radius=100.0, Percent=9999.0, TankPercent=9999.0); a["49753"] = dict(a["49752"], Name="Bowels of Agony")
+    a["50718"], a["50719"] = dict(a["49752"]), dict(a["49753"])
+    fix(49892, Evens=True)
+    for aid, name in ((47887, "Blizzard III"), (47855, "Stomp-a-Mole"), (47874, "Knock Down"), (47877, "Big Bang"), (50483, "")): a[str(aid)] = dict(Name=name, Kind="none")
+    d["Soaks"]["47856"] = {"Count": 2, "Max": 0, "Unsoaked": 300, "Assigned": True, "Fail": 47857}
     # The recordings only have the game's scrambled names for these.
     for aid, name in {47842: "Definition of Insanity", 47843: "Ultima Blaster", 47844: "Ultima Blaster", 47846: "Slap Happy", 47847: "Slap Happy", 47848: "Slap Happy", 47849: "Slap Happy",
                       47850: "Shocking Impact", 47851: "Shockwave", 47852: "Look upon Me and Despair", 47853: "Look upon Me and Despair", 47854: "Look upon Me and Despair",

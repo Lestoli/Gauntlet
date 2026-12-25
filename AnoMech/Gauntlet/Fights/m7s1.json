@@ -14,15 +14,15 @@
  "Jumps": [
   {
    "Name": "Stoneringer",
-   "At": 22
+   "At": 22.0
   },
   {
    "Name": "Spores and seeds",
-   "At": 40
+   "At": 40.0
   },
   {
    "Name": "Explosions",
-   "At": 96
+   "At": 96.0
   }
  ],
  "Phases": [

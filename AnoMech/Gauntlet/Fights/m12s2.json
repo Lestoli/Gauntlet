@@ -20,19 +20,19 @@
  "Jumps": [
   {
    "Name": "Replication 1",
-   "At": 24
+   "At": 24.0
   },
   {
    "Name": "Replication 2",
-   "At": 88
+   "At": 88.0
   },
   {
    "Name": "Reenactment",
-   "At": 148
+   "At": 148.0
   },
   {
    "Name": "Blood Mana",
-   "At": 180
+   "At": 180.0
   },
   {
    "Name": "Idyllic Dream",
@@ -76,11 +76,11 @@
   },
   {
    "Name": "Replication 5",
-   "At": 496
+   "At": 496.0
   },
   {
    "Name": "Arcadian Hell (enrage)",
-   "At": 540
+   "At": 540.0
   }
  ],
  "Phases": [

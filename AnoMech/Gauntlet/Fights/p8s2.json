@@ -14,35 +14,35 @@
  "Jumps": [
   {
    "Name": "Natural Alignment",
-   "At": 34
+   "At": 34.0
   },
   {
    "Name": "High Concept",
-   "At": 108
+   "At": 108.0
   },
   {
    "Name": "Limitless Desolation",
-   "At": 178
+   "At": 178.0
   },
   {
    "Name": "Natural Alignment 2",
-   "At": 233
+   "At": 233.0
   },
   {
    "Name": "High Concept 2",
-   "At": 321
+   "At": 321.0
   },
   {
    "Name": "Ego Death",
-   "At": 383
+   "At": 383.0
   },
   {
    "Name": "Aionagonia",
-   "At": 417
+   "At": 417.0
   },
   {
    "Name": "Ego Death (enrage)",
-   "At": 489
+   "At": 489.0
   }
  ],
  "Phases": [

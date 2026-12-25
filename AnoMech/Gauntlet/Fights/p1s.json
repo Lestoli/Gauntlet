@@ -14,55 +14,55 @@
  "Jumps": [
   {
    "Name": "Chain Pain",
-   "At": 35
+   "At": 35.0
   },
   {
    "Name": "Gaoler's Flail",
-   "At": 46
+   "At": 46.0
   },
   {
    "Name": "Pitiless Flail",
-   "At": 64
+   "At": 64.0
   },
   {
    "Name": "Intemperance",
-   "At": 114
+   "At": 114.0
   },
   {
    "Name": "Shining Cells",
-   "At": 180
+   "At": 180.0
   },
   {
    "Name": "Shackles of Time",
-   "At": 250
+   "At": 250.0
   },
   {
    "Name": "Fourfold Shackles",
-   "At": 290
+   "At": 290.0
   },
   {
    "Name": "Intemperance 2",
-   "At": 338
+   "At": 338.0
   },
   {
    "Name": "Shining Cells 2",
-   "At": 400
+   "At": 400.0
   },
   {
    "Name": "Aetherchain",
-   "At": 412
+   "At": 412.0
   },
   {
    "Name": "Shackles of Time 2",
-   "At": 452
+   "At": 452.0
   },
   {
    "Name": "Aetherflails",
-   "At": 494
+   "At": 494.0
   },
   {
    "Name": "Lethe (enrage)",
-   "At": 588
+   "At": 588.0
   }
  ],
  "Phases": [

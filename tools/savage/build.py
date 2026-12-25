@@ -28,7 +28,7 @@ TAKEN = 0.7
 SOFT, HARD = ((3.2, 0.72), (6.5, 0.96), (12.5, 1.42)), ((3.6, 0.92), (6.5, 1.15), (12.5, 1.65))
 
 
-def bearable(variants, actions):
+def bearable(variants, actions, more=1.0):
     """Weakens what lands too close together for anyone to be healed through it. Gives {action: how much is left}."""
     cut = {}
     hits = []
@@ -50,7 +50,7 @@ def bearable(variants, actions):
                 for k, (t, i, b) in enumerate(now):
                     total += b
                     while t - now[first][0] > long: total -= now[first][2]; first += 1
-                    over = total / whole / top
+                    over = total / whole / top / more
                     if over > 1.005:
                         for _, j, _ in now[first:k + 1]: worst[j] = max(worst.get(j, 0), over)
             if not worst: break
@@ -63,6 +63,8 @@ def build(key, rolls, sheets):
     F = m.FIGHT
     parts = getattr(m, "PARTS", None) or [(F, m.pull)]
     segments, warned, jumps, start = [], {}, [], 0.0
+    # What each phase's bosses may have for bots to kill them in time, measured (health.json: phase / enemy -> millions).
+    bars = json.load(open(os.path.join(here, "health.json"))).get(key, {}) if os.path.exists(os.path.join(here, "health.json")) else {}
     for n_, (G, pull) in enumerate(parts):
         mine, marks = [], None
         for n in range(rolls):
@@ -71,6 +73,8 @@ def build(key, rolls, sheets):
             if len(parts) == 1:
                 for a, b in solve.STRETCHES.get(key, []): p.solve(a, b)
             p.finish()
+            for a in p.actors.values():
+                if (left := bars.get(f"{G.part_name if len(parts) > 1 else F.name}/{a['Base']}")) and a.get("HpMillions"): a["HpMillions"] = left
             lost = {e["like"] for e in p.ev if e.get("like")} - {e["keep"] for e in p.ev if e.get("keep")}
             assert not lost, f"{key}: aimed like {lost}, which nothing keeps: these would never hit anyone"
             for w in p.warn: w = (f"{G.part_name}: " if len(parts) > 1 else "") + w; warned[w] = warned.get(w, 0) + 1
@@ -82,11 +86,12 @@ def build(key, rolls, sheets):
         segments.append(dict(Name=G.part_name if len(parts) > 1 else F.name, Start=start if len(parts) > 1 else 0.0, Variants=mine, **(dict(Radius=G.radius, Square=G.square) if len({(q.radius, q.square) for q, _ in parts}) > 1 else {}))); start += G.length
     variants = [v for s in segments for v in s["Variants"]]
     if len(parts) > 1: F.length = start; F.hp = parts[0][0].hp
+    F.hp = bars.get(f"{parts[0][0].part_name if len(parts) > 1 else F.name}/{F.boss}", F.hp)
     # The strengths in these files were settled with 30% off every hit; the game takes nothing off. What is meant to be
     # taken is written that much weaker; what can be avoided stays as strong as it says.
     meant = {str(e["id"]) for v in variants for e in v["Events"] if e["k"] == "act" and e.get("hits")}
-    actions = {i: dict(a, Base=round(a["Base"] * TAKEN)) if i in meant and a.get("Base") and a["Base"] < 9e6 else a for i, a in F.actions.items()}
-    cut = bearable(variants, actions)
+    actions = {i: dict(a, Base=round(a["Base"] * getattr(F, "taken", TAKEN))) if i in meant and a.get("Base") and a["Base"] < 9e6 else a for i, a in F.actions.items()}
+    cut = bearable(variants, actions, getattr(F, "harder", 1.0))
     for i, left in cut.items(): actions[i] = dict(actions[i], Base=round(actions[i]["Base"] * left))
     if cut: print(f"   weakened to be healable: " + ", ".join(f"{actions[i]['Name'] or ''} {i} {left:.0%}" for i, left in sorted(cut.items(), key=lambda kv: kv[1])))
     out = dict(Key=key, Written=True, Center=list(F.center), End=F.length, Square=F.square, HpScale=1.0,

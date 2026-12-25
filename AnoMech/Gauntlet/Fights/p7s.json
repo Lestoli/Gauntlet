@@ -14,55 +14,55 @@
  "Jumps": [
   {
    "Name": "Immortal's Obol",
-   "At": 37
+   "At": 37.0
   },
   {
    "Name": "Forbidden Fruit",
-   "At": 60
+   "At": 60.0
   },
   {
    "Name": "Inviolate Bonds",
-   "At": 108
+   "At": 108.0
   },
   {
    "Name": "Roots of Attis",
-   "At": 137
+   "At": 137.0
   },
   {
    "Name": "Forbidden Fruit 3",
-   "At": 163
+   "At": 163.0
   },
   {
    "Name": "Forbidden Fruit 4",
-   "At": 203
+   "At": 203.0
   },
   {
    "Name": "Bough of Attis",
-   "At": 233
+   "At": 233.0
   },
   {
    "Name": "Forbidden Fruit 5",
-   "At": 264
+   "At": 264.0
   },
   {
    "Name": "Multicast",
-   "At": 296
+   "At": 296.0
   },
   {
    "Name": "Shadow of Attis",
-   "At": 331
+   "At": 331.0
   },
   {
    "Name": "Immortal's Obol 2",
-   "At": 370
+   "At": 370.0
   },
   {
    "Name": "Inviolate Purgation",
-   "At": 391
+   "At": 391.0
   },
   {
    "Name": "Hemitheos's Glare",
-   "At": 474
+   "At": 474.0
   },
   {
    "Name": "Famine's Harvest",
@@ -78,11 +78,11 @@
   },
   {
    "Name": "Bough of Attis 2",
-   "At": 617
+   "At": 617.0
   },
   {
    "Name": "Light of Life (enrage)",
-   "At": 664
+   "At": 664.0
   }
  ],
  "Phases": [

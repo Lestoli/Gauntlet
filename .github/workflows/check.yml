@@ -44,7 +44,7 @@ jobs:
           python -m pip install -q numpy
           sed -n 1p tools/savage/check.txt | tr -d '\r' | tr ' ' '\n' | grep . | while read k; do [ ! -f tools/savage/$k.py ] || echo $k; done | xargs -r -P 4 -I{} python tools/savage/build.py {} --data data
           ! sed -n 1p tools/savage/check.txt | grep -qw ucob || python tools/ucob_script.py AnoMech/Gauntlet/Replays/ucob.json.gz
-          ! sed -n 1p tools/savage/check.txt | grep -qw dmu || { python tools/dmu_script.py AnoMech/Gauntlet/Replays/dmu.json; }
+          ! sed -n 1p tools/savage/check.txt | grep -qw dmu || python tools/dmu_script.py AnoMech/Gauntlet/Replays/dmu.json.gz
       - name: Build
         shell: bash
         run: |
@@ -54,7 +54,6 @@ jobs:
         shell: bash
         run: |
           status=0
-          [ ! -f AnoMech/Gauntlet/Replays/dmu.json ] || gzip -kf AnoMech/Gauntlet/Replays/dmu.json      # the checks read them packed
           for k in $(sed -n 1p tools/savage/check.txt); do
             timeout 1500 dotnet Gauntlet.Harness/bin/Release/net10.0-windows/Gauntlet.Harness.dll --fight $k --pulls $(sed -n 2p tools/savage/check.txt) $(sed -n 4p tools/savage/check.txt) --data data --out $k.trace.json > $k.log 2>&1 || status=1
             [ ! -f $k.log ] || grep -aE 'party plan|tank plan' $k.log | cut -c1-8000 || true

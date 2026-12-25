@@ -14,43 +14,43 @@
  "Jumps": [
   {
    "Name": "Vamp Stomp",
-   "At": 24
+   "At": 24.0
   },
   {
    "Name": "Coffinmaker",
-   "At": 62
+   "At": 62.0
   },
   {
    "Name": "Crowd Kill",
-   "At": 145
+   "At": 145.0
   },
   {
    "Name": "Aetherletting",
-   "At": 180
+   "At": 180.0
   },
   {
    "Name": "Vamp Stomp 2",
-   "At": 226
+   "At": 226.0
   },
   {
    "Name": "Flails and saws",
-   "At": 288
+   "At": 288.0
   },
   {
    "Name": "Hell in a Cell",
-   "At": 395
+   "At": 395.0
   },
   {
    "Name": "Undead Deathmatch",
-   "At": 448
+   "At": 448.0
   },
   {
    "Name": "Vamp Stomp 3",
-   "At": 503
+   "At": 503.0
   },
   {
    "Name": "Finale Fatale (enrage)",
-   "At": 590
+   "At": 590.0
   }
  ],
  "Phases": [

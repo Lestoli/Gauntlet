@@ -14,15 +14,15 @@
  "Jumps": [
   {
    "Name": "Conceptual Flare",
-   "At": 15
+   "At": 15.0
   },
   {
    "Name": "Snake",
-   "At": 60
+   "At": 60.0
   },
   {
    "Name": "Illusory Creation",
-   "At": 136
+   "At": 136.0
   },
   {
    "Name": "Centaur",

@@ -14,39 +14,39 @@
  "Jumps": [
   {
    "Name": "A-side, B-side",
-   "At": 22
+   "At": 22.0
   },
   {
    "Name": "Disco Infernal",
-   "At": 72
+   "At": 72.0
   },
   {
    "Name": "Arcady Night Fever",
-   "At": 143
+   "At": 143.0
   },
   {
    "Name": "Ride the Waves",
-   "At": 224
+   "At": 224.0
   },
   {
    "Name": "Frogtourage: Moonburn",
-   "At": 298
+   "At": 298.0
   },
   {
    "Name": "Arcady Night Encore",
-   "At": 371
+   "At": 371.0
   },
   {
    "Name": "Do the Hustle",
-   "At": 444
+   "At": 444.0
   },
   {
    "Name": "Funky Floor 2",
-   "At": 518
+   "At": 518.0
   },
   {
    "Name": "Frogtourage Finale (enrage)",
-   "At": 585
+   "At": 585.0
   }
  ],
  "Phases": [

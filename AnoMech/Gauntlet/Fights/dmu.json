@@ -1,5 +1,5 @@
 {
- "Name": "Dancing Mad (Ultimate) - to 11:25",
+ "Name": "Dancing Mad (Ultimate)",
  "TerritoryId": 1363,
  "Center": {
   "X": 100.0,
@@ -34,7 +34,7 @@
    "MechanicType": 3,
    "Shape": 0,
    "Phase": 0,
-   "MechanicDelay": 722.97,
+   "MechanicDelay": 1143.5,
    "Attack": 0,
    "Consequences": [],
    "PlayerNames": [],
@@ -42,5 +42,171 @@
   }
  ],
  "BotPlan": [],
- "PositionLists": []
+ "PositionLists": [],
+ "Jumps": [
+  {
+   "Name": "Kefka",
+   "At": 0.0
+  },
+  {
+   "Name": "Kefka, second form",
+   "At": 201.0
+  },
+  {
+   "Name": "Forsaken",
+   "At": 229.0
+  },
+  {
+   "Name": "Trine",
+   "At": 351.0
+  },
+  {
+   "Name": "Chaos and Exdeath",
+   "At": 381.5
+  },
+  {
+   "Name": "The crystals",
+   "At": 445.0
+  },
+  {
+   "Name": "Limit Cut",
+   "At": 507.0
+  },
+  {
+   "Name": "Earthquake",
+   "At": 549.0
+  },
+  {
+   "Name": "Black holes",
+   "At": 579.0
+  },
+  {
+   "Name": "Black holes 2",
+   "At": 609.5
+  },
+  {
+   "Name": "Black holes 3",
+   "At": 644.0
+  },
+  {
+   "Name": "Black holes 4",
+   "At": 677.5
+  },
+  {
+   "Name": "Blizzards and stomps",
+   "At": 694.0
+  },
+  {
+   "Name": "Kefka Says",
+   "At": 736.5
+  },
+  {
+   "Name": "Kefka Says",
+   "At": 742.5
+  },
+  {
+   "Name": "Mystery Magic",
+   "At": 754.2
+  },
+  {
+   "Name": "Grand Cross",
+   "At": 754.5
+  },
+  {
+   "Name": "Mystery Magic",
+   "At": 769.1
+  },
+  {
+   "Name": "Mystery Magic",
+   "At": 784.3
+  },
+  {
+   "Name": "Flood of Naught",
+   "At": 792.5
+  },
+  {
+   "Name": "Mana Charge",
+   "At": 811.5
+  },
+  {
+   "Name": "Thrumming Thunder III",
+   "At": 817.5
+  },
+  {
+   "Name": "Stray Flames",
+   "At": 827.5
+  },
+  {
+   "Name": "Blizzard III Blowout",
+   "At": 835.7
+  },
+  {
+   "Name": "Mana Release",
+   "At": 846.5
+  },
+  {
+   "Name": "Enrage",
+   "At": 860.5
+  },
+  {
+   "Name": "Kefka, last form",
+   "At": 870.5
+  },
+  {
+   "Name": "Ultima Repeater",
+   "At": 893.8
+  },
+  {
+   "Name": "Fell Forces",
+   "At": 903.0
+  },
+  {
+   "Name": "Flood",
+   "At": 910.3
+  },
+  {
+   "Name": "Maddening Orchestra",
+   "At": 923.9
+  },
+  {
+   "Name": "Fell Forces",
+   "At": 939.9
+  },
+  {
+   "Name": "Celestriad",
+   "At": 945.2
+  },
+  {
+   "Name": "Ultima Repeater",
+   "At": 975.7
+  },
+  {
+   "Name": "Fell Forces",
+   "At": 984.9
+  },
+  {
+   "Name": "Stray Apocalypse",
+   "At": 990.2
+  },
+  {
+   "Name": "Stray Entropy",
+   "At": 1006.5
+  },
+  {
+   "Name": "Maddening Orchestra",
+   "At": 1016.0
+  },
+  {
+   "Name": "Fell Forces",
+   "At": 1031.9
+  },
+  {
+   "Name": "Forsaken",
+   "At": 1040.4
+  },
+  {
+   "Name": "Forsaken Null",
+   "At": 1084.9
+  }
+ ]
 }

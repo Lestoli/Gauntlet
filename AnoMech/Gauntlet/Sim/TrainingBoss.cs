@@ -132,6 +132,8 @@ public sealed unsafe class TrainingBoss
         if (status != 0) gates[baseId] = status;
     }
 
+    // Everyone with health here, the boss first.
+    public System.Collections.Generic.IEnumerable<(uint Base, uint Hp, uint Max)> Everyone => pools.Select(p => (p.Key, p.Value.Hp, p.Value.Max)).Prepend((BossBaseId, Hp, MaxHp));
     public uint MaxOf(uint baseId) => baseId == BossBaseId ? MaxHp : pools.TryGetValue(baseId, out var pool) ? pool.Max : 0u;
     public uint HpOf(uint baseId) => baseId == BossBaseId ? Hp : pools.TryGetValue(baseId, out var pool) ? pool.Hp : 0u;
 
@@ -154,6 +156,10 @@ public sealed unsafe class TrainingBoss
         confirmations.Clear();
     }
 
+    // What bots have dealt to each enemy, whatever its health did: for setting its health (tests only read it).
+    public readonly System.Collections.Generic.Dictionary<uint, double> Dealt = new();
+    public void Count(uint baseId, double amount) => Dealt[baseId] = (Dealt.TryGetValue(baseId, out var before) ? before : 0) + amount;
+
     public void DamageTo(uint baseId, uint amount)
     {
         if (!Armed || !host) return;
@@ -161,6 +167,26 @@ public sealed unsafe class TrainingBoss
         if (!pools.TryGetValue(baseId, out var pool) || pool.Hp == 0) return;
         started = true;
         pools[baseId] = (pool.Hp > amount ? pool.Hp - amount : 0u, pool.Max);
+    }
+
+    // Started part of the way through: what the party would have done by then is done.
+    public void Already(uint baseId, double left)
+    {
+        if (!Armed || !host) return;
+        if (baseId == BossBaseId) Hp = Math.Max(1u, (uint)(MaxHp * left));
+        else if (pools.TryGetValue(baseId, out var pool)) pools[baseId] = (Math.Max(1u, (uint)(pool.Max * left)), pool.Max);
+    }
+
+    // Their health, as a share of the whole, made the same.
+    public void Even(System.Collections.Generic.List<uint> bases)
+    {
+        if (!Armed || !host || bases.Count < 2 || bases.Any(b => HpOf(b) == 0)) return;
+        var share = bases.Average(b => HpOf(b) / (double)MaxOf(b));
+        foreach (var b in bases)
+        {
+            var hp = Math.Max(1u, (uint)(MaxOf(b) * share));
+            if (b == BossBaseId) Hp = hp; else pools[b] = (hp, pools[b].Max);
+        }
     }
 
     private IGameObject? Boss()
@@ -948,9 +974,8 @@ public sealed unsafe class TrainingBoss
 
     public void BotLanded(uint globalSequence, uint amount)
     {
-        if (!Armed || !host || Hp == 0 || Boss() is not { } boss) return;
+        if (!Armed || !host || Hp == 0) return;
         started = true;
-        var after = Hp > amount ? Hp - amount : 0;
         // No confirmation for a bot's hit: the client resolves it on its own, and each one sent
         // made the boss flinch.
         Take(amount);

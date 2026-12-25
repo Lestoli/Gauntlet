@@ -14,11 +14,11 @@
  "Jumps": [
   {
    "Name": "Director's Belone",
-   "At": 43
+   "At": 43.0
   },
   {
    "Name": "Setting the Scene",
-   "At": 96
+   "At": 96.0
   },
   {
    "Name": "Pinax",
@@ -26,23 +26,23 @@
   },
   {
    "Name": "Vengeful Belone",
-   "At": 175
+   "At": 175.0
   },
   {
    "Name": "Periaktoi",
-   "At": 222
+   "At": 222.0
   },
   {
    "Name": "Belone Coils",
-   "At": 240
+   "At": 240.0
   },
   {
    "Name": "Director's Belone 2",
-   "At": 296
+   "At": 296.0
   },
   {
    "Name": "Setting the Scene 2",
-   "At": 346
+   "At": 346.0
   },
   {
    "Name": "Pinax",
@@ -50,7 +50,7 @@
   },
   {
    "Name": "Decollation (enrage)",
-   "At": 428
+   "At": 428.0
   }
  ],
  "Phases": [

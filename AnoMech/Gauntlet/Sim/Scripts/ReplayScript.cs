@@ -34,6 +34,8 @@ public sealed class ReplayScript : IFightScript
         public bool Pair;
         // Has to be down too before the stretch is over.
         public bool Both;
+        // What it casts, for so long, once it is the last of them (Chaos and Exdeath: ten seconds to finish the other too).
+        public uint Alone; public float AloneFor;
         // How it is dressed: its size row, what it is spawned with ([status, what comes with it]) and which parts show.
         public byte Scale;
         // Whose shape it takes ("U3": whoever that clone was bound to).
@@ -92,6 +94,8 @@ public sealed class ReplayScript : IFightScript
         public float Meant => Falloff > 0f ? Base * FarPercent / MathF.Max(1f, Percent) : Base;
         // Drops everyone it hits to a single point of health (Earthquake).
         public bool ToOne;
+        // Shares the health of the bosses fought side by side out evenly between them (Aetherlink).
+        public bool Evens;
         // Puts everyone back to full health instead (Phoenix's Flames of Rebirth).
         public bool Fills;
         // Kills whoever is not at full health (White Hole); bots only need to be well up.
@@ -203,6 +207,8 @@ public sealed class ReplayScript : IFightScript
     public sealed class Variant
     {
         public List<PushInfo> Pushes = [];
+        // From here on its bots go as a loose strat's do (StratInfo.Loose), in a fight whose others do not.
+        public float? Loose;
         // When each mechanic (Event.g) is over.
         public Dictionary<string, float> Ends = new();
         public Variant Copy() => (Variant)MemberwiseClone();
@@ -493,6 +499,7 @@ public sealed class ReplayScript : IFightScript
     // The way the tank holds the boss facing from now on (compass degrees), set by a "hold" event: a fight
     // whose boss is dragged between spots (Twintania to each neurolink) faces it a new way at each.
     private float? holdFacing, front;
+    private bool Loose => file?.Strat?.Loose == true || now?.Loose is { } from && Now - baseAt >= from;
     private bool TwoBosses => now?.Actors.Values.Any(a => a.Both) == true;
     public float? RestFacing => (file is { Written: true } || TwoBosses) && (holdFacing ?? front ?? file.Strat?.Front) is { } way ? Rot(way) : null;
     // Who took something meant for one, and until when another is ten times worse (Event.one).
@@ -670,6 +677,7 @@ public sealed class ReplayScript : IFightScript
         Auras(delta);
         Zones(delta);
         WatchAdds();
+        WatchBoth();
         try { Rules(); }
         catch (Exception x) { Log($"rules threw: {x.Message}"); }
         if (!ended && segment == file.Segments.Count - 1 && Now - baseAt >= endsAt)
@@ -799,6 +807,7 @@ public sealed class ReplayScript : IFightScript
         planState = -1;
         replan = false;
         BotRotation.TargetFor = TargetFor;
+        BotRotation.Hold = Holding;
     }
 
     private void Begin(int index, float start)
@@ -821,6 +830,7 @@ public sealed class ReplayScript : IFightScript
         soakers.Clear();
         ClearRules();
         gated.RemoveAll(g => !g.IsActive);
+        fallen.Clear();
         segment = index;
         baseAt = start;
         if (file!.Segments[index] is { Radius: > 0f } room) Room(room.Radius, room.Square);
@@ -1134,6 +1144,46 @@ public sealed class ReplayScript : IFightScript
         }
     }
 
+    // Bosses fought side by side, one of them down: it leaves the field and does nothing more, what kept half the party
+    // off the other goes with it, and the other starts on the last thing it does.
+    private readonly HashSet<string> fallen = [];
+
+    private void WatchBoth()
+    {
+        if (!TwoBosses || now == null || file == null || Now < startedAt + 1f) return;
+        var training = GauntletCore.Training;
+        if (!training.Armed || !now.Actors.Any(a => a.Value.Both || a.Key == now.Boss)) return;
+        var them = now.Actors.Where(a => a.Value.Both || a.Key == now.Boss).ToList();
+        if (them.Any(a => training.MaxOf(a.Value.Base) == 0)) return;
+        foreach (var (key, info) in them)
+        {
+            if (fallen.Contains(key) || training.HpOf(info.Base) > 0 || them.All(a => fallen.Contains(a.Key) || a.Key == key)) continue;
+            fallen.Add(key);
+            Log($"{info.Name} is down first at {Now - baseAt:0.0}s");
+            if (Enemy(key) is { } down) { down.SetTargetable(false); down.PlayActionTimeline(7737); }
+            foreach (var gate in file.Gates.Values)
+                foreach (var p in H.Party()) H.RemoveStatus(p, gate);
+            foreach (var (other, last) in them)
+                if (!fallen.Contains(other) && last.Alone != 0 && last.AloneFor > 0f)
+                {
+                    var from = Now - baseAt;
+                    var act = last.Alone;
+                    After(0.2f, () => { if (now != null && training.HpOf(last.Base) > 0) Cast(new Event { t = from + 0.2f, k = "cast", a = other, id = act, s = last.AloneFor - 0.3f }); });
+                    After(0.2f + last.AloneFor, () => { if (now != null && now.Actors.ContainsKey(other) && training.HpOf(last.Base) > 0) Act(new Event { t = Now - baseAt, k = "act", a = other, id = act }); });
+                }
+        }
+    }
+
+    // Two bosses to be finished within a moment of each other, each by its own half of the party: near the end the bots of
+    // the half that is ahead wait for the other.
+    private bool Holding(SimPartyNpc bot)
+    {
+        if (gated.Count < 2 || !TwoBosses || fallen.Count > 0 || TargetFor(bot) is not { } mine) return false;
+        double Left(SimEnemy e) => GauntletCore.Training.HpOf(e.BNpcBaseId) / (double)Math.Max(1u, GauntletCore.Training.MaxOf(e.BNpcBaseId));
+        var here = Left(mine);
+        return here < 0.12 && gated.Any(g => g != mine && Left(g) - here > (here < 0.03 ? 0.004 : 0.015));
+    }
+
     private SimEnemy? TargetFor(SimPartyNpc bot)
     {
         // Adds first, the oldest kind first; the tank holding the boss stays on it.
@@ -1143,6 +1193,7 @@ public sealed class ReplayScript : IFightScript
         if (addsUp.Count > 0 && !(ctx.Aggro() is { } tank && H.Party().FirstOrDefault(p => p.Slot == tank)?.Handle == bot)
             && addsUp.Where(a => a.Enemy is { IsActive: true, Targetable: true } && Info(a.Key)?.Pair != true).Select(a => a.Enemy).FirstOrDefault() is { } add) return add;
         if (gated.Count < 2 || file == null) return null;
+        if (fallen.Count > 0) return gated.FirstOrDefault(g => g is { IsActive: true, Targetable: true });
         foreach (var boss in gated)
             if (boss.IsActive && boss.Targetable && file.Gates.TryGetValue($"{boss.BNpcBaseId:X}", out var status) && bot.HasStatus(status))
                 return boss;
@@ -1169,11 +1220,21 @@ public sealed class ReplayScript : IFightScript
             if (gated.Count == 0) { ctx.AdoptBoss?.Invoke(enemy, hp, false); GauntletCore.Training.Gate(info.Base, gate); }
             else ctx.AddBoss?.Invoke(enemy, hp, gate);
             gated.Add(enemy);
+            Skipped(info.Base);
+            if (now?.Actors.GetValueOrDefault(now.Boss ?? "") is { } chief && chief.Base == info.Base) stretchBoss = enemy;
             return;
         }
         if (ctx.Boss() == enemy && stretchBoss == enemy) return;
         stretchBoss = enemy;
         ctx.AdoptBoss?.Invoke(enemy, hp, segment >= file.Segments.Count - 1);
+        Skipped(info.Base);
+    }
+
+    // A run that starts in the middle of a stretch that has to be won: its boss has lost what it would have by then.
+    private void Skipped(uint baseId)
+    {
+        if (file is not { Written: true } || now is not { Length: > 0f } || now.Pushes.Count > 0 || startedAt < baseAt + 5f) return;
+        GauntletCore.Training.Already(baseId, Math.Clamp(1.0 - (startedAt - baseAt) / now.Length, 0.03, 1.0));
     }
 
     // A written fight's hit list says "MT" / "OT" for the tanks: whoever it goes on (the main tank's hit
@@ -1962,6 +2023,9 @@ public sealed class ReplayScript : IFightScript
 
     private void RunOwn(Event e)
     {
+        if (fallen.Count > 0 && e.a != null && fallen.Contains(e.a) && e.k is not ("gone" or "tether")) return;
+        // The other one has begun on its last: nothing else of its own.
+        if (fallen.Count > 0 && e.a != null && e.k is ("cast" or "act") && Info(e.a) is { Alone: not 0 }) return;
         switch (e.k)
         {
             case "spawn": Spawn(e); break;
@@ -2787,6 +2851,13 @@ public sealed class ReplayScript : IFightScript
             if (asked.OrderBy(p => Vector2.Distance(Flat(p.Position), from)).FirstOrDefault() is { Slot: not ("T1" or "T2") } first) H.Kill(first, e.text ?? "stood in front of the tanks");
             return;
         }
+        // On this side of the line through here: the way f points.
+        if (e.n == "side")
+        {
+            var line = World3(e.x, e.z);
+            foreach (var p in asked.Where(p => Vector3.Dot(p.Position - line, Shapes.Direction(Rot(e.f))) <= 0f)) { Log($"{p.Slot} on the wrong side: {e.text}"); H.Kill(p, e.text ?? "on the wrong side"); }
+            return;
+        }
         if (e.n == "have") { foreach (var p in asked.Where(p => !H.HasStatus(p, e.id))) H.Kill(p, e.text ?? "without what was asked for"); return; }
         if (Seat(e.on) is not { } other) return;
         foreach (var p in asked.Where(p => p.Slot != other.Slot))
@@ -2995,6 +3066,7 @@ public sealed class ReplayScript : IFightScript
         Pick(e);
         if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) is not { } row) return;
         var info = file!.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
+        if (info.Evens && now != null) GauntletCore.Training.Even([.. now.Actors.Where(a => a.Value.Both || a.Key == now.Boss).Select(a => a.Value.Base)]);
         if (info.Fills)
             foreach (var one in H.Party()) if (one is { Alive: true, Handle: SimCharacter risen }) After(0.8f, () => PartyHealth.Fill(risen));
         // The boss's swings follow who it was hitting in the pull: when that moves to a bot tank, the bot
@@ -3582,7 +3654,7 @@ public sealed class ReplayScript : IFightScript
                 continue;
             }
             // Landed: whatever it was walking to before it was thrown is forgotten.
-            if (file.Strat?.Loose == true && braced.Remove(bot.Slot) && planned.ContainsKey(bot.Slot))
+            if (Loose && braced.Remove(bot.Slot) && planned.ContainsKey(bot.Slot))
             {
                 planned[bot.Slot] = bot.Position;
                 ctx.Bots.Order(bot.Slot, bot.Position, 7f);
@@ -3634,7 +3706,7 @@ public sealed class ReplayScript : IFightScript
             // Where the party goes together, each to their own spot: what is aimed at someone is taken care of by the
             // spots, and says nothing yet while they are all still on their way.
             // Nor does what lands once they have moved on from there.
-            if (file.Strat?.Loose == true)
+            if (Loose)
             {
                 var leaves = spots.TryGetValue(bot.Slot, out var standing) ? standing.Until - Now + 0.2f : 99f;
                 firstThreats = firstThreats.Where(t => t.Main == null && t.Due <= leaves).ToList();
@@ -3643,7 +3715,7 @@ public sealed class ReplayScript : IFightScript
             // Not time to go yet: it keeps where it is, and out of the way of whatever comes before (what comes with
             // or after its part is what its spot is for).
             var before = 99f;
-            if (file.Strat?.Loose == true && assigned && spotBy.TryGetValue(bot.Slot, out var goBy)
+            if (Loose && assigned && spotBy.TryGetValue(bot.Slot, out var goBy)
                 && !(setOff.TryGetValue(bot.Slot, out var bound) && Vector3.Distance(bound, dropAt) < 0.05f)
                 && Now < goBy - Vector2.Distance(Flat(bot.Position), Flat(dropAt)) / BotRun - 1.0f)
             {

@@ -14,59 +14,59 @@
  "Jumps": [
   {
    "Name": "Sewage Deluge",
-   "At": 35
+   "At": 35.0
   },
   {
    "Name": "Coherence",
-   "At": 66
+   "At": 66.0
   },
   {
    "Name": "Shockwave",
-   "At": 102
+   "At": 102.0
   },
   {
    "Name": "Predatory Avarice",
-   "At": 130
+   "At": 130.0
   },
   {
    "Name": "Channeling Flow",
-   "At": 168
+   "At": 168.0
   },
   {
    "Name": "Shockwave 2",
-   "At": 224
+   "At": 224.0
   },
   {
    "Name": "Kampeos Harma",
-   "At": 253
+   "At": 253.0
   },
   {
    "Name": "Channeling Overflow",
-   "At": 300
+   "At": 300.0
   },
   {
    "Name": "Dissociation",
-   "At": 360
+   "At": 360.0
   },
   {
    "Name": "Sewage Eruption",
-   "At": 398
+   "At": 398.0
   },
   {
    "Name": "Coherence 2",
-   "At": 431
+   "At": 431.0
   },
   {
    "Name": "Sewage Deluge 3",
-   "At": 475
+   "At": 475.0
   },
   {
    "Name": "Sewage Eruption 2",
-   "At": 535
+   "At": 535.0
   },
   {
    "Name": "Sewage Deluge (enrage)",
-   "At": 615
+   "At": 615.0
   }
  ],
  "Phases": [

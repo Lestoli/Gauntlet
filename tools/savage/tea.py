@@ -68,7 +68,7 @@ def liquid(p):
     three = {"W": "D3", "S": "H1", "E": "D4"}; waves(36.7, three, 38.7, three)
     for t in (33.7, 38.7): p.go(t - 0.2, {s: at(out[s], 10.6) for s in three.values()}, t + 0.05, exact=True)
     p.camp(33.4, [(["T1"], (0, -4)), (["H2"] + MELEE, (0, 2.5))], 39.0); cleaves(37.7); p.solve(33.4, 38.9, only=["D3", "D4", "H1", "H2"] + MELEE)
-    dolls = [p.enemy(34.7, f"DOLL{i}", DOLL, "Jagd Doll", *at(a, 17.0), (a + 180) % 360, until=63.0, hp=1.15, add=True) for i, a in enumerate(INTER)]
+    dolls = [p.enemy(34.7, f"DOLL{i}", DOLL, "Jagd Doll", *at(a, 17.0), (a + 180) % 360, until=63.0, hp=0.85, add=True) for i, a in enumerate(INTER)]
     held = p.mix(DPS)
     for d, s in zip(dolls, held): p.tether(35.2, d, s, 1, 14.0)
     for t in (39.7, 50.3):
@@ -358,7 +358,7 @@ def prime(p):
 # ------------------------------------------------------------------------------------------------ the robots again, while he judges
 def adds(p):
     F = p.F; dress(p, 71, True); p.begin(-4, 0, 180); p.busy.append((0, 5.5)); alex = p.enemy(0.0, "ALEX", PRIME, "Alexander Prime", 0, -21.5, 180); p.arrive(1.2, 0, -21.5, 180.0, who=alex, tg=False)
-    cc = p.enemy(0.0, "CC", CHASER, "Cruise Chaser", 4, 0, 180, until=30.0, hp=5.2, add=True)
+    cc = p.enemy(0.0, "CC", CHASER, "Cruise Chaser", 4, 0, 180, until=30.0, hp=2.9, add=True)
     F.info(18552, "Divine Judgment", 9999, FULL, Percent=9999.0, TankPercent=9999.0); p.E(3.9, "cast", a=alex, id=18552, s=64.7, f=180.0)
     p.mark(0.6, "J Storm"); p.raid(2.7, 18550, 0, base=330, name="J Storm")
     for i in range(20): p.raid(7.0 + 3.0 * i, 18551, 0, base=66, name="J Wave", by=p.helper(6.7 + 3.0 * i, 7.0 + 3.0 * i, 0, 0))

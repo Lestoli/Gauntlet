@@ -1,4 +1,124 @@
 {
+ "dsr": {
+  "Dragon-king Thordan/12616": 36.6,
+  "King Thordan again/12611": 17.1,
+  "King Thordan/12604": 18.3,
+  "Nidhogg and Hraesvelgr/12612": 15.8,
+  "Nidhogg and Hraesvelgr/12613": 14.2,
+  "Nidhogg/12605": 23.9,
+  "Ser Adelphel and Ser Grinnaux/12601": 9.6,
+  "Ser Adelphel and Ser Grinnaux/12602": 9.9,
+  "The Eyes/12609": 8.0,
+  "The Eyes/12610": 8.0
+ },
+ "fru": {
+  "Fatebreaker/17819": 18.4,
+  "Oracle of Darkness/17831": 27.4,
+  "Pandora/17839": 59.0,
+  "The Ice Veil/17829": 1.2,
+  "Usurper and Oracle/17835": 8.0,
+  "Usurper of Frost/17823": 25.5
+ },
+ "m10s": {
+  "M10S - Red Hot and Deep Blue/19287": 50.5,
+  "M10S - Red Hot and Deep Blue/19288": 48.4
+ },
+ "m11s": {
+  "M11S - The Tyrant/19180": 129.0
+ },
+ "m12s1": {
+  "M12S Part 1 - the Lindwurm/19195": 76.5
+ },
+ "m12s2": {
+  "M12S Part 2 - Lindwurm II/19202": 110.3
+ },
+ "m1s": {
+  "M1S - Black Cat/17193": 122.4
+ },
+ "m2s": {
+  "M2S - Honey B. Lovely/16941": 117.7
+ },
+ "m3s": {
+  "M3S - Brute Bomber/17094": 142.0
+ },
+ "m4s1": {
+  "M4S Part 1 - Wicked Thunder/17322": 77.7
+ },
+ "m4s2": {
+  "M4S Part 2 - Wicked Thunder/17326": 67.2
+ },
+ "m5s": {
+  "M5S - Dancing Green/18361": 128.7
+ },
+ "m6s": {
+  "M6S - Sugar Riot/18335": 104.6
+ },
+ "m7s1": {
+  "M7S Part 1 - Brute Abombinator/18307": 26.5
+ },
+ "m7s2": {
+  "M7S Part 2 - Brute Abombinator/18307": 33.4
+ },
+ "m7s3": {
+  "M7S Part 3 - Brute Abombinator/18307": 58.2
+ },
+ "m8s1": {
+  "M8S Part 1 - Howling Blade/18215": 69.4
+ },
+ "m8s2": {
+  "M8S Part 2 - Howling Blade/18222": 99.0
+ },
+ "m9s": {
+  "M9S - Vamp Fatale/19167": 91.1
+ },
+ "p10s": {
+  "P10S - Pandaemonium/16157": 131.6
+ },
+ "p11s": {
+  "P11S - Themis/16114": 150.5
+ },
+ "p12s1": {
+  "P12S Part 1 - Athena/16171": 96.0
+ },
+ "p12s2": {
+  "P12S Part 2 - Pallas Athena/16181": 113.1
+ },
+ "p1s": {
+  "P1S - Erichthonios/13602": 131.4
+ },
+ "p2s": {
+  "P2S - Hippokampos/13723": 134.0
+ },
+ "p3s": {
+  "P3S - Phoinix/13631": 113.4
+ },
+ "p4s1": {
+  "P4S Part 1 - Hesperos/13821": 91.6
+ },
+ "p4s2": {
+  "P4S Part 2 - Hesperos II/13824": 107.8
+ },
+ "p5s": {
+  "P5S - Proto-Carbuncle/14826": 126.8
+ },
+ "p6s": {
+  "P6S - Hegemone/14903": 140.6
+ },
+ "p7s": {
+  "P7S - Agdistis/14893": 168.1
+ },
+ "p8s1": {
+  "P8S Part 1 - Hephaistos/15049": 91.3
+ },
+ "p8s2": {
+  "P8S Part 2 - Hephaistos II/15077": 82.8
+ },
+ "pandora": {
+  "Pandora (FRU P5)/17839": 64.5
+ },
+ "pandora_spread": {
+  "Pandora (FRU P5) - spreads on every line/17839": 58.7
+ },
  "tea": {
   "Brute Justice and Cruise Chaser/11340": 6.2,
   "Cruise Chaser and Brute Justice/11340": 13.9,
@@ -6,5 +126,26 @@
   "Living Liquid/11335": 17.2,
   "Living Liquid/11336": 7.5,
   "Perfect Alexander/11349": 60.1
+ },
+ "top": {
+  "Alpha Omega/15725": 54.5,
+  "Blue Screen/15717": 12.4,
+  "Omega, Hello World/15717": 32.3,
+  "Omega-M and Omega-F/15712": 11.4,
+  "Omega-M and Omega-F/15713": 12.6,
+  "Omega/15708": 29.0,
+  "Run: Dynamis/15720": 30.5
+ },
+ "uwu": {
+  "Garuda/8722": 24.2,
+  "Ifrit/8730": 18.3,
+  "The Ultima Weapon/8734": 47.7,
+  "Titan/8727": 24.2
+ },
+ "verdict": {
+  "The Final Verdict (Ultimate, original)/16114": 39.3
+ },
+ "waltz": {
+  "The Last Waltz (Ultimate, original)/17831": 34.7
  }
 }

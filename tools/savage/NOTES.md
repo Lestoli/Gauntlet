@@ -251,4 +251,6 @@ the squares Forsaken puts under players are not snapped to the grid, nor left bu
 
 ## Health (`health.json`)
 
-What a phase's bosses may have for bots to kill them before it ends: nine tenths of the least that bots were seen to deal by then, where that is less than what the fight asks for. `build.py` puts it in.
+What a phase's bosses may have for bots to kill them before it ends: nine tenths of the least that bots were seen to deal by then, where that is less than what the fight asks for. `build.py` puts it in. Measured with each boss held alive to the end of its phase and what bots dealt it read from the `dealt` notes; adds that have to die by a moment are set the same way in the fights themselves. UCoB's is in `ucob_script.py`.
+Every fight was then played through without `--kill`: all of them end with the boss dead, 20 to 60 seconds before the enrage. A boss that comes back in the next stretch without having been killed (Bahamut between his trios) keeps the health it had.
+When a phase with a smaller room starts early, whoever stands outside it is brought in, and its wall starts a second later.

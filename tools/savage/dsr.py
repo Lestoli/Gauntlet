@@ -127,7 +127,7 @@ def charibert(p, saved=False):
     F.info(25316, "Pure of Heart", 380, circle(80.0, Centre="caster")); p.E(35.9, "act", a=BOSS, id=25316, x=0, z=0, f=0.0, hits=list(ALL)); p.target(37.8, False); p.leave(37.9, tg=False)
     if saved:
         # ---- the spear itself, to be broken before it goes through him
-        p.mark(38.0, "Pierce"); sp = p.enemy(37.6, "SPEAR", 0x2E22, "Spear of the Fury", 0, -12.5, 180, hp=2.6, add=True, until=54.0); p.camp(41.0, [(TANKS, (0, -9.5)), (MELEE, (0, -9)), (HEALS + RANGED, (0, 2))], 44.0)
+        p.mark(38.0, "Pierce"); sp = p.enemy(37.6, "SPEAR", 0x2E22, "Spear of the Fury", 0, -12.5, 180, hp=1.1, add=True, until=54.0); p.camp(41.0, [(TANKS, (0, -9.5)), (MELEE, (0, -9)), (HEALS + RANGED, (0, 2))], 44.0)
         p.cast(52.0, 26971, 11.0, by=sp); F.info(26971, "Pierce", 9999, FULL, Percent=9999.0, TankPercent=9999.0); p.E(52.0, "act", a=sp, id=26971, x=0, z=0, f=0.0, hits=None)
 def interlude(p): charibert(p, True)
 
@@ -383,7 +383,7 @@ def eyes(p):
             red_now = (red_now - set(pair)) | set(wave[n + 2])
         else: red_now -= set(pair)
     p.unstatus(68.0, ALL, CLAW); p.unstatus(68.0, ALL, FANG); p.camp(69.0, home, 76.0)
-    p.mark(66.0, "Steep in Rage"); p.raid(71.6, 26813, 6.0, base=400, name="Steep in Rage"); p.say_cast(71.6, 26813, 6.0, by=re); p.enrage(91.1, 26402, 6.0, "Revenge of the Horde")
+    p.mark(66.0, "Steep in Rage"); p.raid(71.6, 26813, 6.0, base=200, name="Steep in Rage"); p.say_cast(71.6, 26813, 6.0, by=re); next(e for e in p.ev if e["k"] == "act" and e["id"] == 26813 and e["a"] == re)["hits"] = list(ALL); p.enrage(91.1, 26402, 6.0, "Revenge of the Horde")
 
 
 # ------------------------------------------------------------------------------------------------ King Thordan, as it might have been
@@ -460,7 +460,7 @@ def dragoncrown(p):
     p.go(D(38.3), {**{s: at(b, 18.6) for s, b in spoke.items()}, doom[1]: pools[1], doom[2]: pools[2]}, D(39.0), exact=True); [p.camp(D(42.9 + 1.7 * i), [(ALL, at(g + 45 * i, 8.6))], D(43.6 + 1.7 * i)) for i in range(8)]
     # ---- the meteors, all of them, before they come down
     p.E(D(39.4), "line", a=BOSS, id=7737); p.mark(D(39.5), "Meteor Circles"); F.info(27544, "Meteor Impact", 9999, FULL, Percent=9999.0, TankPercent=9999.0)
-    for i in range(8): x, z = at(45 * i, 14.0); a = p.enemy(D(41.28), f"MC{i}", 0x3660, "Meteor Circle", x, z, 45.0 * i, hp=0.32, add=True, until=D(56.4)); p.E(D(56.2), "act", a=a, id=27544, x=0, z=0, f=0.0)
+    for i in range(8): x, z = at(45 * i, 14.0); a = p.enemy(D(41.28), f"MC{i}", 0x3660, "Meteor Circle", x, z, 45.0 * i, hp=0.15, add=True, until=D(56.4)); p.E(D(56.2), "act", a=a, id=27544, x=0, z=0, f=0.0)
     p.E(140.0, "put", a=BOSS, x=p.X(0), z=p.Z(0), f=0.0, v=True, warp=True); p.E(140.2, "line", a=BOSS, id=7747); p.target(141.7, True); p.camp(146.0, party, 151.0); p.busy.append((D(20), 142.0))
     p.raid(150.1, 25542, 6.0, base=360, name="Ancient Quaga"); heel(p, 160.3); p.go(163.0, {"T2": (0, -6), "T1": (4, 5)}, 169.0); mights(p, 163.4, "T2"); p.enrage(177.5, 27528, 6.0, "Aetheric Burst")
 

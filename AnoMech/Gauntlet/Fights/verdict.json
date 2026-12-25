@@ -14,35 +14,35 @@
  "Jumps": [
   {
    "Name": "Cross-Examination",
-   "At": 13
+   "At": 13.0
   },
   {
    "Name": "Contempt",
-   "At": 29
+   "At": 29.0
   },
   {
    "Name": "Order of the Court",
-   "At": 43
+   "At": 43.0
   },
   {
    "Name": "Split Decision",
-   "At": 80
+   "At": 80.0
   },
   {
    "Name": "Dark Current",
-   "At": 108
+   "At": 108.0
   },
   {
    "Name": "Last Witnesses",
-   "At": 136
+   "At": 136.0
   },
   {
    "Name": "Closing Statement",
-   "At": 164
+   "At": 164.0
   },
   {
    "Name": "Ultimate Verdict (enrage)",
-   "At": 175
+   "At": 175.0
   }
  ],
  "Phases": [
@@ -50,7 +50,7 @@
    "Name": "Themis",
    "BossBaseId": 16114,
    "BossName": "Themis",
-   "HpMillions": 52.0,
+   "HpMillions": 39.3,
    "TankSeat": "T1",
    "BossMainHand": 0,
    "BossEquipment": [],

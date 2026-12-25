@@ -1226,8 +1226,12 @@ public sealed class ReplayScript : IFightScript
         }
         if (ctx.Boss() == enemy && stretchBoss == enemy) return;
         stretchBoss = enemy;
+        // The same boss again, still standing at the end of the stretch before (Bahamut between his trios): as hurt as it was.
+        var training = GauntletCore.Training;
+        var (had, of) = segment > 0 && training.Armed ? (training.HpOf(info.Base), training.MaxOf(info.Base)) : (0u, 0u);
         ctx.AdoptBoss?.Invoke(enemy, hp, segment >= file.Segments.Count - 1);
-        Skipped(info.Base);
+        if (had > 0 && had < of && training.MaxOf(info.Base) == of) training.Already(info.Base, had / (double)of);
+        else Skipped(info.Base);
     }
 
     // A run that starts in the middle of a stretch that has to be won: its boss has lost what it would have by then.
@@ -2812,7 +2816,22 @@ public sealed class ReplayScript : IFightScript
     {
         (ctx.Fight.ArenaRadius, ctx.Fight.SquareArena) = (radius, square);
         (GauntletCore.Store.Settings.ArenaRadius, GauntletCore.Store.Settings.SquareArena) = (radius, square);      // the edge drawn, and the next run's
-        World.EnforceArenaBoundary(square ? new AnoMech.Core.Map.SquareArena(radius) : new AnoMech.Core.Map.CircleArena(radius));
+        // A smaller room than the one before (it can come early, with its boss killed): whoever stands outside is brought in,
+        // and the wall waits until they are.
+        var brought = false;
+        foreach (var p in H.Party())
+        {
+            var flat = new Vector2(p.Position.X, p.Position.Z);
+            var over = square ? MathF.Max(MathF.Abs(flat.X), MathF.Abs(flat.Y)) : flat.Length();
+            if (!p.Alive || over < radius - 0.5f || p.Handle is not SimCharacter who) continue;
+            var to = flat * ((radius - 2f) / over);
+            who.TeleportTo(new Placement(new Vector3(to.X, p.Position.Y, to.Y), who.Rotation));
+            brought = true;
+        }
+        void Wall() => World.EnforceArenaBoundary(square ? new AnoMech.Core.Map.SquareArena(radius) : new AnoMech.Core.Map.CircleArena(radius));
+        if (!brought) { Wall(); return; }
+        World.EnforceArenaBoundary(new AnoMech.Core.Map.CircleArena(99f));
+        After(1f, Wall);
     }
 
     // With the room gone from under them it is the platforms that count, and they reach further out than its wall did.

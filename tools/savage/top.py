@@ -456,7 +456,7 @@ def alpha(p):
     for s in ALL: p.drop(m + 0.1, f"CM{s}", s); p.aoe(m + 4.0, 31666, circle(10), s=3.9, mark=f"CM{s}", name="Cosmo Meteor", base=700)
     first, then = p.role(); ring = {s: at(22.5 + 45 * i, 15.6) for i, s in enumerate([x for pr in zip(first, then) for x in pr])}; p.go(m + 3.5, ring, m + 12.4, exact=True)
     for t, g in ((5.1, first), (6.1, then), (11.1, first), (12.1, then)): p.spread(m + t, 32699, g, 5.0, base=230, name="Cosmo Meteor")
-    comets = [p.enemy(m + 4.6, f"CC{i}", 0x3D6F, "Cosmo Comet", *at(45 * i, 9.5), 180, hp=0.2, add=True) for i in range(8)]; stones = [p.enemy(m + 4.6, f"BM{i}", 0x3D6E, "Cosmo Meteor", *at(120 * i + 60, 12.5), 180, hp=1.0, add=True) for i in range(3)]
+    comets = [p.enemy(m + 4.6, f"CC{i}", 0x3D6F, "Cosmo Comet", *at(45 * i, 9.5), 180, hp=0.04, add=True) for i in range(8)]; stones = [p.enemy(m + 4.6, f"BM{i}", 0x3D6E, "Cosmo Meteor", *at(120 * i + 60, 12.5), 180, hp=0.2, add=True) for i in range(3)]
     for a in comets + stones: p.target(m + 4.65, False, a); p.target(m + 7.7, True, a)
     F.info(31669, "Cosmo Meteor (not broken in time)", 9999, FULL, Percent=9999.0, TankPercent=9999.0)
     for a in comets: p.E(m + 15.6, "act", a=a, id=31669, x=0, z=0, f=0.0)

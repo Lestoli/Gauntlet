@@ -211,7 +211,7 @@ def veil(p):
     each light one, and what it leaves. The veil has to be half gone before forty seconds are out."""
     F = p.F; p.sky(0.0, 35, 0.0); p.map(0.0, 23, 0x00020001); p.begin(0, 0, 0, up=False); p.camp(3.0, [(ALL, (0, 6))], 7.6); uf = p.enemy(0.1, "UF", 0x459F, "Usurper of Frost", 0, 0, 0, until=12.0, parts=0xF0)
     p.push(7.4, 40225, 10.0, base=120, name="Swelling Frost"); p.E(9.6, "line", a=uf, id=4581, off=True); p.map(9.8, 24, 0x00020001); p.mark(20.0, "Crystals")
-    F.still = None; seats = dict(H1=270, H2=90, D3=0, D4=180, T1=315, T2=45, D1=225, D2=135); light = {q: p.enemy(24.4, f"CL{q}", 0x45A3, "Crystal of Light", *at(q, 15.0), (q + 180) % 360, hp=1.15, add=True, until=74.0) for q in (0, 90, 180, 270)}; dark = {q: p.enemy(24.4, f"CD{q}", 0x45A4, "Crystal of Darkness", *at(q, 8.6), (q + 180) % 360, hp=1.15, add=True, until=74.0) for q in (45, 135, 225, 315)}
+    F.still = None; seats = dict(H1=270, H2=90, D3=0, D4=180, T1=315, T2=45, D1=225, D2=135); light = {q: p.enemy(24.4, f"CL{q}", 0x45A3, "Crystal of Light", *at(q, 15.0), (q + 180) % 360, hp=0.4, add=True, until=74.0) for q in (0, 90, 180, 270)}; dark = {q: p.enemy(24.4, f"CD{q}", 0x45A4, "Crystal of Darkness", *at(q, 8.6), (q + 180) % 360, hp=0.3, add=True, until=74.0) for q in (45, 135, 225, 315)}
     p.go(25.0, {s: at(q, 12.8 if q % 90 else 18.0) for s, q in seats.items()}, 38.4); near = {q: s for s, q in seats.items()}
     for q, a in light.items(): p.tether(26.0, a, BOSS, 8, 47.0)
     for q, a in dark.items(): p.tether(26.0, a, BOSS, 8, 47.0)

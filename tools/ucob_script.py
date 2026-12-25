@@ -349,7 +349,7 @@ class Twintania(Pull):
 
 
 def actors_tw():
-    a = {TW: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 1.88}}
+    a = {TW: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 2.35}}
     for i in range(1, 9): a[RAG(i)] = {"Base": 6358, "Name": "Ragnarok", "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 0.022}
     for i in range(1, 5): a[GEM(i)] = {"Base": 8162, "Name": "Nael Geminus", "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 1.706}
     a[NAEL0] = {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 1.706}
@@ -729,7 +729,7 @@ class Nael(Pull):
 
 
 def actors_nael():
-    a = {NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.706}}
+    a = {NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 2.9}}
     for name, base in DRAGONS.items():
         a[DRG(name)] = {"Base": base, "Name": name, "Hidden": True, "First": 0.0, "Radius": 0.0, "HpMillions": 1.948}
     for i in (1, 2): a[TWH(i)] = {"Base": 6358, "Name": "Thunderwing", "Hidden": True, "First": 0.0, "Radius": 0.0}
@@ -769,7 +769,7 @@ class Baha(Pull):
 
 
 def actors_bp():
-    return {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 9.0}}
+    return {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 4.2}}
 
 
 # ---------------------------------------------------------------- Quickmarch Trio
@@ -1737,8 +1737,8 @@ TANKS2 = ("T1", "T2")
 
 
 def actors_adds():
-    a = {GO_TWIN: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 1.6},
-         NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.6, "Add": True, "Pair": True, "Both": True},
+    a = {GO_TWIN: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 0.85},
+         NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.28, "Add": True, "Pair": True, "Both": True},
          BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0}}
     for i in range(1, 7): a[OVI(i)] = {"Base": 8160, "Name": "Oviform", "Hidden": True, "First": 0.0, "Radius": 0.0}
     return a
@@ -1823,7 +1823,7 @@ class Golden(Pull):
 
 
 def actors_golden():
-    a = {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 5.0}, PHX: {"Base": 8169, "Name": "Phoenix", "Hidden": False, "First": 33.0}}
+    a = {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 3.9}, PHX: {"Base": 8169, "Name": "Phoenix", "Hidden": False, "First": 33.0}}
     for i in range(1, 25): a[GH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
     return a
 

@@ -28,7 +28,7 @@
   },
   {
    "Name": "Pandora's Box",
-   "At": 98
+   "At": 98.0
   },
   {
    "Name": "Fulgent Blade ",
@@ -56,7 +56,7 @@
    "Name": "Pandora",
    "BossBaseId": 17839,
    "BossName": "Pandora",
-   "HpMillions": 73.0,
+   "HpMillions": 58.7,
    "TankSeat": "T1",
    "BossMainHand": 0,
    "BossEquipment": [],

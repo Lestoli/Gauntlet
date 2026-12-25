@@ -836,11 +836,10 @@ class Quickmarch(Pull):
         # Spread for the Megaflares round the south half (the healers already on their east and west spots).
         # (all well in from the edge, where the twisters are)
         pre = {"H1": self.rel(270.0, 13.0), "H2": self.rel(90.0, 13.0),
-               "D1": self.rel(60.0, 11.0), "D2": self.rel(110.0, 13.0), "D3": self.rel(135.0, 13.0), "D4": self.rel(155.0, 16.0),
+               "D1": self.rel(52.0, 11.0), "D2": self.rel(120.0, 13.0), "D3": self.rel(146.0, 14.0), "D4": self.rel(172.0, 14.5),
                "T1": self.rel(200.0, 2.5), "T2": self.rel(220.0, 2.5)}
-        pre_b = {"H1": 270.0, "H2": 90.0, "D1": 60.0, "D2": 110.0, "D3": 135.0, "D4": 155.0}
         for seat in ALL:
-            self.spot(13.55, seat, pre[seat], 18.0 if seat in NONTANK else 26.0, hold=True)
+            self.spot(13.55, seat, pre[seat], 16.6 if seat in NONTANK else 26.0, hold=True)
         # Megaflare's puddles are placed under the four as they stand, the hits on them a second later.
         for i, seat in enumerate(spread):
             self.E(15.12, "put", a=BPH(5 + i), x=0.0, z=0.0, f=0.0, at=seat)
@@ -854,10 +853,15 @@ class Quickmarch(Pull):
         self.E(17.68, "tg", a=BP, v=True)
         for seat in ("H1", "H2", shaker_d):
             self.E(17.68, "icon", who=seat, id=40)
-        # Off the puddles to the shaker spots and the stack.
-        # The four step straight in off their puddles; once those have gone off, everyone to their spot.
-        for seat in spread:
-            self.spot(16.6, seat, self.rel(pre_b[seat], 8.5 if seat in ("H1", "H2") else 6.5), 18.5, hold=True)
+        # Off the puddles to the shaker spots and the stack: the nearest floor clear of all four, on the way there.
+        pools = [pre[q] for q in spread]
+        if "D4" in spread: pools.append(tuple(0.45 * u + 0.55 * v for u, v in zip(pre["D4"], pre["D3"])))      # (furthest to go: not there yet)
+        def clear(p, want):
+            best = min(((x, z) for x in range(-17, 18) for z in range(-17, 18) if math.hypot(x, z) <= 17.5 and all(d2((x, z), q) > 6.9 for q in pools)), key=lambda c: d2(p, c) + 0.4 * d2(c, want) - 8.0 * min(8.8, min(d2(c, q) for q in pools)))
+            return best      # (well clear: some were still on their way as the puddles came)
+        for seat in NONTANK:
+            want = self.rel(270.0, 8.5) if seat == "H1" else self.rel(90.0, 8.5) if seat == "H2" else self.rel(0.0, 13.0) if seat == shaker_d else self.rel(165.0, 10.0)
+            self.spot(16.6, seat, clear(pre[seat], want), 18.5, hold=True)
         shake_at = {"H1": self.rel(270.0, 8.5), "H2": self.rel(90.0, 8.5), shaker_d: self.rel(0.0, 13.0)}
         for seat, p in shake_at.items():
             self.spot(18.5, seat, p, 23.2, hold=True)
@@ -1227,7 +1231,7 @@ class Heavensfall(Pull):
                 for db in (0, 9, -9, 18, -18, 27, -27, 36, -36, 45, -45):
                     for dr in (13.0, 14.5, 11.5, 16.0, 17.5, 10.0, 8.0, 6.5):
                         w = at((0.0, 0.0), mine[seat] + db, dr)
-                        if d2(here, w) > 14.0 or any(d2(w, q) < 4.7 for q in pools) or not way(here, w, 2.2): continue
+                        if d2(here, w) > 14.0 or any(d2(w, q) < 7.0 for q in pools) or not way(here, w, 2.2): continue
                         best = next(((w, q) for q in last if d2(w, q) < 7.5 and way(w, q, 2.1)), None)
                         if best: break
                     if best: break
@@ -1294,7 +1298,7 @@ class Heavensfall(Pull):
         for hk, seats in halves.items():
             fb = (f0 + 180.0 * hk) % 360.0
             for n, seat in enumerate(seats):
-                d = 3.5 + 2.6 * n
+                d = 5.2 + 2.5 * n
                 self.spot(22.7, seat, at((0.0, 0.0), fb - 28.0 * (1 if turn > 0 else -1), d), 27.05, by=26.0, hold=True)
                 self.spot(27.05, seat, at((0.0, 0.0), fb, d), 32.5, hold=True)
         # Hypernova on three, one after another.
@@ -1593,13 +1597,246 @@ def actors_go():
     return a
 
 
+# ---------------------------------------------------------------- Twintania and Nael
+#
+# No recording of these: cactbot's timeline and BossMod's states for when, the phases before for what each does.
+# Twintania is held on the north side facing out, Nael on the south side facing out, as in her own phase, so the party between them
+# has the three neurolinks to itself. The marked take waymarks 1, 2 and 3 in party order; whoever baits Liquid Hell runs
+# it along the south edge. The tanks trade at each Death Sentence and Ravensbeak.
+AD_QUOTES = {6504: "From hallowed moon I bare iron... out, together, apart", 6505: "out, apart, together",
+             6506: "From hallowed moon I descend, upon burning earth to tread!", 6507: "From hallowed moon I bare iron, in my descent to wield!"}
+AD_DOES = {6504: ("chariot", "beam", "dive"), 6505: ("chariot", "dive", "beam"), 6506: ("dynamo", "dive", "beam"), 6507: ("dynamo", "chariot", "dive")}
+AD_TWIN = (0.0, -12.5)
+
+
+class Adds(Nael):
+    def holder_at(self, t): return ["T2", "T1", "T2"][sum(1 for s in self.swaps if s <= t)]
+    def twin_holder(self, t): return "T1" if self.holder_at(t) == "T2" else "T2"
+
+    def twins(self, tc, waits):
+        """Twister: under four of them as the cast ends; everyone steps off to Nael's front."""
+        self.E(tc, "cast", a=GO_TWIN, id=9898, s=1.7, f=0.0); self.busy_twin.append((tc - 0.2, tc + 2.4))
+        self.E(tc + 1.97, "act", a=GO_TWIN, id=9898, x=0.0, z=0.0, f=0.0, on=GO_TWIN, hits=[])
+        for i, seat in enumerate(self.r.sample([x for x in NONTANK if x not in self.busy(tc + 2.0)], min(4, len([x for x in NONTANK if x not in self.busy(tc + 2.0)])))):
+            key = f"0.0:AW{int(tc)}_{i}"
+            self.E(tc + 1.97, "mark", a=key, who=seat)
+            self.E(tc + 2.2, "obj", a=key, id=2001168, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=4, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(tc + 8.1, "octl", a=key, c=106, p=[7, 0, 0, 0]); self.E(tc + 8.4, "unobj", a=key)
+        self.windows.append((tc - 1.5, tc + 1.85, waits, True))
+        if waits != self.IN: self.windows.append((tc + 1.85, tc + 5.0, self.IN, 'now'))
+        else: self.windows.append((tc + 1.85, tc + 8.6, self.OUT, 'now'))
+
+    def hell(self, t0, side):
+        """Five drops on whoever is furthest from Twintania: a ranged player or healer runs them along the south edge."""
+        target = self.r.choice(RANGED_PARTY); self.job(target, t0 - 3.0, t0 + 5.6)
+        for k in range(5):
+            t = t0 + 1.15 * k
+            self.spot(t - (3.0 if k == 0 else 1.15), target, at((0.0, 0.0), side * (168.0 - 15.5 * k) % 360.0, 20.3), t + 0.4, by=t - 0.2, hold=True)
+            key = f"0.0:AF{int(t0)}_{k}"
+            self.E(t, "mark", a=key, who="far", b=GO_TWIN, v=True)
+            self.E(t, "act", a=GO_TWIN, id=9901, x=0.0, z=0.0, f=0.0, on=target, hits=[target], pick="farthest")
+            self.E(t + 1.22, "obj", a=key, id=2001150, x=0.0, z=0.0, y=0.0, lay=0, ev=2147710313, tl=0, tgt=5, rot=32767, at=f"mark:{key}")
+            self.E(t + 12.9, "octl", a=key, c=106, p=[7, 0, 0, 0]); self.E(t + 13.2, "unobj", a=key)
+        self.spot(t0 + 5.0, target, self.IN, t0 + 6.4, hold=True)
+        self.busy_twin.append((t0 - 0.5, t0 + 5.0))
+
+    def orbs(self, ti):
+        """Generate: three marked, an orb each, met on the three neurolinks while the rest wait behind Nael."""
+        targets = self.sorted_seats(self.r.sample(DPS, 3))
+        self.E(ti + 0.09, "cast", a=GO_TWIN, id=9902, s=2.7, f=0.0); self.busy_twin.append((ti - 0.2, ti + 3.6))
+        self.E(ti + 3.06, "act", a=GO_TWIN, id=9902, x=0.0, z=0.0, f=0.0, on=GO_TWIN, hits=[])
+        for i, seat in enumerate(targets):
+            link = WM[i + 1]; hatch = round(ti + 5.0 + d2(link, AD_TWIN) / 7.0, 2); self.ovi += 1; o = OVI(self.ovi)
+            self.E(ti, "icon", who=seat, id=118)
+            self.E(ti + 0.3, "spawn", a=o, x=AD_TWIN[0], z=AD_TWIN[1], f=0.0, tg=False, hid=True, model=0, anim=[0, 0])
+            stay = max(hatch + 0.5, ti + 7.6); self.job(seat, ti, stay); self.spot(ti + 0.2, seat, link, stay, by=ti + 4.2, hold=True)
+            t = ti + 4.66
+            while t < hatch - 0.15: self.E(t, "move", a=o, x=0.0, z=0.0, f=0.0, at=seat, s=7.0); t += 0.25
+            self.E(hatch - 0.1, "put", a=o, x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(hatch, "act", a=o, id=9903, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat], gives=[[seat, 1434, 15.96, 0]])
+            self.E(hatch + 9.1, "ctl", a=o, c=39, p=[0, 0, 0, 0]); self.E(hatch + 11.0, "gone", a=o)
+        self.windows.append((ti + 0.5, ti + 5.0, self.FAR, True))
+
+    def nael_aoe(self, t, kind):
+        if kind != "dive": return Nael.nael_aoe(self, t, kind)
+        # One of them, off to the side of the rest: out of Iron Chariot, which may have just been, and near enough for the Beam.
+        target = self.r.choice(NONTANK); self.job(target, t - 2.65, t + 0.3); self.spot(t - 2.65, target, (5.5, 1.0), t + 0.3, by=t - 0.9, hold=True)
+        self.E(t, "act", a=NAEL, id=9918, x=0.0, z=0.0, f=0.0, on=target, hits=[target])
+
+    def says(self, t, qid):
+        self.E(t, "say", a=NAEL, sheet="NpcYell", id=qid, text=AD_QUOTES[qid])
+        for dt, kind in zip((5.1, 8.2, 11.3), AD_DOES[qid]): self.nael_aoe(t + dt, kind)
+        self.busy_boss.append((t + 4.6, t + 11.8))
+
+    def both(self, tc):
+        """Death Sentence and Ravensbeak together, and the tanks change over."""
+        self.E(tc, "cast", a=GO_TWIN, id=9897, s=3.7, f=0.0, on=self.twin_holder(tc)); self.E(tc, "cast", a=NAEL, id=9910, s=3.7, f=0.0, on=self.holder_at(tc))
+        a, b = self.twin_holder(tc), self.holder_at(tc)
+        self.E(tc + 3.99, "act", a=GO_TWIN, id=9897, x=0.0, z=0.0, f=0.0, on=a, hits=[a], gives=[[a, 1272, 34.0, 0]])
+        self.E(tc + 3.99, "act", a=NAEL, id=9910, x=0.0, z=0.0, f=0.0, on=b, hits=[b], gives=[[b, 1435, 45.0, 0]])
+        self.busy_twin.append((tc - 0.2, tc + 4.8)); self.busy_boss.append((tc - 0.2, tc + 4.8))
+
+    def play(self):
+        r = self.r
+        self.jobs, self.windows, self.busy_boss, self.busy_twin, self.ovi = [], [], [], [], 0
+        self.swaps = [61.3, 116.9]
+        self.E(0.0, "weather", id=31, d=0.0); self.arena(); neurolinks(self); self.E(0.0, "hold", v=True, f=0.0)
+        self.E(0.0, "spawn", a=BP, x=0.0, z=-24.0, f=180.0, tg=False, hid=False)
+        self.E(0.0, "spawn", a=GO_TWIN, x=-5.5, z=-11.0, f=180.0, tg=False, hid=False, boss=True); self.E(0.0, "spawn", a=NAEL, x=5.5, z=-11.0, f=180.0, tg=False, hid=False)
+        for a in (GO_TWIN, NAEL): self.E(0.02, "status", who=a, id=290, d=0.0, par=0, n="Damage Up"); self.E(0.2, "tg", a=a, v=True)
+        self.E(1.2, "walk", a=GO_TWIN, x=AD_TWIN[0], z=AD_TWIN[1], f=0.0, s=5.0); self.E(1.2, "walk", a=NAEL, x=NAEL_HOME[0], z=NAEL_HOME[1], f=180.0, s=8.0)
+        first = r.choice([6504, 6505, 6506, 6507]); second = r.choice([6506, 6507] if first in (6504, 6505) else [6504, 6505])
+        def combo(t):
+            self.E(t, "act", a=GO_TWIN, id=9896, x=0.0, z=0.0, f=0.0, on=self.twin_holder(t), hits=[self.twin_holder(t)]); self.busy_twin.append((t - 1.0, t + 1.0)); self.claws(t)
+        side = r.choice([1, -1]); self.FAR = (-side * 4.5, 14.5)      # behind Nael, out of the hatches and the fires
+        combo(8.2); self.hell(11.3, side); self.orbs(17.2); self.twins(22.4, self.FAR); self.says(27.1, first); self.twins(39.5, self.IN)
+        self.E(47.5, "cast", a=NAEL, id=9914, s=4.7, f=0.0); self.E(52.5, "act", a=NAEL, id=9914, x=0.0, z=0.0, f=0.0, hits=list(ALL)); self.busy_boss.append((47.0, 53.2))
+        self.both(56.6); combo(64.7); self.hell(73.8, side); self.orbs(79.6); self.twins(84.9, self.FAR); self.says(89.7, second); self.twins(102.0, self.IN)
+        self.both(112.2)
+        self.E(124.1, "cast", a=NAEL, id=9914, s=4.7, f=0.0); self.E(129.1, "act", a=NAEL, id=9914, x=0.0, z=0.0, f=0.0, hits=list(ALL)); self.busy_boss.append((123.6, 140.0)); self.busy_twin.append((136.0, 142.0))
+        for a, i in ((GO_TWIN, 9907), (NAEL, 9924)): self.E(137.1, "cast", a=a, id=i, s=2.7, f=0.0); self.E(140.1, "act", a=a, id=i, x=0.0, z=0.0, f=0.0, hits=[])
+        for a, b in list(self.busy_twin): self.E(a + 0.25, "turn", a=GO_TWIN, f=0.0); self.E(b, "turn", a=GO_TWIN, f=0.0)
+        for a, i, who, busy in ((GO_TWIN, 9895, self.twin_holder, self.busy_twin), (NAEL, 9908, self.holder_at, self.busy_boss)):
+            t = 5.0
+            while t < 136.0:
+                if not any(x <= t <= y for x, y in busy): self.E(t, "act", a=a, id=i, x=0.0, z=0.0, f=0.0, on=who(t), hits=[who(t)])
+                t += 3.05
+        # The tanks: one north of Twintania, one south of Nael; out of the way of hers when they trade.
+        cuts = [0.2, *self.swaps, 141.0]
+        for a, b in zip(cuts, cuts[1:]):
+            for seat, p in ((self.twin_holder(a + 0.1), (0.0, -17.6)), (self.holder_at(a + 0.1), (0.0, 12.6))):
+                # (a Raven Dive or Beam on a tank is taken where they are; the Beam with the rest)
+                t = a
+                for x, y, where, hold in sorted(self.windows) + [(b, b, None, True)]:
+                    beam = any(e["k"] == "act" and e["id"] == 9917 and abs(e["t"] - (y - 0.3)) < 0.01 for e in self.ev)
+                    if where is not None and not beam and not (where == self.OUT and hold is True and p[1] > 0) or y < t: continue
+                    if min(x, b) > t: self.spot(t, seat, p, min(x, b), hold=True)
+                    if where is not None and x < b: self.spot(x, seat, at(where, 90.0 if seat == "T1" else 270.0, 0.8), y, by=y - 0.6, hold=True); t = y
+        for e in list(self.ev):
+            if e["k"] == "spot" and e["who"] in TANKS2 and (e["x"], e["z"]) == at(NAEL_HOME, 180.0, 4.5): self.ev.remove(e)
+        self.windows.sort(); last, spans = 0.5, []
+        for a, b, where, hold in self.windows:
+            a = max(a, last)
+            if a > last + 0.3: spans.append((last, a, self.IN, False))
+            spans.append((a, b, where, hold)); last = max(last, b)
+        spans.append((last, 141.0, self.IN, False))
+        for a, b, where, hold in spans:
+            for seat in NONTANK:
+                cuts = sorted((ja, jb) for s2, ja, jb in self.jobs if s2 == seat and ja < b and a < jb); free, start = [], a
+                for ja, jb in cuts:
+                    if ja > start: free.append((start, ja))
+                    start = max(start, jb)
+                if start < b: free.append((start, b))
+                for fa, fb in free:
+                    if fb - fa >= 0.3: self.spot(fa, seat, where, fb, by=(fb - 1.2) if hold is True and fb == b else None, hold=bool(hold))
+        self.length = 141.0
+        self.ev.sort(key=lambda e: e["t"])
+
+
+TANKS2 = ("T1", "T2")
+
+
+def actors_adds():
+    a = {GO_TWIN: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 1.6},
+         NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.6, "Add": True, "Pair": True, "Both": True},
+         BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0}}
+    for i in range(1, 7): a[OVI(i)] = {"Base": 8160, "Name": "Oviform", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
+# ---------------------------------------------------------------- Golden Bahamut
+#
+# Nobody survives Teraflare: Phoenix raises them, and Bahamut comes back golden. Then the same three things at closer and closer
+# quarters: Morn Afah (all of them on one), Akh Morn (both tanks, one hit more each time), and the exaflares, six lanes over the whole room, all one way, in
+# three pairs three seconds apart.
+def steps(blasts, t0, t1, start, home):
+    """A way through the blasts: [(when, (x, z))], each step a tenth of what they can run in that time; as near home as it goes."""
+    dt, pace = 0.25, 1.5; cells = [(x, z) for x in range(-15, 16) for z in range(-15, 16) if x * x + z * z <= 15.5 ** 2]; n = int(round((t1 - t0) / dt))
+    near = {c: [(c[0] + i, c[1] + j) for i in (-1, 0, 1) for j in (-1, 0, 1)] for c in cells}; ok = set(cells)
+    hot = [[p for p, t in blasts if t - 0.4 <= t0 + dt * k <= t + 0.45] for k in range(n + 1)]
+    cost = {min(cells, key=lambda c: d2(c, start)): 0.0}; back = []
+    for k in range(1, n + 1):
+        nxt, frm = {}, {}
+        for c, v in cost.items():
+            for m in near[c]:
+                if m not in ok: continue
+                w = v + 0.02 * d2(m, home) + (0.05 if m != c else 0.0)
+                if w >= nxt.get(m, 1e9) or any(d2(m, p) < 7.0 for p in hot[k]): continue
+                nxt[m] = w; frm[m] = c
+        if not nxt: return None
+        cost = nxt; back.append(frm)
+    c = min(cost, key=cost.get); way = [c]
+    for frm in reversed(back): c = frm[c]; way.append(c)
+    return [(round(t0 + dt * k, 2), (float(p[0]), float(p[1]))) for k, p in enumerate(reversed(way))]
+
+
+GH = lambda i: f"0.0:GH{i}"; PHX = "0.0:PHX"
+
+
+class Golden(Pull):
+    def stand(self, a, b, tanks=(0.0, -4.0), rest=(0.0, 4.5)):
+        for k, seat in enumerate(ALL): self.spot(a, seat, at(tanks if seat in TANKS2 else rest, 60.0 * k, 0.6), b, hold=True)
+
+    def play(self):
+        r = self.r; self.busy = [(0.0, 62.5)]
+        self.E(0.0, "weather", id=31, d=0.0); self.arena(); self.E(0.0, "hold", v=True, f=0.0)
+        self.E(0.0, "spawn", a=BP, x=0.0, z=-24.0, f=180.0, tg=False, hid=False, boss=True); [self.E(0.0, "spawn", a=GH(i), x=0.0, z=0.0, f=180.0, tg=False, hid=True) for i in range(1, 25)]
+        # Teraflare, Phoenix, and Bahamut again.
+        self.stand(0.0, 60.0, (0.0, 0.0), (0.0, 2.0)); [self.E(3.0, "status", who=s, id=783, d=36.0, par=3783, n="Down for the Count") for s in ALL]
+        self.E(16.2, "act", a=BP, id=9961, x=0.0, z=0.0, f=180.0, hits=list(ALL)); self.E(20.0, "ctl", a=BP, c=407, p=[7737, 0, 0, 0])
+        self.E(33.0, "spawn", a=PHX, x=0.0, z=0.0, f=180.0, tg=False, hid=False); self.E(41.3, "act", a=PHX, id=9970, x=0.0, z=0.0, f=180.0, hits=[]); self.E(45.5, "gone", a=PHX)
+        self.E(45.0, "weather", id=32, d=1.0); self.E(45.0, "octl", a=ARENA_OBJ(7146578), c=413, p=[4, 8, 0, 0])
+        self.E(46.6, "put", a=BP, x=0.0, z=0.0, f=0.0, v=True); self.E(46.7, "ctl", a=BP, c=407, p=[7747, 0, 0, 0]); self.E(47.1, "act", a=BP, id=9991, x=0.0, z=0.0, f=0.0, hits=[]); self.E(50.0, "ctl", a=BP, c=407, p=[7747, 0, 0, 0]); self.E(47.6, "status", who=BP, id=1437, d=0.0, par=73, n="Lohs Daih")
+        self.E(61.2, "tg", a=BP, v=True)
+        def morn(t):
+            who = r.choice(NONTANK); self.E(t - 6.0, "cast", a=BP, id=9964, s=5.7, f=0.0, on=who); self.E(t, "act", a=BP, id=9964, x=0.0, z=0.0, f=0.0, on=who, hits=list(ALL)); self.stand(t - 5.0, t + 0.5, (0.0, 3.2), (0.0, 3.2)); self.busy.append((t - 6.2, t + 0.8))
+        def akh(t, n):
+            self.E(t - 4.0, "cast", a=BP, id=9962, s=3.7, f=0.0, on="T1"); hits = [t] + [t + 2.2 + 1.1 * k for k in range(n - 1)]
+            for k, u in enumerate(hits): self.E(u, "act", a=BP, id=9963 if k else 9962, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1", "T2"])
+            self.stand(t - 3.5, hits[-1] + 0.5); self.busy.append((t - 4.2, hits[-1] + 0.8))
+        def flares(t):
+            b = 45.0 * r.randrange(8); lanes = [-20.0, -12.0, -4.0, 4.0, 12.0, 20.0]; r.shuffle(lanes); u, v = along(b), along(b + 90.0); blasts = []
+            self.E(t - 4.0, "cast", a=BP, id=9967, s=3.7, f=0.0); self.E(t, "act", a=BP, id=9967, x=0.0, z=0.0, f=0.0, hits=[]); self.busy.append((t - 4.2, t + 0.8))
+            for i, off in enumerate(lanes):
+                h = GH(1 + i); t1 = t - 4.0 + 2.01 + 3.0 * (i // 2); sx, sz = v[0] * off - u[0] * 20.0, v[1] * off - u[1] * 20.0
+                self.E(t1 - 0.1, "put", a=h, x=round(sx, 2), z=round(sz, 2), f=b); self.E(t1, "cast", a=h, id=9968, s=3.7, f=b)
+                for k in range(6):
+                    when = t1 + (3.97 if k == 0 else 5.58 + 1.476 * (k - 1)); p = (round(sx + u[0] * 8.0 * k, 2), round(sz + u[1] * 8.0 * k, 2)); blasts.append((p, when))
+                    if k: self.E(when - 0.35, "put", a=h, x=p[0], z=p[1], f=b)
+                    self.E(when, "act", a=h, id=9969 if k else 9968, x=p[0], z=p[1], f=b, hits=[])
+            t0 = t - 1.0; way = steps(blasts, t0, t + 15.0, (0.0, 4.0), (0.0, 3.0))
+            if not way: self.unclean = 1; return
+            for (a, p), (c, _) in zip(way, way[1:]):
+                for k, seat in enumerate(ALL): self.spot(a - 0.45, seat, at(p, 45.0 * k, 0.4), c - 0.4, hold=True)      # (it takes them that long to set off)
+        for t in (67.2, 122.5, 155.8, 205.5, 256.2): morn(t)
+        for t, n in ((73.3, 3), (105.0, 4), (167.9, 5), (217.6, 6)): akh(t, n)
+        for t in (85.8, 134.6, 184.3, 235.1): flares(t)
+        # The end: one on each of them, and then the rest, again and again.
+        self.E(258.3, "cast", a=BP, id=9965, s=9.7, f=0.0)
+        for k, t in enumerate((268.3, 270.5, 271.8, 273.1, 274.4, 275.7, 277.0, 278.3)): self.E(t, "act", a=BP, id=9966 if k else 9965, x=0.0, z=0.0, f=0.0, hits=[])
+        self.busy.append((256.0, 290.0)); t = 63.5
+        while t < 257.0:
+            if not any(a <= t <= b for a, b in self.busy): self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
+            t += 3.05
+        self.length = 280.0
+        self.ev.sort(key=lambda e: e["t"])
+
+
+def actors_golden():
+    a = {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 5.0}, PHX: {"Base": 8169, "Name": "Phoenix", "Hidden": False, "First": 33.0}}
+    for i in range(1, 25): a[GH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
+    return a
+
+
 PHASES = {"Twintania": (Twintania, actors_tw, TW), "Nael deus Darnus": (Nael, actors_nael, NAEL),
           "Bahamut Prime": (Baha, actors_bp, BP), "Quickmarch Trio": (Quickmarch, actors_qm, BP),
           "Blackfire Trio": (Blackfire, actors_bf, BP),
           "Fellruin Trio": (Fellruin, actors_fr, BP),
           "Heavensfall Trio": (Heavensfall, actors_hf, BP),
           "Tenstrike Trio": (Tenstrike, actors_ts, BP),
-          "Grand Octet": (Octet, actors_go, BP)}
+          "Grand Octet": (Octet, actors_go, BP),
+          "Twintania and Nael": (Adds, actors_adds, GO_TWIN), "Golden Bahamut": (Golden, actors_golden, BP)}
+KILLED = {"Twintania and Nael", "Golden Bahamut"}      # over when they are down
 
 
 POPS = 0x4002B      # spawned unseen, shown by the pop-in control (36)
@@ -1631,6 +1868,8 @@ def main():
     path = sys.argv[1]
     only = sys.argv[2:] or list(PHASES)
     d = json.load(gzip.open(path))
+    for name in PHASES:
+        if not any(g["Name"] == name for g in d["Segments"]): d["Segments"].append({"Name": name, "Start": 0.0, "Variants": []})
     for n_seg, seg in enumerate(d["Segments"]):
         if seg["Name"] not in PHASES or seg["Name"] not in only: continue
         cls, actors, boss = PHASES[seg["Name"]]
@@ -1642,11 +1881,20 @@ def main():
                 p.play()
                 if not getattr(p, "unclean", 0): break
             variants.append({"Source": f"written/{seg['Name'].lower().replace(' ', '-')}/{n}", "Boss": boss, "End": p.length, "Length": p.length,
-                             "BossLost": 0.0, "Killed": False, "Whole": True, "Actors": actors(), "Events": p.ev, "Pushes": p.pushes, "Ends": p.ends})
+                             "BossLost": 0.0, "Killed": seg["Name"] in KILLED, "Whole": True, "Actors": actors(), "Events": p.ev, "Pushes": p.pushes, "Ends": p.ends})
         for v in variants: pop_ins(v)
         seg["Variants"] = variants
         print(f"{seg['Name']}: {len(variants)} written pulls")
     a = d["Actions"]
+    d["End"] = round(sum(g["Variants"][0]["Length"] for g in d["Segments"]), 2)
+    # Those no recording has.
+    def info(i, name, shape, percent=100.0, **more): a[str(i)] = {"Name": name, "Seen": 0, "Percent": percent, "TankPercent": percent, "Angle": 180.0, "Far": 60.0, "Near": 0.0, "Most": 8, "Auto": False, "CastType": 2, **shape, **more}
+    ring = lambda r, c: {"Kind": "circle", "Centre": c, "Radius": r}
+    info(9914, "Megaflare", ring(80.0, "caster")); info(9907, "Twin Fury", ring(80.0, "caster"), 400.0); info(9924, "White Fury", ring(80.0, "caster"), 400.0)
+    info(9961, "Teraflare", ring(80.0, "caster"), ToOne=True); info(9970, "Flames of Rebirth", {"Kind": "none"}, 0.0, Fills=True); info(9991, "", {"Kind": "none"}, 0.0)
+    info(9964, "Morn Afah", ring(4.0, "target"), Split=True); info(9962, "Akh Morn", ring(4.0, "target"), Split=True, Most=2); info(9963, "Akh Morn", ring(4.0, "target"), Split=True, Most=2)
+    info(9967, "Exaflare", {"Kind": "none"}, 0.0); info(9968, "Exaflare", ring(6.0, "caster"), 400.0, Most=0); info(9969, "Exaflare", ring(6.0, "caster"), 400.0, Most=0)
+    info(9965, "Morn Afah (enrage)", ring(80.0, "caster"), 400.0); info(9966, "Morn Afah (enrage)", ring(80.0, "caster"), 400.0)
     # Plummet goes the way its tank holds the boss: aimed at them.
     a["9896"]["AimFirst"] = True
     # Fireball is a stack: its damage shared by everyone in it.
@@ -1663,7 +1911,7 @@ def main():
     # fights use); those left out kill whoever is in them. Then weakened where they come too close together to be healed.
     for i, k in {9895: 110, 9896: 300, 9900: 650, 9897: 640, 9901: 25, 9903: 45, 9912: 220, 9920: 170, 9921: 520, 9909: 95, 9908: 110, 9927: 40, 9926: 40, 9925: 80,
                  9917: 190, 9918: 80, 9910: 640, 9919: 25, 9937: 220, 9938: 60, 9939: 220, 9936: 110, 9940: 300, 9941: 640, 9948: 180, 9950: 190, 9946: 180, 9943: 400,
-                 9951: 60, 9942: 230, 9905: 110}.items(): a[str(i)]["Base"] = float(k * 1000)
+                 9951: 60, 9942: 230, 9905: 110, 9914: 260, 9961: 1, 9964: 1350, 9962: 750, 9963: 260, 9968: 900, 9969: 900}.items(): a[str(i)]["Base"] = float(k * 1000)
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "savage"))
     from build import bearable
     for i, left in bearable([v for s in d["Segments"] for v in s["Variants"]], a).items():
@@ -1678,6 +1926,8 @@ def main():
     d["Auras"]["2001150"] = {"Status": 250, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
     d["Auras"]["2003393"] = {"Status": 642, "Radius": 5.0, "Lasts": 15.0, "Tick": 12.0}
     d["Auras"]["2004579"] = {"Status": 287, "Radius": 5.0, "Tick": 25.0, "Also": 67, "AlsoParam": 50}
+    # As wide as the game draws them (too few of the recordings' hits were at the edge to tell).
+    for i, wide in ((9917, 4.0), (9948, 5.0), (9949, 6.0)): a[str(i)]["Radius"] = wide
     # Bahamut's Favor strengthens the two dragons and hurts nobody.
     a["9960"]["Kind"] = "none"
     # A tower nobody stands in goes off on the whole room (Megaflare Strike).

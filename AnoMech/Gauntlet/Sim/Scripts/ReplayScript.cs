@@ -32,6 +32,8 @@ public sealed class ReplayScript : IFightScript
     public sealed class ActorInfo { public uint Base; public string Name = ""; public bool Hidden; public float HpMillions; public float Radius; public bool Add;
         // A second boss, fought beside the first: the second light party and its tank are on it.
         public bool Pair;
+        // Has to be down too before the stretch is over.
+        public bool Both;
         // How it is dressed: its size row, what it is spawned with ([status, what comes with it]) and which parts show.
         public byte Scale;
         // Whose shape it takes ("U3": whoever that clone was bound to).
@@ -90,6 +92,8 @@ public sealed class ReplayScript : IFightScript
         public float Meant => Falloff > 0f ? Base * FarPercent / MathF.Max(1f, Percent) : Base;
         // Drops everyone it hits to a single point of health (Earthquake).
         public bool ToOne;
+        // Puts everyone back to full health instead (Phoenix's Flames of Rebirth).
+        public bool Fills;
         // Kills whoever is not at full health (White Hole); bots only need to be well up.
         public bool NeedsFull;
     }
@@ -489,7 +493,8 @@ public sealed class ReplayScript : IFightScript
     // The way the tank holds the boss facing from now on (compass degrees), set by a "hold" event: a fight
     // whose boss is dragged between spots (Twintania to each neurolink) faces it a new way at each.
     private float? holdFacing, front;
-    public float? RestFacing => file is { Written: true } && (holdFacing ?? front ?? file.Strat?.Front) is { } way ? Rot(way) : null;
+    private bool TwoBosses => now?.Actors.Values.Any(a => a.Both) == true;
+    public float? RestFacing => (file is { Written: true } || TwoBosses) && (holdFacing ?? front ?? file.Strat?.Front) is { } way ? Rot(way) : null;
     // Who took something meant for one, and until when another is ten times worse (Event.one).
     private readonly Dictionary<string, float> hitAlone = new();
     private const ushort HitAloneStatus = 3414;     // Magic Vulnerability Up
@@ -903,6 +908,7 @@ public sealed class ReplayScript : IFightScript
         if (!pushOnKill || file == null || segment + 1 >= file.Segments.Count || stretchBoss == null || Now - baseAt < 3f) return;
         var training = GauntletCore.Training;
         if (!training.Armed || training.HpOf(stretchBoss.BNpcBaseId) > 0) return;
+        if (now?.Actors.Values.Any(a => a.Both && training.HpOf(a.Base) > 0) == true) return;
         Log($"stretch {segment} ({file.Segments[segment].Name}): its boss is down at {Now - baseAt:0.0}s; moving on");
         Begin(segment + 1, Now);
     }
@@ -2989,11 +2995,13 @@ public sealed class ReplayScript : IFightScript
         Pick(e);
         if (Enemy(e.a) is not { } caster || Natives.Data.Action(e.id) is not { } row) return;
         var info = file!.Actions.TryGetValue(e.id.ToString(), out var known) ? known : new ActionInfo();
+        if (info.Fills)
+            foreach (var one in H.Party()) if (one is { Alive: true, Handle: SimCharacter risen }) After(0.8f, () => PartyHealth.Fill(risen));
         // The boss's swings follow who it was hitting in the pull: when that moves to a bot tank, the bot
         // provokes it (from where the recorded tank stood, so the boss does not turn). A player tank
         // takes it over only by provoking themselves.
         // A written fight with two bosses says which tank each one swings at.
-        var ownTank = file.Written && e.on is "T1" or "T2" && file.Written;
+        var ownTank = e.on is "T1" or "T2" && (file.Written || TwoBosses);
         if (info.Auto && !ownTank && e.hits is { Length: > 0 } && Seat(e.hits[0]) is { Alive: true, IsLocal: false } swinger && swinger.Slot != ctx.Aggro()
             && swinger.Slot is "T1" or "T2" && Seat(ctx.Aggro()) is not { IsLocal: true })
             ctx.Provoke?.Invoke(swinger.Slot, true);
@@ -3125,6 +3133,8 @@ public sealed class ReplayScript : IFightScript
             if (percent <= 0f) { targets.Add(new ActionEffectTarget(member.GameObjectId)); continue; }
             var hit = info.Base > 0f && forced <= 0f && percent < 2000f ? info.Base / (info.Split && caught.Count > 0 ? caught.Count : 1) * (info.Falloff > 0f ? percent / MathF.Max(1f, info.Percent) : 1f) : JobStats.Base(percent, tank);
             var amount = PartyHealth.Amount(member, hit, row.AttackType <= 0 ? null : row.AttackType == 5);
+            // Slashing Resistance Down (Death Sentence) is for what slashes: Nael's claws pierce.
+            if (row.AttackType != 1 && member.HasStatus(1272) && PartyHealth.DamageByStatus.TryGetValue(1272, out var cut) && cut > 0f) amount = (uint)(amount / cut);
             if (e.one && hitAlone.TryGetValue(actor.Slot, out var until) && Now < until) amount = (uint)Math.Min(uint.MaxValue, amount * 10ul);
             if (info.ToOne) amount = Math.Max(1u, PartyHealth.Read(member).Health) - 1u;
             targets.Add(new ActionEffectTarget(member.GameObjectId, [ActionEffectEntry.Damage(amount, (byte)Math.Max((sbyte)0, row.AttackType), row.Aspect)]));

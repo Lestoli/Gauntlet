@@ -1,5 +1,5 @@
 {
- "Name": "The Unending Coil of Bahamut (Ultimate) - to Grand Octet",
+ "Name": "The Unending Coil of Bahamut (Ultimate)",
  "TerritoryId": 733,
  "Center": {
   "X": 0.0,
@@ -34,7 +34,7 @@
    "MechanicType": 3,
    "Shape": 0,
    "Phase": 0,
-   "MechanicDelay": 717.81,
+   "MechanicDelay": 1125.68,
    "Attack": 0,
    "Consequences": [],
    "PlayerNames": [],

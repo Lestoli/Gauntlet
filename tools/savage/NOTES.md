@@ -125,6 +125,10 @@ Pandora with Sinbound Thunder III (5y) on everyone at each of the eight pulses b
 - Tenstrike and Grand Octet still play one recording back. Grand Octet wipes the bots every time: it needs writing, from the static's strat.
 
 
+Twintania and Nael, and golden Bahamut, are written without a recording. An actor marked `Both` has to be down too before the stretch is over, and lets each of two bosses swing at a tank of its own; `Fills` puts everyone back to full (Phoenix). Slashing Resistance Down only counts for what slashes now.
+Guesses there: where the two are held (Twintania north, Nael south, both facing out), who baits Liquid Hell, every hit's strength past the ones the recordings have, what the two have to live; that the lanes of the exaflares can come from any of eight ways. Simpler: either of the two may die long before the other; everyone lies down for Teraflare but nobody dies of it; the enrage is one hit on all, not one each.
+Thermionic Beam, and Megaflare's spreads and puddles, are as wide as the game draws them (4, 5, 6): the recordings had made the last two too small. `drawn.py` reads the ultimates' scripts in `tools/` as well, so `looks.py` and `film.py` know their old four-figure actions.
+
 ## The Last Waltz (`waltz`): an original fight
 
 Not one of the game's: the Oracle of Darkness in FRU's arena, 185 s to the enrage. Rewritten from nothing after the first one was rightly called baby mode.
@@ -175,7 +179,7 @@ Ravenous Reach (M12S) is from ten yalms behind the middle, sideways (46234/46953
 - Shapes going off (Forsaken) hit tanks for a share of their own health. They hit in points now, less a tank's defences.
 - `Doomed` / `Short` / `Aimed` in BotRotation: who the healers save first.
 - Still thin: Chaos and Exdeath from 4:00 on (black holes), where about half the test pulls lose somebody.
-- UCoB ends with Grand Octet. The recordings go on for half a minute into Twintania and Nael together; nothing after that has been seen.
+- UCoB's recordings end with Grand Octet. What comes after (Twintania and Nael together, golden Bahamut) is from cactbot's timeline, BossMod's states and the simulator's own exaflares: see the end of the section on it.
 
 ## A fight in several phases, and building here (25 December)
 

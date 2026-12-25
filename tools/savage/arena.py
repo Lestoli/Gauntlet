@@ -51,7 +51,7 @@ ROOMS = {
     "m12s2": (1327, (100, 100, 0), [105, 106, 107, 106, 107, 106, 107, 106, 107, 106], LINDWURM2, "rec"),
     "idyllic": (1327, (100, 100, 0), [105, 106, 107, 106, 107, 106, 107, 106, 107, 106], LINDWURM2, "rec"),
     # The ultimates: the skies are each stretch's own.
-    "ucob": (733, (0, 0, 0), {"Twintania": [2, 21], "Nael deus Darnus": [21, 30], "Grand Octet": [30, 31], "": [30]}, {}, "rec"),
+    "ucob": (733, (0, 0, 0), {"Twintania": [2, 21], "Nael deus Darnus": [21, 30], "Grand Octet": [30, 31], "Twintania and Nael": [31], "Golden Bahamut": [31, 32], "": [30]}, {}, "rec"),
     "dmu": (1363, (100, 100, 0), {"Kefka": [77, 78], "Kefka, second form": [78, 79, 89, 79], "Chaos and Exdeath": [79, 174]}, {0: P(0x00080004, 0x00200010, 0x00800040, 0x01000040, 0x04000200), 1: P(0x00020001, 0x00080004), 2: P(0x00020001, 0x00080004), 3: P(0x00020001, 0x00080004), 4: P(0x00020001, 0x00080004), 5: P(0x00020001, 0x00080004), 6: P(0x00020001, 0x00080004), 7: P(0x00020001, 0x00080004), 8: P(0x00020001, 0x00080004), 17: P(0x00020001, 0x00080004), 18: P(0x00040001), 19: P(0x00080004), 34: P(0x00020001, 0x00080004)}, "rec"),
     "uwu": (777, (100, 100, 0), {"Garuda": [28], "Ifrit": [26], "Titan": [29], "Lahabrea": [95], "The Ultima Weapon": [95]}, {}, "the zone's own default is Garuda's (28), sim: Titan's and Ultima's; Ifrit's is his own trial's, a guess"),
     "tea": (887, (100, 100, 0), {"Living Liquid": [2], "Cruise Chaser and Brute Justice": [2, 105], "": [71]}, {**{i: P({1: 0x00010001, 2: 0x00040004, 3: 0x00010001}.get(i, 0x00040004)) for i in (1, 3, 4, 5, 6)}, 2: P(0x00010001), 7: P(0x00020004), DUTY: None}, "sim: the limit cut's and the third phase's; the last phase's sky has not been seen (the third's is kept)"),

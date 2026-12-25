@@ -366,8 +366,8 @@ def actors_tw():
 #   - Chain Lightning: looking out from 4 to the edge, the lower of the two in the party list takes the
 #     front-left, the other the front-right, both still inside the dynamo; the party stays behind her.
 #   - (Not given, so the plain way: the Doomed stand still for the Wings of Salvation that pick them, the
-#     second Fireball's target takes it alone out of the way of the middle, Raven Dive's target stands
-#     just behind Nael, the Cauterize baits take their dragons round the edge beside them and come back
+#     second Fireball's target takes it alone out of the way of the middle, everyone spreads for Raven Dive,
+#     the Cauterize baits take their dragons round the edge beside them and come back
 #     to the middle as the cast starts, and Meteor Stream spreads round the middle.)
 NAEL = "0.0:ND"
 BAHA = "0.0:B"; BAHA_H = "0.0:BH"
@@ -386,6 +386,14 @@ QUOTE_DOES = {6492: [(5.05, "dynamo"), (8.2, "chariot")], 6493: [(5.05, "dynamo"
               6496: [(5.25, "dive"), (8.35, "chariot")], 6497: [(5.25, "dive"), (8.35, "dynamo")]}
 # When Nael goes down (her targetable going off), from the recordings' kill times.
 NAEL_KILLS = [143.6, 143.3, 143.6, 143.4, 143.3, 143.6, 147.9, 150.8, 143.4]
+
+
+def fan(seats, home, way):
+    """Spread in front of Nael for Raven Dive, which throws whoever stands by its target into the wall and picks anyone:
+    five yalms or so between each, near enough to get under her or out of her next one."""
+    spots = [(0.0, 4.5), (-70.0, 4.5), (70.0, 4.5), (-30.0, 9.0), (30.0, 9.0), (-60.0, 9.0), (60.0, 9.0), (0.0, 9.3)] if len(seats) == 8 else \
+            [(-40.0, 5.0), (40.0, 5.0), (-17.0, 9.6), (17.0, 9.6), (-52.0, 9.6), (52.0, 9.6)]
+    return {seat: at(home, (way + b) % 360.0, r) for seat, (b, r) in zip(seats, spots)}
 
 
 class Nael(Pull):
@@ -414,11 +422,10 @@ class Nael(Pull):
             self.E(t, "act", a=NAEL, id=9917, x=0.0, z=0.0, f=0.0, on=target, hits=list(ALL))
             self.windows.append((t - 3.5, t + 0.3, self.IN, True))
         elif kind == "dive":
-            # Raven Dive: she leaps on one player; they stand just behind her, by the edge.
+            # Raven Dive: she leaps on anyone, with nothing to say who, and whoever is beside them is thrown into the wall.
+            holder = self.holder_at(t)
+            self.windows.append((t - 4.0, t + 0.3, fan([holder, "D1", "D2", "H1", "H2", "D3", "D4", "T1" if holder == "T2" else "T2"], NAEL_HOME, 0.0), True))
             target = self.r.choice(ALL)
-            spot = at(NAEL_HOME, 180.0, 4.5)
-            self.job(target, t - 4.0, t + 0.3)
-            self.spot(t - 4.0, target, spot, t + 0.3, by=t - 1.0, hold=True)
             self.E(t, "act", a=NAEL, id=9918, x=0.0, z=0.0, f=0.0, on=target, hits=[target])
 
     def quote(self, t, qid):
@@ -723,7 +730,8 @@ class Nael(Pull):
                 if start < b: free.append((start, b))
                 for fa, fb in free:
                     if fb - fa < 0.3: continue
-                    self.spot(fa, seat, where, fb, by=(fb - 0.5) if hold and fb == b else None, hold=hold)
+                    if isinstance(where, dict): self.spot(fa, seat, where[seat], fb, by=fb - 1.0, hold=True)
+                    else: self.spot(fa, seat, where, fb, by=(fb - 0.5) if hold and fb == b else None, hold=hold)
         self.length = round(kill + 16.3, 2)
         self.ev.sort(key=lambda e: e["t"])
 
@@ -889,14 +897,16 @@ class Quickmarch(Pull):
             self.E(32.92, "octl", a=key, c=106, p=[7, 0, 0, 0])
             self.E(33.4, "unobj", a=key)
         self.E(24.82, "act", a=BP, id=9943, x=0.0, z=0.0, f=180.0, on="T1", hits=["T1", "T2"])
-        for i, t in ((4, 26.01), (3, 26.13)):
-            self.E(t - 0.1, "put", a=BPH(i), x=0.0, z=-40.0, f=0.0)
-            self.E(t, "act", a=BPH(i), id=9944, x=0.0, z=0.0, f=0.0, hits=[])
+        # A burst round each of the two, which throws anyone else in it into the wall: the tanks stand apart until it is done.
+        for i, t, seat in ((4, 26.01, "T1"), (3, 26.13, "T2")):
+            self.E(t - 0.1, "put", a=BPH(i), x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(t, "act", a=BPH(i), id=9944, x=0.0, z=0.0, f=0.0, on=seat, hits=[])
         # Back on Bahamut: tanked facing north, the party behind.
         self.E(25.0, "walk", a=BP, x=0.0, z=0.0, f=0.0, s=6.0)
         self.E(25.0, "hold", v=True, f=0.0)
         for seat in ALL:
-            self.spot(24.0 if seat in ("T1", "T2") else 23.2, seat, MT_SPOT if seat == "T1" else BEHIND, 41.2, hold=True)
+            if seat in TANKS2: self.spot(23.2, seat, (0.0, -5.0) if seat == "T1" else (-9.0, -5.0), 26.4, hold=True)
+            self.spot(26.4 if seat in TANKS2 else 23.2, seat, MT_SPOT if seat == "T1" else BEHIND, 41.2, hold=True)
         for t in (26.9, 29.89, 32.92, 40.0):
             self.E(t, "act", a=BP, id=9936, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
         self.E(28.92, "act", a=BP, id=9940, x=0.0, z=0.0, f=0.0, on="T1", hits=["T1"])
@@ -1087,12 +1097,13 @@ class Fellruin(Pull):
         t_dyn, t_dive = (13.42, 16.68) if q == 6503 else (16.6, 13.5)
         ring = {seat: at((0.0, 0.0), 22.5 + 45.0 * k, 13.0) for k, seat in enumerate(ALL)}
         under = at(npos, (Nb + 180.0) % 360.0, 3.0)
+        apart = fan(["T1", "D1", "D2", "H1", "H2", "D3", "D4", "T2"], npos, (Nb + 180.0) % 360.0)      # Raven Dive takes anyone
         for seat in ALL:
             if q == 6503:
                 self.spot(8.5, seat, under, t_dyn + 0.3, by=t_dyn - 1.5, hold=True)
-                self.spot(t_dyn + 0.3, seat, ring[seat], t_dive + 0.2, by=t_dive - 0.6, hold=True)
+                self.spot(t_dyn + 0.3, seat, apart[seat], t_dive + 0.2, by=t_dive - 0.6, hold=True)
             else:
-                self.spot(8.5, seat, ring[seat], t_dive + 0.2, by=t_dive - 0.6, hold=True)
+                self.spot(8.5, seat, apart[seat], t_dive + 0.2, by=t_dive - 0.6, hold=True)
                 self.spot(t_dive + 0.2, seat, under, t_dyn + 0.3, by=t_dyn - 1.0, hold=True)
         self.E(t_dyn, "act", a=FR_NAEL, id=9916, x=0.0, z=0.0, f=0.0, hits=[])
         dived = r.choice(ALL)
@@ -1104,7 +1115,7 @@ class Fellruin(Pull):
         t2_n = at((0.0, 0.0), (B + 60.0) % 360.0, 8.0)
         after = max(t_dyn, t_dive) + 0.3
         for seat in ALL:
-            self.spot(after, seat, t1_n if seat == "T1" else t2_n if seat == "T2" else party_n, 20.6, hold=True)
+            self.spot(after, seat, t1_n if seat == "T1" else t2_n if seat == "T2" else party_n, 20.9, hold=True)
         self.E(15.44, "cast", a=FR_TWIN, id=9905, s=4.7, f=0.0)
         self.E(20.33, "act", a=FR_TWIN, id=9905, x=0.0, z=0.0, f=0.0, on="T2", hits=list(ALL))
         # Tempest Wing's tethers: the tanks, nearest Bahamut.
@@ -1113,13 +1124,14 @@ class Fellruin(Pull):
         self.E(14.31, "tether", a="T1", b=BP, id=4, d=5.08)
         self.E(14.31, "tether", a="T2", b=BP, id=4, d=5.08)
         self.E(19.49, "act", a=BP, id=9943, x=0.0, z=0.0, f=0.0, on="T2", hits=["T2", "T1"])
-        for i, t in ((1, 20.63), (2, 20.72)):
-            self.E(t - 0.1, "put", a=BPH(i), x=0.0, z=-40.0, f=0.0)
-            self.E(t, "act", a=BPH(i), id=9944, x=0.0, z=0.0, f=0.0, hits=[])
+        # A burst round each of the two, which throws anyone else in it into the wall: a neurolink to each tank, the third for the rest.
+        for i, t, seat in ((1, 20.63, "T1"), (2, 20.72, "T2")):
+            self.E(t - 0.1, "put", a=BPH(i), x=0.0, z=0.0, f=0.0, at=seat)
+            self.E(t, "act", a=BPH(i), id=9944, x=0.0, z=0.0, f=0.0, on=seat, hits=[])
         self.E(19.77, "ctl", a=FR_NAEL, c=407, p=[7737, 0, 0, 0])
         # Spread for Meteor Stream.
         for seat in ALL:
-            self.spot(20.6, seat, ring[seat], 24.2, hold=True)
+            self.spot(20.9, seat, ring[seat], 24.2, hold=True)
         for i, seat in enumerate(r.sample(ALL, 4)):
             self.E(23.7, "put", a=FR_GEM(i + 1), x=0.0, z=0.0, f=0.0, at=seat)
             self.E(23.8, "act", a=FR_GEM(i + 1), id=9920, x=0.0, z=0.0, f=0.0, on=seat, hits=[seat])
@@ -1659,8 +1671,9 @@ class Adds(Nael):
 
     def nael_aoe(self, t, kind):
         if kind != "dive": return Nael.nael_aoe(self, t, kind)
-        # One of them, off to the side of the rest: out of Iron Chariot, which may have just been, and near enough for the Beam.
-        target = self.r.choice(NONTANK); self.job(target, t - 2.65, t + 0.3); self.spot(t - 2.65, target, (5.5, 1.0), t + 0.3, by=t - 0.9, hold=True)
+        # On anyone, and those beside them are thrown into the wall: the party spreads (the tanks are alone where they are).
+        self.windows.append((t - 2.65, t + 0.3, fan(["D1", "D2", "H1", "H2", "D3", "D4"], NAEL_HOME, 0.0), True))
+        target = self.r.choice(ALL)
         self.E(t, "act", a=NAEL, id=9918, x=0.0, z=0.0, f=0.0, on=target, hits=[target])
 
     def says(self, t, qid):
@@ -1708,12 +1721,11 @@ class Adds(Nael):
                 # (a Raven Dive or Beam on a tank is taken where they are; the Beam with the rest)
                 t = a
                 for x, y, where, hold in sorted(self.windows) + [(b, b, None, True)]:
+                    if isinstance(where, dict): continue
                     beam = any(e["k"] == "act" and e["id"] == 9917 and abs(e["t"] - (y - 0.3)) < 0.01 for e in self.ev)
                     if where is not None and not beam and not (where == self.OUT and hold is True and p[1] > 0) or y < t: continue
                     if min(x, b) > t: self.spot(t, seat, p, min(x, b), hold=True)
                     if where is not None and x < b: self.spot(x, seat, at(where, 90.0 if seat == "T1" else 270.0, 0.8), y, by=y - 0.6, hold=True); t = y
-        for e in list(self.ev):
-            if e["k"] == "spot" and e["who"] in TANKS2 and (e["x"], e["z"]) == at(NAEL_HOME, 180.0, 4.5): self.ev.remove(e)
         self.windows.sort(); last, spans = 0.5, []
         for a, b, where, hold in self.windows:
             a = max(a, last)
@@ -1728,7 +1740,7 @@ class Adds(Nael):
                     start = max(start, jb)
                 if start < b: free.append((start, b))
                 for fa, fb in free:
-                    if fb - fa >= 0.3: self.spot(fa, seat, where, fb, by=(fb - 1.2) if hold is True and fb == b else None, hold=bool(hold))
+                    if fb - fa >= 0.3: self.spot(fa, seat, where[seat] if isinstance(where, dict) else where, fb, by=(fb - 1.2) if hold is True and fb == b else None, hold=bool(hold))
         self.length = 141.0
         self.ev.sort(key=lambda e: e["t"])
 
@@ -1910,7 +1922,7 @@ def main():
     # What each does in points, before armour and mitigation (the recordings' shares of health, on the scale the savage
     # fights use); those left out kill whoever is in them. Then weakened where they come too close together to be healed.
     for i, k in {9895: 110, 9896: 300, 9900: 650, 9897: 640, 9901: 25, 9903: 45, 9912: 220, 9920: 170, 9921: 520, 9909: 95, 9908: 110, 9927: 40, 9926: 40, 9925: 80,
-                 9917: 190, 9918: 80, 9910: 640, 9919: 25, 9937: 220, 9938: 60, 9939: 220, 9936: 110, 9940: 300, 9941: 640, 9948: 180, 9950: 190, 9946: 180, 9943: 400,
+                 9917: 190, 9918: 80, 9910: 640, 9919: 25, 9937: 220, 9938: 60, 9939: 220, 9936: 110, 9940: 300, 9941: 640, 9948: 180, 9950: 190, 9946: 180, 9943: 400, 9944: 330,
                  9951: 60, 9942: 230, 9905: 110, 9914: 260, 9961: 1, 9964: 1350, 9962: 750, 9963: 260, 9968: 900, 9969: 900}.items(): a[str(i)]["Base"] = float(k * 1000)
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "savage"))
     from build import bearable
@@ -1928,6 +1940,9 @@ def main():
     d["Auras"]["2004579"] = {"Status": 287, "Radius": 5.0, "Tick": 25.0, "Also": 67, "AlsoParam": 50}
     # As wide as the game draws them (too few of the recordings' hits were at the edge to tell).
     for i, wide in ((9917, 4.0), (9948, 5.0), (9949, 6.0)): a[str(i)]["Radius"] = wide
+    # Raven Dive and Tempest Wing's burst throw everyone in them but the player they are on, all the way to the wall.
+    d["KnockOff"] = sorted({*(d.get("KnockOff") or []), 9918, 9944})
+    a["9944"].update(Kind="circle", Centre="target", Radius=5.0, Spares=True, Most=0, Percent=60.0, TankPercent=40.0)
     # Bahamut's Favor strengthens the two dragons and hurts nobody.
     a["9960"]["Kind"] = "none"
     # A tower nobody stands in goes off on the whole room (Megaflare Strike).

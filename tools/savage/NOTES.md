@@ -254,3 +254,8 @@ the squares Forsaken puts under players are not snapped to the grid, nor left bu
 What a phase's bosses may have for bots to kill them before it ends: nine tenths of the least that bots were seen to deal by then, where that is less than what the fight asks for. `build.py` puts it in. Measured with each boss held alive to the end of its phase and what bots dealt it read from the `dealt` notes; adds that have to die by a moment are set the same way in the fights themselves. UCoB's is in `ucob_script.py`.
 Every fight was then played through without `--kill`: all of them end with the boss dead, 20 to 60 seconds before the enrage. A boss that comes back in the next stretch without having been killed (Bahamut between his trios) keeps the health it had.
 When a phase with a smaller room starts early, whoever stands outside it is brought in, and its wall starts a second later.
+
+## UCoB: Raven Dive and Tempest Wing
+
+From the recordings: Tempest Wing's second part (9944) is a burst of five yalms round each tethered player, a second after the tethers go off, that throws everyone else in it 50 yalms (Knockback row 111). The tanks stand apart from each other and from the rest until both are done.
+Raven Dive (9918) throws whoever is within three yalms of its target (nobody was caught by one in 40 recorded, so this is from guides); its target is anyone, with nothing shown, so everyone spreads for it.

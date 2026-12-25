@@ -2171,7 +2171,12 @@ public sealed class ReplayScript : IFightScript
                 {
                     marks[e.a] = markedSeat.Position with { Y = Middle.Y };
                     // l: this far ahead of them (behind, if less than nothing), whichever way they face (a dive that carries on past them).
-                    if (e.l != 0f && markedSeat.Handle is SimCharacter ahead) marks[e.a] += new Vector3(MathF.Sin(ahead.Rotation), 0f, MathF.Cos(ahead.Rotation)) * e.l;
+                    // A bot faces the way it is meant to (f), whatever it was turned to hit as this came.
+                    if (e.l != 0f && markedSeat.Handle is SimCharacter ahead)
+                    {
+                        var facing = World.Party.IsBotDriven(ahead) ? Rot(e.f) : ahead.Rotation;
+                        marks[e.a] += new Vector3(MathF.Sin(facing), 0f, MathF.Cos(facing)) * e.l;
+                    }
                 }
                 break;
             case "spot":
@@ -2210,7 +2215,7 @@ public sealed class ReplayScript : IFightScript
                 }
                 break;
             case "face":
-                if (Seat(e.who) is { IsLocal: false, Handle: SimCharacter turner }) turner.SetRotation(Rot(e.f));
+                if (Seat(e.who) is { Handle: SimCharacter turner } turned_ && (!turned_.IsLocal || AnoMech.Core.SimObjects.DebugBotControl.Enabled)) turner.SetRotation(Rot(e.f));
                 break;
             case "pop":
                 PopAll(e.id);

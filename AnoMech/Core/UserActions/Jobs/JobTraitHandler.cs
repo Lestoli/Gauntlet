@@ -7,7 +7,7 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 namespace AnoMech.Core.UserActions.Jobs;
 
 // What a job's traits and gauge timers do beyond one action's own effects, for the jobs without a
-// state handler: written as the server's gauge packets in FFLogs show it (tools/verify/gauges.md). Runs right
+// state handler: written as the server's gauge packets in FFLogs show it (tools/verify/ref/gauges.json). Runs right
 // after JobActionHandler; what the press found is in JobActions.Had / Was. The client counts the
 // gauge timers down itself, so each is set once and only its end is kept here.
 internal sealed unsafe class JobTraitHandler : IUserActionHandler

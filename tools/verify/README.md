@@ -91,3 +91,10 @@ Sets the fight rolls (Future's End or Past's End, front or back halves, the five
 Differences that are meant are in `KNOWN`, with why. check.yml runs it for every ultimate it plays; its lines start with `TRUTH`.
 The reference files hold events only (no players' names): UCoB from four recordings of the 21st and 22nd of December, Dancing Mad from
 the pulls of the 10th to the 15th. Only three of those reach Chaos and Exdeath, and none goes past 5:13 into it.
+
+## Jobs: `potency.py` and `--gauges`
+
+- `potency.py`: what each skill hit for in 84 top kills against the potency the plugin gives it.
+- `Gauntlet.Harness --gauges tools/verify/ref/gauges.json`: a real player's presses of each job through the code the player's own
+  buttons run, the job gauge compared with the game's at each press.
+- `--fight "Job damage"`: every job's bot on its own dummy, four minutes; within 3.5% of what the logged player would have done alone.

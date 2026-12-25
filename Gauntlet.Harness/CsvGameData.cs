@@ -84,7 +84,7 @@ public sealed class CsvGameData : IGameData
             (byte)s.U(r, "XAxisModifier"), OmenPath(s.U(r, "Omen")), OmenPath(s.U(r, "OmenAlt")), s.U(r, "ActionCategory"), s.B(r, "CanTargetSelf"),
             s.B(r, "CanTargetParty"), (sbyte)s.I(r, "AttackType"), (byte)s.U(r, "Aspect"), s.B(r, "TargetArea"), s.B(r, "IsPlayerAction"),
             (byte)s.U(r, "ClassJobLevel"), s.U(r, "ClassJobCategory"), s.U(r, "Recast100ms") / 10f, s.U(r, "ActionCombo"),
-            s.B(r, "CanTargetHostile"), (sbyte)s.I(r, "Range"), s.B(r, "IsPvP"), s.I(r, "ClassJob"));
+            s.B(r, "CanTargetHostile"), (sbyte)s.I(r, "Range"), s.B(r, "IsPvP"), s.I(r, "ClassJob"), (byte)s.U(r, "PrimaryCostType"), s.I(r, "PrimaryCostValue"));
     }
 
     private List<ActionRow>? all;

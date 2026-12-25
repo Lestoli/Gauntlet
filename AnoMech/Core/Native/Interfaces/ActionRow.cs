@@ -28,4 +28,7 @@ public sealed record ActionRow(
     bool CanTargetHostile = false,
     sbyte Range = 0,
     bool IsPvP = false,
-    int ClassJob = -1);
+    int ClassJob = -1,
+    // What a job's gauge pays for it.
+    byte CostType = 0,
+    int Cost = 0);

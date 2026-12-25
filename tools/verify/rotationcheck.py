@@ -24,6 +24,8 @@ from collections import defaultdict, Counter
 JOBS = {19: "PLD", 20: "MNK", 21: "WAR", 22: "DRG", 23: "BRD", 24: "WHM", 25: "BLM", 27: "SMN", 28: "SCH", 30: "NIN",
         31: "MCH", 32: "DRK", 33: "AST", 34: "SAM", 35: "RDM", 37: "GNB", 38: "DNC", 39: "RPR", 40: "SGE", 41: "VPR", 42: "PCT"}
 
+LATER = {2878, 16501, 16472, 36992, 7427, 25831, 25838, 25839, 25840}
+
 
 def load_actions(data):
     rows = {}
@@ -57,7 +59,7 @@ def check(trace, rotations, actions):
     for seat, job in sorted(jobs.items()):
         name = JOBS.get(job, str(job))
         mine = sorted(uses.get(seat, []))
-        ref = sorted(rotations.get(str(job)) or [])
+        ref = sorted((p[0], p[1]) for p in rotations.get(str(job)) or [])   # (a third value is what the gauge made it worth)
         items = []
         if not mine:
             items.append((10, f"pressed nothing"))
@@ -118,7 +120,7 @@ def check(trace, rotations, actions):
         # covers charges).
         if ref:
             log_at = defaultdict(list)
-            for t, i in rotations.get(str(job), []): log_at[i].append(t)
+            for t, i, *_ in rotations.get(str(job), []): log_at[i].append(t)
             bot_at = defaultdict(list)
             for t, i, _ in mine: bot_at[i].append(t)
             for i, ts in bot_at.items():
@@ -139,7 +141,8 @@ def check(trace, rotations, actions):
             info = kit.get(str(job), {})
             for i, c in count.items():
                 row, k = actions.get(i, {}), info.get(str(i))
-                if k and k["Potency"] > 0 and dealt[i] == 0 and c >= 2:
+                # (a summon's or Wildfire's own damage comes later, under another name)
+                if k and k["Potency"] > 0 and dealt[i] == 0 and c >= 2 and i not in LATER:
                     items.append((10, f"{row.get('name', i)} ({i}) dealt no damage in {c} presses"))
                 if k and k["TipPotency"] and k["Potency"] < 50 and not k["LeftOut"] and not k.get("Ticks"):
                     items.append((10, f"{row.get('name', i)} ({i}): its tooltip says it hits, the plugin reads a potency of {k['Potency']}"))

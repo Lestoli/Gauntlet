@@ -77,7 +77,13 @@ internal static unsafe class PlayerCombo
     }
 
     // True while using `actionId` correctly continues the active combo (gets its bonus).
-    public static bool IsActiveContinuation(uint actionId) => RoleOf(actionId) == ComboRole.Continuation;
+    // Under Meikyo Shisui a samurai's finishers need no combo.
+    public static bool IsActiveContinuation(uint actionId)
+        => (Stand?.Invoke(actionId) ?? RoleOf(actionId) == ComboRole.Continuation)
+           || actionId is (>= 7478 and <= 7482) or 7484 or 7485 && PlayerJob.Current == JobId.Samurai && JobActions.Had(MeikyoShisui);
+    // The harness has no client to ask: its own answer.
+    internal static System.Func<uint, bool>? Stand;
+    private const ushort MeikyoShisui = 1233;
 
     // Whether two action ids denote the same action once level upgrades are applied.
     private static bool Same(ActionManager* am, uint a, uint b)

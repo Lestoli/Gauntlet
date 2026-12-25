@@ -1,3 +1,4 @@
+using System;
 using AnoMech.Core.Native.Implementations;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
@@ -5,22 +6,22 @@ using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
 namespace AnoMech.Core.UserActions.Jobs;
 
 // Summoner's non-scalar gauge: the demi-summon trance (SummonTimer + the Phoenix/Solar-Bahamut
-// "primed" bits), the elemental attunement (packed Attunement byte + AttunementTimer), and the
+// "primed" bits and the three Arcanum), the elemental attunement (packed Attunement byte + AttunementTimer), and the
 // two Aetherflow-stack bits. The Favor/Trance/Arcanum statuses are granted by the JobActions data
 // table already — this only writes the SummonerGauge struct.
 //
 // Attunement is a packed byte: AttunementType = Attunement & 3, AttunementCount = Attunement >> 2,
-// so a write is (count << 2) | type. The AetherFlags summon-state bits (Phoenix / Solar) form a
-// 2-bit field (bits 2-3); on trance expiry they clear back to the default Bahamut state.
+// so a write is (count << 2) | type. All values as the gauge packets of a
+// real pull show them.
 internal sealed unsafe class SummonerStateHandler : IUserActionHandler
 {
     // Attunement type codes (Attunement & 3). Ordered Fire/Earth/Wind = Ifrit/Titan/Garuda,
     // mirroring the summon and cost-type (72/73/74) ordering.
-    private const byte Fire = 1;   // VERIFY in-game: Ifrit == type 1
-    private const byte Earth = 2;  // VERIFY in-game: Titan == type 2
-    private const byte Wind = 3;   // VERIFY in-game: Garuda == type 3
+    private const byte Fire = 1;   // Ifrit
+    private const byte Earth = 2;  // Titan
+    private const byte Wind = 3;   // Garuda
 
-    // Bits 2-3: which demi-summon is active (0 = Bahamut/Dreadwyrm). Cleared when SummonTimer expires.
+    // Bits 2-3: which demi-summon is up or next (0 = Bahamut).
     private const AetherFlags SummonState = AetherFlags.PhoenixPrimed | AetherFlags.SolarBahamutFirstPrimed;
 
     public void OnAction(ActionType actionType, uint actionId)
@@ -34,20 +35,21 @@ internal sealed unsafe class SummonerStateHandler : IUserActionHandler
 
         switch (actionId)
         {
-            // Demi-summon trances → 15s SummonTimer + the matching summon-state bits.
-            case 7427:  // Summon Bahamut
-            case 3581:  // Dreadwyrm Trance (pre-70)
-                Trance(g, AetherFlags.None); break;
-            case 25831: // Summon Phoenix
-                Trance(g, AetherFlags.PhoenixPrimed); break;
-            case 36992: // Summon Solar Bahamut
-                Trance(g, AetherFlags.SolarBahamutSecondPrimed); break;  // VERIFY in-game: solar sets both bits (value 12)
+            // Demi-summon trances → 15s and the three Arcanum. The state bits say which demi-summon is up or
+            // next: Solar Bahamut (first), Bahamut, Solar Bahamut (second), Phoenix, and round again.
+            case 7427 or 3581 or 25831 or 36992:
+                tranceLeft = TranceSeconds;
+                g->SummonTimer = (ushort)(TranceSeconds * 1000f);
+                g->AetherFlags |= Arcanum;
+                (g->ReturnSummon, g->ReturnSummonGlam) = (CarbunclePet, CarbuncleGlam);
+                elementalLeft = 0f;
+                break;
 
-            // Elemental summons → set attunement (type + count) and refresh its 30s timer.
+            // Elemental summons → attunement (type + count) for 30s, for the gem's Arcanum.
             // Ifrit grants 2, Titan/Garuda grant 4. Base + level-90 "II" ids both resolve here.
-            case 25805: case 25838: Attune(g, Fire, 2); break;   // Summon Ifrit / Ifrit II
-            case 25806: case 25839: Attune(g, Earth, 4); break;  // Summon Titan / Titan II
-            case 25807: case 25840: Attune(g, Wind, 4); break;   // Summon Garuda / Garuda II
+            case 25805 or 25838: Attune(g, Fire, 2, AetherFlags.IfritReady); break;
+            case 25806 or 25839: Attune(g, Earth, 4, AetherFlags.TitanReady); break;
+            case 25807 or 25840: Attune(g, Wind, 4, AetherFlags.GarudaReady); break;
 
             // Attunement spenders (Gemshine/Precious Brilliance and their aspected forms) → -1 count.
             case 25883: case 25884:                     // Gemshine / Precious Brilliance
@@ -61,48 +63,67 @@ internal sealed unsafe class SummonerStateHandler : IUserActionHandler
                 SpendAttunement(g); break;
 
             // Aetherflow: Energy Drain / Siphon grant 2 stacks (both bits); Fester/Painflare/Necrotize spend 1.
-            // VERIFY in-game: the AetherFlags Aetherflow1/2 bits are SMN's 2 Aetherflow stacks.
             case 16508: case 16510:                     // Energy Drain / Energy Siphon
-                g->AetherFlags |= AetherFlags.Aetherflow; break;
+                g->AetherFlags = (g->AetherFlags & ~AetherFlags.Aetherflow) | AetherFlags.Aetherflow2; break;
             case 181: case 3578: case 36990:            // Fester / Painflare / Necrotize
                 SpendAetherflow(g); break;
         }
     }
 
+    // The client counts both timers down itself; only their ends are kept here.
     public void OnTick(float deltaSeconds)
     {
         if (PlayerJob.Current != JobId.Summoner) return;
+        var tranceOver = tranceLeft > 0f && (tranceLeft -= deltaSeconds) <= 0f;
+        var attunementOver = attunedLeft > 0f && (attunedLeft -= deltaSeconds) <= 0f;
+        var elementalOver = elementalLeft > 0f && (elementalLeft -= deltaSeconds) <= 0f;
+        if (!tranceOver && !attunementOver && !elementalOver) return;
         using var edit = JobGaugeEdit.Begin();
-        var jgm = edit.Gauge;
-        if (jgm == null) return;
-        var g = &jgm->Summoner;
-
-        var step = (int)(deltaSeconds * 1000f);
-        if (g->SummonTimer > 0)
+        if (edit.Gauge == null) return;
+        var g = &edit.Gauge->Summoner;
+        // Carbuncle is back.
+        if (tranceOver || elementalOver) (g->SummonTimer, g->ReturnSummon, g->ReturnSummonGlam) = (0, 0, 0);
+        if (tranceOver)
         {
-            var t = g->SummonTimer - step;
-            if (t <= 0) { g->SummonTimer = 0; g->AetherFlags &= ~SummonState; }
-            else g->SummonTimer = (ushort)t;
+            g->AetherFlags = (g->AetherFlags & ~SummonState) | (g->AetherFlags & SummonState) switch
+            {
+                AetherFlags.SolarBahamutFirstPrimed => AetherFlags.None,
+                AetherFlags.None => AetherFlags.SolarBahamutSecondPrimed,
+                AetherFlags.SolarBahamutSecondPrimed => AetherFlags.PhoenixPrimed,
+                _ => AetherFlags.SolarBahamutFirstPrimed,
+            };
         }
-        if (g->AttunementTimer > 0)
-        {
-            var t = g->AttunementTimer - step;
-            if (t <= 0) { g->AttunementTimer = 0; g->AttunementCount = 0; g->AttunementType = 0; }
-            else g->AttunementTimer = (ushort)t;
-        }
+        if (attunementOver) (g->AttunementTimer, g->AttunementCount, g->AttunementType) = (0, 0, 0);
     }
 
-    private static void Trance(SummonerGauge* g, AetherFlags state)
+    // A pull opens with Solar Bahamut. Runs after ResetHandler has emptied the gauge.
+    public void OnScenarioStart()
     {
-        g->SummonTimer = 15000;
-        g->AetherFlags = (g->AetherFlags & ~SummonState) | state;
+        tranceLeft = attunedLeft = elementalLeft = 0f;
+        if (PlayerJob.Current != JobId.Summoner) return;
+        using var edit = JobGaugeEdit.Begin();
+        if (edit.Gauge == null) return;
+        var g = &edit.Gauge->Summoner;
+        g->AetherFlags = AetherFlags.SolarBahamutFirstPrimed;
     }
 
-    private static void Attune(SummonerGauge* g, byte type, byte count)
+    private const AetherFlags Arcanum = AetherFlags.IfritReady | AetherFlags.TitanReady | AetherFlags.GarudaReady;
+    private const float TranceSeconds = 15f, AttunedSeconds = 30f;
+    private const ushort ElementalMs = 8000;
+    private const byte CarbunclePet = 23, CarbuncleGlam = 3;
+    private const float ElementalSeconds = 6.1f;
+    private float tranceLeft, attunedLeft, elementalLeft;
+
+    private void Attune(SummonerGauge* g, byte type, byte count, AetherFlags arcanum)
     {
+        attunedLeft = AttunedSeconds;
+        g->AetherFlags &= ~arcanum;
         g->AttunementType = type;
         g->AttunementCount = count;
-        g->AttunementTimer = 30000;
+        g->AttunementTimer = (ushort)(AttunedSeconds * 1000f);
+        g->SummonTimer = ElementalMs;
+        (g->ReturnSummon, g->ReturnSummonGlam) = (CarbunclePet, CarbuncleGlam);
+        elementalLeft = ElementalSeconds;
     }
 
     private static void SpendAttunement(SummonerGauge* g)
@@ -116,7 +137,8 @@ internal sealed unsafe class SummonerStateHandler : IUserActionHandler
 
     private static void SpendAetherflow(SummonerGauge* g)
     {
-        if ((g->AetherFlags & AetherFlags.Aetherflow2) != 0) g->AetherFlags &= ~AetherFlags.Aetherflow2;
-        else g->AetherFlags &= ~AetherFlags.Aetherflow1;
+        // The two bits are a count: 2, 1, 0.
+        var left = Math.Max(0, (int)(g->AetherFlags & AetherFlags.Aetherflow) - 1);
+        g->AetherFlags = (g->AetherFlags & ~AetherFlags.Aetherflow) | (AetherFlags)left;
     }
 }

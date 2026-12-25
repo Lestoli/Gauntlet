@@ -15,7 +15,25 @@ namespace Gauntlet.Sim;
 public static class StatusShow
 {
     private enum Scope { Self, Party, Target, Enemy }
-    private sealed record Given(ushort Id, float Seconds, Scope Scope);
+    private sealed record Given(ushort Id, float Seconds, Scope Scope, bool Always = false);
+
+    // What the tooltip doesn't name but 7.5 logs show the action giving (tools/verify, 0 seconds: until it is taken off).
+    private static readonly Dictionary<uint, (ushort Id, float Seconds, Scope Scope)[]> More = new()
+    {
+        [24378] = [(2586, 30f, Scope.Enemy)], [24379] = [(2586, 30f, Scope.Enemy)],     // Shadow / Whorl of Death: Death's Design
+        [36957] = [(3849, 20f, Scope.Enemy)], [36958] = [(3906, 15f, Scope.Enemy)],     // Dokumori, Kunai's Bane
+        [2878] = [(861, 10f, Scope.Enemy)], [2887] = [(860, 10f, Scope.Enemy)],         // Wildfire, Dismantle
+        [16006] = [(1823, 0f, Scope.Self), (1824, 0f, Scope.Target)],                   // Closed Position: Dance Partner
+        [16192] = [(1847, 60f, Scope.Self)], [36984] = [(1847, 60f, Scope.Self)], [16196] = [(1848, 20f, Scope.Party)],   // Esprit
+        [3552] = [(2681, 15f, Scope.Self)], [16464] = [(1857, 8f, Scope.Self)], [16139] = [(1898, 30f, Scope.Self)],   // Equilibrium, Nascent Flash, Brutal Shell
+        [25837] = [(2706, 15f, Scope.Self)], [7562] = [(1204, 21f, Scope.Self)], [16476] = [(2514, 5f, Scope.Self)],   // Slipstream, Lucid Dreaming, Six-sided Star
+        [24298] = [(2938, 15f, Scope.Party)], [24302] = [(2621, 15f, Scope.Party)], [24310] = [(3365, 30f, Scope.Party)],   // Kerakeia, Autophysis, Holosakos
+        [24305] = [(2642, 15f, Scope.Target)], [24311] = [(2643, 15f, Scope.Party)],    // Haimatinon, Panhaimatinon
+        [24294] = [(2610, 15f, Scope.Self)], [24300] = [(2611, 30f, Scope.Self)],       // Soteria, Zoe
+        [25868] = [(2711, 20f, Scope.Party)],                                           // Expedient: Desperate Measures
+        [16553] = [(1879, 15f, Scope.Party)], [16556] = [(1889, 30f, Scope.Target)],    // Opposition, Intersection
+        [16559] = [(1892, 20f, Scope.Self)],                                            // Neutral Sect
+    };
 
     private static readonly Dictionary<uint, List<Given>> cache = new();
     private static Dictionary<string, (ushort Id, bool Harmful)>? byName;
@@ -27,6 +45,15 @@ public static class StatusShow
     private static readonly HashSet<string> Generic = new(StringComparer.OrdinalIgnoreCase) { "Regen", "Poison", "Bleeding", "Damage over Time", "Healing over Time" };
     private static readonly string[] OverTime = ["over time", "Regen", "Poison", "Bleeding"];
 
+    // Of several statuses with one name, the ones 7.5 logs show the game giving (the sheet lists old ones first).
+    internal static readonly HashSet<ushort> Current =
+    [
+        1911, 848, 2597, 4403, 3836, 1362, 2701, 3861, 409, 2720, 1191, 1193, 2687, 1833, 1944, 1951,   // Asylum, Collective Unconscious, Crest of Time Borrowed ... Tactician
+        3887, 3888, 3889, 3890, 3891, 3892, 3855, 2972, 128,   // the six cards, Zanshin Ready, Bloodsown Circle, Barrage
+    ];
+
+    private static readonly Regex Extends = new(@"[Ee]xtends (?:duration of )?([A-Z][A-Za-z' ]+?)(?: duration)? by (\d+)s to a maximum of (\d+)s", RegexOptions.Compiled);
+
     private static Dictionary<string, (ushort Id, bool Harmful)> Statuses()
     {
         if (byName != null) return byName;
@@ -37,7 +64,7 @@ public static class StatusShow
             {
                 if (row.Icon == 0 || row.RowId is 0 or > ushort.MaxValue) continue;
                 var name = row.Name.ExtractText();
-                if (name.Length < 3 || byName.ContainsKey(name)) continue;
+                if (name.Length < 3 || byName.ContainsKey(name) && !Current.Contains((ushort)row.RowId)) continue;
                 byName[name] = ((ushort)row.RowId, row.StatusCategory == 2);
             }
         }
@@ -97,6 +124,12 @@ public static class StatusShow
             if (ownName && text.Contains("Duration", StringComparison.OrdinalIgnoreCase)) Add(actionName, Math.Max(0, text.IndexOf("Duration", StringComparison.OrdinalIgnoreCase)));
         }
         catch (Exception) { }
+        if (More.TryGetValue(actionId, out var more))
+            foreach (var (id, seconds, scope) in more)
+            {
+                found.RemoveAll(g => g.Id == id);
+                found.Add(new Given(id, seconds, scope, true));
+            }
         if (found.Count > 0)
             AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] statuses of {Natives.Data.ActionName(actionId)} ({actionId}): {string.Join(", ", found.Select(g => $"{g.Id} {g.Seconds}s {g.Scope}"))}");
         return cache[actionId] = found;
@@ -137,9 +170,8 @@ public static class StatusShow
         [135] = ([2217], [2217]),          // Mage's Ballad: damage up
         [137] = ([2218], [2218]),          // Army's Paeon: direct hit rate up
         [1239] = ([1239, 1297], [1297]),   // Embolden: the red mage's own, the party's
-        [1197] = ([1951], [1951]),         // Tactician: damage taken down (the old one gave TP)
-        [298] = ([299], [299]),            // Sacred Soil: damage taken down for those in it
-        [739] = ([1912], [1912]),          // Asylum: healing received up
+        [1944] = ([1944, 299], [299]),     // Sacred Soil: damage taken down for those in it
+        [1911] = ([1911, 1912], [1912]),   // Asylum: healing received up
     };
 
     // A status the user wears whose party gets another of the same name (Temperance: the wings on the
@@ -170,6 +202,7 @@ public static class StatusShow
         if (given.Count == 0) return;
         var party = Enumerable.Range(0, 8).Select(i => world.Party.Get(i)).OfType<SimCharacter>().Where(m => m.IsAlive()).ToList();
         var local = world.Party.Player;
+        var extends = Extends.Match(TrainingBoss.Tooltip(actionId));
         foreach (var g in given)
         {
             IEnumerable<SimCharacter> on = g.Scope switch
@@ -181,16 +214,20 @@ public static class StatusShow
             };
             foreach (var who in on)
             {
-                if (byLocal && ReferenceEquals(who, local)) continue;
+                if (byLocal && ReferenceEquals(who, local) && !g.Always) continue;
                 // The statuses the game really puts on this one: the user keeps its own (Radiant Finale's
                 // playing), everyone else (and often the user too) gets the party's (its damage up).
                 ushort[] ids = Swapped.TryGetValue(g.Id, out var swap) ? (ReferenceEquals(who, user) ? swap.User : swap.Others)
-                    : [g.Scope == Scope.Party && !ReferenceEquals(who, user) && PartyVariant(g.Id) is { } shared ? shared : g.Id];
+                    : [g.Scope == Scope.Party && !g.Always && !ReferenceEquals(who, user) && PartyVariant(g.Id) is { } shared ? shared : g.Id];
                 foreach (var id in ids)
                     try
                     {
+                        var left = who.FindStatus(id)?.RemainingTime ?? 0f;
                         if (who.HasStatus(id)) who.RemoveStatus(id);
-                        who.AddStatus(id, g.Seconds);
+                        // "Extends Death's Design duration by 30s to a maximum of 60s"
+                        var most = left > 0f && extends.Success && extends.Groups[1].Value.Trim().Equals(Natives.Data.StatusName(id), StringComparison.OrdinalIgnoreCase)
+                            ? float.Parse(extends.Groups[3].Value) : 0f;
+                        who.AddStatus(id, MathF.Max(g.Seconds, MathF.Min(most, left + g.Seconds)));
                     }
                     catch (Exception) { }
             }

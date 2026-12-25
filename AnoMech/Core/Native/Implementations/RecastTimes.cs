@@ -12,4 +12,14 @@ internal static unsafe class RecastTimes
         var packet = new UpdateRecastTimesPacket();
         PacketDispatcherPointers.HandleUpdateRecastTimesPacket(player.EntityId, &packet);
     }
+
+    // "Reduces the recast time by": runs an action's recast on by so many seconds.
+    public static void Cut(uint actionId, float seconds)
+    {
+        if (Plugin.ObjectTable.LocalPlayer is null) return;
+        var am = FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance();
+        if (am == null) return;
+        var recast = am->GetRecastGroupDetail(am->GetRecastGroup((int)FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, actionId));
+        if (recast != null && recast->IsActive) recast->Elapsed = System.Math.Min(recast->Elapsed + seconds, recast->Total);
+    }
 }

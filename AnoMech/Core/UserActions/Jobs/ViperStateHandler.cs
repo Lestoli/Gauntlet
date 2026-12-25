@@ -39,7 +39,7 @@ internal sealed unsafe class ViperStateHandler : IUserActionHandler
             case 34610 or 34611 or 34612 or 34613: SetFollowUps(g, (int)SerpentCombo.DeathRattle, TailPresses); break;
             case 34618 or 34619: SetFollowUps(g, (int)SerpentCombo.LastLash, TailPresses); break;
             // Reawaken steps through the Generations, each arming its Legacy:
-            case 34626: g->DreadCombo = (DreadCombo)ReawakenedStep; g->ReawakenedTimer = ReawakenedMs; break;   // Reawaken
+            case 34626: SetWindow(g, (DreadCombo)ReawakenedStep); g->ReawakenedTimer = ReawakenedMs; break;   // Reawaken
             case 34631: g->ReawakenedTimer = 0; break;   // Ouroboros
             case 34627: Generation(g, SerpentCombo.FirstLegacy); break;
             case 34628: Generation(g, SerpentCombo.SecondLegacy); break;
@@ -65,6 +65,26 @@ internal sealed unsafe class ViperStateHandler : IUserActionHandler
         }
     }
 
+    // The coil / den / Generation window: each step has 30 seconds, on a timer of its own on the gauge.
+    private const float WindowSeconds = 30f;
+    private float windowLeft;
+
+    private void SetWindow(ViperGauge* g, DreadCombo window)
+    {
+        g->DreadCombo = window;
+        windowLeft = window == 0 ? 0f : WindowSeconds;
+        *(ushort*)((byte*)g + 0x0C) = (ushort)(windowLeft * 1000f);
+    }
+
+    public void OnScenarioStart() => windowLeft = 0f;
+
+    public void OnTick(float deltaSeconds)
+    {
+        if (windowLeft <= 0f || (windowLeft -= deltaSeconds) > 0f || PlayerJob.Current != JobId.Viper) return;
+        using var edit = JobGaugeEdit.Begin();
+        if (edit.Gauge != null) SetWindow(&edit.Gauge->Viper, 0);
+    }
+
     private static void SetFollowUps(ViperGauge* g, int kind, int presses)
         => g->SerpentComboState = (byte)((kind << 2) | presses);
 
@@ -74,21 +94,21 @@ internal sealed unsafe class ViperStateHandler : IUserActionHandler
         g->SerpentComboState = left > 0 ? (byte)((g->SerpentComboState & ~3) | left) : (byte)0;
     }
 
-    private static void Generation(ViperGauge* g, SerpentCombo legacy)
+    private void Generation(ViperGauge* g, SerpentCombo legacy)
     {
         SetFollowUps(g, (int)legacy, TailPresses);
-        g->DreadCombo = legacy == SerpentCombo.FourthLegacy ? 0 : g->DreadCombo + 1;
+        SetWindow(g, legacy == SerpentCombo.FourthLegacy ? 0 : g->DreadCombo + 1);
     }
 
-    private static void Open(ViperGauge* g, DreadCombo window)
+    private void Open(ViperGauge* g, DreadCombo window)
     {
-        g->DreadCombo = window;
+        SetWindow(g, window);
         g->SerpentComboState = 0;
     }
 
-    private static void Window(ViperGauge* g, DreadCombo branch, DreadCombo other, int twins)
+    private void Window(ViperGauge* g, DreadCombo branch, DreadCombo other, int twins)
     {
-        g->DreadCombo = g->DreadCombo == other ? 0 : branch;
+        SetWindow(g, g->DreadCombo == other ? 0 : branch);
         SetFollowUps(g, twins, TwinPresses);
     }
 

@@ -18,7 +18,10 @@ namespace AnoMech.Core.UserActions.Jobs;
 // the three build-GCDs with our own counter instead of reading the status.
 internal sealed unsafe class MonkStateHandler : IUserActionHandler
 {
+    private const float PerfectBalanceSeconds = 20f, BlitzSeconds = 20f;
     private int blitzBuildGcdsLeft;
+    // Until Perfect Balance, or the Masterful Blitz it built, runs out.
+    private float windowLeft;
 
     private const uint Bootshine = 53, TrueStrike = 54, SnapPunch = 56, TwinSnakes = 61, Demolish = 66, DragonKick = 74;
     private const uint LeapingOpo = 36945, RisingRaptor = 36946, PouncingCoeurl = 36947;
@@ -39,7 +42,7 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         {
             case 69:   // Perfect Balance opens the free-form build window (3 GCDs / 20s)
                 blitzBuildGcdsLeft = 3;
-                g->BlitzTimeRemaining = 20000;
+                windowLeft = PerfectBalanceSeconds;
                 break;
 
             // Opo-opo form GCDs (Bootshine / Leaping Opo, Dragon Kick, Arm / Shadow of the Destroyer):
@@ -61,6 +64,7 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
     public void OnScenarioStart()
     {
         blitzBuildGcdsLeft = 0;
+        windowLeft = 0f;
         if (PlayerJob.Current != JobId.Monk) return;
         using var edit = JobGaugeEdit.Begin();
         var jgm = edit.Gauge;
@@ -70,27 +74,16 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         g->BlitzTimeRemaining = 0;
     }
 
-    // The window also closes on its own timer; tick it so the gauge countdown stays honest and stops
-    // generation if the player is slow. Built chakra is kept (Masterful Blitz has no separate gate).
+    // Either window running out takes the chakra with it: Perfect Balance would stay greyed out with some open.
     public void OnTick(float deltaSeconds)
     {
-        if (PlayerJob.Current != JobId.Monk) return;
+        if (windowLeft <= 0f || (windowLeft -= deltaSeconds) > 0f || PlayerJob.Current != JobId.Monk) return;
+        blitzBuildGcdsLeft = 0;
         using var edit = JobGaugeEdit.Begin();
-        var jgm = edit.Gauge;
-        if (jgm == null) return;
-        var g = &jgm->Monk;
-        if (g->BlitzTimeRemaining == 0) return;
-
-        var ms = g->BlitzTimeRemaining - deltaSeconds * 1000f;
-        if (ms <= 0f)
-        {
-            g->BlitzTimeRemaining = 0;
-            blitzBuildGcdsLeft = 0;
-            // The window ran out before three chakra were built: what was built goes with it, or
-            // Perfect Balance would stay greyed out with no Masterful Blitz to spend the chakra on.
-            if (g->BeastChakra3 == BeastChakraType.None) g->BeastChakra1 = g->BeastChakra2 = BeastChakraType.None;
-        }
-        else g->BlitzTimeRemaining = (ushort)ms;
+        if (edit.Gauge == null) return;
+        var g = &edit.Gauge->Monk;
+        g->BlitzTimeRemaining = 0;
+        g->BeastChakra1 = g->BeastChakra2 = g->BeastChakra3 = BeastChakraType.None;
     }
 
     private void OpenChakra(MonkGauge* g, BeastChakraType type)
@@ -101,6 +94,10 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         if (g->BeastChakra1 == BeastChakraType.None) g->BeastChakra1 = type;
         else if (g->BeastChakra2 == BeastChakraType.None) g->BeastChakra2 = type;
         else if (g->BeastChakra3 == BeastChakraType.None) g->BeastChakra3 = type;
+        // The third readies Masterful Blitz, for 20 seconds: only then does the gauge's timer run.
+        if (g->BeastChakra3 == BeastChakraType.None) return;
+        windowLeft = BlitzSeconds;
+        g->BlitzTimeRemaining = (ushort)(BlitzSeconds * 1000f);
     }
 
     // Nadi opened is set by the three chakra types (Masterful Blitz tooltip): all-same -> Elixir Burst
@@ -120,6 +117,8 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         }
 
         g->BeastChakra1 = g->BeastChakra2 = g->BeastChakra3 = BeastChakraType.None;
+        g->BlitzTimeRemaining = 0;
+        windowLeft = 0f;
         blitzBuildGcdsLeft = 0;
     }
 
@@ -140,7 +139,7 @@ internal sealed unsafe class MonkStateHandler : IUserActionHandler
         switch (actionId)
         {
             case DragonKick: SetFury(g, OpoOpoFury, 1); break;
-            case TwinSnakes when Plugin.ObjectTable.LocalPlayer?.Level >= TwinSnakesFuryLevel: SetFury(g, RaptorFury, 1); break;
+            case TwinSnakes when Plugin.ObjectTable.LocalPlayer is not { Level: < TwinSnakesFuryLevel }: SetFury(g, RaptorFury, 1); break;
             case Demolish: SetFury(g, CoeurlFury, 2); break;
             case Bootshine or LeapingOpo: SetFury(g, OpoOpoFury, FuryOf(g, OpoOpoFury) - 1); break;
             case TrueStrike or RisingRaptor: SetFury(g, RaptorFury, FuryOf(g, RaptorFury) - 1); break;

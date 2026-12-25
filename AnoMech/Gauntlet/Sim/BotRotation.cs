@@ -107,18 +107,11 @@ public static class BotRotation
             T("Druochole", 8, "Taurochole", 45, "Haima", 120)),
     };
 
-    // What an action's own tooltip doesn't carry: the pet's hits a summon stands for, in one lump.
-    private static readonly Dictionary<string, int> Lumps = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Living Shadow"] = 1930, ["Automaton Queen"] = 1995, ["Summon Solar Bahamut"] = 640, ["Summon Bahamut"] = 600, ["Summon Phoenix"] = 600, ["Wildfire"] = 1440,
-        // The star, left to go off by itself.
-        ["Earthly Star"] = 310,
-    };
-
     // What a bot's press of this action is worth against the boss: its own potency, or what its pet or
-    // ground effect deals over its life.
+    // ground effect deals over its life (TrainingBoss.PetHits; a full Wildfire).
     internal static int Worth(uint id, byte job) =>
-        GauntletCore.Training.BotPotency(id, job) + (Lumps.TryGetValue(Natives.Data.ActionName(id), out var lump) ? lump : 0);
+        GauntletCore.Training.BotPotency(id, job) + (Natives.Data.ActionName(id) is var name && name.Equals("Wildfire", StringComparison.OrdinalIgnoreCase) ? 1440
+            : TrainingBoss.PetHits.TryGetValue(name, out var pet) ? (int)pet.Sum(h => h.Potency) : 0);
 
     // ---- Mitigation, kept for when damage is about to land and never burned on cooldown.
     private static readonly Dictionary<byte, (string Name, float Every)[]> PartyMit = new()
@@ -498,8 +491,15 @@ public static class BotRotation
         using var doc = System.Text.Json.JsonDocument.Parse(stream);
         foreach (var job in doc.RootElement.EnumerateObject())
             if (byte.TryParse(job.Name, out var id))
+            {
+                // A press whose strength was up to a gauge (Pitch Perfect, Apex Arrow, Six-sided Star) has the potency it was made with.
+                foreach (var (e, i) in job.Value.EnumerateArray().Select((e, i) => (e, i))) if (e.GetArrayLength() > 2) gauged[(into == healerDamage, id, i)] = e[2].GetInt32();
                 into[id] = job.Value.EnumerateArray().Select(e => (e[0].GetSingle(), e[1].GetUInt32())).ToArray();
+            }
     }
+
+    private static readonly Dictionary<(bool Healer, byte Job, int Index), int> gauged = new();
+    private static int gaugedNow;
 
     // The timed rotation this bot plays, if it plays one: healers in a fight heal by need instead.
     private static (float At, uint Id)[]? Logged(byte job)
@@ -546,7 +546,12 @@ public static class BotRotation
             FarSince = -1f;
             Sure = default;
             Bunshin = Kazematoi = Battery = Element = 0;
-            Tripled = Kassatsu = false;
+            Tripled = Kassatsu = Meisui = DivineMight = false;
+            Requiescat = Overheated = 0;
+            Wildfire = default;
+            Pets.Clear();
+            Coda.Clear();
+            SwiftUntil = -1f;
             Ready.Clear();
             Ends.Clear();
             Buffs.Clear();
@@ -557,7 +562,15 @@ public static class BotRotation
         // What its own buttons have set up for the next ones, as a player's do.
         public (int Stacks, float Until, bool Direct, string By) Sure;
         public int Bunshin, Kazematoi, Battery, Element;
-        public bool Tripled, Kassatsu;
+        public bool Tripled, Kassatsu, Meisui, DivineMight;
+        public int Requiescat, Overheated;
+        public float OverheatedUntil;
+        // Weaponskills landed while Wildfire burns, and what its pet has yet to do.
+        public (float Until, int Count) Wildfire;
+        public readonly List<(float At, double Potency, string Name)> Pets = [];
+        public readonly HashSet<string> Coda = [];
+        // Swings come sooner until then (Riddle of Wind, Army's Paeon).
+        public float Swift = 1f, SwiftUntil = -1f;
         public float NextGcd, NextWeave;
         public int Step;
         public int BracedTank, BracedParty;
@@ -697,6 +710,7 @@ public static class BotRotation
             var s = seats[seat];
             var job = bot.ClassJob;
             var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
+            Pets(world, boss, bot, s, phaseSeconds);
             var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot) && Hold?.Invoke(bot) != true;
             Stance(world, bot, s, boss, canHit, phaseSeconds);
             if (crew == null) PressPlanned(world, boss, bot, seat, s, phaseSeconds);
@@ -732,7 +746,9 @@ public static class BotRotation
                     s.Index++;
                     if (Natives.Data.Action(id) is null) continue;
                     if (LeftOut(id, job)) continue;
+                    gaugedNow = gauged.GetValueOrDefault((logged == healerDamage.GetValueOrDefault(job), job, s.Index - 1));
                     Use(world, boss, bot, seat, s, id, boss.GameObjectId, phaseSeconds, lead);
+                    gaugedNow = 0;
                     pressed++;
                 }
                 continue;
@@ -794,10 +810,10 @@ public static class BotRotation
         var dx = boss.Position.X - bot.Position.X;
         var dz = boss.Position.Z - bot.Position.Z;
         if (dx * dx + dz * dz > reach * reach) return;
-        s.NextAuto = now + TrainingBoss.WeaponDelay(bot.ClassJob) * TrainingBoss.SwingHaste(bot.ClassJob);
+        s.NextAuto = now + TrainingBoss.WeaponDelay(bot.ClassJob) * TrainingBoss.SwingHaste(bot.ClassJob) * (now < s.SwiftUntil ? s.Swift : 1f);
         var swing = ranged && bot.ClassJob != 38 ? 8u : 7u;
         bot.Casting.NativeActionEffect(swing, 0.1f, (ushort)swing, (byte)(s.Swing++ % 3), ActionType.Action, 0,
-            animationTargetId: boss.GameObjectId, targets: Strike(world, boss, bot, s, swing, "Auto-attack", (ranged ? 80 : 90) * TrainingBoss.WeaponDelay(bot.ClassJob) / 3.0, Scale(bot, s, now), false, false));
+            animationTargetId: boss.GameObjectId, targets: Strike(world, boss, bot, s, swing, "Auto-attack", TrainingBoss.AutoPotency(bot.ClassJob, swing == 8, TrainingBoss.WeaponDelay(bot.ClassJob)), Scale(bot, s, now), false, false));
     }
 
     // Everything between a point of potency and the damage of this bot's hit right now, but luck.
@@ -811,19 +827,46 @@ public static class BotRotation
         return scale;
     }
 
-    // One hit on the boss: taken off its health, and what to put in the action's effect for the number to show.
-    private static List<ActionEffectTarget> Strike(SimWorld world, SimEnemy boss, SimPartyNpc bot, Seat s, uint action, string name, double potency, double scale, bool crit, bool direct)
+    // What its pets, its turret and Wildfire do on their own, when it is time for it.
+    private static void Pets(SimWorld world, SimEnemy boss, SimPartyNpc bot, Seat s, float now)
+    {
+        if (s.Wildfire.Until > 0f && s.Wildfire.Until <= now)
+        {
+            if (s.Wildfire.Count > 0) s.Pets.Add((now, 240 * s.Wildfire.Count, "Wildfire"));
+            s.Wildfire = default;
+        }
+        for (var i = s.Pets.Count - 1; i >= 0; i--)
+        {
+            var (at, potency, name) = s.Pets[i];
+            if (at > now) continue;
+            s.Pets.RemoveAt(i);
+            if (!boss.Targetable || GauntletCore.Training.HpOf(boss.BNpcBaseId) == 0) continue;
+            var scale = potency * Scale(bot, s, now);
+            // (Wildfire is never critical or direct.)
+            var plain = name == "Wildfire";
+            var dealt = (uint)Math.Clamp(scale * (plain ? 0.95 + rolls.NextDouble() * 0.10 : TrainingBoss.Luck(bot.ClassJob, rolls).Factor), 1, 9_999_999);
+            Deal(boss, bot, name, dealt, scale * (plain ? 1 : TrainingBoss.AverageLuck(bot.ClassJob, false, false)));
+            GauntletCore.Training.ShowBotTick(dealt, (uint)(ulong)bot.GameObjectId, 0);
+        }
+    }
+
+    private static void Deal(SimEnemy boss, SimPartyNpc bot, string name, uint dealt, double expected)
     {
         var training = GauntletCore.Training;
-        var expected = potency * scale * TrainingBoss.AverageLuck(crit, direct);
-        crit |= rolls.NextDouble() < 0.22;
-        direct |= rolls.NextDouble() < 0.25;
-        var dealt = (uint)Math.Clamp(potency * scale * (0.95 + rolls.NextDouble() * 0.10) * (crit ? 1.58 : 1.0) * (direct ? 1.25 : 1.0), 1, 9_999_999);
         if (crew != null) JobTest.BotHit(bot.ClassJob, name, dealt, expected);
         training.Count(boss.BNpcBaseId, dealt);
         if (boss.BNpcBaseId != training.BossBaseId) training.DamageTo(boss.BNpcBaseId, dealt);
         else if (GauntletCore.Store.BotHitsAreReal) training.BotLanded(0, dealt);
         else training.BotDamage(dealt);
+    }
+
+    // One hit on the boss: taken off its health, and what to put in the action's effect for the number to show.
+    private static List<ActionEffectTarget> Strike(SimWorld world, SimEnemy boss, SimPartyNpc bot, Seat s, uint action, string name, double potency, double scale, bool crit, bool direct)
+    {
+        var (luck, isCrit, isDirect) = TrainingBoss.Luck(bot.ClassJob, rolls, crit, direct);
+        var dealt = (uint)Math.Clamp(potency * scale * luck, 1, 9_999_999);
+        Deal(boss, bot, name, dealt, potency * scale * TrainingBoss.AverageLuck(bot.ClassJob, crit, direct));
+        (crit, direct) = (isCrit, isDirect);
         if (!GauntletCore.Store.BotHitsAreReal) return [new ActionEffectTarget(boss.GameObjectId)];
         var kind = TrainingBoss.DamageTypeOf(action);
         var entry = ActionEffectEntry.Damage(dealt, kind.AttackType, kind.Aspect) with { Param0 = (byte)((crit ? 0x20 : 0) | (direct ? 0x40 : 0)) };
@@ -842,7 +885,11 @@ public static class BotRotation
         double potency = GauntletCore.Training.BotPotency(action, job);
         var weaponskill = Natives.Data.Action(action) is { ActionCategory: 3 };
         var said = TrainingBoss.Tooltip(action);
-        if (Lumps.TryGetValue(name, out var lump)) potency += name.Equals("Automaton Queen", StringComparison.OrdinalIgnoreCase) ? lump * Math.Clamp(s.Battery, 50, 100) / 75.0 : lump;
+        if (TrainingBoss.PetHits.TryGetValue(name, out var pet))
+            foreach (var (after, each) in pet) s.Pets.Add((now + after, each * (name == "Automaton Queen" ? Math.Clamp(s.Battery, 50, 100) / 50.0 : 1), name));
+        if (name == "Wildfire") s.Wildfire = (now + 10f, 0);
+        else if (s.Wildfire.Until > now && weaponskill && potency > 0 && s.Wildfire.Count < 6) s.Wildfire.Count++;
+        if (s.Overheated > 0 && s.OverheatedUntil > now && weaponskill && potency > 0 && Natives.Data.Action(action) is { EffectRange: 0 }) potency += 20;
         switch (name)
         {
             case "Automaton Queen": s.Battery = 0; break;
@@ -850,18 +897,33 @@ public static class BotRotation
             case "Air Anchor" or "Chain Saw" or "Excavator": s.Battery = Math.Min(100, s.Battery + 20); break;
             case "Barrage": s.Tripled = true; break;
             case "Refulgent Arrow" when s.Tripled: potency *= 3; s.Tripled = false; break;
+            case "Apex Arrow" or "Pitch Perfect" or "Six-sided Star" when gaugedNow > 0: potency = gaugedNow; break;
             case "Apex Arrow" or "Plentiful Harvest": potency = TrainingBoss.Most(action, (int)potency); break;
             case "Bunshin": s.Bunshin = 5; break;
             case "Kassatsu": s.Kassatsu = true; break;
             case "Armor Crush": s.Kazematoi = Math.Min(5, s.Kazematoi + 2); break;
             case "Aeolian Edge" when s.Kazematoi > 0: potency += 100; s.Kazematoi--; break;
+            case "Hypercharge": (s.Overheated, s.OverheatedUntil) = (5, now + 10f); break;
+            case "Blazing Shot" or "Heat Blast" when s.Overheated > 0: s.Overheated--; break;
+            case "Riddle of Wind": (s.Swift, s.SwiftUntil) = (TrainingBoss.RiddleOfWind, now + 15f); break;
+            case "Army's Paeon": (s.Swift, s.SwiftUntil) = (TrainingBoss.ArmysPaeon, now + 45f); break;
+            case "Mage's Ballad" or "the Wanderer's Minuet" or "The Wanderer's Minuet": s.SwiftUntil = -1f; break;
+            case "Meisui": s.Meisui = true; break;
+            case "Bhavacakra" or "Zesho Meppo" when s.Meisui: potency += 150; s.Meisui = false; break;
+            case "Royal Authority" or "Prominence": s.DivineMight = true; break;
+            case "Imperator" or "Requiescat": s.Requiescat = 4; break;
+            case "Confiteor" or "Blade of Faith" or "Blade of Truth" or "Blade of Valor": s.Requiescat = Math.Max(0, s.Requiescat - 1); break;
+            // Divine Might's before Requiescat's, though it is the smaller; read at its best but for Requiescat (500).
+            case "Holy Spirit" when s.DivineMight: s.DivineMight = false; break;
+            case "Holy Spirit" when s.Requiescat > 0: s.Requiescat--; potency = 700; break;
+            case "Holy Spirit": potency = 400; break;
         }
         if (s.Kassatsu && TrainingBoss.Ninjutsu.Contains(name)) { potency *= 1.3; s.Kassatsu = false; }
-        if (weaponskill && potency > 0 && s.Bunshin > 0) { potency += 160; s.Bunshin--; }
+        if (weaponskill && potency > 0 && s.Bunshin > 0 && name != "Phantom Kamaitachi") { potency += TrainingBoss.Shadow; s.Bunshin--; }
         if (job == 25)
         {
             // BotPotency has fire at its best, under full Astral Fire.
-            if (s.Element <= 0 && said.Contains("Deals fire damage", StringComparison.OrdinalIgnoreCase)) potency = potency / 1.8 * (1 + 0.1 * s.Element);
+            if (said.Contains("Deals fire damage", StringComparison.OrdinalIgnoreCase)) potency = potency / 1.8 * (s.Element > 0 ? 1.2 + 0.2 * s.Element : 1 + 0.1 * s.Element);
             if (s.Element > 0 && said.Contains("Deals ice damage", StringComparison.OrdinalIgnoreCase)) potency *= 1 - 0.1 * s.Element;
             if (s.Element != 0) potency *= TrainingBoss.Enochian;
             s.Element = name switch { "Fire III" or "Manafont" or "Flare" or "Despair" => 3, "Blizzard III" or "Blizzard IV" => -3, "Transpose" => s.Element > 0 ? -1 : 1, _ => s.Element };
@@ -991,6 +1053,8 @@ public static class BotRotation
         List<(SimCharacter Member, uint Amount)> healed = [];
         var training = GauntletCore.Training;
         var name = Natives.Data.ActionName(action);
+        // What an action puts up (Kunai's Bane, Geirskogul, Spiral Blow) is not on its own hit.
+        var scale = Scale(bot, s, now);
         if (crew == null)
         {
             try { healed = PlayerKit.OnAction(world, boss, action, (ulong)target, bot); } catch (Exception) { }
@@ -1003,17 +1067,18 @@ public static class BotRotation
             if (name is "the Balance" or "the Spear") s.Buffs["card"] = (name == "the Spear" ? 1.06f : 1.03f, now + 15f);
         }
         foreach (var buff in TrainingBoss.BuffsOf(action))
-            if (!buff.Party || crew != null) s.Buffs[buff.Key] = (buff.Factor, now + buff.Seconds);
+            if (!buff.Party || crew != null) TrainingBoss.Renew(s.Buffs, TrainingBoss.Finale(s.Coda, name, buff), now);
+        if (TrainingBoss.Song(name)) s.Coda.Add(name);
+        TrainingBoss.Hold(s.Buffs, name, now);
 
         var (potency, sureCrit, sureDirect) = Weigh(s, action, name, bot.ClassJob, now);
         var atBoss = (ulong)target == (ulong)boss.GameObjectId && boss.Targetable && training.HpOf(boss.BNpcBaseId) > 0;
-        var scale = Scale(bot, s, now);
         var (dot, dotSeconds) = training.DotOf(action);
-        if (atBoss && dot > 0 && dotSeconds > 0) s.Dots[action] = (dot * scale * 1.12 * (bot.ClassJob == 25 && s.Element != 0 ? TrainingBoss.Enochian : 1f), now + dotSeconds);
+        if (atBoss && dot > 0 && dotSeconds > 0) s.Dots[action] = (dot * scale * (bot.ClassJob == 25 && s.Element != 0 ? TrainingBoss.Enochian : 1f), now + dotSeconds);
         // Iron Jaws starts both of its bard's wounds over, as strong as they would be now.
         if (atBoss && name == "Iron Jaws")
             foreach (var wound in s.Dots.Keys.ToList())
-                if (training.DotOf(wound) is { Potency: > 0 } again) s.Dots[wound] = (again.Potency * scale * 1.12, now + again.Seconds);
+                if (training.DotOf(wound) is { Potency: > 0 } again) s.Dots[wound] = (again.Potency * scale, now + again.Seconds);
 
         // A spell with a cast time is seen being cast first, and lands when the cast ends.
         var castSeconds = cast ?? CastTime(action);
@@ -1021,7 +1086,7 @@ public static class BotRotation
         {
             bot.Casting.NativeCast(action, ActionType.Action, 0f, castSeconds, interruptible: false, rotation: bot.Rotation, position: bot.Position,
                 targetId: atBoss ? boss.GameObjectId : target);
-            world.Events.Add(castSeconds, () => { if (bot.IsAlive()) Land(); });
+            world.Events.Add(castSeconds, () => { if (!bot.IsAlive()) return; scale = Scale(bot, s, lastClock); Land(); });      // (what is up as it goes off counts)
         }
         else Land();
 
@@ -1144,11 +1209,12 @@ public static class BotRotation
             foreach (var id in s.Dots.Keys.ToList())
             {
                 if (s.Dots[id].Until <= lastClock) { s.Dots.Remove(id); continue; }
-                total += s.Dots[id].PerTick;
+                if (ticker == null) continue;
+                var tick = s.Dots[id].PerTick * TrainingBoss.Luck(ticker.ClassJob, rolls).Factor;
+                total += tick;
                 // Shown as the game's own tick on the boss, credited to the bot, so a meter counts it as theirs.
-                if (crew != null) JobTest.BotHit(ticker!.ClassJob, Natives.Data.ActionName(id), s.Dots[id].PerTick, s.Dots[id].PerTick);
-                if (ticker != null)
-                    GauntletCore.Training.ShowBotTick((uint)s.Dots[id].PerTick, (uint)(ulong)ticker.GameObjectId, StatusShow.EnemyStatusOf(id));
+                if (crew != null) JobTest.BotHit(ticker.ClassJob, Natives.Data.ActionName(id), tick, s.Dots[id].PerTick * TrainingBoss.AverageLuck(ticker.ClassJob, false, false));
+                GauntletCore.Training.ShowBotTick((uint)tick, (uint)(ulong)ticker.GameObjectId, StatusShow.EnemyStatusOf(id));
             }
         }
         if (total >= 1) { GauntletCore.Training.Count(GauntletCore.Training.BossBaseId, total); GauntletCore.Training.BotDamage(total); }

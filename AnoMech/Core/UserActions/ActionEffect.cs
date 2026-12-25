@@ -61,6 +61,29 @@ internal sealed class StatusEffect(ushort statusId, float duration, ushort? stat
     }
 }
 
+// Leaf: add to what is left of a status, up to a limit.
+internal sealed class ExtendEffect(ushort statusId, float seconds, float most, bool onlyIfHeld) : IActionEffect, IGivesStatus
+{
+    public ushort StatusId => statusId;
+    public void Apply(ActionContext ctx)
+    {
+        var left = ctx.Caster.FindStatus(statusId)?.RemainingTime ?? 0f;
+        if (onlyIfHeld && left <= 0f) return;
+        ctx.Caster.AddStatus(statusId, Math.Min(most, left + seconds));
+    }
+}
+
+// Wrapper: only when the press found things so.
+internal sealed class WhenEffect(Func<bool> when, IActionEffect[] inner) : IActionEffect, IWrapsEffects
+{
+    public IActionEffect[] Inner => inner;
+    public void Apply(ActionContext ctx)
+    {
+        if (!ctx.CasterIsPlayer || !when()) return;
+        foreach (var e in inner) e.Apply(ctx);
+    }
+}
+
 // Leaf: remove the first dispellable status (Status sheet CanDispel) from each friendly recipient.
 // The status is picked at the press and comes off 1.11s later, as the game's does.
 internal sealed class DispelEffect : IActionEffect

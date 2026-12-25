@@ -56,6 +56,7 @@ public static class Program
         }
         foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
         HitboxScale = float.Parse(Arg("--hitbox-scale", "1"), System.Globalization.CultureInfo.InvariantCulture);
+        kitList = Arg("--kit", "");
         if (Arg("--jobs", "") is { Length: > 0 } jobList) Jobs = jobList.Split(',').Select(byte.Parse).ToArray();
         // As in the game unless asked: full damage, the bots' own heals and mitigation, and the dead stay down.
         // --easy: healers who never miss and nobody dying, to test the mechanics alone.
@@ -74,6 +75,7 @@ public static class Program
         try { GauntletCore.Initialize(); }
         catch (Exception e) { Say($"GauntletCore.Initialize threw (going on): {e}"); }
 
+        if (Arg("--gauges", "") is { Length: > 0 } gauges) return GaugeCheck.Run(gauges, Jobs);
         var store = GauntletCore.Store;
         // The bundled fights, as the window's "add" puts them on the list.
         foreach (var resource in Gauntlet.Model.GauntletStore.BundledNames())
@@ -164,6 +166,14 @@ public static class Program
         }
 
         File.WriteAllText(outPath, Trace.Json(key));
+        // --kit job:id,job:id,... : what the plugin makes of each of these actions, written beside the trace.
+        if (kitList is { Length: > 0 } wanted)
+            File.WriteAllText(outPath + ".kit", Newtonsoft.Json.JsonConvert.SerializeObject(File.ReadAllText(wanted).Split(',', StringSplitOptions.RemoveEmptyEntries).Select(w => w.Split(':')).Select(w =>
+            {
+                var (job, id) = (byte.Parse(w[0]), uint.Parse(w[1]));
+                var (dot, seconds) = GauntletCore.Training.DotOf(id);
+                return new { job, id, name = Natives.Data.ActionName(id), bot = Gauntlet.Sim.BotRotation.Worth(id, job), said = GauntletCore.Training.Describe(id), dot, seconds, tip = Natives.Data.ActionTooltip(id) };
+            })));
         Console.WriteLine($"wrote {outPath}: {Trace.Segments.Sum(s => s.Variants.Count)} stretch pulls, {Trace.Deaths.Count} deaths");
         foreach (var d in Trace.Deaths.Take(40)) Console.WriteLine($"  death: {d}");
         if (verbose) Console.WriteLine("services asked for and stubbed: " + string.Join(", ", NullService.Missed.OrderBy(x => x)));
@@ -195,6 +205,7 @@ public static class Program
         }
     }
 
+    private static string kitList = "";
     private static readonly Dictionary<(uint Base, int Stretch), List<float>> killIn = new();
     private static readonly Dictionary<(int Pull, uint Base, int Stretch), double> fallen = new();
     private static List<float>? Fall(uint id) => killIn.GetValueOrDefault((id, Trace.Clock().Segment)) ?? killIn.GetValueOrDefault((id, -1));
@@ -287,7 +298,7 @@ public static class Program
     public static float HitboxScale = 1f;
 
     // ---- installing the stand-ins
-    private static void SetStatic(Type t, string name, object? value)
+    internal static void SetStatic(Type t, string name, object? value)
     {
         var p = t.GetProperty(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
         if (p != null) { (p.SetMethod ?? p.DeclaringType!.GetProperty(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!.SetMethod)!.Invoke(null, [value]); return; }

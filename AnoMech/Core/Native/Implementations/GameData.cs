@@ -88,7 +88,9 @@ internal sealed class GameData : IGameData
             row.CanTargetHostile,
             row.Range,
             row.IsPvP,
-            (int)row.ClassJob.RowId == 255 ? -1 : (int)row.ClassJob.RowId);
+            (int)row.ClassJob.RowId == 255 ? -1 : (int)row.ClassJob.RowId,
+            row.PrimaryCostType,
+            row.PrimaryCostValue);
     }
 
     public KnockbackRow? Knockback(uint knockbackId)

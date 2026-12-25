@@ -10,13 +10,14 @@ namespace AnoMech.Core.UserActions.Jobs;
 // Bard's songs and their Repertoire — the Song Gauge a ResourceGauge can't hold — written as retail
 // writes them. A song sets SongFlags to itself plus its last-played bits and the 45s SongTimer, and
 // clears Repertoire; while it plays with the player's DoTs on an enemy, every 3s of it rolls a
-// Repertoire: a stack for the Minuet (Pitch Perfect) or the Paeon, a Bloodletter charge for the
+// Repertoire: a stack for the Minuet (Pitch Perfect) or the Paeon, 7.5s off Bloodletter for the
 // Ballad. The song statuses and the DoTs themselves stay in the JobActions data table.
 internal sealed unsafe class BardStateHandler : IUserActionHandler
 {
     private const uint MagesBallad = 114, ArmysPaeon = 116, WanderersMinuet = 3559;
     private const uint PitchPerfect = 7404, EmpyrealArrow = 3558, Bloodletter = 110;
-    private const uint IronJaws = 3560;
+    private const uint IronJaws = 3560, RadiantFinale = 25785;
+    private const SongFlags Codas = SongFlags.MagesBalladCoda | SongFlags.ArmysPaeonCoda | SongFlags.WanderersMinuetCoda;
     private const ushort MagesBalladStatus = 2217, ArmysPaeonStatus = 2218, WanderersMinuetStatus = 2216;
     private static readonly ushort[] Dots = [124, 129, 1200, 1201];   // Venomous Bite, Windbite, Caustic Bite, Stormbite
 
@@ -26,7 +27,7 @@ internal sealed unsafe class BardStateHandler : IUserActionHandler
     private const int MinuetMaxRepertoire = 3, PaeonMaxRepertoire = 4;
     // Each Repertoire also fills Soul Voice from the trait that unlocks it. UNVERIFIED in game.
     private const int SoulVoicePerRepertoire = 5, SoulVoiceLevel = 80, SoulVoiceMax = 100;
-    private const float BloodletterChargeSeconds = 15f;
+    private const float RepertoireCutSeconds = 7.5f;
     private const SongFlags SongMask = (SongFlags)3;
 
     private readonly Random rng = new();
@@ -50,6 +51,11 @@ internal sealed unsafe class BardStateHandler : IUserActionHandler
             case WanderersMinuet: Sing(g, SongFlags.WanderersMinuet, SongFlags.WanderersMinuetLastPlayed); break;
             case PitchPerfect: g->Repertoire = 0; break;
             case EmpyrealArrow: Repertoire(g); break;
+            // Radiant Finale plays the Codas held: their number stays on the gauge, they are gone.
+            case RadiantFinale:
+                g->RadiantFinaleCoda = (byte)System.Numerics.BitOperations.PopCount((uint)(g->SongFlags & Codas));
+                g->SongFlags &= ~Codas;
+                break;
         }
     }
 
@@ -90,7 +96,8 @@ internal sealed unsafe class BardStateHandler : IUserActionHandler
 
     private void Sing(BardGauge* g, SongFlags song, SongFlags lastPlayed)
     {
-        g->SongFlags = (g->SongFlags & ~(SongMask | SongFlags.WanderersMinuetLastPlayed)) | song | lastPlayed;
+        g->SongFlags = (g->SongFlags & ~(SongMask | SongFlags.WanderersMinuetLastPlayed)) | song | lastPlayed
+            | song switch { SongFlags.MagesBallad => SongFlags.MagesBalladCoda, SongFlags.ArmysPaeon => SongFlags.ArmysPaeonCoda, _ => SongFlags.WanderersMinuetCoda };
         g->SongTimer = SongMs;
         g->Repertoire = 0;
         tickIn = TickSeconds;
@@ -103,21 +110,11 @@ internal sealed unsafe class BardStateHandler : IUserActionHandler
         {
             case SongFlags.WanderersMinuet: g->Repertoire = (byte)Math.Min(g->Repertoire + 1, MinuetMaxRepertoire); break;
             case SongFlags.ArmysPaeon: g->Repertoire = (byte)Math.Min(g->Repertoire + 1, PaeonMaxRepertoire); break;
-            case SongFlags.MagesBallad: RefundBloodletterCharge(); break;
+            case SongFlags.MagesBallad: RecastTimes.Cut(Bloodletter, RepertoireCutSeconds); break;
             default: return;
         }
-        if (Plugin.ObjectTable.LocalPlayer?.Level >= SoulVoiceLevel)
+        if (Plugin.ObjectTable.LocalPlayer is not { Level: < SoulVoiceLevel })
             g->SoulVoice = (byte)Math.Min(g->SoulVoice + SoulVoicePerRepertoire, SoulVoiceMax);
-    }
-
-    // Bloodletter's recast is client-side, so the Ballad's proc runs it on by a charge.
-    private static void RefundBloodletterCharge()
-    {
-        var am = ActionManager.Instance();
-        if (am == null) return;
-        var recast = am->GetRecastGroupDetail(am->GetRecastGroup((int)ActionType.Action, Bloodletter));
-        if (recast == null || !recast->IsActive) return;
-        recast->Elapsed = Math.Min(recast->Elapsed + BloodletterChargeSeconds, recast->Total);
     }
 
     private static ushort SongStatus(SongFlags flags) => (flags & SongMask) switch

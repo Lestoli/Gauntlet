@@ -111,6 +111,7 @@ public static unsafe class PlayerKit
         {
             t.NextAt = clock + 1f;
             t.Stacks--;
+            if (t.Name.Equals("Tengentsu", StringComparison.OrdinalIgnoreCase)) AnoMech.Core.UserActions.Jobs.JobTraitHandler.Foresaw(member);
             Fire(t, member);
         }
         list.RemoveAll(t => t.Stacks <= 0);
@@ -355,7 +356,8 @@ public static unsafe class PlayerKit
     {
         if (statusByName.TryGetValue(name, out var id)) return id;
         var sheet = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>();
-        var row = sheet?.FirstOrDefault(s => s.Icon != 0 && s.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase));
+        var row = sheet?.Where(s => s.Icon != 0 && s.Name.ExtractText().Equals(name, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(s => s.RowId <= ushort.MaxValue && StatusShow.Current.Contains((ushort)s.RowId)).Select(s => (Lumina.Excel.Sheets.Status?)s).FirstOrDefault();
         return statusByName[name] = row is { RowId: > 0 and <= ushort.MaxValue } found ? (ushort)found.RowId : (ushort)0;
     }
 
@@ -736,6 +738,7 @@ public static unsafe class PlayerKit
             foreach (var given in StatusShow.Barriers(broken))
                 if (given != shown && member.HasStatus(given)) member.RemoveStatus(given);
         }
+        foreach (var broken in list.Where(s => s.Hp <= 0.5)) AnoMech.Core.UserActions.Jobs.JobTraitHandler.BarrierBroke(broken.By, broken.Name);
         list.RemoveAll(s => s.Hp <= 0.5);
         return (uint)left;
     }

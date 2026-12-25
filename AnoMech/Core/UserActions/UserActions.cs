@@ -28,6 +28,7 @@ public sealed unsafe class UserActions : IUserActions
         new ResetHandler(),
         new CastTimeHandler(),
         new JobActionHandler(),
+        new JobTraitHandler(),
         new LimitBreakHandler(),
         new SamuraiStateHandler(),
         new BlackMageStateHandler(),
@@ -157,6 +158,7 @@ public sealed unsafe class UserActions : IUserActions
         else
         {
             Acted?.Invoke(new PlayerAction(PlayerActionStep.Resolved, actionType, actionId, targetId));
+            JobActions.Remember(Plugin.Game?.Player);
             foreach (var handler in handlers) if (Runs(handler)) handler.OnAction(actionType, actionId, targetId);
         }
     }
@@ -180,6 +182,7 @@ public sealed unsafe class UserActions : IUserActions
             var am = ActionManager.Instance();
             if (am != null) processedSeq = am->LastUsedActionSequence; // dedup any re-entrant combo fire during dispatch
             Acted?.Invoke(new PlayerAction(PlayerActionStep.Resolved, pendingType, pendingAction, pendingTarget));
+            JobActions.Remember(Plugin.Game?.Player);
             foreach (var handler in handlers) if (Runs(handler)) handler.OnAction(pendingType, pendingAction, pendingTarget);
         }
         else

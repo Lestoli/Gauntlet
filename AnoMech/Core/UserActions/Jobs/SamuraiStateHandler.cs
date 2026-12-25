@@ -4,10 +4,10 @@ using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
 
 namespace AnoMech.Core.UserActions.Jobs;
 
-// Samurai's Sen (Setsu/Getsu/Ka bitfield) and Kaeshi (Tsubame-gaeshi mirror) — the non-scalar
-// state a plain ResourceGauge can't hold. Sen count drives the Iaijutsu button
-// (1→Higanbana, 2→Tenka Goken, 3→Midare Setsugekka) via GetAdjustedActionId; Kaeshi drives the
-// Tsubame-gaeshi mirror. Kenki, statuses, and Meditation stay in the JobActions data table.
+// Samurai's Sen (Setsu/Getsu/Ka bitfield) and Kaeshi: Namikiri — the non-scalar state a plain
+// ResourceGauge can't hold. Sen count drives the Iaijutsu button (1→Higanbana, 2→Tenka Goken,
+// 3→Midare Setsugekka) via GetAdjustedActionId. Kenki, statuses (Tsubame-gaeshi's among them) and
+// Meditation stay in the JobActions data table.
 //
 // This is the reference example for a per-job state handler: gate on job, switch on the executed
 // action id, write the gauge struct through a JobGaugeEdit, and combo-gate anything the sheet marks a combo
@@ -30,17 +30,31 @@ internal sealed unsafe class SamuraiStateHandler : IUserActionHandler
             case 7482 when Combo(actionId): jgm->Samurai.SenFlags |= SenFlags.Ka;    break;   // Kasha
             case 7484 when Combo(actionId): jgm->Samurai.SenFlags |= SenFlags.Getsu; break;   // Mangetsu (AoE)
             case 7485 when Combo(actionId): jgm->Samurai.SenFlags |= SenFlags.Ka;    break;   // Oka (AoE)
-            // Iaijutsu — consume all Sen and arm the matching Kaeshi mirror:
-            case 7489: jgm->Samurai.SenFlags = SenFlags.None; jgm->Samurai.Kaeshi = KaeshiAction.Higanbana; break;   // Higanbana
-            case 7488: jgm->Samurai.SenFlags = SenFlags.None; jgm->Samurai.Kaeshi = KaeshiAction.Goken; break;       // Tenka Goken
-            case 7487: jgm->Samurai.SenFlags = SenFlags.None; jgm->Samurai.Kaeshi = KaeshiAction.Setsugekka; break;  // Midare Setsugekka
-            case 36965: jgm->Samurai.SenFlags = SenFlags.None; jgm->Samurai.Kaeshi = KaeshiAction.Goken; break;      // Tendo Goken
-            case 36966: jgm->Samurai.SenFlags = SenFlags.None; jgm->Samurai.Kaeshi = KaeshiAction.Setsugekka; break; // Tendo Setsugekka
-            case 25781: jgm->Samurai.Kaeshi = KaeshiAction.Namikiri; break;   // Ogi Namikiri (no Sen)
-            case 7495: jgm->Samurai.SenFlags = SenFlags.None; break;          // Hagakure (converts Sen → Kenki)
-            // Kaeshi mirrors consume the armed Kaeshi:
-            case 16485 or 16486 or 25782 or 36967 or 36968: jgm->Samurai.Kaeshi = default; break;   // Kaeshi: Goken / Setsugekka / Namikiri, Tendo Kaeshi: Goken / Setsugekka
+            // Iaijutsu consume all Sen; the Tsubame-gaeshi each readies goes by its status (JobActions table):
+            case 7489 or 7488 or 7487 or 36965 or 36966 or 7495: jgm->Samurai.SenFlags = SenFlags.None; break;
+            // Ogi Namikiri takes no Sen; its Kaeshi alone is on the gauge, for 30 seconds.
+            case 25781: Namikiri(jgm, KaeshiAction.Namikiri, NamikiriSeconds); break;
+            case 25782: Namikiri(jgm, default, 0f); break;
         }
+    }
+
+    private const float NamikiriSeconds = 30f;
+    private float namikiriLeft;
+
+    public void OnScenarioStart() => namikiriLeft = 0f;
+
+    public void OnTick(float deltaSeconds)
+    {
+        if (namikiriLeft <= 0f || (namikiriLeft -= deltaSeconds) > 0f || PlayerJob.Current != JobId.Samurai) return;
+        using var edit = JobGaugeEdit.Begin();
+        if (edit.Gauge != null) Namikiri(edit.Gauge, default, 0f);
+    }
+
+    private void Namikiri(JobGaugeManager* jgm, KaeshiAction ready, float seconds)
+    {
+        namikiriLeft = seconds;
+        jgm->Samurai.Kaeshi = ready;
+        *(ushort*)((byte*)&jgm->Samurai + 0x08) = (ushort)(seconds * 1000f);   // its timer, which the client counts down
     }
 
     private static bool Combo(uint actionId) => PlayerCombo.IsActiveContinuation(actionId);

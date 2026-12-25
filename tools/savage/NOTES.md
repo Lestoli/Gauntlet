@@ -192,3 +192,14 @@ All five phases, from cactbot's and BossMod's timings; places in Predation, Anni
 how many plumes and where; which boulders come second round Titan; the order of the four charges; damage of everything. Simpler than the real one: primals wake by the clock, not by being hit;
 Friction's Thermal Low goes to fixed seats; satin plumes do not put anyone to sleep; Magitek Bits and Lahabrea die to ordinary damage (the healer's and tank's limit breaks are used, the caster's and melee's are not needed);
 infernal fetters do not hurt; Titan's arena shrinks once; landslides are aimed when the pull is rolled, not at whoever they should follow; razor plumes are left out of Suppression.
+
+## The Epic of Alexander (`tea`)
+
+All five phases, from cactbot's timeline and BossMod's states and modules; the limit cut, Wormhole Formation, the arena's objects and the skies of the first three phases from the simulator's own recorded scenarios;
+the doubles, the trines, the prisons, Temporal Stasis from Splatoon's scripts. New in the script engine for it: `must` (moving, standing still, near or far from someone, holding a status), `march` (walked to or from someone),
+`feed` (an add swallowed: more than a quarter of its health left hurts everyone), `brace` (bots use Arm's Length or Surecast), `Faced` knockbacks (looking at the caster stops them), `Linger` and `Not` on a passed debuff (Nisi), `put` with `l` (behind whoever `at` names).
+Guesses: damage of everything; where the storms, dolls and emboli stand; what the first hand asks for; the last phase's sky (the third's is kept); how many storms' tethers Drainage has (two, on the tanks); three throttles;
+which seats the compressed debuffs, ice and mines pick; Inception's places after the crystals; three jumps in beta. Simpler than the real one: the hand goes where it should by itself, and Hand of Pain does not compare healths;
+the dolls share one health and may die before they are fed; Nisi is copied by standing together for most of a second and never kills by itself; the plasma shield can be hit from any side; the heart need not be steered, and crystals left up are not punished;
+Temporal Stasis and the prisons do not hold a player still; Alexander Prime cannot be killed early.
+The harness's `--kill` takes `base@stretch:seconds`, and works on adds.

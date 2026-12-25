@@ -1,0 +1,221 @@
+{
+ "Name": "The Epic of Alexander (Ultimate)",
+ "TerritoryId": 887,
+ "Center": {
+  "X": 100.0,
+  "Y": 0.0,
+  "Z": 100.0
+ },
+ "ArenaRadius": 20.0,
+ "OwnMarks": true,
+ "FloorStates": {
+  "1": 1,
+  "2": 4,
+  "3": 1,
+  "4": 4,
+  "5": 4,
+  "6": 4,
+  "7": 4
+ },
+ "SquareArena": false,
+ "BotsDodge": false,
+ "Jumps": [
+  {
+   "Name": "Living Liquid",
+   "At": 0.0
+  },
+  {
+   "Name": "Hands, storms and dolls",
+   "At": 23.0
+  },
+  {
+   "Name": "Protean Waves",
+   "At": 63.0
+  },
+  {
+   "Name": "Splash and Drainage",
+   "At": 77.0
+  },
+  {
+   "Name": "Throttle",
+   "At": 93.0
+  },
+  {
+   "Name": "Protean Waves and storms",
+   "At": 101.0
+  },
+  {
+   "Name": "Cruise Chaser and Brute Justice",
+   "At": 146.0
+  },
+  {
+   "Name": "Limit cut",
+   "At": 146.6
+  },
+  {
+   "Name": "Judgment Nisi",
+   "At": 189.5
+  },
+  {
+   "Name": "Chakrams and Optical Sight",
+   "At": 202.0
+  },
+  {
+   "Name": "Nisi: first pass",
+   "At": 215.5
+  },
+  {
+   "Name": "Missile Command",
+   "At": 232.0
+  },
+  {
+   "Name": "Nisi: second pass",
+   "At": 249.6
+  },
+  {
+   "Name": "Verdict",
+   "At": 253.5
+  },
+  {
+   "Name": "Nisi: third pass",
+   "At": 268.6
+  },
+  {
+   "Name": "Nisi: last pass",
+   "At": 289.0
+  },
+  {
+   "Name": "Propeller Wind and Gavel",
+   "At": 296.0
+  },
+  {
+   "Name": "Photon and Double Rocket Punch",
+   "At": 311.0
+  },
+  {
+   "Name": "Super Jump and Apocalyptic Ray",
+   "At": 329.0
+  },
+  {
+   "Name": "Alexander Prime",
+   "At": 378.0
+  },
+  {
+   "Name": "Temporal Stasis",
+   "At": 378.6
+  },
+  {
+   "Name": "Inception Formation",
+   "At": 424.5
+  },
+  {
+   "Name": "Inception",
+   "At": 468.5
+  },
+  {
+   "Name": "Alpha Sword and Super Jump",
+   "At": 485.0
+  },
+  {
+   "Name": "Wormhole Formation",
+   "At": 516.0
+  },
+  {
+   "Name": "Mega Holy",
+   "At": 570.0
+  },
+  {
+   "Name": "Brute Justice and Cruise Chaser",
+   "At": 600.0
+  },
+  {
+   "Name": "J Storm",
+   "At": 600.6
+  },
+  {
+   "Name": "Perfect Alexander",
+   "At": 670.0
+  },
+  {
+   "Name": "Divine Judgment",
+   "At": 670.6
+  },
+  {
+   "Name": "The Final Word",
+   "At": 682.0
+  },
+  {
+   "Name": "Optical Sight",
+   "At": 711.0
+  },
+  {
+   "Name": "Fate Calibration alpha",
+   "At": 730.0
+  },
+  {
+   "Name": "Ordained Punishment",
+   "At": 782.0
+  },
+  {
+   "Name": "Fate Calibration beta",
+   "At": 804.0
+  },
+  {
+   "Name": "Ordained Punishment",
+   "At": 880.8
+  },
+  {
+   "Name": "Almighty Judgment",
+   "At": 902.2
+  },
+  {
+   "Name": "Ordained Punishment",
+   "At": 926.6
+  },
+  {
+   "Name": "Almighty Judgment",
+   "At": 947.7
+  },
+  {
+   "Name": "Temporal Prison",
+   "At": 976.0
+  }
+ ],
+ "Phases": [
+  {
+   "Name": "Living Liquid",
+   "BossBaseId": 11335,
+   "BossName": "Living Liquid",
+   "HpMillions": 26.0,
+   "TankSeat": "T1",
+   "BossMainHand": 0,
+   "BossEquipment": [],
+   "BossX": 0,
+   "BossZ": 0,
+   "BossFacing": 0.0,
+   "BossKeepsFacing": false,
+   "BossFollowsTank": false,
+   "AutoAttackId": 0
+  }
+ ],
+ "Script": "replay:tea",
+ "DamageTakenByStatus": {
+  "2941": 6.0
+ },
+ "Mechanics": [
+  {
+   "Enabled": true,
+   "Name": "End of the fight",
+   "MechanicType": 3,
+   "Shape": 0,
+   "Phase": 0,
+   "MechanicDelay": 1062.0,
+   "Attack": 0,
+   "Consequences": [],
+   "PlayerNames": [],
+   "Positions": []
+  }
+ ],
+ "BotPlan": [],
+ "PositionLists": []
+}

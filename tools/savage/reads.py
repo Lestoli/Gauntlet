@@ -40,12 +40,15 @@ def watch(F, p):
         elif k == "cast":
             x, z, f = at_.get(a, (None, None, None)); omen = lib.DRAWN.get(e["id"], [0] * 6)[3]
             if a in shown or omen: see(e["t"], k, (e["id"], None if x is None else (round(x), round(z)), round(e["f"]) % 360), None if x is None else (x, z), e["f"], e.get("on"))
+        elif k == "walk" and a in shown: see(e["t"], k, (p.actors[a]["Base"], round(e["x"]), round(e["z"])), (e["x"], e["z"]), extra=p.actors[a]["Base"])
         elif k in ("icon", "status"): see(e["t"], k, (e["id"], e["who"]), seat=e["who"])
         elif k == "tether": see(e["t"], k, (e["id"], e["a"], e["b"]), seat=e["a"]); seen.append((e["t"], ("other end",), None, None, None, e["b"]))
         elif k == "map": see(e["t"], k, (e["i"], e["val"]))
         elif k in ("zone", "obj"): see(e["t"], k, tuple(sorted((n, round(v) if isinstance(v, float) else v) for n, v in e.items() if n not in ("t", "d", "k") and not isinstance(v, (list, dict)))), (e["x"], e["z"]) if "x" in e else None, e.get("f"))
         elif k == "act":
             info = F.actions.get(str(e["id"])) or {}
+            # A move that hurts nobody is there to be seen: who makes it, or on what.
+            if not info.get("Base") and (a in shown and e["id"] != F.auto or e.get("on") in shown): see(e["t"], k, (e["id"], e.get("on"), *map(round, (at_.get(a) or (0, 0))[:2])), extra=e["id"])
             if info.get("Auto") or not info.get("Base") or info["Base"] > 9e6 or info.get("Bait"): continue
             own = e["x"] == 0 and e["z"] == 0
             x, z = (at_.get(a) or (None, None))[:2] if own else (e["x"], e["z"])

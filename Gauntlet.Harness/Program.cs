@@ -49,7 +49,9 @@ public static class Program
             {
                 var parts = one.Split(':', '-');
                 var (quick, slow) = (float.Parse(parts[1], c), float.Parse(parts[^1], c));
-                killIn[uint.Parse(parts[0])] = [.. Enumerable.Range(0, pulls).Select(i => quick + (slow - quick) * i / Math.Max(1, pulls - 1))];
+                // 11340@3: only in the fourth stretch of the fight.
+                var who = parts[0].Split('@');
+                killIn[(uint.Parse(who[0]), who.Length > 1 ? int.Parse(who[1]) : -1)] = [.. Enumerable.Range(0, pulls).Select(i => quick + (slow - quick) * i / Math.Max(1, pulls - 1))];
             }
         }
         foreach (var w in Arg("--watch", "").Split(',', StringSplitOptions.RemoveEmptyEntries)) Trace.Watch.Add(uint.Parse(w));
@@ -193,12 +195,17 @@ public static class Program
         }
     }
 
-    private static readonly Dictionary<uint, List<float>> killIn = new();
+    private static readonly Dictionary<(uint Base, int Stretch), List<float>> killIn = new();
+    private static List<float>? Fall(uint id) => killIn.GetValueOrDefault((id, Trace.Clock().Segment)) ?? killIn.GetValueOrDefault((id, -1));
 
     private static void Step(float dt)
     {
-        if (GauntletCore.Training is { Armed: true } boss && killIn.TryGetValue(boss.BossBaseId, out var fall) && Trace.Clock().At > 0f)
+        if (GauntletCore.Training is { Armed: true } boss && Fall(boss.BossBaseId) is { } fall && Trace.Clock().At > 0f)
             boss.BotDamage(boss.MaxHp / (double)fall[Math.Min(Trace.Pull, fall.Count - 1)] * dt);
+        // Lesser enemies named there too: over so many seconds from when they come.
+        if (GauntletCore.Training is { Armed: true } others && Trace.Clock().At > 0f)
+            foreach (var id in killIn.Keys.Select(k => k.Base).Distinct())
+                if (Fall(id) is { } over && id != others.BossBaseId && others.HpOf(id) > 0) others.DamageTo(id, (uint)(others.MaxOf(id) / (double)over[Math.Min(Trace.Pull, over.Count - 1)] * dt));
         clock += dt;
         TopUp();
         // Everyone's position twice a second, for reading a run afterwards (never compared).

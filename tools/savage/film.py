@@ -24,6 +24,7 @@ for s_, seg in enumerate(film["Segments"]):      # its stretches end to end
     V = seg["Variants"][0]; ROLLS.append((END, s_, V["Actors"].get("_rolled", {}).get("Name"))); PARTS.append((END, seg["Name"])); WHO.update(V["Actors"])
     for e in V["Events"]:
         if e["t"] < 0 and s_: continue
+        if e["k"] == "cast": e["s"] = min(e["s"], max(0.0, V["Length"] - e["t"]))      # nobody goes on casting into the next stretch
         e["t"] += END; EV.append(e)
     END += V["Length"]
 EV.sort(key=lambda e: e["t"])
@@ -36,7 +37,7 @@ RED, ORANGE, GOLD, VIOLET, WHITE = (1, .32, .3), (1, .55, .15), (1, .86, .42), (
 ROLE = {"T": (.35, .58, 1), "H": (.35, .85, .5), "D": (1, .42, .42)}
 MARKS = [("A", (.95, .3, .3)), ("B", (.95, .8, .25)), ("C", (.3, .65, 1)), ("D", (.75, .45, 1)), ("1", (.95, .3, .3)), ("2", (.95, .8, .25)), ("3", (.3, .65, 1)), ("4", (.75, .45, 1))]
 TOWER = {120: 1, 205: 1, 335: 2, 336: 3, 337: 4, 487: 1}
-NUMBER = {336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1, 335: 2}
+NUMBER = {**{79 + i: i + 1 for i in range(8)}, 336: 1, 337: 2, 338: 3, 339: 4, 437: 5, 438: 6, 439: 7, 440: 8, 334: 1, 335: 2}
 # What the clones, orbs and mirrors are, where the sheets give them no name of their own.
 LOOKS = {16117: ("Light mirror", GOLD, 1.0), 16118: ("Dark mirror", VIOLET, 1.0), 16119: ("Light orb", GOLD, 1.1), 16120: ("Dark orb", VIOLET, 1.1), 16121: ("Cylinder", WHITE, 1.0), 17832: ("Hourglass", (.8, .75, .55), 1.3), 17837: ("Hourglass", (.8, .75, .55), 1.3), 17836: ("Dragon head", (.55, .85, .8), 1.5)}
 # Debuffs worth a badge over whoever holds them: (short name, colour).
@@ -44,7 +45,8 @@ BLUE, GREEN = (.35, .7, 1), (.45, .9, .55)
 LOOKS.update({8160: ("orb", (1, .75, .3), 1.0), 19210: ("", (.45, .85, .8), 1.15), 19211: ("Tear", VIOLET, 1.2)})
 CLONES = {368: (RED, "DEFAM"), 369: (BLUE, "STACK")}      # what a clone's tether will do
 METEORS = {0x1EBF25: ("WIND", (.6, .95, .75)), 0x1EBF26: ("DARK", VIOLET), 0x1EBF27: ("EARTH", (.85, .7, .4)), 0x1EBF28: ("FIRE", (1, .4, .25))}
-HELD = {1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
+HELD = {2222: ("NISI A", GOLD), 2223: ("NISI B", BLUE), 2137: ("NISI C", VIOLET), 2138: ("NISI D", GREEN), 2142: ("WATER", (.3, .55, 1)), 2143: ("THUNDER", GOLD), 1121: ("ALONE", RED), 1122: ("STACK", BLUE), 1123: ("NEAR", GREEN), 1124: ("FAR", ORANGE), 700: ("THROTTLE", RED),
+        2152: ("LED", GOLD), 2153: ("LIGHT", (1, 1, .8)), 2154: ("DRIVEN", VIOLET), 2155: ("DARK", (.5, .35, .8)), 2165: ("PRISON", WHITE), 1664: ("STACK", BLUE), 1665: ("BIG AOE", RED), 1666: ("ROT", VIOLET), 1670: ("DEFECT", GOLD), 1671: ("DOOM", (1, .25, .6)), 1667: ("safe: stack", GREEN), 1668: ("safe: aoe", GREEN), 1669: ("safe: rot", GREEN),
         2455: ("FIRE", ORANGE), 2462: ("ICE", (.6, .9, 1)), 2454: ("STACK", BLUE), 2456: ("EYE", VIOLET), 2460: ("ERUPT", RED), 2461: ("WATER", (.3, .55, 1)), 3263: ("CLAW", (1, .35, .3)), 3264: ("FANG", (.4, .65, 1)), 2463: ("AERO", GREEN), 4174: ("QUIETUS", VIOLET), 4208: ("RETURN", GOLD), 2464: ("RETURN", GOLD), 2452: ("SAVED", GOLD), 4163: ("STUN", WHITE)}
 RADIUS = {2461: 6, 2460: 6, 2463: 15, 1665: 20, 1664: 5, 1666: 5, 2455: 8, 2454: 6}      # shown round the holder over the last two seconds
 HELD.update({3323: ("DARK DOWN", VIOLET), 3364: ("DOOM", (1, .25, .6)), 4164: ("LIGHT DOWN", GOLD), 4766: ("FAR", GREEN), 4767: ("NEAR", VIOLET), 4768: ("DON'T MOVE", (1, .4, .25))})

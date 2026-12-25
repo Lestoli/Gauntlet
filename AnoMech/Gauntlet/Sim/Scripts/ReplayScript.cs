@@ -100,6 +100,7 @@ public sealed class ReplayScript : IFightScript
         public float Radius;                // of what goes off
         public bool Passes;                 // to everyone that hits
         public float Touch;                 // to anyone this near its holder
+        public float Linger;                // ...who stays there this long (0: at once)
         public uint Ward;                   // left on its holder as it runs out, and keeps the next one off...
         public float WardSeconds = 60f;
         public bool WardOnce;               // ...but only one of them
@@ -108,6 +109,7 @@ public sealed class ReplayScript : IFightScript
         public uint[] Cures = [];           // taken off whoever its blast hits
         public uint Lifts;                  // taken off its holder as it runs out
         public uint[] From = [];            // attacks that hand it to whoever they hit
+        public uint[] Not = [];             // not caught by anyone with one of these on (one decree nisi at a time)
     }
 
     // Heads that fly half round the room and go off on the first two they touch: that blast is deadly to anyone without
@@ -319,7 +321,8 @@ public sealed class ReplayScript : IFightScript
     // Thrown back this far, from the caster or from the player it was aimed at, this long after it lands.
     // Wrong: how far it throws someone with Headwind or Tailwind who faces the wrong way (Tailwind
     // must face the source, Headwind away from it). All: it throws everyone, not only those it hits.
-    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; public float Wrong; public bool All; public float Plain; }
+    // Faced: it does not move those who look at its caster.
+    public sealed class KnockInfo { public float Distance = 15f; public string From = "caster"; public float Delay = 0.5f; public float Wrong; public bool All; public float Plain; public bool Faced; }
 
     // A puddle (several arena objects on one spot) that goes off when someone walks into it, its
     // damage shared by everyone standing in it.
@@ -854,7 +857,7 @@ public sealed class ReplayScript : IFightScript
         part.Clear();
         holdFacing = front = null;
         hitAlone.Clear(); burns.Clear();
-        bugs.Clear();
+        bugs.Clear(); close.Clear();
         stood.Clear();
         leashes.Clear(); owners.Clear(); carried.Clear(); anchors.Clear(); burnt.Clear(); cleansing.Clear();
         flying.Clear();
@@ -1120,10 +1123,11 @@ public sealed class ReplayScript : IFightScript
     private SimEnemy? TargetFor(SimPartyNpc bot)
     {
         // Adds first, the oldest kind first; the tank holding the boss stays on it.
-        if (addsUp.FirstOrDefault(a => a.Enemy is { IsActive: true, Targetable: true } && Info(a.Key)?.Pair == true).Enemy is { } twin)
+        if (addsUp.FirstOrDefault(a => a.Enemy is { IsActive: true, Targetable: true } && Info(a.Key)?.Pair == true).Enemy is { } twin
+            && (H.Party().FirstOrDefault(p => p.Handle == bot)?.Slot is "T1" or "T2" || !addsUp.Any(a => a.Enemy is { IsActive: true, Targetable: true } && Info(a.Key)?.Pair != true)))
             return H.Party().FirstOrDefault(p => p.Handle == bot)?.Slot is "T2" or "H2" or "D2" or "D4" ? twin : null;
         if (addsUp.Count > 0 && !(ctx.Aggro() is { } tank && H.Party().FirstOrDefault(p => p.Slot == tank)?.Handle == bot)
-            && addsUp.Where(a => a.Enemy is { IsActive: true, Targetable: true }).Select(a => a.Enemy).FirstOrDefault() is { } add) return add;
+            && addsUp.Where(a => a.Enemy is { IsActive: true, Targetable: true } && Info(a.Key)?.Pair != true).Select(a => a.Enemy).FirstOrDefault() is { } add) return add;
         if (gated.Count < 2 || file == null) return null;
         foreach (var boss in gated)
             if (boss.IsActive && boss.Targetable && file.Gates.TryGetValue($"{boss.BNpcBaseId:X}", out var status) && bot.HasStatus(status))
@@ -1759,6 +1763,9 @@ public sealed class ReplayScript : IFightScript
 
     private string Name(uint id) => file != null && file.Actions.TryGetValue(id.ToString(), out var a) && a.Name.Length > 0 ? a.Name : $"action {id}";
 
+    // The way someone faces: a player's own; a bot's the way the script has it turn (360: north), which its last cast may have undone.
+    private static float Turned(Actor who, Event e) => !who.IsLocal && who.Handle is SimPartyNpc && e.f > 0f ? Rot(e.f) : who.Rotation;
+
     // A hidden caster sent to where a recorded player stood goes to where the player playing that part stands now.
     private (float X, float Z) Follow(Event e, float x, float z)
     {
@@ -1766,6 +1773,12 @@ public sealed class ReplayScript : IFightScript
         if (Marked(e.at) is { } locked) return (locked.X, locked.Z);
         if (e.at != null && Seat(e.at) is { } onSeat)
         {
+            // Behind them, by this much (Cruise Chaser's limit cut).
+            if (e.k == "put" && e.l > 0f)
+            {
+                var back = onSeat.Position - Shapes.Direction(Turned(onSeat, e)) * e.l;
+                return (back.X, back.Z);
+            }
             if (e.a != null) follows[e.a] = onSeat.Slot;
             return (onSeat.Position.X, onSeat.Position.Z);
         }
@@ -1941,7 +1954,7 @@ public sealed class ReplayScript : IFightScript
                 if (e.a != null && toSpawn.FindIndex(x => x.a == e.a) is >= 0 and var queued) toSpawn[queued] = Moved(toSpawn[queued], new Event { x = px, z = pz, f = e.f });
                 else if (Enemy(e.a) is { } mover0)
                 {
-                    var landing = new Placement(Local(px, pz), Rot(e.f));
+                    var landing = new Placement(Local(px, pz), e.l > 0f && Seat(e.at) is { } ahead_ ? Turned(ahead_, e) : Rot(e.f));
                     // A jump there (s: how long the model takes to settle; id: the move that carries it, if none of its own does).
                     // Already over by the start of a run that opens later on: it is simply there.
                     if (e.s <= 0f || baseAt + e.t < startedAt) mover0.SetPosition(landing);
@@ -2131,8 +2144,8 @@ public sealed class ReplayScript : IFightScript
                     H.ObjectControl(lit.Handle, (uint)e.c, (uint)q[0], (uint)q[1], (uint)q[2], (uint)q[3]);
                 break;
             case "walk":
-                // The boss walking somewhere (in from its spawn to the middle at the pull).
-                if ((e.a == null ? ctx.Boss() : Enemy(e.a) ?? ctx.Boss()) is { IsActive: true } walker)
+                // The boss walking somewhere (in from its spawn to the middle at the pull). An add that is dead by then does not send the boss instead.
+                if ((e.a == null ? ctx.Boss() : Enemy(e.a) ?? (file!.Written && e.a != now?.Boss ? null : ctx.Boss())) is { IsActive: true } walker)
                     walker.MoveTo(Local(e.x, e.z), e.s > 0f ? e.s : 6f, Rot(e.f));
                 break;
             case "mark":
@@ -2194,6 +2207,38 @@ public sealed class ReplayScript : IFightScript
                 // Out of time with it still on (Primordial Crust not taken off).
                 if (Seat(e.who) is { Alive: true, Handle: SimCharacter late } lateOne && late.HasStatus((ushort)e.id)) H.Kill(lateOne, e.text ?? "ran out of time");
                 break;
+            // A bot braces itself against what is about to throw it (Arm's Length, Surecast); a player has to do it themselves.
+            case "brace":
+                if (Seat(e.who) is { Alive: true, IsLocal: false, Handle: SimPartyNpc braced } bracing)
+                {
+                    var caster_ = bracing.Slot is "H1" or "H2" or "D4";
+                    braced.UseAction(caster_ ? 7559u : 7548u);
+                    if (!Immune(bracing)) H.ApplyStatus(bracing, caster_ ? 160u : 1209u, 0, 6f, "braced");
+                }
+                break;
+            case "must":
+                Must(e);
+                break;
+            // Walked off by a debuff, whether they like it or not: at someone (v) or away from them, d yalms at walking pace.
+            case "march":
+                if (Seat(e.who) is { Alive: true, Handle: SimCharacter led } marcher && Seat(e.on) is { } beacon && beacon.Slot != marcher.Slot)
+                {
+                    var (own, theirs) = (marcher.Position, beacon.Position);
+                    var gap = Vector2.Distance(Flat(own), Flat(theirs));
+                    var far = e.v ? MathF.Min(e.d, gap) : e.d;
+                    if (far > 0.2f) led.Push((e.v ? own * 2f - theirs : theirs) - Middle, far, far / 6f);
+                }
+                break;
+            // Swallowed (a doll by a tornado): it had better be nearly dead.
+            case "feed":
+                if (Enemy(e.a) is { IsActive: true } meal && Info(e.a) is { } eaten)
+                {
+                    var all = addsUp.Where(x => x.Base == eaten.Base).Sum(x => x.Hp) * 1_000_000f * Math.Clamp(GauntletCore.Store.HpScalePercent, 1f, 1000f) / 100f;
+                    var share = GauntletCore.Training.Armed && all > 0f ? GauntletCore.Training.HpOf(eaten.Base) / all : 0f;
+                    Log($"{e.a} swallowed with {share:P0} left");
+                    if (share > e.s) foreach (var one in H.Party().Where(p => p.Alive)) H.Strike(7, one.Position, 0f, false, [(one, 100f)], e.text ?? "swallowed with too much health");
+                }
+                break;
             case "lbfull":
                 World.Party.LimitBreak.Set(3f);
                 break;
@@ -2254,7 +2299,7 @@ public sealed class ReplayScript : IFightScript
     {
         if (e.a == null || Info(e.a) is not { } info || live.ContainsKey(e.a)) return;
         // The fight's first boss is the one the run already put in.
-        if (e.boss && ctx.Boss() is { IsActive: true } first)
+        if (e.boss && ctx.Boss() is { IsActive: true } first && (segment == 0 || first.BNpcBaseId == info.Base))
         {
             live[e.a] = first;
             // Started part-way in, it is still where the pull puts it: over to where this stretch has it.
@@ -2488,6 +2533,7 @@ public sealed class ReplayScript : IFightScript
 
     // ---- debuffs that spread
     private readonly Dictionary<(string Slot, uint Status), float> bugs = new();
+    private readonly Dictionary<(string From, string To, uint Status), (float From, float Last)> close = new();
     private readonly Dictionary<string, Vector3> stood = new();
     private Bug? BugOf(uint status) => file?.Bugs.FirstOrDefault(b => b.Status == status);
 
@@ -2501,7 +2547,7 @@ public sealed class ReplayScript : IFightScript
                 if (bug.WardOnce) H.RemoveStatus(who, bug.Ward);
                 return;
             }
-            if (bugs.ContainsKey((who.Slot, bug.Status))) return;
+            if (bugs.ContainsKey((who.Slot, bug.Status)) || bug.Not.Any(other => body.HasStatus((ushort)other))) return;
         }
         bugs[(who.Slot, bug.Status)] = Now + seconds;
         H.ApplyStatus(who, bug.Status, 0, seconds, Name(bug.Action));
@@ -2515,7 +2561,17 @@ public sealed class ReplayScript : IFightScript
         {
             if (party.FirstOrDefault(p => p.Slot == key.Slot) is not { Alive: true } holder) { bugs.Remove(key); continue; }
             if (BugOf(key.Status) is not { Touch: > 0f } touching) continue;
-            foreach (var near in party.Where(p => p.Alive && p.Slot != key.Slot && Vector2.Distance(Flat(p.Position), Flat(holder.Position)) <= touching.Touch)) Catch(near, touching, touching.Seconds, false);
+            foreach (var near in party.Where(p => p.Alive && p.Slot != key.Slot && Vector2.Distance(Flat(p.Position), Flat(holder.Position)) <= touching.Touch))
+            {
+                var pair = (key.Slot, near.Slot, key.Status);
+                if (touching.Linger > 0f)
+                {
+                    if (!close.TryGetValue(pair, out var since) || Now - since.Last > 0.25f) since = (Now, Now);
+                    close[pair] = (since.From, Now);
+                    if (Now - since.From < touching.Linger) continue;
+                }
+                Catch(near, touching, touching.Seconds, false);
+            }
         }
         // Everything due at once goes off together: what one hands out does not go off, or save anyone, in the same moment.
         var due = bugs.Where(b => b.Value <= Now).OrderBy(b => b.Value).Select(b => b.Key).ToList();
@@ -2648,6 +2704,35 @@ public sealed class ReplayScript : IFightScript
         wide = on;
         var radius = ctx.Fight.ArenaRadius > 0f ? ctx.Fight.ArenaRadius : 20f;
         World.EnforceArenaBoundary(on ? new AnoMech.Core.Map.CircleArena(radius + 6f) : ctx.Fight.SquareArena ? new AnoMech.Core.Map.SquareArena(radius) : new AnoMech.Core.Map.CircleArena(radius));
+    }
+
+    // What is asked of people at a moment: to be moving or standing still, near or far from each other (s yalms), or to
+    // have something on them. Whoever has not done it dies.
+    private void Must(Event e)
+    {
+        var asked = H.Party().Where(p => p.Alive && (e.hits == null || e.hits.Any(h => Part(h) == p.Slot))).ToList();
+        if (e.n is "still" or "moving")
+        {
+            var stood_ = asked.ToDictionary(p => p.Slot, p => p.Position);
+            After(0.5f, () =>
+            {
+                foreach (var p in H.Party().Where(p => p.Alive && stood_.ContainsKey(p.Slot)))
+                {
+                    var went = Vector2.Distance(Flat(p.Position), Flat(stood_[p.Slot]));
+                    if (e.n == "still" ? went > 0.35f : went < 0.35f) { Log($"{p.Slot} went {went:0.0} yalms: {e.text}"); H.Kill(p, e.text ?? (e.n == "still" ? "moved" : "stood still")); }
+                }
+            });
+            return;
+        }
+        if (e.n == "have") { foreach (var p in asked.Where(p => !H.HasStatus(p, e.id))) H.Kill(p, e.text ?? "without what was asked for"); return; }
+        if (Seat(e.on) is not { } other) return;
+        foreach (var p in asked.Where(p => p.Slot != other.Slot))
+        {
+            var gap = Vector2.Distance(Flat(p.Position), Flat(other.Position));
+            if (other.Alive && (e.n == "near" ? gap <= e.s : gap >= e.s)) continue;
+            Log($"{p.Slot} and {other.Slot} {gap:0.0} yalms apart: {e.text}");
+            H.Kill(p, e.text ?? "too far apart"); if (e.v) H.Kill(other, e.text ?? "too far apart");
+        }
     }
 
     private void Burning()
@@ -2861,7 +2946,7 @@ public sealed class ReplayScript : IFightScript
             After(knock.Delay, () =>
             {
                 foreach (var a in pushed)
-                    if (a.Alive && !Immune(a)) H.Knockback(a, from, WindDistance(a, from, knock));
+                    if (a.Alive && !Immune(a) && !(knock.Faced && Vector3.Dot(Shapes.Direction(a.Rotation), Vector3.Normalize(from - a.Position)) > 0.35f)) H.Knockback(a, from, WindDistance(a, from, knock));
             });
         }
         if (e.front != 0 && main is { Alive: true } foremost)
@@ -3278,7 +3363,7 @@ public sealed class ReplayScript : IFightScript
             // A cleave the bots' tank is about to take where the fight wants it held: it comes that way, wherever they are walking from.
             if (info.AimFirst && area.Kind == "cone" && (holdFacing ?? file.Strat?.TankFacing) is { } heldTo && main is { IsLocal: false, Slot: "T1" or "T2" } && caster == ctx.Boss()
                 && !(e.a != null && castAim.TryGetValue(e.a, out var fixedAim) && Now <= fixedAim.Until)) area = area with { Rotation = Rot(heldTo) };
-            if (file.Knockbacks.TryGetValue(e.id.ToString(), out var kb))
+            if (file.Knockbacks.TryGetValue(e.id.ToString(), out var kb) && !kb.Faced)
             {
                 var fromMain = kb.From == "main" && main != null;
                 knocks.Add(new Knock(MathF.Max(0f, due) + kb.Delay, fromMain ? main!.Position : ThrownFrom(kb, e, caster), kb.Distance,
@@ -3346,7 +3431,7 @@ public sealed class ReplayScript : IFightScript
             // Set for a knockback about to land: it holds still where it stands so the throw lands where it
             // was lined up for, and only moves again once it has been thrown.
             if (knocks.Where(k => k.All || k.Only == bot.Slot || k.Only == null && k.Area is { } ka && Inside(ka, bot.Position)).Select(k => k.Due).DefaultIfEmpty(99f).Min() is var knockIn
-                && knockIn <= 1.2f)
+                && knockIn <= 1.2f && !Immune(bot))
                 braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + knockIn + 0.5f + (zones.Count > 0 ? knocks.Select(k => k.Distance).DefaultIfEmpty(0f).Max() / 18f : 0f));
             if (braced.TryGetValue(bot.Slot, out var bracedTill) && Now < bracedTill)
             {

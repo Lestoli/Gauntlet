@@ -26,6 +26,8 @@ KNOWN = {
     ("m4s1", "Spark"): "the squares are the size BossMod gives, drawn from their middle",
     ("m10s", "Xtreme Spectacular"): "whose line it is and from where has not been seen; the strip left is by the guides",
     ("m11s", "Arcadion Avalanche"): "one side of the split floor, which is where it matters",
+    ("tea", "Hidden Mine"): "three yalms is what sets it off, eight how far the blast is drawn",
+    ("tea", "Temporal Prison"): "the arena's own pieces come up as the prisons (its objects' states)",
     ("p1s", "Spell"): "the cube's own line; the hit goes round whoever has it",
     ("p2s", "Kampeos Harma"): "charges: drawn along the way, hit at the end of it",
     ("p3s", "Ashplume"): "", ("p4s1", "Belone Bursts"): "an orb bursting on whoever walks into it", ("p4s2", "Water III"): "",

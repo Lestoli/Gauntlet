@@ -132,6 +132,7 @@ public sealed unsafe class TrainingBoss
         if (status != 0) gates[baseId] = status;
     }
 
+    public uint MaxOf(uint baseId) => baseId == BossBaseId ? MaxHp : pools.TryGetValue(baseId, out var pool) ? pool.Max : 0u;
     public uint HpOf(uint baseId) => baseId == BossBaseId ? Hp : pools.TryGetValue(baseId, out var pool) ? pool.Hp : 0u;
 
     // Bars that boss to this character: it holds a gate status the character lacks.

@@ -121,7 +121,7 @@ def solve(p, t0, t1, only=None, rounds=10):
     whole = [(e, u) for e, u in floors if e["n"] == "rect" and e.get("l", 0) >= F.radius - 1 and e.get("v")]
 
     # Throws: {when: [(from where, or None with a facing, how far, whom)]}: whoever is thrown goes on from where they land.
-    throws = [(e["t"] + F.knocks[str(e["id"])].get("Delay", 0.3), e, F.knocks[str(e["id"])]) for e in ev if e["k"] == "act" and str(e["id"]) in F.knocks and t0 - 1 <= e["t"] <= t1]
+    throws = [(e["t"] + F.knocks[str(e["id"])].get("Delay", 0.3), e, F.knocks[str(e["id"])]) for e in ev if e["k"] == "act" and str(e["id"]) in F.knocks and not F.knocks[str(e["id"])].get("Faced") and t0 - 1 <= e["t"] <= t1]
 
     def landed(s, P, a, b):
         """Where each of these spots leads to by way of what throws this seat between two moments; None if nothing does."""

@@ -125,6 +125,12 @@ internal sealed unsafe class BattleCharas : IBattleCharas
         common.ModelState = config.ModelState;
         common.ModelScaleId = config.ModelScale;
         common.AnimationState = config.AnimationState;
+        if (config.OwnerId != 0)
+        {
+            common.OwnerId = config.OwnerId;
+            common.ObjectType = config.PetRow;
+            common.SubKind = (byte)BattleNpcSubKind.Pet;
+        }
         if (config.Appearance is { } appearance) WriteAppearance(&packet.Common, appearance);
         if (config.Statuses is { } statuses) WriteStatuses(&packet.Common, statuses);
         return packet;

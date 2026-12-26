@@ -3260,14 +3260,19 @@ public sealed class ReplayScript : IFightScript
         if (results.Count > 0)
             After(HitLands, () =>
             {
-                for (var i = 0; i < results.Count; i++)
+                PartyHealth.Wipe = results.Count(r => r.Member.IsAlive()) == H.Party().Count(p => p.Alive) && results.All(r => r.Amount >= PartyHealth.Read(r.Member).Item2 * 2ul);
+                try
                 {
-                    var (member, amount) = results[i];
-                    if (!member.IsAlive()) continue;
-                    var left = PartyHealth.Lose(member, amount, info.NeverKills);
-                    if (sequence != 0) member.Proxy?.ReceiveEffectResult(sequence, (byte)targets.FindIndex(t => t.Id == member.GameObjectId), left);
-                    if (left == 0) member.Die(e.id, cause);
+                    for (var i = 0; i < results.Count; i++)
+                    {
+                        var (member, amount) = results[i];
+                        if (!member.IsAlive()) continue;
+                        var left = PartyHealth.Lose(member, amount, info.NeverKills);
+                        if (sequence != 0) member.Proxy?.ReceiveEffectResult(sequence, (byte)targets.FindIndex(t => t.Id == member.GameObjectId), left);
+                        if (left == 0) member.Die(e.id, cause);
+                    }
                 }
+                finally { PartyHealth.Wipe = false; }
             });
         // A copy that jumped onto its target stays where it landed.
         if (info.Lands && main is { } leapt && file.Written) caster.MoveTo(leapt.Position - Middle, MathF.Max(20f, Vector3.Distance(caster.Position + Middle, leapt.Position) / 0.45f));

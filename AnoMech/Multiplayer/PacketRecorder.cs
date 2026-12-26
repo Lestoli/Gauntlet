@@ -278,6 +278,8 @@ internal sealed class PacketRecorder
     private IBattleCharaProxy? SpawnNpc(EnemySpawnConfig config, Placement placement, out uint entityId)
     {
         if (realCharas.SpawnBattleNpcFromPacket(config, placement, out entityId) is not { } chara) return null;
+        // Pets: every client puts them out for itself.
+        if (config.OwnerId != 0) return chara;
         if (Recording)
         {
             SimAssets.WarnIfUnknown(SimAssetKind.BNpcBase, config.BNpcBaseId, "NPC spawn");

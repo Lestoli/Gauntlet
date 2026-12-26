@@ -69,6 +69,10 @@ internal static unsafe class GaugeCheck
         gauge->ClassJobId = (byte)job;
         foreach (var s in player.ActiveStatuses.ToList()) player.RemoveStatus(s.StatusId);
         JobActions.ApplyStartingResources(player, new Random(1));
+        var pets = new PetHandler();
+        if (AnoMech.Core.Native.Interfaces.Natives.BattleCharas.LocalPlayer is FakeChara me) me.ClassJob = (byte)job;
+        pets.OnScenarioStart();
+        string petOut = "", petLog = "";
         foreach (var h in handlers) h.OnScenarioStart();
         var now = 0f;
         var known = false;
@@ -79,13 +83,14 @@ internal static unsafe class GaugeCheck
         {
             var e = lines[i];
             var at = float.Parse(e[0], CultureInfo.InvariantCulture) / 1000f;
-            while (now < at) { var dt = Math.Min(0.05f, at - now); now += dt; Count(dt); player.Tick(dt); foreach (var h in handlers) h.OnTick(dt); }
+            while (now < at) { var dt = Math.Min(0.05f, at - now); now += dt; Count(dt); player.Tick(dt); foreach (var h in handlers) h.OnTick(dt); if (job is 27 or 28) Pets(dt); }
             if (e[1] == "c")
             {
                 var action = uint.Parse(e[2]);
                 if (action > 60000) continue;
                 last = $"{Natives.Data.Action(action)?.Name} ({action})";
                 JobActions.Remember(player);
+                if (job is 27 or 28) pets.OnAction(ActionType.Action, action);
                 foreach (var h in handlers) h.OnAction(ActionType.Action, action, 0);
                 foreach (var h in handlers) h.OnTick(0.0001f);
                 pressed = e[0];
@@ -107,6 +112,15 @@ internal static unsafe class GaugeCheck
             }
             // On from what the game had, so each step is judged on its own.
             Take();
+        }
+        if (petLog.Length > 0) Console.WriteLine($"   pets:{petLog}");
+        pets.OnScenarioStart();
+        void Pets(float dt)
+        {
+            pets.OnTick(dt);
+            Plugin.Game.World.Tick(dt);
+            var now2 = Plugin.Game.World.Children.OfType<SimPet>().Where(p => p.IsActive).Select(p => Natives.Data.BNpcName(p.BaseId switch { 1008 => 1398u, 10487 => 8227u, _ => 10261u }) ?? "?").DefaultIfEmpty("none").Aggregate((a, b) => a + "+" + b);
+            if (now2 != petOut) petLog += $" {now:0.0}s {petOut = now2};";
         }
         Console.WriteLine($"{(AnoMech.Core.UserActions.JobId)job}: {steps} gauge updates, {wrong} differ");
         return wrong;

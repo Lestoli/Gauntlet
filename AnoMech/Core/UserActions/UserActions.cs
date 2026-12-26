@@ -29,6 +29,7 @@ public sealed unsafe class UserActions : IUserActions
         new CastTimeHandler(),
         new JobActionHandler(),
         new JobTraitHandler(),
+        new PetHandler(),
         new LimitBreakHandler(),
         new SamuraiStateHandler(),
         new BlackMageStateHandler(),

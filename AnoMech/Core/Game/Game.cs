@@ -235,6 +235,12 @@ public sealed class Game : IDisposable
     {
         if (target == null) return false;
         if (target.Dead) return false;
+        if (Gauntlet.Sim.PartyHealth.Kept(target))
+        {
+            Gauntlet.Sim.PartyHealth.Keep((SimCharacter)target);
+            DiagnosticLog.Warn($"[Game] {target.Role} would have died -- {cause} -- and is kept up (bots never die).");
+            return false;
+        }
 
         DiagnosticLog.Warn(
             $"[Game] Kill: {target.Role} died at ({(target as IPositioned)?.Position.X:F1},{(target as IPositioned)?.Position.Z:F1}) -- {cause}");

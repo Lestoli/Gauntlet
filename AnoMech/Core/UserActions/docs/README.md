@@ -24,8 +24,8 @@ doesn't work. Marks: ✅ works · ⚠️ partial · ❌ not simulated · ➖ not
 | DNC | — |
 | RDM | — |
 | AST | Horoscope's re-press |
-| SCH | Emergency Tactics; the fairy herself is not in the arena |
-| SMN | the summons themselves are not in the arena (their damage is) |
+| SCH | Emergency Tactics |
+| SMN | the big summons are not drawn (their damage is there) |
 | BRD | Repertoire's own 3s countdown is not on the gauge |
 | BLM | MP |
 | the rest | none known |

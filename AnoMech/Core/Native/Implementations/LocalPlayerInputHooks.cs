@@ -187,12 +187,16 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput
         }
     }
 
+    // The refusal being asked about: a LogMessage row.
+    internal static uint Refusal { get; private set; }
+
     private uint ActionStatusDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, bool checkRecastActive, bool checkCastingActive, uint* outOptExtraInfo)
     {
         var native = actionStatusHook.Original(self, actionType, actionId, targetId, checkRecastActive, checkCastingActive, outOptExtraInfo);
         if (native == 0) return native;
         try
         {
+            Refusal = native;
             return AdjustActionStatus?.Invoke(actionType, actionId, checkRecastActive) ?? native;
         }
         catch (Exception e)

@@ -459,6 +459,40 @@ public static unsafe class PlayerKit
                 PartyHealth.Strip(member, KardionStatus);
     }
 
+    // A scholar's faerie looks after the party unasked: Embrace on whoever is lowest, every 3.7 seconds as real ones do,
+    // or Seraph's Seraphic Veil, which leaves a barrier too. Away under Dissipation.
+    private const ushort DissipationStatus = 791;
+    private const float EmbraceEvery = 3.7f, FaerieReach = 30f;
+    private const double EmbracePotency = 180;
+    private static readonly Dictionary<ulong, float> embraceAt = new();
+
+    private static void FaerieHeals(SimWorld world)
+    {
+        if (HealTest.Dummies) return;
+        for (var i = 0; i < 8; i++)
+        {
+            if (world.Party.Get(i) is not { } scholar || scholar is not ISimPartyMember { ClassJob: 28 } || !scholar.IsAlive() || scholar.HasStatus(DissipationStatus)) continue;
+            var key = (ulong)scholar.GameObjectId;
+            if (embraceAt.TryGetValue(key, out var at) && clock < at && at - clock < 10f) continue;
+            embraceAt[key] = clock + EmbraceEvery;
+            SimCharacter? lowest = null;
+            var least = 0.995;
+            for (var j = 0; j < 8; j++)
+            {
+                if (world.Party.Get(j) is not { } member || !member.IsAlive() || Of(member) is var body && (body == null || body->MaxHealth == 0 || body->Health == 0)
+                    || Vector3.Distance(member.Position, scholar.Position) > FaerieReach) continue;
+                var part = body->Health / (double)body->MaxHealth;
+                if (part < least) (lowest, least) = (member, part);
+            }
+            var seraph = AnoMech.Core.UserActions.Jobs.PetHandler.SeraphOut(scholar);
+            AnoMech.Core.UserActions.Jobs.PetHandler.Healed(scholar, seraph);
+            if (lowest == null) continue;
+            var healed = new List<(SimCharacter Member, uint Amount)>();
+            Give(scholar, lowest, seraph ? "Seraphic Veil" : "Embrace", EmbracePotency, HealScale(scholar, lowest, false), healed);
+            if (seraph && healed.Count > 0) AddShield(lowest, "Seraphic Veil", healed[0].Amount, 30f, scholar);
+        }
+    }
+
     // One heal on one member, added to the numbers this action shows.
     private static void Give(SimCharacter healer, SimCharacter member, string name, double potency, double times, List<(SimCharacter Member, uint Amount)> healed)
     {
@@ -506,6 +540,7 @@ public static unsafe class PlayerKit
         if ((actor ?? world.Party.Player) is not { } me) return healed;
         var aimed = Enumerable.Range(0, 8).Select(i => world.Party.Get(i)).FirstOrDefault(m => m != null && (ulong)m.GameObjectId == targetObjectId);
         lastWorld = world;
+        AnoMech.Core.UserActions.Jobs.PetHandler.Ordered(me, actionId);
         var pressed = Natives.Data.ActionName(actionId);
         if (TriggerKits.TryGetValue(pressed, out var waits))
         {
@@ -759,6 +794,7 @@ public static unsafe class PlayerKit
     {
         clock += deltaSeconds;
         ShowKardia(world, deltaSeconds);
+        FaerieHeals(world);
         for (var i = 0; i < 8; i++)
             if (world.Party.Get(i) is { } holder && holder.IsAlive() && shields.TryGetValue((ulong)holder.GameObjectId, out var ending))
                 foreach (var s in ending.Where(s => s.Until <= clock && s.Again > 0 && s.AtEnd > 0))

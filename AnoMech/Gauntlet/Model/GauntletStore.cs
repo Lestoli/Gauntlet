@@ -64,6 +64,8 @@ public sealed class GauntletStore
     public bool ShowPartyOrder;
     // Scales every hit on the party: 100 = as the fight is written.
     public float DamageTakenPercent = 100f;
+    // Bots come out of anything at one point of health at the least; only a hit that takes the whole party (an enrage) kills them.
+    public bool BotsNeverDie = true;
     // Fights played back from a recording: hit the seats the recording has hit, wherever anyone stands.
     public bool ReplayHitsAsRecorded;
     // Other players' sounds (the bots' battle voices and hurt yells) off while a fight runs.

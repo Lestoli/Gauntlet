@@ -207,6 +207,8 @@ public sealed class GauntletWindow : Window, IDisposable
         var taken = Store.DamageTakenPercent;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputFloat("Damage the party takes, % of the fight's own##gauntlettaken", ref taken)) { Store.DamageTakenPercent = Math.Clamp(taken, 0f, 1000f); changed = true; }
+        var kept = Store.BotsNeverDie;
+        if (ImGui.Checkbox("Bots never die (they stay up at 1 HP; an enrage still takes everyone)##gauntletkept", ref kept)) { Store.BotsNeverDie = kept; changed = true; }
         var asRecorded = Store.ReplayHitsAsRecorded;
         if (ImGui.Checkbox("Recorded fights: hit whoever the recording has hit, wherever they stand (off = you have to dodge)##gauntletasrecorded", ref asRecorded)) { Store.ReplayHitsAsRecorded = asRecorded; changed = true; }
         var shuffle = Store.ReplayShuffleSeats;

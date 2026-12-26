@@ -113,6 +113,8 @@ public static class Program
         var presets = Gauntlet.Sim.CustomZone.Presets;
         for (var i = 0; i < presets.Count; i++)
             if (presets[i].TerritoryId == fight.TerritoryId && fight.TerritoryId != 0) settings.Arena = i;
+        // Off, so that a test shows who would have died; --kept for the plugin's own way.
+        store.BotsNeverDie = args.Contains("--kept");
         store.DamageTakenPercent = float.Parse(Arg("--taken", easy ? "70" : "100"), System.Globalization.CultureInfo.InvariantCulture);
         // Start part way in (a later phase), as the window's start slider does.
         store.ReplayStartAt = float.Parse(Arg("--start", "0"), System.Globalization.CultureInfo.InvariantCulture);

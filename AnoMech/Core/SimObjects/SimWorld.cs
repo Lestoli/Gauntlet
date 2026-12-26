@@ -102,6 +102,14 @@ public sealed class SimWorld : ISimObject, IDisposable
         return enemy;
     }
 
+    // A party member's pet, gone with the run like any enemy.
+    public SimPet? SpawnPet(SimCharacter owner, uint baseId, uint nameId, byte petRow)
+    {
+        var pet = SimPet.Spawn(owner, baseId, nameId, petRow, this);
+        if (pet != null) children.Add(pet);
+        return pet;
+    }
+
     // A bot that belongs to no party seat, gone with the run like any enemy.
     public SimPartyNpc? SpawnBystander(PartyMemberPreset preset, Placement placement)
     {

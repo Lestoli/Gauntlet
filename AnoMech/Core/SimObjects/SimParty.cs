@@ -131,7 +131,11 @@ public sealed class SimParty : ISimObject
     // Kills every alive member with the given cause. Raidwide wipe primitive
     // used by mechanics whose failure is unsurvivable.
     public void WipeAllPlayers(uint actionId, string? explanation = null)
-        => ForEachActive(m => { if (m.IsAlive()) m.Die(actionId, explanation); });
+    {
+        Gauntlet.Sim.PartyHealth.Wipe = true;
+        try { ForEachActive(m => { if (m.IsAlive()) m.Die(actionId, explanation); }); }
+        finally { Gauntlet.Sim.PartyHealth.Wipe = false; }
+    }
 
     // The seats people play: this client's own, and the other players' puppets.
     internal IEnumerable<SimCharacter> Players() => AllMembers().Where(m => m is SimPlayer or SimNetworkPuppet);

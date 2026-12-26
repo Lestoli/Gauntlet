@@ -120,7 +120,7 @@ internal sealed class PeerNatives
     {
         public IBattleCharaProxy LocalPlayer => natives.LocalPlayer;
 
-        // A peer's sim spawns no NPC of its own: every one is the host's.
+        // A peer's sim spawns no NPC of its own but the party's pets: every other one is the host's.
         public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
         {
             if (natives.adoptingCharacter is { } adopted)
@@ -128,6 +128,7 @@ internal sealed class PeerNatives
                 entityId = adopted.EntityId;
                 return new PeerProxy(adopted.Chara, PeerSeat.Silent, natives.OnStatusGained);
             }
+            if (config.OwnerId != 0) return natives.RealCharas.SpawnBattleNpcFromPacket(config, placement, out entityId);
             entityId = 0;
             DiagnosticLog.Warn($"[Multiplayer] Peer: refused a local spawn of BNpcBase {config.BNpcBaseId} -- the host spawns every NPC.");
             return null;

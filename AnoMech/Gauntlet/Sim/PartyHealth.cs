@@ -46,10 +46,23 @@ public static unsafe class PartyHealth
         // A hit that only ever hurts (a gaze's damage, say) leaves at least one point.
         if (neverKills && chara->Health > 0 && amount >= chara->Health) amount = chara->Health - 1;
         var left = chara->Health > amount ? chara->Health - amount : 0;
-        if (left == 0 && chara->Health > 0 && PlayerKit.Undying(member)) left = 1;
+        if (left == 0 && chara->Health > 0 && (PlayerKit.Undying(member) || Kept(member))) left = 1;
         chara->Health = left;
         if (amount > 0 && left > 0) PlayerKit.OnHurt(member);
         return left;
+    }
+
+    // A blow meant for everybody and more than anyone could live through (an enrage, a check failed) is under way.
+    public static bool Wipe;
+
+    // A bot that stays up whatever hits it.
+    public static bool Kept(object member) => !Wipe && member is SimPartyNpc && GauntletCore.Store.BotsNeverDie;
+
+    // Left standing at one point of health.
+    public static void Keep(SimCharacter member)
+    {
+        var chara = Of(member);
+        if (chara != null && chara->Health == 0) chara->Health = 1;
     }
 
     // Whole again (a healer's limit break).

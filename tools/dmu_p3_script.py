@@ -24,7 +24,7 @@ SELF = 0x40000000      # stands for the object's own id: the simulator puts this
 ENTROPY, FLUID, HEAD, TAIL = 1600, 1601, 1602, 1603
 CRUST, FIRST, SECOND, THIRD, ACCRETION = 5454, 3004, 3005, 3006, 1604
 RUN = 6.2
-HEALTH = 28.0      # each; really 37.553, which takes more than a party of bots does
+HEALTH = 27.0      # each; really 37.553, which takes more than a party of bots does
 
 
 def direction(deg):

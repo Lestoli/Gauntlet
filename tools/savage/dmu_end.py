@@ -288,4 +288,4 @@ for a, n in {47764: "Mystery Magic", 47765: "Blizzard III Blowout", 50654: "Thru
              49743: "Catastrophic Choice", 47931: "Stray Apocalypse", 47934: "Stray Entropy"}.items(): FIGHT.info(a, n, 0, dict(Kind="none"))
 
 
-PARTS = [(FIGHT.part("Kefka Says", 0x482B, "Kefka", 134.0, (0, 0), hp=27.5), says), (FIGHT.part("Kefka, last form", 0x4C37, "Kefka", 243.0, (0, 0), auto=0, hp=47.5, killed=True), last)]
+PARTS = [(FIGHT.part("Kefka Says", 0x482B, "Kefka", 134.0, (0, 0), hp=26.3), says), (FIGHT.part("Kefka, last form", 0x4C37, "Kefka", 243.0, (0, 0), auto=0, hp=47.5, killed=True), last)]

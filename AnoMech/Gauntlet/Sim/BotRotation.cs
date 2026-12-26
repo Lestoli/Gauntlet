@@ -175,7 +175,7 @@ public static class BotRotation
     public static Func<float, IEnumerable<(float Lands, Gauntlet.Model.MechanicDef Hit)>>? ExtraUpcoming;
 
     private static float partyHitIn = float.MaxValue, tankHitIn = float.MaxValue, sinceLook = 1f;
-    private static double partyHit;
+    private static double partyHit, partyHitSum;
     private static bool? partyHitMagic;
     private static bool partyHitOnSome;
     private static readonly double[] tankHit = new double[2];
@@ -197,6 +197,8 @@ public static class BotRotation
         tankHitSeat = -1;
         Array.Fill(tankIn, float.MaxValue);
         Array.Fill(soloIn, float.MaxValue);
+        partyHitSum = 0;
+        var everyone = new List<(float Lands, double Hit)>();
         if (Runner is not { } runner) return;
         foreach (var (lands, m) in runner.Upcoming(6f).Concat(ExtraUpcoming?.Invoke(6f) ?? []))
         {
@@ -215,9 +217,9 @@ public static class BotRotation
                     if (lands < tankHitIn) (tankHitIn, tankHitSeat) = (lands, seat);
                 }
             }
-            else if (names.Count == 1 && m.BaseDamage > 0 && Array.IndexOf(SoloSeats, names[0]) is >= 2 and var solo)
+            else if (names.Count == 1 && (m.BaseDamage > 0 || m.DamagePercent >= 20f) && Array.IndexOf(SoloSeats, names[0]) is >= 2 and var solo)
             {
-                if (lands < soloIn[solo]) (soloIn[solo], soloHit[solo]) = (lands, m.BaseDamage);
+                if (lands < soloIn[solo]) (soloIn[solo], soloHit[solo]) = (lands, m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(m.DamagePercent, false));
             }
             else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 60_000) && lands < partyHitIn)
             {
@@ -226,7 +228,11 @@ public static class BotRotation
                 partyHitMagic = m.Magic;
                 partyHitOnSome = m.OnSome;
             }
+            if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 60_000))
+                everyone.Add((lands, m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(m.DamagePercent, false)));
         }
+        // What they need the health for: the next one and any right behind it, before there is time to heal in between.
+        partyHitSum = everyone.Where(h => h.Lands >= partyHitIn && h.Lands < partyHitIn + 2f).Sum(h => h.Hit);
     }
 
     // ---- The plan for every tank buster the fight still has (TankPlan), worked out off the game's thread.
@@ -994,7 +1000,7 @@ public static class BotRotation
     {
         if (!(partyHitIn > from && partyHitIn < to)) return false;
         for (var seat = 2; seat < 8; seat++)
-            if (world.Party.Get(seat) is { } member && PartyHealth.Read(member) is var (health, max) && health < max * 0.97 && PartyHealth.Lethal(world, seat, partyHit, partyHitMagic)) return true;
+            if (world.Party.Get(seat) is { } member && PartyHealth.Read(member) is var (health, max) && health < max * 0.97 && PartyHealth.Lethal(world, seat, Math.Max(partyHit, partyHitSum), partyHitMagic)) return true;
         return false;
     }
 
@@ -1004,6 +1010,8 @@ public static class BotRotation
         if (hurt.Count == 0) return false;
         // Whoever is about to die comes first, then a party that is not full for what is about to land.
         if ((Doomed(world, 0.6f, 4f) ?? Aimed(world, 0.6f, 4f)) is { } first && (Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) ?? Ready(bot.ClassJob, heals.SingleAbility, s, now)) is { } save) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
+        // Anyone nearly gone is not left for the next hit to finish.
+        if (hurt[0].Share < 0.35 && Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } urgent) { Use(world, boss, bot, -1, s, urgent, hurt[0].Member.GameObjectId, now); return true; }
         if (Short(world, 0.6f, 4f) && Ready(bot.ClassJob, heals.PartyAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } top) { Use(world, boss, bot, -1, s, top, bot.GameObjectId, now); return true; }
         var many = hurt.Count(m => m.Share < 0.8) >= 3;
         if (many && Ready(bot.ClassJob, heals.PartyAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } wide) { Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now); return true; }
@@ -1017,13 +1025,15 @@ public static class BotRotation
         if (hurt.Count == 0) return false;
         var job = bot.ClassJob;
         if ((Doomed(world, 1.8f, 5f) ?? Aimed(world, 1.8f, 5f)) is { } first && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var save and not 0) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
+        // One or two nearly gone with the rest all right: them first.
+        if (hurt[0].Share < 0.3 && hurt.Count(m => m.Share < 0.6) <= 2 && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var last and not 0) { Use(world, boss, bot, -1, s, last, hurt[0].Member.GameObjectId, now); return true; }
         if (Short(world, 1.8f, 5f) && heals.Party.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var top and not 0) { Use(world, boss, bot, -1, s, top, bot.GameObjectId, now); return true; }
         if (hurt.Count(m => m.Share < 0.7) >= 3 && heals.Party.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var wide and not 0)
         {
             Use(world, boss, bot, -1, s, wide, bot.GameObjectId, now);
             return true;
         }
-        if (hurt[0].Share < 0.55 && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var one and not 0)
+        if (hurt[0].Share < (JobStats.IsTank(JobStats.JobOf(hurt[0].Member)) ? 0.65 : 0.55) && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var one and not 0)
         {
             Use(world, boss, bot, -1, s, one, hurt[0].Member.GameObjectId, now);
             return true;

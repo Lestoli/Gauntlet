@@ -345,6 +345,12 @@ class Twintania(Pull):
         for e in self.ev:
             if e["k"] in ("octl", "unobj") and str(e["a"]).startswith(("0.0:F", "0.0:W")) and e["t"] > left: e["t"] = round(left if e["k"] == "octl" else left + 0.3, 2)
         self.length = round(hf + 16.2, 2)
+        # No swing on top of Death Sentence: there is a moment to heal the tank in between.
+        sentences = [e["t"] for e in self.ev if e["k"] == "act" and e["id"] == 9897]
+        for e in self.ev:
+            if e["k"] == "act" and e["id"] == 9895:
+                for s in sentences:
+                    if 0.0 <= e["t"] - s < 1.8: e["t"] = round(s + 1.8, 2)
         self.ev.sort(key=lambda e: e["t"])
 
 
@@ -1332,7 +1338,7 @@ class Heavensfall(Pull):
         self.E(33.4, "hold", v=True, f=0.0)
         self.E(33.65, "tg", a=BP, v=True)
         for seat in ALL:
-            self.spot(32.35, seat, MT_SPOT if seat == "T1" else BEHIND, 61.3, hold=True)
+            self.spot(32.4, seat, MT_SPOT if seat == "T1" else BEHIND, 61.3, hold=True)
         self.E(34.83, "act", a=HF_TWIN, id=9900, x=0.0, z=0.0, f=0.0, on=fb_target, hits=list(NONTANK))
         self.E(36.95, "ctl", a=HF_TWIN, c=407, p=[7738, 0, 0, 0])
         self.E(33.74, "cast", a=BP, id=9942, s=5.7, f=0.0)
@@ -1835,7 +1841,7 @@ class Golden(Pull):
 
 
 def actors_golden():
-    a = {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 3.9}, PHX: {"Base": 8169, "Name": "Phoenix", "Hidden": False, "First": 33.0}}
+    a = {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 3.75}, PHX: {"Base": 8169, "Name": "Phoenix", "Hidden": False, "First": 33.0}}
     for i in range(1, 25): a[GH(i)] = {"Base": 6358, "Name": "Bahamut Prime", "Hidden": True, "First": 0.0, "Radius": 0.0}
     return a
 

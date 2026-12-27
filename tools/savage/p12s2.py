@@ -4,6 +4,7 @@ from lib import *
 
 HOME = {"T1": (-3, -9), "T2": (3, -9), "D1": (-5, -7), "D2": (5, -7), "H1": (-5, 5), "H2": (5, 5), "D3": (-9, 3), "D4": (9, 3)}
 FIGHT = Fight("p12s2", "P12S Part 2 - Pallas Athena", 1154, 0x3F35, "Pallas Athena", 528.0, center=(100.0, 95.0), square=True, auto=34424, start=(0, -22), homes=HOME)
+FIGHT.bane = {33603: [3576], 33604: [3577]}      # the same colour twice
 C0 = (0.0, -5.0)          # the middle of what is left when she comes down to their size
 ADD = 0x3F36
 
@@ -97,8 +98,8 @@ def pull(p):
     p.status(241.6, [W[2], W[3], E_[2], E_[3]], 3593, 30.0, par=1); p.status(241.6, [W[0], E_[0]], 3576 if lt else 3577, 14.0)
     for n, t in enumerate((254.9, 260.0, 265.0)):
         for g, x in ((W, -12), (E_, 12)):
-            duo = [(g[:2], (x, 0))] if n == 0 else [((g[0], g[2]), (x, -7)), ((g[1], g[3]), (x, 7))] if n == 1 else [((g[1], g[2]), (x, -7)), ((g[0], g[3]), (x, 7))]
-            for k, (two, q) in enumerate(duo): col = (lt + n + k) % 2; e = p.enemy(t - 5.5, f"PG{n}{k}{x}", ADD, "Hemitheos", *q, until=t + 0.6); p.tower(t, 33603 + col, *q, 3.0, two, s=5.0, name="Umbral Advent" if col == 0 else "Astral Advent", base=150); p.camp(t - 0.1, [(two, q)], t + 0.2); p.status(t + 0.2, two, 3576 + (1 - col), 6.0)
+            duo = [(g[:2], (x, 0))] if n == 0 else [(g[:2], (x, -7)), (g[2:], (x, 7))]
+            for k, (two, q) in enumerate(duo): col = (lt + n + k) % 2; e = p.enemy(t - 5.5, f"PG{n}{k}{x}", ADD, "Hemitheos", *q, until=t + 0.6); p.tower(t, 33603 + col, *q, 3.0, two, s=5.0, name="Umbral Advent" if col == 0 else "Astral Advent", base=150); p.camp(t - 0.1, [(two, q)], t + 0.2); p.status(t + 0.2, two, 3576 + col, 6.0)
             if n == 0: p.camp(t - 0.1, [(g[2:], (x, 9))])
     for i, s in enumerate(TANKS): e = p.enemy(266.5, f"FF{i}", 0x3F3A, "Forbidden Factor", -10 + 20 * i, 0, until=278.0); p.tether(268.0, e, s, 84, 9.4)
     p.spread(277.4, 33607, TANKS, 20.0, name="Factor In", base=900); p.go(277.3, {"T1": (-19, 14), "T2": (19, 14)}); p.camp(277.3, [(HEALS + DPS, (0, -12))]); grasp(p, 281.6)

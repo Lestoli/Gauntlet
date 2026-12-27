@@ -521,7 +521,7 @@ def perfect(p):
 
 
 FIGHT.part_name, FIGHT.killed = "Living Liquid", True; FIGHT.hp = 26.0
-FIGHT.soaks["18512"] = dict(Assigned=True, Count=3, Max=3, Unsoaked=9999)      # Enumeration: three, no more and no fewer
+FIGHT.soaks["18512"] = dict(Assigned=True, Count=3, Max=3, Unsoaked=9999, Inside=True)      # Enumeration: three, or whoever is in it dies
 PARTS = [(FIGHT, liquid),
          (FIGHT.part("Cruise Chaser and Brute Justice", JUSTICE, "Brute Justice", 232.0, auto=18811, hp=27.4), robots),
          (FIGHT.part("Alexander Prime", PRIME, "Alexander Prime", 222.0, auto=18812, hp=90.0, killed=False), prime),

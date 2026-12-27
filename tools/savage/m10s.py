@@ -133,6 +133,7 @@ def pull(p):
     p.say_cast(67.7, 46530, 4.3); on = p.one(HEALS); p.icon(63.0, on, 666); a = r.randrange(0, 360, 45)
     for n, t in enumerate((68.4, 70.8, 73.2)):
         x, z = at(a, -9 + 9 * n); p.stack(t, 46531, on, ALL, 6.0, name="Pyrotation", base=900); p.camp(t, [(ALL, (x, z))], t + 0.2)
+        if n == 2: p.camp(t + 2.2, [(ALL, at(a + 90, 9.0))], t + 5.5)      # off the last of them at once
         puddle(p, t, f"py{n}", "circle", x, z, 6.0, d=5.0, obj=0x1EBF32)
     dare(p, 82.5, False)
 

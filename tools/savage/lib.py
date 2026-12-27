@@ -272,7 +272,7 @@ class Pull:
         if s and by == self.boss: self.busy.append((hit - s, hit + 0.6))
         own = by is not None or mark is not None
         g = list(gives or []) + ([(DDOWN, 20.0)] if dd and base else [])
-        self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, spin=spin, gives=self.g("T1", g), hits=hits,
+        return self.E(hit, "act", a=who, id=aid, x=0 if own else self.X(x), z=0 if own else self.Z(z), f=f, keep=keep, like=like, spin=spin, gives=self.g("T1", g), hits=hits,
                at=f"mark:{mark}" if mark else None)
 
     def save(self, t, seats, d, vfx=1013):
@@ -597,6 +597,14 @@ class Pull:
 
     def finish(self):
         F = self.F
+        # What an attack does to whoever has a debuff on, or lacks one, and what it takes off them: {attack: [debuffs]}.
+        for aid, sid in getattr(F, "takes", {}).items():
+            if str(aid) in F.actions: F.actions[str(aid)]["Takes"] = sid
+        for aid, share in getattr(F, "apart", {}).items():
+            if str(aid) in F.actions: F.actions[str(aid)]["Apart"] = share
+        for field in ("Bane", "Only", "Purge", "Wreck", "Kills"):
+            for aid, ids in getattr(F, field.lower(), {}).items():
+                if str(aid) in F.actions: F.actions[str(aid)][field] = list(ids)
         # Shared by too few: a debuff each (fight.short: the debuff, and how many each attack is for).
         for aid, n in getattr(F, "short", (0, {}))[1].items():
             if str(aid) in F.actions: F.actions[str(aid)].update(Need=n, Short=F.short[0])

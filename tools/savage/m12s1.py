@@ -3,6 +3,7 @@ from lib import *
 
 HOME = {"T1": (-4, -6), "T2": (4, -6), "D1": (-7, -4), "D2": (7, -4), "H1": (-6, 5), "H2": (6, 5), "D3": (-10, 1), "D4": (10, 1)}
 FIGHT = Fight("m12s1", "M12S Part 1 - the Lindwurm", 1327, 0x4AFB, "Lindwurm", 440.0, square=True, auto=46291, start=(0, -22), begin=12.0, homes=HOME)
+FIGHT.purge = {46237: [4763]}; FIGHT.fatal = {4763: dict(Why="Rotting Flesh was not purged")}      # the sweep has to hit them
 
 
 def fixer(p, t): p.raid(t, 46295, 5.0, 380, "The Fixer")

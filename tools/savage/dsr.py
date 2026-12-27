@@ -617,6 +617,7 @@ def dragonking(p):
 FIGHT.knock_off = [26820]
 FIGHT.trade = dict(A=CLAW, B=FANG, Lock=2777, Touch=1.0, Seconds=3.0, LineA=52, LineB=51, ToA=BOSS, ToB="0.0:RE")
 FIGHT.part_name, FIGHT.killed = "Ser Adelphel and Ser Grinnaux", True; FIGHT.hp = 16.0
+FIGHT.apart = {27970: 0.03, 27972: 0.03}      # Akh Afah: the two dragons within three hundredths of each other
 PARTS = [(FIGHT, knights),
          (FIGHT.part("Ser Charibert", 0x313B, "Ser Charibert", 46.0, auto=0, hp=20.0, killed=False, wears=DRESS["CH"]), charibert),
          (FIGHT.part("King Thordan", 0x313C, "King Thordan", 194.0, auto=25531, hp=44.0, radius=21.0, square=False, wears=THORDAN), thordan),

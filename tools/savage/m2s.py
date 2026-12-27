@@ -3,6 +3,8 @@ import math
 from lib import *
 
 FIGHT = Fight("m2s", "M2S - Honey B. Lovely", 1228, 0x422D, "Honey B. Lovely", 610.0, auto=37320, start=(0, 0))
+FIGHT.contacts = [dict(A=3932, B=3933, Same=True, Action=37291)]                                # Rotten Heart: the two of a pair, touching
+FIGHT.fatal = {3932: dict(Why="Beeloved Venom ran out"), 3933: dict(Why="Beeloved Venom ran out")}
 HEART = [3922, 3923, 3924, 3925, 3926]
 OUT, IN, CROSS, FAN = circle(7), donut(7, 30), cross(30, 14), cone(30, 45)
 
@@ -217,8 +219,7 @@ def pull(p):
         p.tether(515.2, a, b, 224, ends[n] - 5.5 - 515.2)
         # They touch once the raidwide before theirs has been healed.
         t = ends[n] - 6.0
-        p.camp(t, [((a, b), (0, 6))]); p.raid(t + 0.6, 37291, 0, 200, "Big Burst")
-        p.unstatus(t + 0.7, [a], 3932); p.unstatus(t + 0.7, [b], 3933)
+        p.camp(t, [((a, b), (0, 6))], t + 0.8, exact=True); p.F.info(37291, "Big Burst", 200, circle(100.0, Centre="caster"))      # (as they touch: CONTACTS)
         rest = [s for pr in pairs[n + 1:] for s in pr]
         p.go(t, {s: at(i * 60 + 200, 12.0) for i, s in enumerate(rest)})
         p.raid(ends[n], 37251, 5.0, 330, "Call Me Honey")

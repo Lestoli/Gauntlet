@@ -2,6 +2,8 @@
 from lib import *
 
 FIGHT = Fight("m3s", "M3S - Brute Bomber", 1230, 0x42C6, "Brute Bomber", 677.0, radius=15.0, square=True, auto=39554, start=(0, 0))
+FIGHT.contacts = [dict(A=4020, Spark=0x42CA, Action=37875, Touch=1.5)]                          # a spark takes Bombarium off whoever walks into it
+FIGHT.fatal = {4020: dict(Why="Bombarium went off")}
 HALFROOM = rect(70, 34)
 
 
@@ -177,17 +179,17 @@ def pull(p):
     order = p.mix(SUP[:2] + DPS[:2]) + p.mix(SUP[2:] + DPS[2:])
     first = order[:4]
     p.status(303.2, order[:4], 4020, 25.0); p.status(303.2, order[4:], 4020, 47.0)
+    # Between two sparks' ways until it is their turn, so as not to take another's.
+    p.go(304.5, {s: at(45 * i + 22.5, 10.5) for i, s in enumerate(order)}, 345.0)
     for i, s in enumerate(order):
         t = 307.0 + 5.4 * i
         a = i * 45
         x, z = at(a, 14.5 if i % 2 == 0 else 18.0)
-        w = p.enemy(300.0, f"SPARK{i}", 0x42CA, "Sinister Spark", x, z, until=t + 0.3)
+        w = p.enemy(300.0, f"SPARK{i}", 0x42CA, "Sinister Spark", x, z, until=t + 1.8)
         hx, hz = at(a, 6.0)
         p.move(303.5, w, hx, hz, a + 180, speed=max(0.3, math.hypot(x - hx, z - hz) / (t - 303.5)))
-        p.go(t, {s: (hx, hz)}, t + 0.2)
-        p.F.info(37875, "Mana Explosion", 190, circle(100, Centre="caster"))
-        p.E(t, "act", a=w, id=37875, x=0, z=0, f=0.0, hits=list(ALL))
-        p.unstatus(t + 0.2, [s], 4020)
+        p.go(t - 0.3, {s: (hx, hz)}, t + 0.6, exact=True)
+        p.F.info(37875, "Mana Explosion", 165, circle(100, Centre="caster"))
     sandwich(p, 353.7, 6)
     p.say_cast(370.8, 37927, 4.0)
     p.mark(382, "Bombarian Special")

@@ -8,6 +8,7 @@ from lib import *
 
 T = 3000.0
 FIGHT = Fight("m12s2", "M12S Part 2 - Lindwurm II", 1327, 0x4B02, "Lindwurm II", 554.0, auto=46367, start=(0, 0))
+FIGHT.fatal = {4769: dict(Why="was hit with Mutation alpha on", If="spared"), 4771: dict(Why="was not hit with Mutation beta on", If="struck")}
 HALF = cone(40, 180)
 CLONE = 0x4B04
 
@@ -101,14 +102,18 @@ def pull(p):
         p.camp(t + 0.5, [(G1, side[0]), (G2, side[1])], t + 1.3); was = side
 
     p.mark(180, "Blood Mana")
-    p.say_cast(183.8, 46341, 3.0); alpha, beta = p.role(); p.status(184.2, alpha, 4769, 47.0); p.status(184.2, beta, 4771, 47.0); p.say_cast(190.0, 46331, 3.0)
+    p.say_cast(183.8, 46341, 3.0); alpha, beta = p.mix([list(G1), list(G2)]); p.status(184.2, alpha, 4769, 17.9); p.status(184.2, beta, 4771, 17.9); p.say_cast(190.0, 46331, 3.0)
     for i, x in enumerate((-12, 12)): p.enemy(193.3, f"BH{i}", 0x4B05, "Mana Sphere", x, 0, until=226.0); [p.show(u, 46332, by=f"0.0:BH{i}") for u in (217.7, 222.7)]
     orbs = [0x4B06, 0x4B07, 0x4B08, 0x4B09]
     sets = [p.mix(range(4))[:2], p.mix(range(4))[:2]]
     # What each black hole swallows is what comes back out of it, first one then the other.
     for i, x in enumerate((-12, 12)):
         for k in (0, 1): m = p.enemy(193.7, f"MS{i}{k}", orbs[sets[k][i]], "Mana Sphere", x * 0.4, -12 + 24 * k, until=205.4 + 3.0 * k); p.show(194.1, 46333, by=m); p.move(198.0, m, x, 0, 0, speed=3.2); p.show(204.1 + 3.0 * k, 46335, by=m)
-    p.stack(200.7, 46334, alpha[0], alpha, 5.0, name="Bloody Burst"); p.stack(200.7, 46334, beta[0], beta, 5.0, name="Bloody Burst"); p.camp(200.7, [(alpha, (0, -8)), (beta, (0, 8))])
+    # Alpha is death to whoever is hit while it is on them, beta to whoever is not: two orbs burst on those with beta, their
+    # tank's in the north and the other three's in the south; then the two change over, and the wave is for the other four.
+    bt = [s for s in beta if s in TANKS][0]; three = [s for s in beta if s != bt]
+    p.stack(200.7, 46334, bt, [bt], 5.0, name="Bloody Burst", base=390); p.stack(200.7, 46334, three[0], three, 5.0, name="Bloody Burst", base=390); p.camp(200.7, [([bt], (0, -10)), (three, (0, 10)), (alpha, (0, 0))], 201.2, exact=True)
+    p.status(202.6, beta, 4769, 28.6); p.status(202.6, alpha, 4771, 28.6)
     p.raid(202.2, 46343, 0, 160, "Dramatic Lysis")
     p.say_cast(216.7, 46336, 3.0)
     def shapes(k, x, f): return {0: [(46337, circle(8), x, 0, 0)], 1: [(46338, donut(5, 60), x, 0, 0)], 2: [(46339, cone(40, 120), x, 0, f), (46339, cone(40, 120), x, 0, f + 180)], 3: [(46340, cone(40, 120), x, 0, f + 90), (46340, cone(40, 120), x, 0, f + 270)]}[k]
@@ -120,7 +125,9 @@ def pull(p):
     for h in hz: p.aoe(h[0], h[5], h[1], h[2], h[3], h[4], name="Blood Wakening", base=300)
     follow(p, path or [])
     near = p.coin(); p.cast(227.6, 46379 if near else 46380, 5.0)
-    for g, d in zip((["T1", "H1", "D1"], ["T2", "D2", "D4"], ["H2", "D3"]), (0, 120, 240)): p.stack(228.8, 46381, g[0], g, 6.0, name="Wailing Wave", base=540); p.camp(228.8, [(g, at(d, 9.0))])
+    # A wave each on whoever is nearest or farthest, shared by the four with beta; the others keep clear of it.
+    p.F.info(46381, "Wailing Wave", 720, circle(6, Centre="target"), Split=True); p.F.ranged["46381"] = dict(From="boss", Order=["near"], With=[], Shuffle=False)
+    p.stack(228.8, 46381, alpha[0], alpha, 6.0, name="Wailing Wave", base=720, by=BOSS); [e for e in p.ev if e["k"] == "act" and e["id"] == 46381][-1]["pick"] = "near" if near else "far"; p.camp(228.6, [(alpha, (0, 5.0 if near else 15.0)), (beta, (0, -15.0 if near else -5.0))], 229.2, exact=True)
     p.raid(231.8, 46343, 0, 160, "Dramatic Lysis"); p.raid(235.8, 46376, 5.0, 380, "Arcadia Aflame"); sobat(p, 245.6); p.move(260.7, BOSS, 0, 0)
 
     idyllic.dream(p, 260.0)

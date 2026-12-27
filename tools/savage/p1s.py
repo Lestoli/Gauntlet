@@ -2,6 +2,7 @@
 from lib import *
 
 FIGHT = Fight("p1s", "P1S - Erichthonios", 1003, 0x3522, "Erichthonios", 602.0, square=True, auto=872, start=(0, 0))
+FIGHT.bane = {26145: [2740], 26146: [2739]}      # the same spell twice running
 HOT, COLD = 0, 45           # where the first inner eighth of each colour starts
 
 
@@ -54,7 +55,10 @@ def chains(p, t, purple, red, warn=5.0):
     rest = [s for s in ALL if s not in (purple, red)]; near, far = rest[:3], rest[3:]
     for s in near: p.tether(t - warn, purple, s, 128, warn)
     for s in far: p.tether(t - warn, red, s, 129, warn)
-    p.spread(t, 26151, near, 4.0, name="Chain Pain", base=150); p.spread(t, 26152, far, 8.0, name="Chain Pain", base=150)
+    # (whoever really is nearest the one, and furthest from the other, as it goes off)
+    for aid, r, who, seats, how in ((26151, 4.0, purple, near, "near"), (26152, 8.0, red, far, "far")):
+        p.F.info(aid, "Chain Pain", 150, circle(r, Centre="target")); p.F.ranged[str(aid)] = dict(From="caster", Order=[how], With=[], Shuffle=False)
+        for s in seats: p.E(t, "act", one=True, a=p.helper(t - 0.3, t, 0, 0, on=who), id=aid, x=0, z=0, f=0.0, on=s, hits=[s], pick=how, who=who)
     p.go(t, {red: (0, -17.5), purple: (0, -9), **dict(zip(near, NEAR)), **dict(zip(far, FAR))}, t + 0.3)
 
 
@@ -90,7 +94,7 @@ def oot(p, t, boom):
     """One of them is out of time: whichever colour they stand on goes off under everyone else on it."""
     s = p.one(["D1", "D2", "D3", "D4", "H1", "H2"]); p.cast(t, 26140, 4.0, on=s); p.status(t + 0.5, s, 2741, boom - t - 0.5)
     hot = p.coin(); f = float(HOT if hot else COLD); other = float(COLD if hot else HOT)
-    p.aoe(boom, 28353 if hot else 28354, CELLS, 0, 0, f, name="Inevitable Flame" if hot else "Inevitable Light", base=170, hits=[s], dd=False)
+    p.aoe(boom, 28353 if hot else 28354, CELLS, 0, 0, f, name="Inevitable Flame" if hot else "Inevitable Light", base=170, hits=[s], dd=False)["under"] = s
     a = p.one([0, 90, 180, 270]); p.go(boom, {s: at(f + 22.5 + a, 8.0)}); p.camp(boom, [([o for o in ALL if o != s], at(other + 22.5 + a, 8.0))])
 
 

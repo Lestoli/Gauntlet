@@ -2,6 +2,7 @@
 from lib import *
 
 FIGHT = Fight("p6s", "P6S - Hegemone", 1084, 0x3A37, "Hegemone", 644.0, square=True, auto=31256, start=(0, 0))
+FIGHT.bane = {30842: [3319], 30845: [3319], 30843: [3320], 30846: [3320]}      # what each has less resistance to
 SQ = [0x0, 0x1, 0x2, 0x3, 0x5, 0x6, 0x9, 0xA, 0xC, 0xD, 0xE, 0xF, 0x8, 0xB, 0x4, 0x7]          # the floor's own numbers for the sixteen squares, from 1
 
 
@@ -99,7 +100,7 @@ def pull(p):
     for s in wing: p.status(153.8, s, 3315, 14.2); p.tether(153.6, s, BOSS, 209, 2.5)
     b = choros(p, 166.1); ring = {s: b + (90 if s in G1 else 270) + 17 * ((G1 if s in G1 else G2).index(s) - 1.5) for s in ALL}
     p.go(166.0, {s: at(d, 14.0) for s, d in ring.items()}, 168.3)
-    for s in ALL: h = p.helper(167.6, 168.0, 0, 0, on=s); p.F.info(31214, "Reek Havoc", 220, cone(60, 30)); p.F.info(31215, "Chelic Claw", 220, cone(60, 30)); p.E(168.0, "act", a=h, id=31214 if s in snake else 31215, x=0, z=0, f=float(ring[s] % 360))
+    for s in ALL: h = p.helper(167.6, 168.0, 0, 0, on=s); p.F.info(31214, "Reek Havoc", 220, cone(60, 30)); p.F.info(31215, "Chelic Claw", 220, cone(60, 30)); p.E(168.0, "act", a=h, id=31214 if s in snake else 31215, x=0, z=0, f=float(ring[s] % 360), own=s)
     p.camp(169.1, [(G1, at(b + 90 + 60, 10.0)), (G2, at(b + 270 + 60, 10.0))])
     p.mark(176, "Polyominoid Sigma"); p.say_cast(179.0, 30797, 3.0); safe, _ = poly(p, 185.7, 200.1, True); domes(p, 195.3, 200.3); c = mid(safe[0]); p.camp(196.0, [(ALL, (c[0] * 0.4, c[1] * 0.4) if math.hypot(*c) > 10 else (c[0] - 8 if c[0] > 0 else c[0] + 8, c[1]))]); p.camp(200.0, [(ALL, c)], exact=True)
     p.mark(206, "Exchange of Agonies 2"); p.move(207.0, BOSS, 0, 0); p.say_cast(209.8, 30797, 3.0); a = cleaver(p, 224.4, 227.0); p.say_cast(216.5, 30828, 4.0)

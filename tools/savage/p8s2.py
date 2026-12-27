@@ -4,6 +4,8 @@ from lib import *
 T0 = 5000.0
 HOME = {"T1": (-3, -9), "T2": (3, -9), "D1": (-5, -7), "D2": (5, -7), "H1": (-5, 3), "H2": (5, 3), "D3": (-9, 1), "D4": (9, 1)}
 FIGHT = Fight("p8s2", "P8S Part 2 - Hephaistos II", 1088, 0x3AE5, "Hephaistos", 512.0, square=True, auto=29378, start=(0, -30), homes=HOME)
+FIGHT.wreck = {31165: [3412], 31166: [3412]}                                                    # either of those on Natural Alignment: Forcible Failure
+FIGHT.soaks["31155"] = dict(Assigned=True, Count=2, Max=2, Unsoaked=9999, Inside=True); FIGHT.soaks["31156"] = dict(Assigned=True, Count=3, Max=3, Unsoaked=9999, Inside=True)
 
 
 def pyr(p, t): p.raid(t, 31199, 5.0, 370, "Aioniopyr")

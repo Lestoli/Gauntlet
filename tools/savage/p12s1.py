@@ -2,6 +2,7 @@
 from lib import *
 
 FIGHT = Fight("p12s1", "P12S Part 1 - Athena", 1154, 0x3F2B, "Athena", 470.0, square=True, auto=34423, start=(0, 0))
+FIGHT.bane = {33550: [3576], 33551: [3577]}      # a tower of the colour they are already tilted to
 HALF = cone(60, 180); COIL, BURST = donut(6, 70), circle(7)
 
 
@@ -29,12 +30,12 @@ def light(p, t, xs, f=0):
 def tethers(p, t, key, tied, places):
     for i, (s, (src, q)) in enumerate(zip(tied, places)):
         c = clone(p, t - 16.0, f"{key}{i}", *src, deg(-src[0], -src[1]), t + 0.8); dark = i % 2; p.tether(t - 9.0, c, s, 251 if dark else 250, 9.0); aid = 33522 if dark else 33521; p.F.info(aid, "Shadowsear" if dark else "Searing Radiance", 190, rect(60, 6), AimFirst=True)
-        p.cast(t - 0.1, aid, 9.0, by=c, on=s); p.E(t, "act", a=c, id=aid, x=0, z=0, f=0.0, on=s, hits=[s]); p.go(t - 0.1, {s: q}, t + 0.2)
+        p.cast(t - 0.1, aid, 9.0, by=c, on=s); p.E(t, "act", a=c, id=aid, x=0, z=0, f=0.0, on=s, hits=[s], gives=p.g(s, [(3577 if dark else 3576, 8.0)])); p.go(t - 0.1, {s: q}, t + 0.2)
 
 
 def glow(p, t, who, spots, soakers):
     """Each leaves a tower where they stand; one of the other colour takes it."""
-    for i, (s, q) in enumerate(zip(who, spots)): p.spread(t, 33548 + i % 2, [s], 3.0, name="Umbral Glow" if i % 2 == 0 else "Astral Glow", base=150); p.go(t - 0.1, {s: q}, t + 0.2); p.tower(t + 3.0, 33550 + i % 2, *q, 3.0, [soakers[i]], s=2.0, name="Umbral Advance" if i % 2 == 0 else "Astral Advance", base=150); p.go(t + 2.9, {soakers[i]: q})
+    for i, (s, q) in enumerate(zip(who, spots)): c = (i + 1) % 2; p.spread(t, 33548 + c, [s], 3.0, name="Astral Glow" if c else "Umbral Glow", base=150); p.go(t - 0.1, {s: q}, t + 0.2); p.tower(t + 3.0, 33550 + c, *q, 3.0, [soakers[i]], s=2.0, name="Astral Advance" if c else "Umbral Advance", base=150); p.go(t + 2.9, {soakers[i]: q})
 
 
 def chain(p, t, at_, coil, cones, start=None):

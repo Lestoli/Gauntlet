@@ -2,6 +2,7 @@
 from lib import *
 
 FIGHT = Fight("m5s", "M5S - Dancing Green", 1257, 0x47B9, "Dancing Green", 604.0, square=True, auto=41767, start=(0, 0))
+FIGHT.soaks["42856"] = dict(Assigned=True, Count=2, Max=2, Unsoaked=9999, Inside=True)      # two sounds, no more and no fewer
 HALF = rect(25, 50)
 FROG = 0x47BA
 
@@ -116,6 +117,7 @@ def pull(p):
     for i, (x, z) in enumerate(spots): p.enemy(79.0, f"SPOT{i}", 0x47BB, "Spotlight", x, z, until=112.0)
     # The light is on for whoever stands under it from a moment before.
     p.go(101.3, {s: spots[i] for i, s in enumerate(early)}); p.go(109.3, {s: spots[4 + i] for i, s in enumerate(late)})
+    for w, four in ((101.4, early), (109.4, late)): p.E(w, "must", n="alone", hits=list(four), id=0x47BB, s=2.5, text="not alone in a spotlight")
     a = p.coin(); flip(p, 99.5, a); snap(p, 120.4); side(p, 122.2, a)
     p.raid(128.2, 42787, 5.0, 360, "Celebrate Good Times"); cut(p, 136.0)
 

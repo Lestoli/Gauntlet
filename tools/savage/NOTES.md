@@ -263,13 +263,18 @@ Raven Dive (9918) throws whoever is within three yalms of its target (nobody was
 ## Getting it wrong
 
 What a mistake does is a rule, not a script of who was meant to be hit:
-- `soaks` with Count and Max: any other number in it goes off on everyone (Enumeration for exactly three, Hello, Near/Distant World for exactly one).
+- `soaks` with Count and Max: any other number in it goes off on everyone (Hello, Near/Distant World for exactly one); with Inside, only on those standing in it (Enumeration, for exactly three).
 - `fight.short`: a stack with too few in it leaves a debuff on each (Mark of Mortality), and a second is death. Any stack with half its people or fewer kills them.
 - `fight.piles`: a debuff that piles up, and how many are too many (Lightsteeped).
 - A status given within 0.35 s of an attack on its holder is that attack's (`via`): whoever it really catches has it.
 - `handon` (Mortal Vow): to one of those near its holder; nobody there wipes. `BUGS` with `Clash` (Nisi): two different ones touching kills both.
 - `fight.trade` (Clawbound and Fangbound): touching trades them, 3 s before either can again; `meet` sends a bot to a real player; `recast` swaps parts when somebody holds another colour than planned.
 - `KeepApart` in ReplayScript steers bots round anybody they must not touch.
+- By attack id: `bane` (death to whoever has one of these debuffs on), `only`, `kills` (by seat), `wreck` (hits somebody with it on: everyone dies), `purge` (takes debuffs off), `takes` (one of a pile), `apart` (the two bosses' health further apart than this: death to those hit).
+- `fight.fatal`: a debuff that kills when it runs out; `If="struck"` only those not hit meanwhile, `"spared"` only those who were.
+- `fight.contacts`: two debuffs gone as their holders touch, one a spark takes off, or one handed on whole (Role Call).
+- Events: `own` (a cone goes out the way a real player faces), `under` (the colour of floor they really stand on), `must` with `struck` / `alone` / `near` / `far` / `lack`.
+These have to stand above `PARTS`, which copies the fight.
 Try one with the harness: `--wrong D3:H1:98:100:Cruise` (seat, whom it stands on or x/z, from, until, part of the phase's name).
 
 Aggro (`Threat.cs`): everybody's own damage and healing, ten times over in a tank's stance; Provoke goes 10% over the top, Shirk gives away a quarter.

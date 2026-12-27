@@ -131,6 +131,9 @@ def ties(p, t, until):
     """Tied four ways: near ones must keep near, far ones keep far."""
     p.cast(t, 33278, 4.0); m = [("T1", "H1"), ("T2", "H2"), ("D1", "D3"), ("D2", "D4")]
     for i, pr in enumerate(m): p.tether(t + 1.0, *pr, 236 if i in (0, 3) else 240, until - t - 1.0)
+    # (light with light, dark with dark: twenty yalms or more; one of each: seven at most)
+    p.go(until - 0.6, {"T1": (-11, -7), "H1": (11, 7), "D2": (-11, 7), "D4": (11, -7), "T2": (0, -14), "H2": (1.5, -14), "D1": (0, 14), "D3": (1.5, 14)}, until + 0.2, exact=True)
+    for i, pr in enumerate(m): p.E(until - 0.1, "must", n="far" if i in (0, 3) else "near", hits=[pr[0]], on=pr[1], s=20.0 if i in (0, 3) else 7.0, text="their tether was not right", v=True)
 
 
 def pull(p):

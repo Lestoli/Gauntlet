@@ -3,6 +3,9 @@ from lib import *
 
 HOME = {"T1": (-3, -9), "T2": (3, -9), "D1": (-6, -7), "D2": (6, -7), "H1": (-5, 4), "H2": (5, 4), "D3": (-9, 1), "D4": (9, 1)}
 FIGHT = Fight("m4s2", "M4S Part 2 - Wicked Thunder", 1232, 0x43AE, "Wicked Thunder", 418.0, center=(100.0, 165.0), square=True, auto=36446, start=(0, -22), begin=12.0, homes=HOME, floors={17: 1})
+FIGHT.bane = {38437: [4000], 39257: [4000], 38438: [4001], 39258: [4001]}      # a cannon of their own charge
+FIGHT.purge = {38437: [4001], 39257: [4001], 38438: [4000], 39258: [4000]}
+FIGHT.fatal = {4000: dict(Why="Positron ran out"), 4001: dict(Why="Negatron ran out")}
 T = 390.0        # the first half's length: times below are the whole fight's
 HALF = cone(60, 180)
 
@@ -140,15 +143,15 @@ def pull(p):
 
     p.mark(681 - T, "Sunrise Sabbath")
     p.say_cast(684.7 - T, 38434, 3.0); p.say_cast(690.8 - T, 39610, 3.0)
-    first, second = p.mix(SUP)[:2] + p.mix(DPS)[:2], None
-    second = [s for s in ALL if s not in first]
+    first, second = p.mix(p.mix(SUP)[:2] + p.mix(DPS)[:2]), None
+    second = p.mix([s for s in ALL if s not in first])
     for four, d in ((first, 23.0), (second, 38.0)):
-        q = p.mix(four); p.status(685.0 - T, q[:2], 4000, d); p.status(685.0 - T, q[2:], 4001, d)
+        p.status(685.0 - T, four[1::2], 4000, d); p.status(685.0 - T, four[::2], 4001, d)      # every other one, as the cannons are
     for n, (t, bait, soak) in enumerate(((704.0, first, second), (720.6, second, first))):
         for i in range(4):
             x, z = at(90 * i, 15.0); c = p.enemy(t - 11.0 - T, f"SC{n}{i}", 0x43AB, "Wicked Replica", x, z, 90 * i + 180, until=t + 1.0 - T)
             p.E(t - 10.5 - T, "status", who=c, id=2970, d=11.0, par=0x2F4 + i % 2)
-            aid = (38437 if i % 2 else 38438) if n == 0 else (39257 if i % 2 else 39258)
+            aid = (38438 if i % 2 else 38437) if n == 0 else (39258 if i % 2 else 39257)
             p.F.info(aid, "Electron Stream", 190, rect(40, 12), AimFirst=True)
             p.F.ranged[str(aid)] = dict(From="caster", Order=["near"], With=[], Shuffle=False)
             q = at(90 * i + 17, 14.0)

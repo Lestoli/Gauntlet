@@ -17,7 +17,8 @@ def sight(p, t):
     near = p.coin(); p.cast(t, 27174 if near else 27175, 5.0); p.move(t - 6.0, BOSS, 0, 0)
     if near: w = {"T1": (-3, 0), "T2": (3, 0)}; rest = [(G1[1:], (-13, 0)), (G2[1:], (13, 0))]
     else: w = {"T1": (-19, 0), "T2": (19, 0)}; rest = [(HEALS + DPS, (0, 4))]
-    p.spread(t + 0.2, 27176 if near else 28123, TANKS, 5.0, name="Nearsight" if near else "Farsight", base=900); p.go(t + 0.1, w); p.camp(t + 0.1, rest)
+    p.F.ranged["27176" if near else "28123"] = dict(From="caster", Order=["near" if near else "far"], With=[], Shuffle=False)
+    p.spread(t + 0.2, 27176 if near else 28123, TANKS, 5.0, name="Nearsight" if near else "Farsight", base=900, by=BOSS); p.go(t + 0.1, w); p.camp(t + 0.1, rest)
 
 
 def thorn(p, t0, t, key, d, r, tower):
@@ -94,5 +95,5 @@ def pull(p):
         for i in range(8): p.aoe(t, 27168, cone(50, 24), 0, 0, f + 45 * i, s=2.4, name="Hell's Sting", base=300); p.aoe(t + 3.1, 27169, cone(50, 24), 0, 0, f + 22.5 + 45 * i, name="Hell's Sting", base=300)
         p.clock(t - 0.1, 9.0, f + 22.5); p.clock(t + 3.0, 9.0, f + 45)
     for t in (401.0, 421.2, 450.5, 470.7): sting(t)
-    for t, pr in zip((410.5, 430.5, 459.5, 479.5), zip(order[::2], order[1::2])): p.tether(t - 6.0, *pr, 172, 6.0); p.raid(t, 27162, 0, 190, "Hemitheos's Aero III"); p.go(t, {pr[0]: (-16, 0), pr[1]: (16, 0)})
+    for t, pr in zip((410.5, 430.5, 459.5, 479.5), zip(order[::2], order[1::2])): p.tether(t - 6.0, *pr, 172, 6.0); p.raid(t, 27162, 0, 190, "Hemitheos's Aero III"); p.go(t, {pr[0]: (-16, 0), pr[1]: (16, 0)}); p.E(t + 0.1, "must", n="far", hits=[pr[0]], on=pr[1], s=24.0, text="the thorns were not pulled out", v=True)
     impulse(p, 440.4); impulse(p, 489.9); p.mark(494, "Ultimate Impulse (enrage)"); p.enrage(504.8, 27191, 10.0)

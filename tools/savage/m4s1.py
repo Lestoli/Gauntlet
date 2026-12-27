@@ -2,6 +2,7 @@
 from lib import *
 
 FIGHT = Fight("m4s1", "M4S Part 1 - Wicked Thunder", 1232, 0x43AA, "Wicked Thunder", 388.0, square=True, auto=39147, start=(0, 0))
+FIGHT.bane = {38360: [4000], 38361: [4001]}      # the beam of their own charge
 HALF = cone(60, 180)
 
 

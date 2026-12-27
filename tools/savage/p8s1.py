@@ -45,7 +45,7 @@ def gorgons(p, t0, times, spots, key):
         eyes, blood = who[:2], who[2:]; p.status(t0 - 5.0, who, 3004 + n, t - t0 + 8.0); p.status(t0 - 5.0, eyes, 3351, t + 2.5 - t0 + 5.0); p.status(t0 - 5.0, blood, 3326, t + 5.6 - t0 + 5.0)
         for i, k in enumerate(order[2 * n:2 * n + 2]):
             d = spots[k]; q = at(d, 17.0); g = p.enemy(t0 + 1.0, f"{key}{n}{i}", 0x3ACC, "Gorgon", *q, d + 180, until=t + 5.7); p.cast(t, 31019, 8.0, by=g); p.show(t + 0.1, 26404, by=p.helper(t - 0.3, t + 0.5, *q))
-            p.F.info(31021, "Eye of the Gorgon", 120, cone(25, 40)); h = p.helper(t + 2.0, t + 2.6, 0, 0, on=eyes[i]); p.E(t + 2.5, "act", a=h, id=31021, x=0, z=0, f=float(d)); p.go(t + 2.4, {eyes[i]: at(d, 8.0)}, t + 2.6)
+            p.F.info(31021, "Eye of the Gorgon", 900, cone(25, 40)); h = p.helper(t + 2.0, t + 2.6, 0, 0, on=eyes[i]); p.E(t + 2.5, "act", a=h, id=31021, x=0, z=0, f=float(d), own=eyes[i]); p.go(t + 2.4, {eyes[i]: at(d, 8.0)}, t + 2.6)
             p.spread(t + 5.6, 31023, [blood[i]], 5.0, name="Blood of the Gorgon", base=150); p.go(t + 5.5, {blood[i]: at(d, 15.5)}, t + 5.7)
         rest = [s for s in ALL if s not in who]; p.camp(t + 2.4, [(rest + blood, (0, 0))], t + 2.6); p.camp(t + 5.5, [(rest + eyes, (0, 0))], t + 5.8)
 
@@ -120,8 +120,8 @@ def pull(p):
     for i, x in enumerate((-15, 15)): h = p.enemy(442.0 - C, f"SP{i}", 0x3ACE, "Illusory Hephaistos", x, -22, 180, until=451.0 - C); p.aoe(450.3 - C, 31026, rect(60, 10), x, -22, 180, s=6.0, name="Gorgospit", base=300, by=h)
     p.camp(449.2 - C, [(ALL, (0, 0))], 450.4 - C)
     for t, w, off in ((451.8 - C, 0, INTER), (457.8 - C, 1, CARD)):
-        four = [m[0][2 * w], m[0][2 * w + 1], m[1][2 * w], m[1][2 * w + 1]]; p.F.info(31021, "Eye of the Gorgon", 120, cone(25, 40))
-        for s, k in zip(four[:2], off[:2]): h = p.helper(t - 0.4, t + 0.1, 0, 0, on=s); p.E(t, "act", a=h, id=31021, x=0, z=0, f=float(k)); p.go(t - 0.1, {s: at(k, 6.0)}, t + 0.1); p.status(430.0 - C, s, 3351, t - 430.0 + C)
+        four = [m[0][2 * w], m[0][2 * w + 1], m[1][2 * w], m[1][2 * w + 1]]; p.F.info(31021, "Eye of the Gorgon", 900, cone(25, 40))
+        for s, k in zip(four[:2], off[:2]): h = p.helper(t - 0.4, t + 0.1, 0, 0, on=s); p.E(t, "act", a=h, id=31021, x=0, z=0, f=float(k), own=s); p.go(t - 0.1, {s: at(k, 6.0)}, t + 0.1); p.status(430.0 - C, s, 3351, t - 430.0 + C)
         p.spread(t, 31023, four[2:], 5.0, name="Blood of the Gorgon", base=150); p.go(t - 0.1, {s: at(k, 11.0 if w == 0 else 14.0) for s, k in zip(four[2:], off[2:])}, t + 0.1); p.status(430.0 - C, four[2:], 3326, t - 430.0 + C); p.camp(t - 0.1, [([s for s in ALL if s not in four], (0, 0))], t + 0.1)
     p.say_cast(456.4 - C, 31025, 3.0); f = p.one([0, 45]); lanes_ = [(-13, f), (13, f)] if p.coin() else [(-13, f + 90), (13, f + 90)]
     for i, (x, g) in enumerate(lanes_): q = turn((x, -24), g); h = p.enemy(457.5 - C, f"SQ{i}", 0x3ACE, "Illusory Hephaistos", *q, g + 180, until=466.0 - C); p.aoe(465.3 - C, 31026, rect(60, 10), *q, g + 180, s=6.0, name="Gorgospit", base=300, by=h)

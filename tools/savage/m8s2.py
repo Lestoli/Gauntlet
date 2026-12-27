@@ -118,6 +118,7 @@ def pull(p):
     for i, seats in enumerate(([a, b, e], [c, d], [g], [f], [h])):
         aid = {1: 42118, 2: 42119, 3: 42120}[len(seats)]
         q = on((0, 4, 1, 2, 3)[i]); p.tower(902.8 - T, aid, *q, 2.0, seats, s=8.0, name="Prowling Gale"); p.camp(902.7 - T, [(seats, q)], 903.0 - T)
+    for n, (a, b) in enumerate(prs): p.E(902.6 - T, "must", n="near" if n < 2 else "far", hits=[a], on=b, s=14.0, text="too far from their pair" if n < 2 else "too near their pair", v=True)
     blow(912.4 - T); ray(924.6 - T)
 
     p.mark(927 - T, "Howling Eight")

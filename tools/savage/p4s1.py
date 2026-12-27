@@ -2,6 +2,8 @@
 from lib import *
 
 FIGHT = Fight("p4s1", "P4S Part 1 - Hesperos", 1009, 0x35FD, "Hesperos", 440.0, square=True, auto=870, start=(0, 0))
+FIGHT.contacts = [dict(A=2802, Leaves=2803, Seconds=12.0)]                                     # Role Call goes to whoever its holder touches
+FIGHT.kills = {27098: TANKS, 27099: HEALS, 27100: DPS, 27102: SUP, 27103: DPS}                 # an orb is death to its own colour, a tower to the other half
 CORNER = [(10, -10), (10, 10), (-10, 10), (-10, -10)]          # as the floor counts them: north-east, south-east, south-west, north-west
 FIRE, BOLT, ACID, WATER = 0, 1, 2, 3
 BOOM = {ACID: (27092, "Acid Pinax", 0x1), FIRE: (27093, "Lava Pinax", 0), WATER: (27094, "Well Pinax", 0), BOLT: (27095, "Levinstrike Pinax", 0)}
@@ -79,9 +81,10 @@ def pinaxes(p, t):
 def roles(p, t):
     """Four are cast in a part that isn't theirs, and hand it on to those whose it is before it goes off."""
     p.say_cast(t, 27110, 4.0); have = p.one([SUP, DPS]); get = [s for s in ALL if s not in have]
-    p.show(t + 0.8, 27111); p.status(t + 0.9, have, 2802, 6.6); m = p.mix(get)
-    for s, o in zip(have, m): p.camp(t + 7.0, [((s, o), at(90 * have.index(s) + 45, 8.0))])
-    p.status(t + 7.5, get, 2802, 8.8); p.status(t + 7.5, have, 2803, 12.0)
+    p.show(t + 0.8, 27111); p.status(t + 0.9, have, 2802, 15.6); m = p.mix(get)      # (by touching: FIGHT.contacts)
+    p.go(t + 0.7, {**{s: at(90 * i + 45, 9.0) for i, s in enumerate(have)}, **{o: at(90 * i + 45, 4.0) for i, o in enumerate(m)}}, t + 6.0, exact=True)      # nobody by anybody as it lands
+    for i, (s, o) in enumerate(zip(have, m)): x, z = at(90 * i + 45, 8.0); p.go(t + 7.0, {s: (x - 0.3, z), o: (x + 0.3, z)}, t + 8.0, exact=True)
+    p.E(t + 16.3, "must", n="lack", hits=list(have), id=2802, text="still had a part that was not theirs")
     tethers(p, t + 17.0, have); p.raid(t + 16.4, 27113, 0, 160, "Cursed Casting")
 
 

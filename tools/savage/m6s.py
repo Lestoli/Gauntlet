@@ -2,6 +2,8 @@
 from lib import *
 
 FIGHT = Fight("m6s", "M6S - Sugar Riot", 1259, 0x479F, "Sugar Riot", 681.0, square=True, auto=42932, start=(0, 0), hp=135.0)
+FIGHT.bane = {42643: [4452], 42644: [4451]}      # the same tint twice
+FIGHT.purge = {42643: [4451], 42644: [4452]}      # and one takes the place of the other
 
 
 def riot(p, t):
@@ -12,7 +14,7 @@ def riot(p, t):
     p.F.info(42643, "Cool Bomb", 850, circle(4, Centre="target")); p.F.info(42644, "Warm Bomb", 850, circle(4, Centre="target"))
     # The tank who was warmed takes the cold one next, and the other way about.
     p.swap = not getattr(p, "swap", False)
-    n, f = ("T1", "T2") if p.swap else ("T2", "T1")
+    cold, warm = ("T1", "T2") if p.swap else ("T2", "T1"); n, f = (cold, warm) if ice else (warm, cold)
     for s, aid in ((n, near), (f, far)):
         h = p.helper(t - 0.4, t, 0, 0)
         p.E(t, "act", a=h, id=aid, x=0, z=0, f=0.0, on=s, hits=[s], gives=[[s, 4452 if aid == 42643 else 4451, 100.0, 0]])

@@ -2,6 +2,7 @@
 from lib import *
 
 FIGHT = Fight("p3s", "P3S - Phoinix", 1007, 0x353F, "Phoinix", 670.0, auto=870, start=(0, 0))
+FIGHT.takes, FIGHT.bane = {26342: 2762}, {26350: [2762]}      # each cone takes one of Death's Toll; any left is death
 
 
 def exalt(p, t): p.raid(t, 26374, 5.0, 350, "Scorched Exaltation")
@@ -79,6 +80,7 @@ def pull(p):
         t = 69.0 + 1.24 * i; q = fires[i % 4]; a = off + 90 * (i % 4); p.spread(t, 26301, [s], 7.0, name="Brightened Fire", base=150); p.go(t, {s: at(a, 12.5)}, t + 0.2)
         if i < 7: p.go(68.8, {s: at(off + 45 + 90 * (i % 4), 17.0)}, 69.0) if i else None
         if i < 7: p.go(t + 1.6, {s: at(off + 45 + 90 * (i % 4), 17.5)}, 78.4)
+    for i in range(4): p.E(78.45, "must", n="struck", a=f"0.0:DF{i}", id=26301, par=2, text="a Darkened Fire was not put out")
     heat(p, 96.5); exalt(p, 104.7)
     p.mark(110, "Devouring Brand"); p.move(110.0, BOSS, 0, 0); brand(p, 114.9, 131.9); single = p.coin()
     p.cast(122.0, 26302 if single else 26304, 5.0)

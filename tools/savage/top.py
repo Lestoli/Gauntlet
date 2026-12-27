@@ -252,6 +252,7 @@ def hello(p, t, near, far_, where):
     F = p.F; ties(p); F.info(32505, "Patch", 9999, FULL, Percent=9999.0, TankPercent=9999.0); out = set()
     for who, n, first, then in ((near, "near", 31625, 31626), (far_, "far", 33040, 33041)):
         F.info(first, "Hello, Near World" if n == "near" else "Hello, Distant World", 165, circle(8, Centre="target")); F.info(then, F.actions[str(first)]["Name"], 130, circle(4, Centre="target"))
+        for aid in (first, then): F.soaks[str(aid)] = dict(Assigned=True, Count=1, Max=1, Unsoaked=9999)      # anyone else in it: that is a wipe
         p.E(t, "hello", a="0.0:TIES", who=who, n=n, id=first, val=then, par=32505, d=1.0); on = who; out.add(on)
         for hop in range(2):
             on = sorted((s for s in ALL if s != on), key=lambda s: math.dist(where[s], where[on]), reverse=n == "far")[0]; out.add(on)

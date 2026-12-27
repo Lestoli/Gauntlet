@@ -587,8 +587,19 @@ class Pull:
             last = max((x["t"] for x in self.ev if x.get("a") == e["a"] and x["k"] in ("act", "play") and x["t"] <= e["t"] and not vanishes(x["id"])), default=None)
             if last is not None and e["t"] - last < 1.2: e["t"] = round(last + 1.2, 2)
 
+    def left_by(self):
+        """A debuff given just as an attack lands on its holder is that attack's doing: whoever it catches has it."""
+        acts = [e for e in self.ev if e["k"] == "act" and e.get("hits") and len(e["hits"]) < 8 and not (self.F.actions.get(str(e["id"])) or {}).get("Auto")]
+        for e in self.ev:
+            if e["k"] != "status" or e.get("who") not in ALL or e.get("via") is not None or e["id"] in getattr(self.F, "keeps", ()): continue
+            by = [a for a in acts if -0.001 <= e["t"] - a["t"] <= 0.35 and e["who"] in a["hits"]]
+            if by: e["via"] = max(by, key=lambda a: a["t"])["id"]
+
     def finish(self):
         F = self.F
+        # Shared by too few: a debuff each (fight.short: the debuff, and how many each attack is for).
+        for aid, n in getattr(F, "short", (0, {}))[1].items():
+            if str(aid) in F.actions: F.actions[str(aid)].update(Need=n, Short=F.short[0])
         if self.stretches:
             import solve
             for t0, t1, only in sorted(self.stretches, key=lambda x: x[0]): solve.solve(self, t0, t1, only)
@@ -607,7 +618,7 @@ class Pull:
                     self.warn.append(f"{by:.1f}s {seat}: {math.hypot(x - pos[0], z - pos[1]):.0f}y in {by - free:.1f}s")
                 self.E(start, "spot", who=seat, x=self.X(x), z=self.Z(z), d=until - start, s=max(0.01, by - start), rel=2 if exact in ("soft", "hold") else 1 if exact else None, at=exact if isinstance(exact, str) and exact not in ("soft", "hold") else None)
                 free, pos = until + 0.01, (x, z)
-        self.alone(); self.bars(); self.visuals(); self.gait()
+        self.left_by(); self.alone(); self.bars(); self.visuals(); self.gait()
         if F.auto:
             F.info(F.auto, "", F.auto_base, SINGLE, Auto=True)
             t = 1.5

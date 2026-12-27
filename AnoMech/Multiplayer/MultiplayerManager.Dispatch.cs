@@ -445,6 +445,7 @@ public sealed partial class MultiplayerManager
                 {
                     amount = (uint)(Math.Min(amount, 2_000_000u) * Gauntlet.Sim.PartyHealth.WeaknessFactor(hitter) * Gauntlet.GauntletCore.Training.SeatFactor(hitter));
                     Gauntlet.Sim.PlayerKit.OnDamageDealt(Plugin.Game.World, amount, hitter);
+                    Gauntlet.Sim.Threat.Add(hitter, amount);
                     // Their own client showed the tick already.
                     if (dealt.Tick && recorder is { } ticks) ticks.ShownBy(dealer, () => Gauntlet.GauntletCore.Training.ShowTick(amount, hitter.EntityId));
                 }

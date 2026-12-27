@@ -34,7 +34,7 @@ def cross_examination(p, t):
         if hers:
             q = turn((x, 0), f); p.stack(t + 9.0, 33276, next(s for s in who if s in HEALS), who, 6.0, name="Inevitable Law", base=LAW); p.camp(half - 0.1, [(who, q)], t + 9.2)
         else:
-            for i, z in enumerate((-6, 6)): pr = who[2 * i:2 * i + 2]; q = turn((x, z), f); p.stack(t + 9.0, 33277, next(s for s in pr if s in DPS), pr, 3.0, name="Inevitable Sentence"); p.camp(half - 0.1, [(pr, q)], t + 9.2)
+            for i, z in enumerate((-6, 6)): pr = who[2 * i:2 * i + 2]; q = turn((x, z), f); p.stack(t + 9.0, 33277, next(s for s in pr if s in DPS), pr, 3.0, name="Inevitable Sentence"); p.camp(half - 0.1, [(pr, q)], t + 9.2, exact=True)
 
 
 def dike(p, t, north=True):

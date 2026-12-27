@@ -916,6 +916,7 @@ public sealed unsafe class TrainingBoss
             JobTest.MyHit(petName, hit.Amount, lastExpected);
             if (Plugin.ObjectTable.LocalPlayer is { } me) ShowTick(hit.Amount, me.EntityId);
             MyDamage += hit.Amount;
+            Threat.Mine(hit.Amount);
             started = true;
             if (host) Take(hit.Amount);
             else
@@ -1007,6 +1008,7 @@ public sealed unsafe class TrainingBoss
         started = true;
         JobTest.MyHit(actionId is 0 or 7 or 8 ? "Auto-attack" : Natives.Data.ActionName(actionId), amount, lastExpected);
         MyDamage += amount;
+        Threat.Mine(amount);
         var after = Hp > amount ? Hp - amount : 0;
         // The boss's place in the character manager's own list, which is not its object-table index.
         // Confirmed a beat later, as the server's result arrives after the action and not with
@@ -1043,6 +1045,7 @@ public sealed unsafe class TrainingBoss
             foreach (var tick in ticks.Values)
                 if (tick > 0) ShowTick(tick, me.EntityId);
         MyDamage += total;
+        Threat.Mine(total);
         started = true;
         if (host) Take(total);
         else

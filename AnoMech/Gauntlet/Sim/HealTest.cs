@@ -203,6 +203,7 @@ public static class HealTest
     public static void Healed(SimCharacter? healer, string name, double amount, double room, SimCharacter? on = null, double potency = 0, bool tick = false, bool crit = false)
     {
         if (amount <= 0) return;
+        Threat.Add(healer, Math.Min(amount, Math.Max(0, room)));
         Note(healer, name, (tick ? "Tick" : "Heal") + (crit ? ", critical" : ""), on, potency, amount);
         var given = Math.Min(amount, Math.Max(0, room));
         Change(healer, name, r => r with { Healed = r.Healed + given, Over = r.Over + amount - given });

@@ -204,7 +204,7 @@ the doubles, the trines, the prisons, Temporal Stasis from Splatoon's scripts. N
 `feed` (an add swallowed: more than a quarter of its health left hurts everyone), `brace` (bots use Arm's Length or Surecast), `Faced` knockbacks (looking at the caster stops them), `Linger` and `Not` on a passed debuff (Nisi), `put` with `l` (behind whoever `at` names).
 Guesses: damage of everything; where the storms, dolls and emboli stand; what the first hand asks for; the last phase's sky (the third's is kept); how many storms' tethers Drainage has (two, on the tanks); three throttles;
 which seats the compressed debuffs, ice and mines pick; Inception's places after the crystals; three jumps in beta. Simpler than the real one: the hand goes where it should by itself, and Hand of Pain does not compare healths;
-the dolls share one health and may die before they are fed; Nisi is copied by standing together for most of a second and never kills by itself; the plasma shield can be hit from any side; the heart need not be steered, and crystals left up are not punished;
+the dolls share one health (all of it gone before they are fed is a wipe); Nisi is copied by touching for a third of a second; the plasma shield can be hit from any side; the heart need not be steered, and crystals left up are not punished;
 Temporal Stasis and the prisons do not hold a player still; Alexander Prime cannot be killed early.
 The harness's `--kill` takes `base@stretch:seconds`, and works on adds.
 
@@ -259,3 +259,17 @@ When a phase with a smaller room starts early, whoever stands outside it is brou
 
 From the recordings: Tempest Wing's second part (9944) is a burst of five yalms round each tethered player, a second after the tethers go off, that throws everyone else in it 50 yalms (Knockback row 111). The tanks stand apart from each other and from the rest until both are done.
 Raven Dive (9918) throws whoever is within three yalms of its target (nobody was caught by one in 40 recorded, so this is from guides); its target is anyone, with nothing shown, so everyone spreads for it.
+
+## Getting it wrong
+
+What a mistake does is a rule, not a script of who was meant to be hit:
+- `soaks` with Count and Max: any other number in it goes off on everyone (Enumeration for exactly three, Hello, Near/Distant World for exactly one).
+- `fight.short`: a stack with too few in it leaves a debuff on each (Mark of Mortality), and a second is death. Any stack with half its people or fewer kills them.
+- `fight.piles`: a debuff that piles up, and how many are too many (Lightsteeped).
+- A status given within 0.35 s of an attack on its holder is that attack's (`via`): whoever it really catches has it.
+- `handon` (Mortal Vow): to one of those near its holder; nobody there wipes. `BUGS` with `Clash` (Nisi): two different ones touching kills both.
+- `fight.trade` (Clawbound and Fangbound): touching trades them, 3 s before either can again; `meet` sends a bot to a real player; `recast` swaps parts when somebody holds another colour than planned.
+- `KeepApart` in ReplayScript steers bots round anybody they must not touch.
+Try one with the harness: `--wrong D3:H1:98:100:Cruise` (seat, whom it stands on or x/z, from, until, part of the phase's name).
+
+Aggro (`Threat.cs`): everybody's own damage and healing, ten times over in a tank's stance; Provoke goes 10% over the top, Shirk gives away a quarter.

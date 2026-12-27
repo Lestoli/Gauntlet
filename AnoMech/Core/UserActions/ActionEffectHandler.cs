@@ -38,6 +38,8 @@ internal sealed unsafe class ActionEffectHandler : IUserActionHandler
                 if (world.Party.Get(i) is { } m && (ulong)m.GameObjectId == (ulong)target) carded = m;
             Gauntlet.GauntletCore.Training.NoteCard(actionId, acting, carded, true);
         }
+        // Gauntlet: a tank's stance, and Shirk.
+        if (Plugin.Game is { } stanced) Gauntlet.Sim.Threat.Pressed(stanced.World.Party.Player, actionId, (ulong)target);
         if (actionId == Gauntlet.Sim.PlayerKit.KardiaAction && !Gauntlet.GauntletCore.Training.Armed && Plugin.Game is { } waiting)
             Gauntlet.Sim.PlayerKit.EarlyKardia(waiting.World, target);
         // Gauntlet: a heal gives health back to the simulated party.

@@ -350,38 +350,38 @@ def eyes(p):
     p.target(3.9, True); p.target(3.9, True, re); es = p.enemy(0.4, "ES", 0x333F, "Estinien", 0, -3, 180); al = p.enemy(0.4, "AL", 0x35C9, "Alphinaud", 0, 13, 0, until=9.0); ys = p.enemy(0.4, "YS", 0x333E, "Ysayle", -2.5, 15, 0, until=9.0); hf = p.enemy(0.4, "HF", 0x333D, "Haurchefant", 2.5, 15, 0, until=9.0)
     p.tether(1.0, BOSS, es, 178, 84.0); p.tether(1.0, re, es, 179, 84.0); p.show(4.0, 26822, by=ys); p.show(4.0, 26821, by=hf); home = [(["T1"], (-7, -8)), (["T2"], (7, -8)), (rest, (0, 6))]; p.camp(4.0, home, 11.8)
     p.raid(11.2, 26810, 0, base=360, name="Resentment", by=es)
-    # ---- Hatebound: red for the gold orbs, two to each; blue for the azure ones, one to each
-    p.mark(13.0, "Hatebound"); p.say_cast(19.6, 26814, 3.0); p.say_cast(19.6, 26814, 3.0, by=re); red, blue = list(DPS), list(SUP); hue = {}
-    for s in red: hue[s] = CLAW; p.tether(20.4, s, BOSS, 52, 26.0)
-    for s in blue: hue[s] = FANG; p.tether(20.4, s, re, 51, 26.0)
-    p.status(20.4, red, CLAW, 45.2 - 20.4 + 6.0); p.status(20.4, blue, FANG, 45.2 - 20.4 + 6.0)
+    # ---- Hatebound: four red, four blue, anybody. Whoever has the wrong one trades it in the middle, by touching (TRADE):
+    #      red for the gold orbs, two to each; blue for the azure ones, one to each
+    p.mark(13.0, "Hatebound"); p.say_cast(19.6, 26814, 3.0); p.say_cast(19.6, 26814, 3.0, by=re); red, blue = list(DPS), list(SUP)
+    n = p.r.randrange(5); wrong = (p.mix(blue)[:n], p.mix(red)[:n]); reds = [s for s in red if s not in wrong[1]] + wrong[0]
+    for s in ALL: p.status(20.4, s, CLAW if s in reds else FANG, 47.6)
+    lane = [(0, 1.5), (0, 4.0), (0, 6.5), (0, 9.0)]; p.go(19.8, {s: at(CLOCK[s], 9.5) for s in ALL}, 20.9)
+    for (x, z), s, b in zip(lane, *wrong): p.go(23.4, {s: (x - 0.3, z), b: (x + 0.3, z)}, 24.0, exact=True); p.E(21.2, "meet", who=s, on=b, d=5.5)
     F.info(26817, "Flare Nova", 420, circle(6, Centre="caster"), Split=True); F.soaks["26817"] = dict(Assigned=True, Count=2, Max=0, Unsoaked=330); F.info(26815, "Flare Star", 200, circle(6, Centre="caster")); F.soaks["26815"] = dict(Assigned=True, Count=1, Max=0, Unsoaked=330)
     for i, (x, z) in enumerate(((-17, 0), (17, 0))):
         k = p.enemy(20.4, f"GP{i}", 0x3140, "The Gilded Price", x, z, 180, until=28.6); g = [red[i], red[i + 2]]; p.E(27.4, "act", one=True, a=k, id=26817, x=0, z=0, f=0.0, hits=g); p.go(27.0, spread_((x * 0.9, z), 0.9, g), 27.6, exact=True)
     for i, ((x, z), s) in enumerate(zip(((-10, -7), (10, -7), (-10, 7), (10, 7)), blue)):
         k = p.enemy(20.4, f"AP{i}", 0x313F, "The Azure Price", x, z, 180, until=34.6); p.E(33.4, "act", one=True, a=k, id=26815, x=0, z=0, f=0.0, hits=[s]); p.go(33.0, {s: (x, z)}, 33.6, exact=True)
-    p.camp(26.8, [(["T1"], (-3, -9)), (["T2"], (3, -9)), (HEALS, (0, 6))], 27.7); p.camp(33.0, [(red, (0, 0.5))], 33.7); p.camp(38.0, home, 41.0)
-    # ---- Mirage Dive: at whoever is red, two at a time; they hand it on to someone blue before the next
+    p.camp(26.8, [(["T1"], (-3, -9)), (["T2"], (3, -9))], 27.7); p.go(26.8, {"H1": (-2.5, 6), "H2": (2.5, 6)}, 27.7); p.go(33.0, {s: at(45 + 90 * i, 3.0) for i, s in enumerate(red)}, 33.7)
+    # ---- Mirage Dive: at any two who are red and not hit already, four times over. The reds stand out on their own, and
+    #      whoever was hit trades with someone blue before the next.
     p.mark(39.0, "Mirage Dive"); p.say_cast(45.7, 26819, 3.0); p.say_cast(45.7, 26819, 3.0, by=re); ds = [p.enemy(43.0, f"MD{i}", 0x313E, "Nidhogg", x, -19, 180, until=66.0) for i, x in enumerate((-14, 14))]
     for a in ds: p.E(43.02, "line", a=a, id=7737, off=True)
-    p.status(45.2, red, CLAW, 40.0); p.status(45.2, blue, FANG, 40.0)
-    first = p.mix(red); wave = [first[:2], first[2:], None, None]; bl = p.mix(blue); wave[2], wave[3] = bl[:2], bl[2:]; holds = {s: at(q, 12.0) for s, q in zip(first, (150, 210, 105, 255))}
-    F.info(26820, "Mirage Dive", 330, circle(4, Centre="target")); spots = [at(150, 12), at(210, 12)]
-    red_now = set(first)
+    F.info(26820, "Mirage Dive", 330, circle(4, Centre="target"))
+    out = dict(zip(red, (105, 150, 210, 255))); mid = {"T1": (-3.5, -6.5), "T2": (3.5, -6.5), "H1": (-2.5, 2.5), "H2": (2.5, 2.5)}; hit = {}
+    def stand(t, until): p.go(t, {**{s: at(q, 13.0) for s, q in out.items()}, **mid}, until)
+    p.go(38.0, {**mid, "D1": (-7, 5), "D2": (7, 5), "D3": (-2.5, 7), "D4": (2.5, 7)}, 41.0)
     for n in range(4):
-        t = 46.5 + 5.1 * n; pair = wave[n]
-        for a, s, xz in zip(ds, pair, spots):
-            p.E(t - 0.35, "put", a=a, at=s, x=p.X(0), z=p.Z(0), f=180.0, v=True, warp=True); p.E(t, "act", one=True, a=a, id=26820, x=0, z=0, f=0.0, on=s, hits=[s], gives=p.g(s, [(3131, 15.0)])); p.go(t - 0.5, {s: xz}, t + 0.15, exact=True)
-        waiting = [s for s in red_now if s not in pair]
-        for i, s in enumerate(waiting): p.go(t - 0.5, {s: at((95, 265)[i], 9.0)}, t + 0.1)
-        p.go(t - 0.5, {s: at(20 * (i - 1.5), 5.0) if s in rest else ((-7, -8) if s == "T1" else (7, -8)) for i, s in enumerate(s for s in ALL if s not in pair and s not in waiting)}, t + 0.1)
-        if n < 2:
-            # handed on: whoever was just hit next to whoever takes it from them
-            for i, (s, b) in enumerate(zip(pair, wave[n + 2])):
-                x, z = at((160, 200)[i], 8.5); p.go(t + 2.3, {s: (x - 0.8, z), b: (x + 0.8, z)}, t + 2.7, exact=True); p.E(t + 2.5, "must", n="near", hits=[s], on=b, s=4.0, text="nobody took the claw from them", v=None)
-                p.unstatus(t + 2.5, s, CLAW); p.unstatus(t + 2.5, b, FANG); p.status(t + 2.55, s, FANG, 30.0); p.status(t + 2.55, b, CLAW, 30.0)
-            red_now = (red_now - set(pair)) | set(wave[n + 2])
-        else: red_now -= set(pair)
+        t = 46.5 + 5.1 * n; p.E(t - 2.0, "recast", hits=list(out), d=66.0 - t); stand(t - 0.5, t + 0.15); pair = p.mix([s for s in out if t - hit.get(s, -99) > 15.05])[:2]
+        for a, s in zip(ds, pair):
+            p.E(t - 0.02, "must", n="lack", hits=[s], text="hit by a second Mirage Dive", id=3131); hit[s] = t
+            p.E(t - 0.35, "put", a=a, at=s, x=p.X(0), z=p.Z(0), f=180.0, v=True, warp=True); p.E(t, "act", one=True, a=a, id=26820, x=0, z=0, f=0.0, on=s, hits=[s], gives=p.g(s, [(3131, 15.0)]))
+        if n == 3: break
+        fresh = sorted(mid, key=lambda s: (hit.get(s, -99), p.r.random()))[:2]
+        pair.sort(key=lambda s: out[s]); fresh.sort(key=lambda s: mid[s][0]); pair.reverse()
+        for s, b in zip(pair, fresh):
+            x, z = at(out[s], 9.0); p.go(t + 2.0, {s: (x + 0.3, z), b: (x - 0.3, z)}, t + 2.5, exact=True); p.E(t + 0.3, "meet", who=s, on=b, d=3.4)
+        for s, b in zip(pair, fresh): out[b], mid[s] = out.pop(s), mid.pop(b)
     p.unstatus(68.0, ALL, CLAW); p.unstatus(68.0, ALL, FANG); p.camp(69.0, home, 76.0)
     p.mark(66.0, "Steep in Rage"); p.raid(71.6, 26813, 6.0, base=200, name="Steep in Rage"); p.say_cast(71.6, 26813, 6.0, by=re); next(e for e in p.ev if e["k"] == "act" and e["id"] == 26813 and e["a"] == re)["hits"] = list(ALL); p.enrage(91.1, 26402, 6.0, "Revenge of the Horde")
 
@@ -492,12 +492,11 @@ def dragons(p):
     who = [vow, "T1", "T2", left[0], left[1]]
     def hand(t, i, spot=(0.0, 0.0), was=None):
         a, b = who[i], who[i + 1]; F.info(27953, "Mortal Vow", 360, circle(5, Centre="target"), Split=True); p.E(t, "act", a=BOSS, id=27953, x=0, z=0, f=0.0, on=a, hits=[a, b]); p.go(t - 0.5, {a: (spot[0] - 0.8, spot[1]), b: (spot[0] + 0.8, spot[1])}, t + 0.1, exact=True)
-        p.unstatus(t + 0.05, a, VOW); p.status(t + 0.1, a, ATONED, 170.0); p.status(t + 0.1, b, VOW, 34.0)
+        p.E(t + 0.05, "handon", who=a, on=b, id=VOW, val=ATONED, d=34.0, c=170, s=5.0, text="Mortal Vow was not handed on: Nidhogg enrages")
         out = [s for s in ALL if s not in (a, b)]; side_ = 1 if spot[1] <= 0 else -1
         if was:     # from where they stood for the last thing: the near side, west to east, so that nobody has to set off before it lands
             line = [s for s in out if s not in TANKS]; line.sort(key=lambda s: was[s][0]); it = iter(line); out = [s if s in TANKS else next(it) for s in out]; side_ = 1 if sum(was[s][1] for s in line) >= 0 else -1
         p.go(t - 0.6, {s: (spot[0] + 11.0 * (1 if j % 2 else -1) if s in TANKS else spot[0] + (j - 2.5) * 1.6, spot[1] + 9.0 * side_) for j, s in enumerate(out)}, t + 0.15)
-        p.E(t - 0.02, "must", n="near", hits=[b], on=a, s=5.0, text="nobody took Mortal Vow", v=None)
     def afah(t):
         p.mark(t - 8.0, "Akh Afah"); p.say_cast(t, 27971, 8.0, f=90.0); p.say_cast(t, 27969, 8.0, by=hr, f=270.0); p.stack(t + 0.3, 27970, "H1", G1, 4.0, base=720, name="Akh Afah", by=BOSS); p.stack(t + 0.3, 27972, "H2", G2, 4.0, base=720, name="Akh Afah", by=hr)
         p.camp(t - 0.1, [(G1, (0, -6.0)), (G2, (0, 6.0))], t + 0.5, exact=True)
@@ -615,6 +614,8 @@ def dragonking(p):
     for t in (250.7, 253.8, 256.9, 260.0): p.show(t, 28207)
 
 
+FIGHT.knock_off = [26820]
+FIGHT.trade = dict(A=CLAW, B=FANG, Lock=2777, Touch=1.0, Seconds=3.0, LineA=52, LineB=51, ToA=BOSS, ToB="0.0:RE")
 FIGHT.part_name, FIGHT.killed = "Ser Adelphel and Ser Grinnaux", True; FIGHT.hp = 16.0
 PARTS = [(FIGHT, knights),
          (FIGHT.part("Ser Charibert", 0x313B, "Ser Charibert", 46.0, auto=0, hp=20.0, killed=False, wears=DRESS["CH"]), charibert),

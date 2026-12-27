@@ -116,6 +116,9 @@ public sealed partial class MultiplayerManager
         if (acted.Step == PlayerActionStep.Resolved && Plugin.Game.World.Party.Get(seat) is { } caster
             && caster is ISimPartyMember { ClassJob: var job } && Esuna.CanCleanse(job))
             JobActions.ApplyDispel(caster, acted.ActionId, (ulong)(HostObjectOf(acted.Target) ?? caster.GameObjectId));
+        // Aggro is the host's to count: their stance and Shirk are pressed here too. Their own client shows them their stance.
+        if (acted.Step == PlayerActionStep.Resolved && Plugin.Game.World.Party.Get(seat) is { } stanced)
+            recorder?.ShownBy(seat, () => Gauntlet.Sim.Threat.Pressed(stanced, acted.ActionId, (ulong)(HostObjectOf(acted.Target) ?? stanced.GameObjectId)));
         // The bosses run on the host only, so only its copy can turn on the provoker.
         if (acted.Step == PlayerActionStep.Resolved && acted.ActionId == JobActions.Provoke
             && Plugin.Game.World.Party.Get(seat) is { } provoker && HostObjectOf(acted.Target) is { } provoked)

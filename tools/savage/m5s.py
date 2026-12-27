@@ -253,6 +253,8 @@ def pull(p):
     p.mark(518, "Funky Floor 2")
     floor(p, [523.2 + 4.03 * n for n in range(8)])
     pairs = p.coin()
+    if pairs:
+        for pr, (x, z) in zip(PAIRS, ((-7.5, -7.5), (7.5, -7.5), (-7.5, 7.5), (7.5, 7.5))): cx, cz = dark(p, 531.2, x, z); p.go(530.2, {pr[0]: (cx - 0.7, cz), pr[1]: (cx + 0.7, cz)}, 531.4, exact=True)
     beats(530.8, pairs); inout(p, 538.9, p.coin()); beats(550.6, not pairs)
     p.raid(557.9, 42787, 5.0, 340, "Celebrate Good Times"); p.raid(568.0, 42787, 5.0, 340, "Celebrate Good Times")
     p.mark(585, "Frogtourage Finale (enrage)")

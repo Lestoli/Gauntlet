@@ -874,6 +874,7 @@ public static class BotRotation
     private static void Deal(SimEnemy boss, SimPartyNpc bot, string name, uint dealt, double expected)
     {
         var training = GauntletCore.Training;
+        Threat.Add(bot, dealt);
         if (crew != null) JobTest.BotHit(bot.ClassJob, name, dealt, expected);
         training.Count(boss.BNpcBaseId, dealt);
         if (boss.BNpcBaseId != training.BossBaseId) training.DamageTo(boss.BNpcBaseId, dealt);
@@ -1242,6 +1243,7 @@ public static class BotRotation
                 if (ticker == null) continue;
                 var tick = s.Dots[id].PerTick * TrainingBoss.Luck(ticker.ClassJob, rolls).Factor;
                 total += tick;
+                Threat.Add(ticker, tick);
                 // Shown as the game's own tick on the boss, credited to the bot, so a meter counts it as theirs.
                 if (crew != null) JobTest.BotHit(ticker.ClassJob, Natives.Data.ActionName(id), tick, s.Dots[id].PerTick * TrainingBoss.AverageLuck(ticker.ClassJob, false, false));
                 GauntletCore.Training.ShowBotTick((uint)tick, (uint)(ulong)ticker.GameObjectId, StatusShow.EnemyStatusOf(id));
@@ -1268,6 +1270,7 @@ public static class BotRotation
             bot.Casting.NativeActionEffect(shown, 0.6f, (ushort)shown, 0, ActionType.Action, 0,
                 animationTargetId: boss.GameObjectId, targets: [new ActionEffectTarget(boss.GameObjectId)]);
         }
+        Threat.Add(bot, amount);
         GauntletCore.Training.BotDamage(amount);
     }
 

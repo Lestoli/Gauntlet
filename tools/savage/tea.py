@@ -10,7 +10,7 @@ from lib import *
 NISI, JUDGED = [2222, 2223, 2137, 2138], [2224, 2225, 2139, 2140]
 THROTTLE, WATER, THUNDER, FROZEN, ASSAULT, SHARED, ARREST, RESTRAIN, CODEX, PRISON = 700, 2142, 2143, 1119, 1121, 1122, 1123, 1124, 2146, 2165
 PHYS, MAGIC = 695, 1138
-BUGS = [dict(Status=n, Action=0, Seconds=38.0, Touch=1.3, Linger=0.8, Not=[m for m in NISI if m != n], Why="Final Decree Nisi") for n in NISI]
+BUGS = [dict(Status=n, Action=0, Seconds=38.0, Touch=1.3, Linger=0.3, Clash=1.0, Not=[m for m in NISI if m != n], Why="Final Decree Nisi") for n in NISI]
 FIGHT = Fight("tea", "The Epic of Alexander (Ultimate)", 887, 0x2C47, "Living Liquid", 146.0, radius=20.0, auto=18808, start=(0, 0), auto_base=150, bugs=BUGS, cleanse=[THROTTLE], floors={i + 1: s for i, s in enumerate((1, 4, 1, 4, 4, 4, 4))})
 HAND, RAGE, DOLL, EMBOLUS, JUSTICE, CHAKRAM, CHASER, SHIELD, SPHERE, SHANOA, HEART, PRIME, CRYSTAL, PERFECT, FATE, GAOL = 0x2C48, 0x2C49, 0x2C4A, 0x2C4B, 0x2C4C, 0x2C4D, 0x2C4E, 0x2C4F, 0x2C50, 0x2C51, 0x2C52, 0x2C53, 0x2C54, 0x2C55, 0x2C56, 0x2C81
 FULL = circle(100.0, Centre="caster")
@@ -34,6 +34,34 @@ def step(p, t, spots, moving, d=2.0):
         p.go(t - 0.35, a, t - 0.3, exact=True); p.go(t + 0.55, b, t + 0.75, exact=True)
     else: p.go(t - 1.2, spots, t + 0.9, exact=True)
 def around(c, r=1.2, seats=ALL): return {s: (c[0] + at(360 / len(seats) * i, r)[0], c[1] + at(360 / len(seats) * i, r)[1]) for i, s in enumerate(seats)}
+
+
+def unwind(p, rings, passes=()):
+    """Places in a ring are anybody's: each takes the one that has nobody crossing anybody on the way (they are not to touch)."""
+    import itertools
+    taken = set(); times = sorted({q[0] for q in p.spots})
+    for by in times:
+        for t, pairs, places in passes:
+            if t != by: continue
+            def was_(seat): return tuple(max((o for o in p.spots if o[2] == seat and o[0] < by - 0.01), key=lambda o: o[0])[3:5])
+            w = {s: was_(s) for two in pairs for s in two}; d2 = lambda s, x, z: (x - w[s][0]) ** 2 + (z - w[s][1]) ** 2
+            best = min(itertools.permutations(places), key=lambda o: sum(min(d2(g, x - 0.4, z) + d2(r, x + 0.4, z), d2(g, x + 0.4, z) + d2(r, x - 0.4, z)) for (g, r), (x, z) in zip(pairs, o)))
+            for (g, r), (x, z) in zip(pairs, best):
+                k = 0.4 if d2(g, x - 0.4, z) + d2(r, x + 0.4, z) <= d2(g, x + 0.4, z) + d2(r, x - 0.4, z) else -0.4
+                for q in p.spots:
+                    if q[0] == by and q[2] in (g, r): q[3], q[4] = x - k if q[2] == g else x + k, z
+        for r in rings:
+            mine = [q for q in p.spots if q[0] == by and r.get(q[2]) == (q[3], q[4]) and id(q) not in taken]
+            if len(mine) < 2 or len(mine) > 6: continue
+            taken |= {id(q) for q in mine}; was = {}
+            for q in mine:
+                before = [o for o in p.spots if o[2] == q[2] and o[0] < by - 0.01]
+                was[q[2]] = tuple(max(before, key=lambda o: o[0])[3:5]) if before else (q[3], q[4])
+            places = [(q[3], q[4]) for q in mine]
+            after = {q[2]: min((o for o in p.spots if o[2] == q[2] and o[0] > by + 0.01), key=lambda o: o[0], default=None) for q in mine}
+            def on(s, a, b): n = after[s]; return 0.6 * ((a - n[3]) ** 2 + (b - n[4]) ** 2) if n else 0.0      # (and on to the next thing from there)
+            best = min(itertools.permutations(places), key=lambda o: sum((a - was[q[2]][0]) ** 2 + (b - was[q[2]][1]) ** 2 + on(q[2], a, b) for q, (a, b) in zip(mine, o)))
+            for q, (a, b) in zip(mine, best): q[3], q[4] = a, b
 
 
 # ------------------------------------------------------------------------------------------------ Living Liquid
@@ -148,7 +176,8 @@ def robots(p):
     whirl(44.6); p.mark(43.5, "Judgment Nisi"); p.say_cast(47.6, 18494, 4.0)
     a, b = p.role(); mate = {s: partner(s) for s in ALL}; kind = p.mix(range(4)); first = dict(zip(a, kind)); has = [dict(first), {mate[s]: k for s, k in first.items()}]
     for s, k in first.items(): p.status(47.9, s, NISI[k], 36.5)
-    def ring(c, seats, r=2.4): return around(c, r, seats)
+    rings, passes = [], []
+    def ring(c, seats, r=2.4): rings.append(around(c, r, seats)); return rings[-1]
     p.go(47.5, {**ring((0, 6.5), rest, 3.2), "T1": T1, "T2": T2}, 57.0, exact=True)
     p.say_cast(53.7, 18495, 3.0)
     # ---- compressed water (six share it) and lightning (two do): whoever had one cannot take the next
@@ -173,7 +202,11 @@ def robots(p):
     def swap(t, giving, places=None):
         """Nisi handed on: whoever has it next to whoever should."""
         giving = sorted(giving, key=lambda q: 0 if "T1" in q else 3 if "T2" in q else 1)      # the tanks' own on their own side
-        for i, (g, r) in enumerate(giving): x, z = (places or [(-7.5, 5.0), (-2.5, 5.0), (2.5, 5.0), (7.5, 5.0)])[i]; p.go(t, {g: (x - 0.4, z), r: (x + 0.4, z)}, t + 1.5, exact=True); p.go(t + 2.4, {**ring((0, 5.5), rest, 3.2), "T1": T1, "T2": T2}, t + 4.2, exact=True)
+        places = places or [(-7.5, 5.0), (-2.5, 5.0), (2.5, 5.0), (7.5, 5.0)]; passes.append((t, giving, places))
+        for i, (g, r) in enumerate(giving): x, z = places[i]; p.go(t, {g: (x - 0.4, z), r: (x + 0.4, z)}, t + 1.9, exact=True)
+        far = T1 if places[0][1] > 6 else None      # (the tanks, coming back across each other: one after the other)
+        p.go(t + 3.0, {**ring((0, 5.5), rest, 3.2), "T1": T1, **({} if far else {"T2": T2})}, t + 4.2, exact=True)
+        if far: p.go(t + 5.6, {"T2": T2}, t + 5.9, exact=True)
     p.busy += [(68.0, 73.0), (172.0, 177.0)]; p.mark(69.5, "Nisi: first pass"); swap(72.4, [(s, mate[s]) for s in first])
     F.info(19058, "Spin Crusher", 620, cone(10, 90), AimFirst=True); p.cast(79.0, 19058, 3.0, by=cc, on="T2"); p.E(79.0, "act", one=True, a=cc, id=19058, x=0, z=0, f=0.0, on="T2", hits=["T2"]); p.go(76.0, {**ring((-3, 5.5), rest, 2.8), "T1": T1, "T2": (7, -5.5)}, 79.3, exact=True)
     # ---- Missile Command: fire on the two farthest, mines under them, three to a circle twice, and ice for the storm
@@ -195,7 +228,7 @@ def robots(p):
     p.E(99.2, "obj", a="0.0:ICE1", id=0x1E958D, at="mark:ICE", x=p.X(0), z=p.Z(0), tl=1, tgt=5); p.zone(99.9, "ICE1", "circle", 0, 0, 6.0, d=3.3, kills=False, hurts=90, mark="ICE", why="ice")
     p.E(103.0, "obj", a="0.0:ICE2", id=0x1E958E, at="mark:ICE", x=p.X(0), z=p.Z(0), tl=1, tgt=5); p.E(105.8, "unobj", a="0.0:ICE1", id=0x1E958D); p.zone(103.2, "ICE2", "circle", 0, 0, 10.0, d=5.6, kills=False, hurts=90, mark="ICE", why="ice"); p.E(108.8, "unobj", a="0.0:ICE2", id=0x1E958E)
     ice = p.enemy(104.6, "ICE", GAOL, "Gelid Gaol", sx, sz, 180, until=164.0)
-    p.solve(91.9, 99.1); p.go(101.5, {**ring((0, 6), [s for s in rest], 2.8)}, 103.6)
+    p.go(95.6, {**ring((0, 4.5), [s for s in rest if s != "D4"], 2.6), "T1": T1, "T2": (-12.5, 1.5), "D4": (11.0, 1.5)}, 97.2, exact=True); p.go(101.5, {**ring((0, 6), [s for s in rest], 2.8)}, 103.6)
     p.mark(103.6, "Nisi: second pass"); swap(106.4, [(mate[s], s) for s in first], [(-7.5, 7.0), (-2.5, 7.0), (2.5, 7.0), (7.5, 7.0)])
     compressed(113.0, w2, l2, o2, 28.7)
     # ---- Verdict: which decree each has to be holding when the gavel falls
@@ -212,10 +245,15 @@ def robots(p):
     # ---- Propeller Wind: behind the ice; and the gavel
     p.mark(150.0, "Propeller Wind and Gavel"); ccx, ccz = 5.0, -1.5; to = deg(sx - ccx, sz - ccz); p.aoe(160.8, 18482, cone(50, 334), s=6.0, by=cc, f=(to + 180) % 360, name="Propeller Wind", base=900, dd=False)
     ux, uz = at(to, 1.0); hx, hz = sx + ux * 3.2, sz + uz * 3.2
-    p.go(160.3, {s: (hx + 0.5 * math.cos(i * 0.8), hz + 0.5 * math.sin(i * 0.8)) for i, s in enumerate(ALL)}, 161.1, exact=True)
+    # (side by side behind it, the two of each decree together and nobody else touching)
+    last = want | want2; pairs_ = [[s for s in ALL if last[s] == k] for k in sorted(set(last.values()))]; unwind(p, rings, passes); lastx = lambda s: max((o for o in p.spots if o[2] == s and o[0] < 152.3), key=lambda o: o[0])[3]; pairs_.sort(key=lambda g: (("T2" in g) - ("T1" in g), sum(lastx(s) for s in g))); pairs_ = [sorted(g, key=lambda s: 0 if s in TANKS else 1) for g in pairs_]; vx, vz = at(to + 90, 1.0)
+    side = 1 if vx > 0 else -1; slots = {s: (w_, j) for g_, w_ in zip(pairs_ if side > 0 else pairs_[::-1], (-2.85, -0.95, 0.95, 2.85)) for j, s in enumerate(g_)}
+    p.go(152.4, {**{s: (side * w_ * 2.2, 4.0 + 1.6 * j) for s, (w_, j) in slots.items() if s in rest}, "T1": T1, "T2": T2}, 157.6, exact=True)
+    p.go(160.3, {s: (hx + vx * w_ + ux * 0.35 * (-1 if j else 1), hz + vz * w_ + uz * 0.35 * (-1 if j else 1)) for s, (w_, j) in slots.items()}, 163.3, exact=True)
     p.raid(162.8, 18492, 5.0, base=330, name="Gavel")
     for s in ALL: must(p, 162.75, "have", [s], "judged without the right Final Decree Nisi", sid=NISI[(want | want2)[s]])
-    for n in NISI: p.unstatus(163.2, ALL, n)
+    for n in NISI: p.unstatus(162.9, ALL, n)
+    unwind(p, rings, passes)
     p.E(163.6, "play", a=ice, id=19278)
     # ---- Photon, the shared fists, the jump and the ray
     p.say_cast(173.1, 18486, 3.0, by=cc); p.mark(165.0, "Photon and Double Rocket Punch")
@@ -483,8 +521,9 @@ def perfect(p):
 
 
 FIGHT.part_name, FIGHT.killed = "Living Liquid", True; FIGHT.hp = 26.0
+FIGHT.soaks["18512"] = dict(Assigned=True, Count=3, Max=3, Unsoaked=9999)      # Enumeration: three, no more and no fewer
 PARTS = [(FIGHT, liquid),
-         (FIGHT.part("Cruise Chaser and Brute Justice", JUSTICE, "Brute Justice", 232.0, auto=18811, hp=30.0), robots),
+         (FIGHT.part("Cruise Chaser and Brute Justice", JUSTICE, "Brute Justice", 232.0, auto=18811, hp=27.4), robots),
          (FIGHT.part("Alexander Prime", PRIME, "Alexander Prime", 222.0, auto=18812, hp=90.0, killed=False), prime),
          (FIGHT.part("Brute Justice and Cruise Chaser", JUSTICE, "Brute Justice", 70.0, start=(-4, 0), auto=18811, hp=7.0), adds),
          (FIGHT.part("Perfect Alexander", PERFECT, "Perfect Alexander", 362.0, auto=19083, hp=78.0), perfect)]

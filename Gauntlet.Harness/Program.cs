@@ -114,6 +114,9 @@ public static class Program
         for (var i = 0; i < presets.Count; i++)
             if (presets[i].TerritoryId == fight.TerritoryId && fight.TerritoryId != 0) settings.Arena = i;
         // Off, so that a test shows who would have died; --kept for the plugin's own way.
+        // One of them gets it wrong on purpose: --wrong D3:H1:98:100:Cruise (seat : on whom, or x/z : from : until : in which phase).
+        if (Arg("--wrong", "").Split(':') is { Length: 5 } wrong)
+            Gauntlet.Sim.Scripts.ReplayScript.Wrong = (wrong[0], wrong[1], float.Parse(wrong[2], System.Globalization.CultureInfo.InvariantCulture), float.Parse(wrong[3], System.Globalization.CultureInfo.InvariantCulture), wrong[4]);
         store.BotsNeverDie = args.Contains("--kept");
         store.DamageTakenPercent = float.Parse(Arg("--taken", easy ? "70" : "100"), System.Globalization.CultureInfo.InvariantCulture);
         // Start part way in (a later phase), as the window's start slider does.

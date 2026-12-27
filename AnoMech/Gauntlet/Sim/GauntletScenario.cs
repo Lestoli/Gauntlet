@@ -137,6 +137,8 @@ public sealed class GauntletScenario : IScenario
             BotRotation.Runner = runner;
             BotRotation.AggroSeat = () => aggroSeat;
             PartyHealth.Reset();
+            Threat.Begin(world);
+            tankHold = -1;
         }
         if (index < phases.Count && phases[index].SameBoss && index > 0 && boss is { IsActive: true })
         {
@@ -317,13 +319,27 @@ public sealed class GauntletScenario : IScenario
     private bool following;
 
     // A bot tank's Provoke: the boss turns to it at once, and the two tanks trade places.
+    private int tankHold = -1;       // the tank whose boss it is to hold
+    private float sinceSwap, sinceNew;
+    private SimEnemy? threatOf;
+
     private void ProvokeBy(int seat, bool trade = true)
     {
         if (seat == aggroSeat || world.Party.Get(seat) is not SimPartyNpc taker || !taker.IsAlive() || boss is not { IsActive: true }) return;
         taker.Face(boss.Position);
         taker.PlayAction(7533);
         if (aggroSeat >= 0 && trade) bots?.TakeOver(aggroSeat, seat);
+        Taken(aggroSeat, seat);
         aggroSeat = seat;
+    }
+
+    // Provoked: the new one is over the top of the list, and a bot that had it gives some of its own away and drops its stance.
+    private void Taken(int from, int to)
+    {
+        Threat.ToTop(to);
+        if (to < 2) tankHold = to;
+        if (from is 0 or 1 && from != to && world.Party.Get(from) is SimPartyNpc) Threat.Hand(from, to);
+        sinceSwap = 0f;
     }
 
     // The boss faces its tank and swings at it, and every living bot chips at the boss.
@@ -344,11 +360,30 @@ public sealed class GauntletScenario : IScenario
         }
         // Aggro as in the game: the boss stays on whoever it is hitting until they die, then turns
         // to the other tank, then to anyone left. Someone raised comes back with none.
+        if (!ReferenceEquals(threatOf, boss)) { if (threatOf != null) Threat.NewBoss(); threatOf = boss; sinceNew = 0f; }
+        if (boss.Targetable) sinceNew += delta;       // (healers are ahead of everyone until there is something to hit)
+        sinceSwap += delta;
+        for (var i = 0; i < 8; i++)
+            if (!world.Party.Get(i).IsAlive()) Threat.Fell(i);
+        // Everybody's own total of damage and healing (ten times as much under a tank's stance): whoever goes over the one
+        // who has it takes it. A moment at the start for the tank to get a hit in; with two bosses each tank keeps their own.
+        if (aggroSeat >= 0 && world.Party.Get(aggroSeat).IsAlive() && boss.Targetable && sinceNew > (Threat.Of(aggroSeat) > 0 ? 4f : 8f) && sinceSwap > 1f && Threat.Top() is >= 0 and var most && most != aggroSeat
+            // (A bot tank in its stance keeps the bots off by itself, and has the first twenty seconds of a boss to get ahead of a player.)
+            && !(aggroSeat < 2 && Threat.InStance(aggroSeat) && world.Party.Get(aggroSeat) is SimPartyNpc && (world.Party.Get(most) is SimPartyNpc || sinceNew < 20f))
+            && Threat.Of(most) > Threat.Of(aggroSeat) && !(most < 2 && aggroSeat < 2 && GauntletCore.Training.Everyone.Count(b => b.Hp > 0) > 1))
+        {
+            AnoMech.Core.DiagnosticLog.Info($"[Gauntlet] the boss turns to {Slots[most]} ({Threat.Of(most):0}) from {Slots[aggroSeat]} ({Threat.Of(aggroSeat):0}).");
+            if (most < 2 && aggroSeat < 2) bots?.TakeOver(aggroSeat, most);
+            if (most < 2) tankHold = most;
+            aggroSeat = most;
+            sinceSwap = 0f;
+        }
         if (aggroSeat < 0 || !world.Party.Get(aggroSeat).IsAlive())
         {
             var first = Array.FindIndex(Slots, s => s.Equals(def.TankSeat, StringComparison.OrdinalIgnoreCase));
             int[] order = aggroSeat < 0 && first >= 0 ? [first, 0, 1, 4, 5, 6, 7, 2, 3] : [0, 1, 4, 5, 6, 7, 2, 3];
-            var next = order.FirstOrDefault(i => world.Party.Get(i).IsAlive(), -1);
+            var next = aggroSeat >= 0 && Threat.Top() is >= 0 and var angriest ? angriest : order.FirstOrDefault(i => world.Party.Get(i).IsAlive(), -1);
+            if (next is 0 or 1) tankHold = next;
             if (next >= 0 && aggroSeat >= 0) bots?.TakeOver(aggroSeat, next);
             aggroSeat = next;
         }
@@ -371,8 +406,11 @@ public sealed class GauntletScenario : IScenario
                 if (world.Party.Get(i) == boss.Target && i != aggroSeat)
                 {
                     if (aggroSeat >= 0) bots?.TakeOver(aggroSeat, i);
+                    Taken(aggroSeat, i);
                     aggroSeat = i;
                 }
+        if (tankHold < 0 && aggroSeat is 0 or 1) tankHold = aggroSeat;
+        for (var seat = 0; seat < 2; seat++) Threat.Hold(seat, seat == tankHold);
         var tank = aggroSeat >= 0 ? world.Party.Get(aggroSeat) : null;
         if (tank != null && (boss.Target != tank || following != def.BossFollowsTank))
         {

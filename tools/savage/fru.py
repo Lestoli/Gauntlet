@@ -323,6 +323,8 @@ def afah(p, t, uf):
 def pandora_(p): [p.map(0.0, i, 0x00080004) for i in (23, 40, 41, 46)]; p.map(0.0, 47, 0x00020001); pandora.pull(p)
 
 
+FIGHT.short = (MORTAL, {40167: 4, 40159: 4, 40147: 2, 40209: 4, 40217: 4, 40222: 2, 40277: 5, 40271: 4})
+FIGHT.piles = {STEEPED: dict(Limit=5, Why="Lightsteep: five of Lightsteeped on one of them")}
 PARTS = [(FIGHT, fates), (FIGHT.part("Usurper of Frost", 0x459F, "Usurper of Frost", 193.0, start=(0, 0), auto=40176, hp=35.0), frost),
          (FIGHT.part("The Ice Veil", 17829, "Ice Veil", 75.0, start=(0, 0), auto=0, hp=5.0), veil),
          (FIGHT.part("Oracle of Darkness", 17831, "Oracle of Darkness", 186.0, start=(0, 0), auto=40264, hp=40.0, wears=GAIA, auto_base=170), oracle),

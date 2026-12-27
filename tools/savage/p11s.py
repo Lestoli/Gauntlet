@@ -20,7 +20,7 @@ def styx(p, t, n):
 def law(p, t, light, spots, until=None):
     """Fours on the healers, or twos on the damage dealers. spots: two for the one, four for the other."""
     if light: [(p.stack(t, 33276, g[1], g, 6.0, base=getattr(p.F, "law", None), name="Inevitable Law"), p.camp(t, [(g, q)], until)) for g, q in zip((G1, G2), spots)]
-    else: [(p.stack(t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(t, [(pr, q)], until)) for pr, q in zip(PR, spots)]
+    else: [(p.stack(t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(t - 0.45, [(pr, q)], until, exact=True)) for pr, q in zip(PR, spots)]
 
 
 def jury(p, t, law_t):
@@ -31,7 +31,7 @@ def jury(p, t, law_t):
     p.clock(t + 3.3, 15.5 if light else 16.6)
     # Whoever is next to whom on the clock.
     if light: [(p.stack(law_t, 33276, g[0], g, 6.0, base=getattr(p.F, "law", None), name="Inevitable Law"), p.camp(law_t, [(g, q)])) for g, q in ((["H1", "D1", "D4", "T1"], (-10.5, -2)), (["H2", "D2", "D3", "T2"], (10.5, 2)))]
-    else: [(p.stack(law_t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(law_t, [(pr, at(a, 13.0))])) for pr, a in ((("T1", "D4"), 337.5), (("H2", "D3"), 67.5), (("T2", "D2"), 157.5), (("H1", "D1"), 247.5))]
+    else: [(p.stack(law_t, 33277, pr[1], pr, 3.0, name="Inevitable Sentence"), p.camp(law_t - 0.4, [(pr, at(a, 13.0))], law_t + 0.2, exact=True)) for pr, a in ((("T1", "D4"), 337.5), (("H2", "D3"), 67.5), (("T2", "D2"), 157.5), (("H1", "D1"), 247.5))]
 
 
 def upheld(p, t, law_t):

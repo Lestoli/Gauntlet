@@ -783,7 +783,7 @@ class Baha(Pull):
 
 
 def actors_bp():
-    return {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 4.2}}
+    return {BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0, "HpMillions": 4.6}}
 
 
 # ---------------------------------------------------------------- Quickmarch Trio
@@ -1755,8 +1755,8 @@ TANKS2 = ("T1", "T2")
 
 
 def actors_adds():
-    a = {GO_TWIN: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 0.85},
-         NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.28, "Add": True, "Pair": True, "Both": True},
+    a = {GO_TWIN: {"Base": 8159, "Name": "Twintania", "Hidden": False, "First": 0.0, "HpMillions": 0.81},
+         NAEL: {"Base": 8161, "Name": "Nael deus Darnus", "Hidden": False, "First": 0.0, "HpMillions": 1.22, "Add": True, "Pair": True, "Both": True},
          BP: {"Base": 8168, "Name": "Bahamut Prime", "Hidden": False, "First": 0.0}}
     for i in range(1, 7): a[OVI(i)] = {"Base": 8160, "Name": "Oviform", "Hidden": True, "First": 0.0, "Radius": 0.0}
     return a
@@ -1900,6 +1900,8 @@ def main():
                 if not getattr(p, "unclean", 0): break
             variants.append({"Source": f"written/{seg['Name'].lower().replace(' ', '-')}/{n}", "Boss": boss, "End": p.length, "Length": p.length,
                              "BossLost": 0.0, "Killed": seg["Name"] in KILLED, "Whole": True, "Actors": actors(), "Events": p.ev, "Pushes": p.pushes, "Ends": p.ends})
+        # Two of Heavensfall's put a Hypernova's fire on somebody's own place between the cones: left out.
+        variants = [v for v in variants if v["Source"] not in ("written/heavensfall-trio/9", "written/heavensfall-trio/36")]
         for v in variants: pop_ins(v)
         seg["Variants"] = variants
         print(f"{seg['Name']}: {len(variants)} written pulls")

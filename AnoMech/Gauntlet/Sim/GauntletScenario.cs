@@ -329,7 +329,12 @@ public sealed class GauntletScenario : IScenario
     // The boss faces its tank and swings at it, and every living bot chips at the boss.
     private void TickBoss(PhaseDef def, float delta)
     {
-        if (boss is not { IsActive: true }) return;
+        if (boss is not { IsActive: true })
+        {
+            // Between two bosses there is nobody to hit, but there is a party to heal.
+            if (boss != null && script != null) BotRotation.Tick(world, boss, phaseSeconds);
+            return;
+        }
         if (def.TargetableAfter > 0f && !madeTargetable)
         {
             // Not there to be hit yet: no target, no swings, nothing from the party.

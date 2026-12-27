@@ -708,7 +708,7 @@ def write(d, fixtures, count=40):
     a["47871"].update(Kind="cone", Centre="caster", Length=40.0, HalfAngle=45.0)
     a["47873"].update(Bait="toward", Kind="rect", Centre="caster", Length=60.0, HalfWidth=40.0)
     a["47854"].update(Kind="rect", Centre="caster", Length=100.0, HalfWidth=8.0)
-    a["47868"].update(Kind="rect", AimFirst=True, Percent=36.0, TankPercent=16.0)
+    a["47868"].update(Kind="rect", AimFirst=True, Percent=33.0, TankPercent=16.0)
     fix(47850, Split=True, Percent=400.0, TankPercent=400.0, AimFirst=True)
     fix(47851, Percent=55.0, TankPercent=30.0, AimFirst=True)
     fix(47866, Percent=22.0, TankPercent=16.0, Spares=True)

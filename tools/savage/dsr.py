@@ -490,10 +490,13 @@ def dragons(p):
     p.mark(22.0, "Mortal Vow"); vow = p.one(DPS); left = [s for s in MELEE + RANGED if s != vow]; F.info(27952, "Mortal Vow", 120, circle(5, Centre="target")); p.E(28.0, "act", one=True, a=BOSS, id=27952, x=0, z=0, f=0.0, on=vow, hits=[vow]); p.status(28.1, vow, VOW, 34.0)
     p.go(27.6, {s: at(q, 13.0) for s, q in zip(DPS, (225, 135, 200, 160))}, 28.2, exact=True); p.camp(27.6, [(["T1"], (-9, 0)), (["T2"], (9, 0)), (HEALS, (0, -2))], 28.3)
     who = [vow, "T1", "T2", left[0], left[1]]
-    def hand(t, i, spot=(0.0, 0.0)):
+    def hand(t, i, spot=(0.0, 0.0), was=None):
         a, b = who[i], who[i + 1]; F.info(27953, "Mortal Vow", 360, circle(5, Centre="target"), Split=True); p.E(t, "act", a=BOSS, id=27953, x=0, z=0, f=0.0, on=a, hits=[a, b]); p.go(t - 0.5, {a: (spot[0] - 0.8, spot[1]), b: (spot[0] + 0.8, spot[1])}, t + 0.1, exact=True)
         p.unstatus(t + 0.05, a, VOW); p.status(t + 0.1, a, ATONED, 170.0); p.status(t + 0.1, b, VOW, 34.0)
-        out = [s for s in ALL if s not in (a, b)]; p.go(t - 0.6, {s: (spot[0] + 11.0 * (1 if j % 2 else -1) if s in TANKS else spot[0] + (j - 2.5) * 1.6, spot[1] + 9.0 * (1 if spot[1] <= 0 else -1)) for j, s in enumerate(out)}, t + 0.15)
+        out = [s for s in ALL if s not in (a, b)]; side_ = 1 if spot[1] <= 0 else -1
+        if was:     # from where they stood for the last thing: the near side, west to east, so that nobody has to set off before it lands
+            line = [s for s in out if s not in TANKS]; line.sort(key=lambda s: was[s][0]); it = iter(line); out = [s if s in TANKS else next(it) for s in out]; side_ = 1 if sum(was[s][1] for s in line) >= 0 else -1
+        p.go(t - 0.6, {s: (spot[0] + 11.0 * (1 if j % 2 else -1) if s in TANKS else spot[0] + (j - 2.5) * 1.6, spot[1] + 9.0 * side_) for j, s in enumerate(out)}, t + 0.15)
         p.E(t - 0.02, "must", n="near", hits=[b], on=a, s=5.0, text="nobody took Mortal Vow", v=None)
     def afah(t):
         p.mark(t - 8.0, "Akh Afah"); p.say_cast(t, 27971, 8.0, f=90.0); p.say_cast(t, 27969, 8.0, by=hr, f=270.0); p.stack(t + 0.3, 27970, "H1", G1, 4.0, base=720, name="Akh Afah", by=BOSS); p.stack(t + 0.3, 27972, "H2", G2, 4.0, base=720, name="Akh Afah", by=hr)
@@ -529,10 +532,10 @@ def dragons(p):
     wing = p.coin(); p.mark(84.0, "Hot Wing or Hot Tail"); tailwing(90.2, wing)
     if wing: at4, two = [(-18, 2.5), (-12, -2.5), (-6, 2.5), (0, 0)], [(15, 0), (8, 1)]
     else: at4, two = [(-20, -13), (-13, -19.5), (-5, -19.5), (-3, -11)], [(17, -11), (6, -12)]; at4 = [(x, z * s_) for x, z in at4]; two = [(x, z * s_) for x, z in two]
-    p.go(90.8, {**dict(zip(spread4, at4)), tangle[0]: (two[0][0] - 0.6, two[0][1]), free2[0]: (two[0][0] + 0.6, two[0][1]), tangle[1]: (two[1][0] - 0.6, two[1][1]), free2[1]: (two[1][0] + 0.6, two[1][1])}, 92.4, exact=True)
+    p.go(90.8, was := {**dict(zip(spread4, at4)), tangle[0]: (two[0][0] - 0.6, two[0][1]), free2[0]: (two[0][0] + 0.6, two[0][1]), tangle[1]: (two[1][0] - 0.6, two[1][1]), free2[1]: (two[1][0] + 0.6, two[1][1])}, 92.4, exact=True)
     p.spread(92.2, 29739, spread4, 5.0, name="Spreading Flames", base=230)
     for a, b in zip(tangle, free2): p.stack(92.2, 29740, a, [a, b], 4.0, base=380, name="Entangled Flames")
-    p.solve(84.6, 92.5); hand(96.1, 1); autos(p, 98.4, hr); autos(p, 101.8, hr); p.camp(99.5, home, 102.0); afah(108.4)
+    p.solve(84.6, 92.5); hand(96.1, 1, was=was); autos(p, 98.4, hr); autos(p, 101.8, hr); p.camp(99.5, home, 102.0); afah(108.4)
     # ---- wings again, with the tail
     p.mark(111.5, "Hallowed Wings and Hot Wing or Tail"); side, near, wing = p.one([1, -1]), p.coin(), p.coin(); wings(120.4, side, near); tailwing(120.4, wing); z_ = -side * (2.0 if wing else 15.0); o = 1 if near else -1
     p.go(120.2, {"T1": (19.5 * o, z_), "T2": (7.0 * o, z_), **spread_((-6.5 * o, z_ if not wing else -side * 2.0), 0.6, rest)}, 121.6, exact=True); p.camp(125.0, [(ALL, (0, 6))], 126.0); hand(130.1, 2); autos(p, 125.4, hr)

@@ -190,7 +190,11 @@ public static class BotRotation
     // What is about to land, from the fight's own timeline: a hit on the whole party, or on a tank.
     private static void LookAhead(float delta)
     {
-        if ((sinceLook += delta) < 0.4f) return;
+        if ((sinceLook += delta) < 0.4f)
+        {
+            for (var seat = 0; seat < 2; seat++) if (tankIn[seat] < 100f) tankIn[seat] -= delta;
+            return;
+        }
         sinceLook = 0f;
         partyHitIn = tankHitIn = float.MaxValue;
         partyHit = 0;
@@ -221,14 +225,14 @@ public static class BotRotation
             {
                 if (lands < soloIn[solo]) (soloIn[solo], soloHit[solo]) = (lands, m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(m.DamagePercent, false));
             }
-            else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 60_000) && lands < partyHitIn)
+            else if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 50_000) && lands < partyHitIn)
             {
                 partyHitIn = lands;
                 partyHit = m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(m.DamagePercent, false);
                 partyHitMagic = m.Magic;
                 partyHitOnSome = m.OnSome;
             }
-            if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 60_000))
+            if (names.Count == 0 && m.FacePlayerNames.Count == 0 && m.AoeSize >= 30f && m.Donut <= 0f && (m.DamagePercent >= 20f || m.BaseDamage >= 50_000))
                 everyone.Add((lands, m.BaseDamage > 0 ? m.BaseDamage : JobStats.Base(m.DamagePercent, false)));
         }
         // What they need the health for: the next one and any right behind it, before there is time to heal in between.
@@ -386,7 +390,7 @@ public static class BotRotation
             if (now > press.At + 3f || s.Ready.TryGetValue(b.Name, out var at) && now < at || world.Party.Get(press.Target) is not { } target || !target.IsAlive()) continue;
             Spent(s, bot.ClassJob, b.Name, now, b.Recast, b.Seconds, b.Slot == "Short");
             s.NextPress = now + 0.6f;
-            var on = Weakens.ContainsKey(b.Name) && boss.Targetable ? boss.GameObjectId : b.Name == "Reprisal" ? boss.GameObjectId : b.Name is "Sacred Soil" or "Kerachole" ? bot.GameObjectId : target.GameObjectId;
+            var on = Weakens.ContainsKey(b.Name) && Up(boss) ? boss.GameObjectId : b.Name == "Reprisal" ? boss.GameObjectId : b.Name is "Sacred Soil" or "Kerachole" ? bot.GameObjectId : target.GameObjectId;
             Use(world, boss, bot, seat < 2 ? seat : -1, s, b.Id, on, now, 0f);
             return true;
         }
@@ -402,6 +406,9 @@ public static class BotRotation
         s.Ready[own[0].Name] = s.Ready[Lent[job]] = now + every;
     }
 
+    // Something the plan counted on has gone on another hit: the rest is to be worked out again.
+    public static bool OffPlan;
+
     // Meant for a buster it would not be back for.
     private static bool Kept(int seat, string name, float every, float now)
         => presses.Any(p => !p.Done && p.Seat == seat && p.At > now && p.At < now + every && p.Button.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
@@ -413,14 +420,19 @@ public static class BotRotation
         if (HealersHold && Healing.ContainsKey(job)) return false;
         // The plan falling short (somebody died, a person did not do their part): whatever is left that saves them.
         var desperate = seat is 0 or 1 && tankIn[seat] is > 0.1f and < 1.4f && PartyHealth.Lethal(world, seat, tankHit[seat], tankHitMagic[seat]);
-        if (desperate && TankMit.TryGetValue(job, out var anything) && Ready(job, anything, s, now) is { } last)
+        // What is still to be pressed for it by plan comes first; and of the rest, what is not meant for a later one.
+        if (desperate && tankIn[seat] > 0.85f && presses.Any(p => !p.Done && p.Target == seat && p.At > now - 0.7f && p.At <= now + tankIn[seat] - 0.5f)) desperate = false;
+        if (desperate && TankMit.TryGetValue(job, out var anything)
+            && (Ready(job, anything.Where(x => !Kept(seat, x.Name, x.Every, now)).ToArray(), s, now) ?? Ready(job, anything, s, now)) is { } last)
         {
             Use(world, boss, bot, seat, s, last, bot.GameObjectId, now);
+            OffPlan = true;
             if (tankIn[seat] > 0.75f || !PartyHealth.Lethal(world, seat, tankHit[seat], tankHitMagic[seat])) return true;
         }
         if (desperate && tankIn[seat] < 0.9f && Invulnerable.TryGetValue(job, out var never) && Ready(job, [(never.Name, never.Every)], s, now) is { } saved)
         {
             Use(world, boss, bot, seat, s, saved, bot.GameObjectId, now);
+            OffPlan = true;
             return true;
         }
         if (!planned && seat is 0 or 1 && tankIn[seat] is > 0.4f and < 4f && s.BracedTank < 4 && TankMit.TryGetValue(job, out var own)
@@ -432,7 +444,7 @@ public static class BotRotation
         }
         if (tankHitIn > 0.4f && tankHitIn < (planned ? 1.5f : 4f) && tankHitSeat >= 0 && (!planned || PartyHealth.Lethal(world, tankHitSeat, tankHit[tankHitSeat], tankHitMagic[tankHitSeat])) && s.BracedTank < 2 && OnTank.TryGetValue(job, out var gift) && world.Party.Get(tankHitSeat) is { } tank && tank.IsAlive()
             && PartyHealth.Threat(world, tankHit[tankHitSeat], tankHitMagic[tankHitSeat], tankHitSeat) > 0.55
-            && Ready(job, gift, s, now) is { } given)
+            && Ready(job, gift.Where(x => !Kept(seat, x.Name, x.Every, now)).ToArray(), s, now) is { } given)
         {
             s.BracedTank++;
             Use(world, boss, bot, seat, s, given, tank.GameObjectId, now);
@@ -458,7 +470,7 @@ public static class BotRotation
             s.BracedParty++;
             var named = Natives.Data.ActionName(wide);
             // Reprisal, Feint and Addle weaken the boss; the rest are cast on the party.
-            var onBoss = named is "Reprisal" or "Feint" or "Addle" && boss.Targetable;
+            var onBoss = named is "Reprisal" or "Feint" or "Addle" && Up(boss);
             Use(world, boss, bot, seat, s, wide, onBoss ? boss.GameObjectId : bot.GameObjectId, now);
             return true;
         }
@@ -697,6 +709,9 @@ public static class BotRotation
     public static float HeldUntil = float.MinValue;
     public static Func<float>? HeldClock;
 
+    // There to be hit. (The last boss may have gone, with the party healing up for the next.)
+    private static bool Up(SimEnemy boss) => boss is { IsActive: true, Targetable: true };
+
     public static void Tick(SimWorld world, SimEnemy mainBoss, float phaseSeconds)
     {
         if (HeldClock != null && HeldClock() < HeldUntil)
@@ -717,13 +732,13 @@ public static class BotRotation
             var job = bot.ClassJob;
             var boss = TargetFor?.Invoke(bot) is { IsActive: true } aimed ? aimed : mainBoss;
             Pets(world, boss, bot, s, phaseSeconds);
-            var canHit = boss.Targetable && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot) && Hold?.Invoke(bot) != true;
-            Stance(world, bot, s, boss, canHit, phaseSeconds);
+            var canHit = Up(boss) && GauntletCore.Training.HpOf(boss.BNpcBaseId) > 0 && !GauntletCore.Training.Barred(boss.BNpcBaseId, bot) && Hold?.Invoke(bot) != true;
+            if (boss.IsActive) Stance(world, bot, s, boss, canHit, phaseSeconds);
             if (crew == null) PressPlanned(world, boss, bot, seat, s, phaseSeconds);
             // A logged rotation, where the job has one (healers heal by need instead).
             if (Logged(job) is { } logged)
             {
-                if (crew == null && phaseSeconds >= s.NextWeave) { s.NextWeave = phaseSeconds + 0.7f; if (Brace(world, boss, bot, seat, s, phaseSeconds)) continue; }
+                if (crew == null && phaseSeconds >= s.NextWeave) { s.NextWeave = phaseSeconds + (seat is 0 or 1 && tankIn[seat] < 1.6f ? 0.2f : 0.7f); if (Brace(world, boss, bot, seat, s, phaseSeconds)) continue; }
                 if (!canHit) continue;
                 s.Clock += delta;
                 // Two minutes past the two-minute mark every job's cycle starts over: back there, before the
@@ -846,7 +861,7 @@ public static class BotRotation
             var (at, potency, name) = s.Pets[i];
             if (at > now) continue;
             s.Pets.RemoveAt(i);
-            if (!boss.Targetable || GauntletCore.Training.HpOf(boss.BNpcBaseId) == 0) continue;
+            if (!Up(boss) || GauntletCore.Training.HpOf(boss.BNpcBaseId) == 0) continue;
             var scale = potency * Scale(bot, s, now);
             // (Wildfire is never critical or direct.)
             var plain = name == "Wildfire";
@@ -984,12 +999,15 @@ public static class BotRotation
         return null;
     }
 
+    // Healed to live through it with something left: a burn still ticking on them would finish them otherwise.
+    private const double Spare = 1.45;
+
     // Somebody a hit of their own is coming for, with one on everybody right behind it, that the two together kill.
     private static SimCharacter? Aimed(SimWorld world, float from, float to)
     {
         for (var seat = 2; seat < 8; seat++)
             if (soloIn[seat] > from && soloIn[seat] < to && world.Party.Get(seat) is { } member && PartyHealth.Read(member) is var (health, max) && health < max * 0.97
-                && PartyHealth.Lethal(world, seat, soloHit[seat] + (partyHitIn < soloIn[seat] + 2.5f ? partyHit : 0), true)) return member;
+                && PartyHealth.Lethal(world, seat, (soloHit[seat] + (partyHitIn < soloIn[seat] + 2.5f ? partyHit : 0)) * Spare, true)) return member;
         return null;
     }
 
@@ -1000,7 +1018,7 @@ public static class BotRotation
     {
         if (!(partyHitIn > from && partyHitIn < to)) return false;
         for (var seat = 2; seat < 8; seat++)
-            if (world.Party.Get(seat) is { } member && PartyHealth.Read(member) is var (health, max) && health < max * 0.97 && PartyHealth.Lethal(world, seat, Math.Max(partyHit, partyHitSum), partyHitMagic)) return true;
+            if (world.Party.Get(seat) is { } member && PartyHealth.Read(member) is var (health, max) && health < max * 0.97 && PartyHealth.Lethal(world, seat, Math.Max(partyHit, partyHitSum) * Spare, partyHitMagic)) return true;
         return false;
     }
 
@@ -1009,7 +1027,7 @@ public static class BotRotation
         var hurt = Hurt(world);
         if (hurt.Count == 0) return false;
         // Whoever is about to die comes first, then a party that is not full for what is about to land.
-        if ((Doomed(world, 0.6f, 4f) ?? Aimed(world, 0.6f, 4f)) is { } first && (Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) ?? Ready(bot.ClassJob, heals.SingleAbility, s, now)) is { } save) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
+        if ((Doomed(world, 0.6f, 4f) ?? Aimed(world, 0.6f, 4f)) is { } first && (Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) ?? Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Kept(seats.IndexOf(s), x.Name, x.Every, now)).ToArray(), s, now)) is { } save) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
         // Anyone nearly gone is not left for the next hit to finish.
         if (hurt[0].Share < 0.35 && Ready(bot.ClassJob, heals.SingleAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } urgent) { Use(world, boss, bot, -1, s, urgent, hurt[0].Member.GameObjectId, now); return true; }
         if (Short(world, 0.6f, 4f) && Ready(bot.ClassJob, heals.PartyAbility.Where(x => !Reserved.Contains(x.Name)).ToArray(), s, now) is { } top) { Use(world, boss, bot, -1, s, top, bot.GameObjectId, now); return true; }
@@ -1024,6 +1042,8 @@ public static class BotRotation
         var hurt = Hurt(world);
         if (hurt.Count == 0) return false;
         var job = bot.ClassJob;
+        // Three or more of them low: everyone at once, not one after another.
+        if (Doomed(world, 1.8f, 5f) == null && hurt.Count(m => m.Share < 0.6) >= 3 && heals.Party.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var all and not 0) { Use(world, boss, bot, -1, s, all, bot.GameObjectId, now); return true; }
         if ((Doomed(world, 1.8f, 5f) ?? Aimed(world, 1.8f, 5f)) is { } first && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var save and not 0) { Use(world, boss, bot, -1, s, save, first.GameObjectId, now); return true; }
         // One or two nearly gone with the rest all right: them first.
         if (hurt[0].Share < 0.3 && hurt.Count(m => m.Share < 0.6) <= 2 && heals.Single.Select(n => Id(job, n)).FirstOrDefault(id => id != 0) is var last and not 0) { Use(world, boss, bot, -1, s, last, hurt[0].Member.GameObjectId, now); return true; }
@@ -1082,7 +1102,7 @@ public static class BotRotation
         TrainingBoss.Hold(s.Buffs, name, now);
 
         var (potency, sureCrit, sureDirect) = Weigh(s, action, name, bot.ClassJob, now);
-        var atBoss = (ulong)target == (ulong)boss.GameObjectId && boss.Targetable && training.HpOf(boss.BNpcBaseId) > 0;
+        var atBoss = (ulong)target == (ulong)boss.GameObjectId && Up(boss) && training.HpOf(boss.BNpcBaseId) > 0;
         var (dot, dotSeconds) = training.DotOf(action);
         if (atBoss && dot > 0 && dotSeconds > 0) s.Dots[action] = (dot * scale * (bot.ClassJob == 25 && s.Element != 0 ? TrainingBoss.Enochian : 1f), now + dotSeconds);
         // Iron Jaws starts both of its bard's wounds over, as strong as they would be now.
@@ -1114,7 +1134,7 @@ public static class BotRotation
             }
             if (atBoss && potency > 0)
             {
-                if (now >= facingHeld) bot.Face(boss.Position);
+                if (now >= facingHeld && boss.IsActive) bot.Face(boss.Position);
                 targets.AddRange(Strike(world, boss, bot, s, action, name, potency, scale, sureCrit, sureDirect));
             }
             if (targets.Count == 0) targets.Add(new ActionEffectTarget(atBoss ? boss.GameObjectId : bot.GameObjectId));
@@ -1234,7 +1254,7 @@ public static class BotRotation
     private static void Fallback(SimWorld world, SimEnemy boss, SimPartyNpc bot, int seat, float now)
     {
         var s = seats[seat];
-        if (now < s.NextGcd || !boss.Targetable) return;
+        if (now < s.NextGcd || !Up(boss)) return;
         s.NextGcd = now + 2.5f;
         var role = (PartyRole)seat;
         var perSecond = GauntletCore.Store.BotDps * (role.IsTank() ? 0.65 : role.IsDps() ? 1.0 : 0.5) * PartyHealth.WeaknessFactor(bot);

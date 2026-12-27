@@ -1354,7 +1354,8 @@ public sealed class ReplayScript : IFightScript
         var state = segment;
         foreach (var slot in new[] { "T1", "T2", "H1", "H2" }) state = state * 2 + (H.Party().Any(p => p.Slot == slot && p.Alive) ? 1 : 0);
         var holder = ctx.Aggro() ?? "T1";
-        if (state != planState) replan = true;
+        if (state != planState || BotRotation.OffPlan) replan = true;
+        BotRotation.OffPlan = false;
         if (Now > swap.Until && holder is "T1" or "T2" && holder != planHolder) replan = true;
         if (!replan || Now < swap.Until) return;
         replan = false;
@@ -2414,7 +2415,13 @@ public sealed class ReplayScript : IFightScript
 
     private void Spawn(Event e)
     {
-        if (e.a == null || Info(e.a) is not { } info || live.ContainsKey(e.a)) return;
+        if (e.a == null || Info(e.a) is not { } info) return;
+        if (live.TryGetValue(e.a, out var there))
+        {
+            // Already standing there since the end of the last stretch (Bahamut, come down as Nael falls), and theirs to fight from now on.
+            if (e.tg && !e.hid && !info.Hidden && !info.Add && info.HpMillions > 0f && there.IsActive && ctx.Boss() != there && !file!.Gates.ContainsKey($"{info.Base:X}")) Adopt(there, info);
+            return;
+        }
         // The fight's first boss is the one the run already put in.
         if (e.boss && ctx.Boss() is { IsActive: true } first && (segment == 0 || first.BNpcBaseId == info.Base))
         {
@@ -2534,14 +2541,15 @@ public sealed class ReplayScript : IFightScript
 
     private static readonly Regex Fan = new(@"fan_?(\d{2,3})", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    // Still where an earlier attack followed someone, but on its way to a place of its own before this one.
-    private bool SentElsewhere(Event e)
+    // Where the caster will have been put by the time of this one, when that is still to come: until then it stands
+    // where its last attack left it, which says nothing about this one.
+    private Vector3? PutBefore(Event e)
     {
-        if (now == null) return false;
-        var sent = false;
-        for (var i = next; i < now.Events.Count && now.Events[i].t <= e.t; i++)
-            if (now.Events[i].k == "put" && now.Events[i].a == e.a) sent = string.IsNullOrEmpty(now.Events[i].at) && !ReferenceEquals(now.Events[i], e);
-        return sent && now.Source?.StartsWith("written/") == true;
+        if (now == null || e.a == null || now.Source?.StartsWith("written/") != true) return null;
+        Event? last = null;
+        for (var i = next; i < now.Events.Count && now.Events[i].t <= e.t && !ReferenceEquals(now.Events[i], e); i++)
+            if (now.Events[i].k == "put" && now.Events[i].a == e.a) last = now.Events[i];
+        return last == null || !string.IsNullOrEmpty(last.at) || last.l > 0f || Fixed(e.a) && !last.v || LeftSpot(last) != null ? null : World3(last.x, last.z);
     }
 
     private Area AreaOf(Event e, ActionInfo info, SimEnemy caster, Actor? main)
@@ -2549,7 +2557,8 @@ public sealed class ReplayScript : IFightScript
         // A caster put on a player this run acts from where it was put, not where the recorded one stood.
         // A written fight's attacks go off from wherever their caster is (a boss dragged between spots).
         // A written fight that leaves the spot out (0, 0) means wherever the caster is now.
-        var at = e.a != null && (follows.ContainsKey(e.a) && !SentElsewhere(e) || now?.Source?.StartsWith("written/") == true && e.x == 0f && e.z == 0f) ? caster.Position + Middle : World3(e.x, e.z);
+        var moved = PutBefore(e);
+        var at = moved != null && (e.x == 0f && e.z == 0f || e.a != null && follows.ContainsKey(e.a)) ? moved.Value : e.a != null && (follows.ContainsKey(e.a) || now?.Source?.StartsWith("written/") == true && e.x == 0f && e.z == 0f) ? caster.Position + Middle : World3(e.x, e.z);
         var rotation = Rot(e.f);
         var aimed = e.ax is { } ax && e.az is { } az ? World3(ax, az) : (Vector3?)null;
         byte castType = 1, range = 0, width = 0;
@@ -2871,8 +2880,14 @@ public sealed class ReplayScript : IFightScript
                 {
                     var on = planned.TryGetValue(p.Slot, out var to) ? Flat(to) - Flat(p.Position) : Vector2.Zero;
                     if (e.n == "moving" && on.Length() > 1.2f) continue;
-                    if (on.Length() < 0.1f) on = Flat(Middle) - Flat(p.Position);
-                    var step = e.n == "moving" ? p.Position + (on.Length() < 0.1f ? new Vector3(0f, 0f, 1.2f) : new Vector3(on.X, 0f, on.Y) / on.Length() * 1.2f) : p.Position;
+                    if (on.Length() < 0.3f && spots.TryGetValue(p.Slot, out var due)) on = Flat(due.At) - Flat(p.Position);
+                    // Where it is off to, or else the way that brings it no nearer to anybody it stands apart from.
+                    if (on.Length() < 0.3f)
+                        on = Enumerable.Range(0, 8).Select(i => new Vector2(MathF.Sin(MathF.PI / 4f * i), MathF.Cos(MathF.PI / 4f * i)))
+                            .OrderByDescending(d => H.Party().Where(o => o.Alive && o.Slot != p.Slot && Vector2.Distance(Flat(o.Position), Flat(p.Position)) is > 4f and < 16f)
+                                .Select(o => Vector2.Distance(Flat(o.Position), Flat(p.Position) + d * 1.2f) - Vector2.Distance(Flat(o.Position), Flat(p.Position))).DefaultIfEmpty(0f).Min())
+                            .ThenBy(d => Vector2.Distance(Flat(Middle), Flat(p.Position) + d)).First();
+                    var step = e.n == "moving" ? p.Position + new Vector3(on.X, 0f, on.Y) / on.Length() * 1.2f : p.Position;
                     planned[p.Slot] = step;
                     braced[p.Slot] = MathF.Max(braced.GetValueOrDefault(p.Slot), Now + 0.55f);
                     ctx.Bots.Order(p.Slot, step, 7f);
@@ -3787,7 +3802,7 @@ public sealed class ReplayScript : IFightScript
                     if (Vector3.Distance(clear, bot.Position) < 0.3f) continue;
                     safeSpot = clear;
                 }
-                dropAt = Around(bot.Position, Round(bot.Position, safeSpot), floor);
+                dropAt = Around(bot.Position, Round(bot.Position, safeSpot), floor, fires, arena, TimeFor(bot));
                 // A spot worked out to the inch is stood on to the inch: a yalm off in front of a knockback is three where it lands.
                 var near = trusted.ContainsKey(bot.Slot) ? 0.1f : holds.ContainsKey(bot.Slot) ? 0.25f : 0.6f;
                 if (Vector2.Distance(Flat(bot.Position), Flat(dropAt)) < near) continue;
@@ -3808,7 +3823,7 @@ public sealed class ReplayScript : IFightScript
             var intoPuddle = threats.Any(t => t.Wanted.Contains(bot.Slot) && file.Puddles.Values.Any(pd => t.Area.Kind == "circle" && floor.Any(f => f.Id != 0 && Vector2.Distance(Flat(f.At), Flat(t.Area.At)) < 3f)));
             var baiter = file.Strat?.Baiters.Contains(bot.Slot) == true && baitAt != null;
             var avoid = floor.Where(f => !(intoPuddle && file.Puddles.ContainsKey(f.Id.ToString())) && !(baiter && f.At == baitAt)).Select(f => (f.At, f.Radius)).ToList();
-            var spot = Around(bot.Position, Choose(bot, party, mine, home, arena, bossAt, reach, avoid, myKnocks, side, assigned), floor);
+            var spot = Around(bot.Position, Choose(bot, party, mine, home, arena, bossAt, reach, avoid, myKnocks, side, assigned), floor, fires, arena, TimeFor(bot));
             var had = planned.GetValueOrDefault(bot.Slot, new Vector3(float.NaN));
             if (!float.IsNaN(had.X) && Vector3.Distance(had, spot) < 0.8f) continue;
             planned[bot.Slot] = spot;
@@ -3824,10 +3839,40 @@ public sealed class ReplayScript : IFightScript
         if (!planned.TryGetValue(bot.Slot, out var to)) return;
         var way = Flat(to) - Flat(bot.Position);
         var length = way.Length();
-        if (length < 0.4f) return;
+        if (length < 0.4f) { Edge(bot, threats); return; }
         Vector3 After(float seconds) => bot.Position + new Vector3(way.X, 0f, way.Y) / length * MathF.Min(length, 7f * MathF.Max(0f, seconds));
+        // Off a twister under its feet first of all.
+        if (objects.Values.Any(o => file!.Puddles.TryGetValue(o.Id.ToString(), out var pd) && pd.Alone && Vector2.Distance(Flat(o.At), Flat(bot.Position)) < pd.Radius + 1f)) return;
+        // Nothing about to land where it is.
+        bool Safe(float until) => !threats.Any(o => o.Main == null && !o.OnPlayer && o.Due < until && !o.Wanted.Contains(bot.Slot) && !(o.Area.Kind == "circle" && o.Area.Radius >= 40f) && Inside(o.Area, bot.Position));
         foreach (var t in threats)
         {
+            // On somebody else: not out of it, if it is to be shared, or into it, if it isn't theirs, just as it lands.
+            if (t.Due is > 0f and <= 1.2f && t.OnPlayer && t.Main != null && t.Main.Slot != bot.Slot && Fine(t, bot, party, bot.Position) && !Fine(t, bot, party, After(t.Due + 0.1f)) && Safe(t.Due + 1f)
+                && Vector2.Distance(Flat(t.Main.Position), Flat(After(t.Due + 0.1f))) is var off && (t.Wanted.Contains(bot.Slot) || off < t.Area.Radius + 0.2f)
+                && !(spotBy.TryGetValue(bot.Slot, out var hurry) && hurry < Now + t.Due + length / BotRun + 0.1f)
+                && !(spots.TryGetValue(bot.Slot, out var going) && going.Until - Now < t.Due + length / BotRun + 0.4f))
+            {
+                planned[bot.Slot] = bot.Position;
+                ctx.Bots.Order(bot.Slot, bot.Position, 7f);
+                return;
+            }
+            // Sharing something: nobody leaves the others with it, or takes it away from them, before it has landed.
+            if (t.Due is > 0f and <= 1.2f && t.OnPlayer && t.Split && t.Main != null && (t.Main.Slot == bot.Slot || t.Wanted.Contains(bot.Slot))
+                && !(spotBy.TryGetValue(bot.Slot, out var now_) && now_ < Now + 0.5f))
+            {
+                var reach = t.Area.Radius;
+                var then = Flat(After(t.Due + 0.15f));
+                var with = t.Main.Slot == bot.Slot ? party.Where(o => o.Alive && o.Slot != bot.Slot && t.Wanted.Contains(o.Slot)).ToList() : [t.Main];
+                if (with.Count > 0 && with.All(o => Vector2.Distance(Flat(o.Position), Flat(bot.Position)) < reach - 0.3f)
+                    && (t.Main.Slot == bot.Slot && Fine(t, bot, party, bot.Position) && !Fine(t, bot, party, After(t.Due + 0.1f)) || with.Any(o => Vector2.Distance(Flat(o.Position), then) > reach - 0.8f && !(planned.TryGetValue(o.Slot, out var theirs) && Vector2.Distance(Flat(theirs), Flat(to)) < reach - 0.8f)))
+                    && Safe(t.Due + 1f))
+                {
+                    planned[bot.Slot] = bot.Position;
+                    ctx.Bots.Order(bot.Slot, bot.Position, 7f);
+                    return;
+                }
+            }
             // Set for something on each of them: not back among the others before it has gone off.
             if (t.Due is > 0f and <= 1.2f && t.OnPlayer && !t.Split && t.Wanted.Count <= 1 && t.Main?.Slot == bot.Slot && Fine(t, bot, party, bot.Position) && !Fine(t, bot, party, After(t.Due + 0.1f))
                 && !threats.Any(o => o.Due < t.Due + 2.5f && !o.Equals(t)
@@ -3838,19 +3883,51 @@ public sealed class ReplayScript : IFightScript
                 return;
             }
             if (t.Due is <= 0f or > 1.6f || t.Main != null || t.OnPlayer || t.Wanted.Contains(bot.Slot) || t.Area.Kind == "circle" && t.Area.Radius >= 40f) continue;
-            if (spotBy.TryGetValue(bot.Slot, out var by) && by < Now + t.Due + length / 7.5f - 0.6f) continue;
+            if (spotBy.TryGetValue(bot.Slot, out var by) && by < Now + t.Due + length / BotRun + 0.05f) continue;
             // Off to be apart from the others in time for something on each of them, or to a spot with no time to it: no waiting.
-            if (assigned && !spotBy.ContainsKey(bot.Slot) && !(spots.TryGetValue(bot.Slot, out var kept) && kept.Until - Now > t.Due + length / BotRun + 1.5f) || threats.Any(o => o.OnPlayer && o.Due > 0f && o.Due < t.Due + length / BotRun + 0.5f && (o.Main?.Slot == bot.Slot || o.Wanted.Contains(bot.Slot) || !Fine(o, bot, party, bot.Position)))) continue;
+            if (assigned && !spotBy.ContainsKey(bot.Slot) && !(spots.TryGetValue(bot.Slot, out var kept) && kept.Until - Now > t.Due + length / BotRun + 0.5f) || threats.Any(o => o.OnPlayer && o.Due > 0f && o.Due < t.Due + length / BotRun + 0.5f && (o.Main?.Slot == bot.Slot || o.Wanted.Contains(bot.Slot) || !Fine(o, bot, party, bot.Position)))) continue;
             // Where it is as the blow lands, a little sooner or later.
             var caught = false;
-            foreach (var at in new[] { t.Due - 0.15f, t.Due, t.Due + 0.15f })
-                caught |= Inside(t.Area, After(at));
-            if (!caught || Inside(t.Area, bot.Position)) continue;
-            // Nor where something else is about to land.
-            if (threats.Any(o => o.Main == null && !o.OnPlayer && o.Due < 2.5f && !o.Wanted.Contains(bot.Slot) && !(o.Area.Kind == "circle" && o.Area.Radius >= 40f) && Inside(o.Area, bot.Position))) continue;
+            foreach (var at in new[] { t.Due - 0.75f, t.Due - 0.6f, t.Due - 0.45f, t.Due - 0.3f, t.Due - 0.15f, t.Due, t.Due + 0.15f })
+                caught |= at > 0f && Inside(at < t.Due - 0.2f ? t.Area : Grown(t.Area), After(at));
+            // (at its very edge it is no place to wait)
+            if (!caught || Inside(t.Area with { Radius = t.Area.Radius + 0.4f, HalfWidth = t.Area.HalfWidth + 0.4f, HalfAngle = t.Area.Kind == "cone" ? t.Area.HalfAngle + 3f : t.Area.HalfAngle }, bot.Position)) continue;
+            // Nor where something else is about to land, too soon after to be off again.
+            // (close in to a cone's point it is only a step out of the next one)
+            if (!Safe(t.Due + (t.Area.Kind == "cone" ? Math.Clamp(0.15f + Vector2.Distance(Flat(t.Area.At), Flat(bot.Position)) * 0.12f, 0.35f, 1.2f) : 1.2f))) continue;
             planned[bot.Slot] = bot.Position;
             ctx.Bots.Order(bot.Slot, bot.Position, 7f);
             return;
+        }
+    }
+
+    // Standing where it should be, but just within the edge of a puddle about to go off: the step it takes to be out of it.
+    private void Edge(Actor bot, List<Threat> threats)
+    {
+        foreach (var t in threats)
+        {
+            // (one that was left where somebody stood is a puddle; one still on somebody is theirs)
+            if (t.Due is <= 0f or > 1.4f || (t.Main != null || t.OnPlayer) && (t.Main == null || Vector2.Distance(Flat(t.Main.Position), Flat(t.Area.At)) < 1.5f) || t.Split || t.Wanted.Contains(bot.Slot) || t.Main == null && t.Wanted.Count > 0 || t.Area.Kind != "circle" || t.Area.Radius is < 2f or > 15f || t.Area.Inner > 0f) continue;
+            // Off somewhere else before it lands: that will do.
+            if (spots.TryGetValue(bot.Slot, out var leg) && leg.Until - Now < t.Due + 0.1f) continue;
+            // Lined up for a throw that comes with it: not a step off that.
+            if (planKnocks.Any(k => k.Due > -0.5f && k.Due < t.Due + 1f && (k.All || k.Only == null || k.Only == bot.Slot))) continue;
+            var out_ = Flat(bot.Position) - Flat(t.Area.At);
+            var step = t.Area.Radius + 0.6f - out_.Length();
+            if (step is <= 0.1f or > 2.5f || out_.Length() < 0.5f) continue;
+            foreach (var turn in new[] { 0f, 0.5f, -0.5f, 1f, -1f })
+            {
+                var (sin, cos) = MathF.SinCos(turn);
+                var way = out_ / out_.Length();
+                var to = bot.Position + new Vector3(way.X * cos - way.Y * sin, 0f, way.X * sin + way.Y * cos) * (step / MathF.Max(0.5f, cos));
+                if (threats.Any(o => o.Main == null && !o.OnPlayer && o.Due < t.Due + 1.5f && !o.Wanted.Contains(bot.Slot) && !(o.Area.Kind == "circle" && o.Area.Radius >= 40f) && Inside(o.Area, to))
+                    || !ClearOfZones(to) || objects.Values.Any(o => file!.Puddles.TryGetValue(o.Id.ToString(), out var pd) && Vector2.Distance(Flat(o.At), Flat(to)) < pd.Radius + 0.3f)) continue;
+                planned[bot.Slot] = to;
+                // ...and stays out of it until it has gone off.
+                braced[bot.Slot] = MathF.Max(braced.GetValueOrDefault(bot.Slot), Now + t.Due + 0.1f);
+                ctx.Bots.Order(bot.Slot, to, 7f);
+                return;
+            }
         }
     }
 
@@ -3877,54 +3954,96 @@ public sealed class ReplayScript : IFightScript
         bool Clear(Vector3 p) => fires.All(f => Vector2.Distance(Flat(f.At), Flat(p)) > f.Radius + 0.7f);
         if (Clear(spot)) return spot;
         var danger = threats.Where(t => t.Main == null && t.Due < 3f && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f) && !t.Wanted.Contains(bot.Slot)).ToList();
+        // Its place is on fire, with cones sweeping round the room: where it is does as well, until something is about to land there or it is needed with the others.
+        if (Vector2.Distance(Flat(bot.Position), Flat(spot)) < 9f && danger.Count(t => t.Area.Kind == "cone") >= 3 && Clear(bot.Position) && ClearOfZones(bot.Position) && danger.All(t => t.Due > 1.3f || Fine(t, bot, party, bot.Position))
+            && !threats.Any(t => t.Due < 5f && t.Wanted.Contains(bot.Slot) && !(t.Area.Kind == "circle" && t.Area.Radius >= 40f))) return bot.Position;
         for (var r = 1f; r <= 9f; r += 0.5f)
             for (var a = 0; a < 360; a += 15)
             {
                 var p = spot + Shapes.Direction(a * Shapes.Deg) * r;
                 if (InRoom(p, arena) && Clear(p) && ClearOfZones(p) && danger.All(t => Fine(t, bot, party, p))) return p;
             }
-        return spot;
+        // Nowhere near it just now: it stays where it is for as long as that is all right.
+        return Clear(bot.Position) && ClearOfZones(bot.Position) && danger.All(t => t.Due > 1.2f || Fine(t, bot, party, bot.Position)) ? bot.Position : spot;
     }
 
-    // The way to a spot that walks over no arrow (stepping on one sends you off): straight there when
-    // nothing is in the way, else first round the side of the nearest arrow across the path.
-    private Vector3 Around(Vector3 from, Vector3 to, List<(Vector3 At, float Radius, uint Id)> floor)
+    // The way to a spot that walks over no arrow (stepping on one sends you off), through nothing that catches
+    // whoever steps on it and through no fire: straight there when nothing is in the way, else the first corner
+    // of the shortest way round. Fire is walked through only when there is no time to go round it.
+    private Vector3 Around(Vector3 from, Vector3 to, List<(Vector3 At, float Radius, uint Id)> floor, List<(Vector3 At, float Radius, uint Id)> fires, float arena, float time)
     {
         if (file == null) return to;
-        const float clear = 2.1f;
         var a = Flat(from);
         var b = Flat(to);
-        var path = b - a;
-        var length = path.Length();
-        if (length < 0.5f) return to;
-        var along = path / length;
-        // Walked round: arrows, and what catches whoever steps on it (a twister).
-        var arrows = floor.Where(f => file.Teleporters.ContainsKey(f.Id.ToString()) || file.Puddles.TryGetValue(f.Id.ToString(), out var pd) && pd.Alone).Select(f => (At: Flat(f.At), Clear: clear)).ToList();
-        // Fire that hurts whoever stands in it: round it too, once out of it.
-        arrows.AddRange(zones.Values.Where(z => z.E.n == "circle" && !z.E.v && z.E.s <= 9f && z.From - Now < 0.8f && Now < z.Until).Select(z => (At: new Vector2(z.E.x, z.E.z), Clear: z.E.s + 0.4f)));
-        (Vector2 At, float Clear)? first = null;
-        var firstT = float.MaxValue;
-        foreach (var arrow in arrows)
+        if (Vector2.Distance(a, b) < 0.5f) return to;
+        var deadly = floor.Where(f => file.Teleporters.ContainsKey(f.Id.ToString()) || file.Puddles.TryGetValue(f.Id.ToString(), out var pd) && pd.Alone).Select(f => (At: Flat(f.At), Clear: 2.1f)).ToList();
+        var burning = zones.Values.Where(z => z.E.n == "circle" && !z.E.v && z.E.s <= 9f && z.From - Now < 0.8f && Now < z.Until).Select(z => (At: new Vector2(z.E.x, z.E.z), Clear: z.E.s + 0.4f))
+            .Concat(fires.Select(f => (At: Flat(f.At), Clear: f.Radius + 0.4f))).ToList();
+        if (burning.Count > 0)
         {
-            if (Vector2.Distance(arrow.At, a) < arrow.Clear * 0.75f || Vector2.Distance(arrow.At, b) < arrow.Clear * 0.75f) continue;
-            var t = Vector2.Dot(arrow.At - a, along);
-            if (t <= 0f || t >= length) continue;
-            var off = arrow.At - (a + along * t);
-            if (off.Length() >= arrow.Clear || t >= firstT) continue;
-            first = arrow;
-            firstT = t;
+            var (corner, length) = Way(a, b, deadly.Concat(burning).ToList(), arena);
+            if (length >= 0f && length / BotRun <= time) return new Vector3(corner.X, to.Y, corner.Y);
         }
-        if (first is not { } blocked) return to;
-        var block = blocked.At;
-        var wide = blocked.Clear + 0.6f;
-        var across = new Vector2(-along.Y, along.X);
-        var lean = Vector2.Dot(a + along * firstT - block, across) >= 0f ? 1f : -1f;
-        foreach (var sign in new[] { lean, -lean })
+        var (past, _) = Way(a, b, deadly, arena);
+        return new Vector3(past.X, to.Y, past.Y);
+    }
+
+    // How long this one has to get where it is going.
+    private float TimeFor(Actor bot) => spotBy.TryGetValue(bot.Slot, out var by) ? MathF.Max(0f, by - Now + 0.3f)
+        : spots.TryGetValue(bot.Slot, out var kept) ? MathF.Max(0f, kept.Until - Now - 1f) : 20f;
+
+    // The first corner of the shortest way between two points past round things, and how long that way is (-1: there is none).
+    private (Vector2 First, float Length) Way(Vector2 a, Vector2 b, List<(Vector2 At, float Clear)> round, float arena)
+    {
+        // What they stand in already, or are going into, is not in the way.
+        var things = round.Where(o => Vector2.Distance(o.At, a) >= o.Clear * 0.75f && Vector2.Distance(o.At, b) >= o.Clear * 0.75f).ToList();
+        bool Open(Vector2 p, Vector2 q)
         {
-            var way = block + across * sign * wide;
-            if (arrows.All(o => Vector2.Distance(o.At, way) >= o.Clear)) return new Vector3(way.X, to.Y, way.Y);
+            var d = q - p;
+            var length = d.LengthSquared();
+            foreach (var o in things)
+            {
+                var t = length < 0.0001f ? 0f : Math.Clamp(Vector2.Dot(o.At - p, d) / length, 0f, 1f);
+                // Starting or ending close by it: only no closer than that.
+                var need = MathF.Min(o.Clear, MathF.Min(Vector2.Distance(o.At, p), Vector2.Distance(o.At, q)) - 0.02f);
+                if (Vector2.Distance(o.At, p + d * t) < need) return false;
+            }
+            return true;
         }
-        return new Vector3(block.X + across.X * lean * wide, to.Y, block.Y + across.Y * lean * wide);
+        if (Open(a, b)) return (b, Vector2.Distance(a, b));
+        var middle = Flat(Middle);
+        var nodes = new List<Vector2> { a, b };
+        foreach (var o in things)
+            for (var i = 0; i < 10; i++)
+            {
+                var (sin, cos) = MathF.SinCos(MathF.PI / 5f * i);
+                var p = o.At + new Vector2(sin, cos) * (o.Clear + 0.1f) / MathF.Cos(MathF.PI / 10f);
+                if (Vector2.Distance(p, middle) > arena - 1f || things.Any(x => Vector2.Distance(x.At, p) < x.Clear)) continue;
+                nodes.Add(p);
+            }
+        var cost = Enumerable.Repeat(float.MaxValue, nodes.Count).ToArray();
+        var before = new int[nodes.Count];
+        var done = new bool[nodes.Count];
+        cost[0] = 0f;
+        while (true)
+        {
+            var at = -1;
+            for (var i = 0; i < nodes.Count; i++) if (!done[i] && cost[i] < float.MaxValue && (at < 0 || cost[i] < cost[at])) at = i;
+            if (at < 0) return (b, -1f);
+            if (at == 1) break;
+            done[at] = true;
+            for (var i = 1; i < nodes.Count; i++)
+            {
+                if (done[i]) continue;
+                var there = cost[at] + Vector2.Distance(nodes[at], nodes[i]);
+                if (there >= cost[i] || !Open(nodes[at], nodes[i])) continue;
+                cost[i] = there;
+                before[i] = at;
+            }
+        }
+        var first = 1;
+        while (before[first] != 0) first = before[first];
+        return (nodes[first], cost[1]);
     }
 
     // Where a seat stands when nothing is coming: tanks in front, melee at the flanks, the rest a few
@@ -4595,6 +4714,13 @@ public sealed class ReplayScript : IFightScript
             if (e.hits.Length == 1 && !info.Split && e.hits[0] is not ("MT" or "OT" or "T1" or "T2") && (info.Meant > 0f ? info.Meant : info.Percent is >= 30f and < 200f ? JobStats.Base(info.Percent, false) : 0) is >= 90_000 and var alone)
             {
                 yield return (lands, new MechanicDef { Name = info.Name, PlayerNames = [Part(e.hits[0])], AoeSize = 1f, BaseDamage = (float)alone, Magic = magic });
+                continue;
+            }
+            // A few of them together: each has to have the health for their part of it.
+            if (e.hits.Length is >= 2 and < 6 && !e.hits.All(h => h is "MT" or "OT" or "T1" or "T2") && info.Meant / (info.Split ? e.hits.Length : 1) is >= 60_000f and < 600_000f and var part)
+            {
+                foreach (var one in e.hits.Where(h => h is not ("MT" or "OT" or "T1" or "T2")))
+                    yield return (lands, new MechanicDef { Name = info.Name, PlayerNames = [Part(one)], AoeSize = 1f, BaseDamage = part, Magic = magic });
                 continue;
             }
             if (e.hits.Length >= 6 && info.Percent >= 20f)

@@ -64,7 +64,7 @@ def dive(p, t, near=None, spread=None):
         p.spread(b, 37858, ALL, 5.0, name="Diveboom")
         spots = [(-8.2, 13.5), (-2.75, 13.5), (0, 8.7), (2.75, 13.5), (8.2, 13.5), (-5.5, 8.7), (5.5, 8.7), (2.75, 3.9)]
         order = ["D3", "T1", "T2", "D1", "D4", "H1", "H2", "D2"]
-        p.go(b, {s: turn(q, f) for s, q in zip(order, spots)})
+        p.go(b - 0.35, {s: turn(q, f) for s, q in zip(order, spots)}, b + 0.4)
     else:
         for pr in PAIRS: p.stack(b, 37859, pr[0], pr, 5.0, name="Diveboom")
         p.camp(b, [(pr, turn((x0, 12), f)) for pr, x0 in zip(PAIRS, (-11, -3.8, 3.8, 11))])

@@ -316,7 +316,7 @@ def prime(p):
     # Brute Justice's jump on the farthest, across from him, and his ray back from there; Cruise Chaser through all eight; the cross
     p.say_cast(w(26.5), 18505, 3.9, by=bj); F.info(18883, "Super Blassty Charge", 330, rect(55, 10), AimFirst=True); F.knocks["18883"] = dict(Distance=20.0, From="caster", Delay=0.5, All=False, Faced=True)
     L = lambda a, b: b if M else a; far = 3 if J else 2; lx, lz = (12.4, 12.3) if J else (-12.4, 12.3)
-    slash, dash = L((-13.4, 12.6), (-14.0, 12.8)), L((14.0, 12.8), (13.4, 12.6)); nw, ne, mid = (-13.0, -13.0), (13.0, -13.0), (0.0, 0.0)
+    slash, dash = L((-13.4, 12.6), (-14.0, 12.8)), L((14.0, 12.8), (13.4, 12.6)); nw, ne, mid = (-14.0, -14.0), (14.0, -14.0), (0.0, 0.0)
     spots = [[(19.6, nw), (31.4, L((-18.4, -2.4), (-18.3, -1.0))), (37.1, L((-11.3, -4.2), (-11.3, 2.8))), (39.9, mid)],
              [(19.6, ne), (31.4, L((18.9, -1.0), (18.9, 1.5))), (37.1, L((11.4, 3.2), (11.4, -4.2))), (39.9, mid)],
              [(19.6, slash if J else (-12.4, 12.3)), (26.9, slash), (31.05, L((-17.4, 1.0), (-18.2, -4.2))), (41.05, mid)],
@@ -327,7 +327,8 @@ def prime(p):
              [(19.6, (16.6, -5.6)), (25.45, L((18.3, -3.0), (18.5, 2.5))), (31.4, L((16.0, 3.6), (16.0, -3.6))), (35.65, dash), (41.05, mid)]]
     for i, legs in enumerate(spots):
         for n, (t0, xz) in enumerate(legs):
-            before = legs[n - 1][1] if n else mid; run = 0.35 + math.dist(before, xz) / 6.3; until = legs[n + 1][0] if n + 1 < len(legs) else 45.2
+            before = legs[n - 1][1] if n else mid; run = (0.05 if xz in (nw, ne) else 0.35) + math.dist(before, xz) / 6.3;  # she comes down by them: there in good time
+            until = legs[n + 1][0] if n + 1 < len(legs) else 45.2
             p.go(w(min(t0 + (run if n else 3.6), until - 0.1)), {no[i]: xz}, w(until), exact=True)
     place = lambda i, t: next(xz for t0, xz in reversed(spots[i]) if t0 <= t)
     p.spread(w(26.8), 18506, [no[far]], 10.0, name="Super Jump", base=640, by=bj); p.E(w(26.85), "put", a=bj, x=p.X(lx), z=p.Z(lz), f=0.0, v=True, warp=True, s=0.45)
